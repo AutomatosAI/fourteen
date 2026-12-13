@@ -1,8 +1,9 @@
 // Today (C-08, C-Android-08): from GET /v1/today only. The dry card, your week and the group, in
 // that order; the season's start or end around them. Every number on it is the server's (R6).
 // After a failed refresh it keeps what the phone holds under "Last updated …" with Try again, and
-// an answer given meanwhile waits on the phone (use-dry-answer.ts). The pint bar is slice C's: not
-// drawn.
+// an answer given meanwhile waits on the phone (use-dry-answer.ts). Below the group: the asks for
+// the evening reminder and for Health, and a workout found in Health (TodayAsks.tsx). The pint bar
+// is slice C's: not drawn.
 
 import { useRouter } from 'expo-router';
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
@@ -20,6 +21,7 @@ import { DayStates } from './DayStates';
 import { dryCardOf } from './dry-card';
 import { DryCard } from './DryCard';
 import { GroupTodayCard } from './GroupTodayCard';
+import { TodayAsks } from './TodayAsks';
 import type { Today } from './schemas';
 import { DAY_STATE_COPY, OUT_OF_DATE_COPY, SEASON_TODAY_COPY, WEEK_COPY } from './strings';
 import { useDryAnswer } from './use-dry-answer';
@@ -120,6 +122,7 @@ function TodayBody({ today, now, fresh, freshAt }: BodyProps) {
         />
       )}
       <GroupTodayCard today={today} />
+      <TodayAsks today={today} now={now} fresh={fresh} freshAt={freshAt} />
       <CheckInSheet
         visible={checkingIn}
         onClose={() => setCheckingIn(false)}

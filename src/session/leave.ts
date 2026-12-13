@@ -57,6 +57,8 @@ export type ClearUserDataDeps = {
   readonly storage: () => Pick<ListableStorage, 'keys' | 'removeItem'>;
   /** false when this launch's store fell back to memory: the file was never opened or cleared. */
   readonly storagePersistent: () => boolean;
+  /** What the phone schedules for the person (the daily dry question, src/reminders): removed. */
+  readonly cancelScheduled?: () => Promise<void>;
 };
 
 export type Leave = {
@@ -112,9 +114,20 @@ async function shredUnlessEmptied(
 /** The person's store entries and keychain items; a store left readable rejects at the end. */
 async function clearPersonData(deps: ClearUserDataDeps): Promise<void> {
   takeInvite(); // an invite kept from a link is offered to the person who opened it, no one else
+  await cancelScheduled(deps);
   const storeLeft = await shredUnlessEmptied(deps, clearStore(deps.storage));
   await clearUserKeys(deps.keys);
   if (storeLeft) throw storeLeft;
+}
+
+/** A notification left scheduled is logged by its class and never stops the clearing. */
+async function cancelScheduled(deps: ClearUserDataDeps): Promise<void> {
+  if (deps.cancelScheduled === undefined) return;
+  try {
+    await deps.cancelScheduled();
+  } catch (error) {
+    logger.warn('[session] could not cancel a scheduled notification', classOf(error));
+  }
 }
 
 /** An error's class, the only thing logged of a provider's failure (its message may name a person). */

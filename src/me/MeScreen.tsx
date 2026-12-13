@@ -1,7 +1,9 @@
 // Me (C-15): who the person is in which group, their month (GET /v1/me/days, the calendar month of
 // the server's today), the tiles with the server's numbers (tiles.ts), then Your targets and
-// Settings. Weight is part 2's; "What the group sees" and "What Auto knows about me" are later
-// stories' screens: none is drawn. After a failed refresh the month stays under the out-of-date line.
+// Settings. With weight "Only me", its tile (the person's own change since the season's start,
+// worked out on the phone: src/weight) sits with the others, and the weight choice under them.
+// "What the group sees" and "What Auto knows about me" are later stories' screens: neither is
+// drawn. After a failed refresh the month stays under the out-of-date line.
 
 import { useRouter } from 'expo-router';
 import Settings from 'lucide-react-native/icons/settings';
@@ -20,6 +22,8 @@ import { DAY_STATE_COPY } from '../today/strings';
 import { useToday } from '../today/use-today';
 import { WhoSees } from '../today/WhoSees';
 import { Card, Header, ListRow, OutOfDateNote, Screen, Text } from '../ui';
+import { WeightChoice } from '../weight/WeightChoice';
+import { WeightTile } from '../weight/WeightTile';
 import { useMyDays } from './api';
 import { monthCells, monthOf } from './month';
 import { MonthCard } from './MonthCard';
@@ -83,6 +87,7 @@ export function MeScreen() {
   const today = useToday();
   const boards = useBoards();
   const tiles = meTiles(today.data, boards.data);
+  const seasonStartsOn = today.data?.season.startsOn ?? null;
   return (
     <Screen edges={TAB_SCREEN_EDGES} scroll>
       <Header title={PLACE_COPY.me.label} root />
@@ -97,13 +102,13 @@ export function MeScreen() {
         ) : (
           <Month today={today.data.date} />
         )}
-        {tiles.length === 0 ? null : (
-          <View style={[styles.tiles, { gap: spacing.space3 }]}>
-            {tiles.map((tile) => (
-              <TileView key={tile.key} tile={tile} />
-            ))}
-          </View>
-        )}
+        <View style={[styles.tiles, { gap: spacing.space3 }]}>
+          {tiles.map((tile) => (
+            <TileView key={tile.key} tile={tile} />
+          ))}
+          {seasonStartsOn === null ? null : <WeightTile seasonStartsOn={seasonStartsOn} />}
+        </View>
+        <WeightChoice />
         <Rows />
       </View>
     </Screen>

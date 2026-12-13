@@ -7,10 +7,11 @@
 // listed as still owed it, with its reason, never both.
 //
 // What cannot occur here, said rather than pretended:
-// - Waiting to send, held on the phone: the app keeps no queue of what a person sends while
-//   offline (the record's 'Raised, not adopted'). A message, an answer or an approval is sent at
-//   once, or fails where it was made in its error kind's words with Try again. The one wait is the
-//   server's: today's brief, which it takes now and delivers later, and its words say so.
+// - Waiting to send, held on the phone: the app keeps one queue, the dry answer given with no
+//   signal (src/today/outbox.ts), sent when Today next loads from the server; its card says so
+//   (settings/named-states.ts). Workouts found in Health are not a queue the person sees: each is
+//   sent when Today loads, and one not sent is read again from Health next time. Anything else a
+//   person sends is sent at once, or fails where it was made in its error kind's words.
 // - Not downloaded, for a Deliverable: the phone keeps no files. Opening one fetches it then
 //   ('Loading the file…', a load like any other). The speech model hold to talk needs on Android
 //   is the one thing the phone downloads and keeps, and it has its own words and a Download button.

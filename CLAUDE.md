@@ -13,8 +13,11 @@ and About. Wave 1 is being built. Its first slice: the first run (C-01, C-02), s
 email code (US-101), consent (US-102), the person's name, start a group and its invite (US-103, the
 first box of US-111), join by code or link (US-104), the Group place and Group settings. Its second
 slice, part 1: your targets (C-07), Today with the dry question and a check-in by hand (C-08,
-C-13), the boards and the crown (C-12), Me's month (C-15) and the season's end (C-20). Coaches
-still says "Nothing here yet.". Later waves only on the owner's word.
+C-13), the boards and the crown (C-12), Me's month (C-15) and the season's end (C-20). Part 2,
+the native batch: workouts read from Apple Health and Health Connect and checked in (US-105,
+US-106, C-06, C-13), weight kept on the phone (US-109), the daily dry question as a local
+notification (US-108, C-18), Copy code and the invite card (C-19). Coaches still says "Nothing
+here yet.". Later waves only on the owner's word.
 
 ## The rule
 
@@ -78,7 +81,7 @@ No Automatos address, key, token or workspace id is ever in the app.
 ## Layout
 
 ```
-app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join,your-targets},
+app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join,your-targets,health},
                       (app)/(tabs)/{today,group,boards,coaches,me}, group/settings, me/settings, invite/[code]
 src/api/              the one API client: the bearer, the error taxonomy, the one retry after a 401 (reauth.ts)
 src/auth/             AuthRoot (ClerkProvider), the sign-up/sign-in screens and machine, providers/ (the seam, Clerk)
@@ -93,7 +96,10 @@ src/places/           the places' shared words (Coaches is still a placeholder)
 src/today/            Today: the dry question and its offline outbox, the week, the group, check in by hand
 src/boards/           the boards, the crown and the season's end
 src/me/               Me: the month and the tiles
-src/targets/          Your targets (sessions a week, the dry days switch)
+src/targets/          Your targets (sessions a week, the dry days switch, the weight row)
+src/health/           Apple Health and Health Connect behind one port (native.ts, native.android.ts), the ask, workouts sent as check-ins
+src/weight/           weight, private: kept in the encrypted store only, the percent worked out on the phone
+src/reminders/        the daily dry question, a local notification (expo-notifications), its time in Settings
 src/settings/         the Settings screen; app/(app)/(tabs)/me/settings only mounts it
 src/about/            About and Licences (licences.json written by scripts/generate-licences.mjs)
 src/brand/            APP_NAME, POWERED_BY and the "Powered by Automatos AI" caption

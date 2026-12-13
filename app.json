@@ -20,6 +20,8 @@
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
+        "NSHealthShareUsageDescription": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. Your weight never leaves this phone.",
+        "NSHealthUpdateUsageDescription": "Fourteen does not write to Apple Health; a bundled library references it, so Apple requires this notice; the app never asks for access.",
         "NSPhotoLibraryUsageDescription": "Fourteen does not read your photo library; a bundled library references it, so Apple requires this notice; the app never asks for access.",
         "NSFaceIDUsageDescription": "Fourteen does not use Face ID; a bundled library references it, so Apple requires this notice; the app never asks for access.",
         "NSMotionUsageDescription": "Fourteen does not use motion data; a bundled library references it, so Apple requires this notice; the app never asks for access."
@@ -46,6 +48,22 @@
           },
           {
             "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeUserID",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeFitness",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeHealth",
             "NSPrivacyCollectedDataTypeLinked": true,
             "NSPrivacyCollectedDataTypeTracking": false,
             "NSPrivacyCollectedDataTypePurposes": [
@@ -80,7 +98,14 @@
         "foregroundImage": "./assets/brand/adaptive-icon.png",
         "backgroundColor": "#0a0a0b"
       },
-      "permissions": ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"],
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.health.READ_EXERCISE",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.FOREGROUND_SERVICE",
@@ -144,6 +169,7 @@
             "compileSdkVersion": 37,
             "targetSdkVersion": 36,
             "buildToolsVersion": "37.0.0",
+            "minSdkVersion": 26,
             "packagingOptions": {
               "exclude": ["META-INF/versions/9/OSGI-INF/MANIFEST.MF"]
             }
@@ -163,6 +189,14 @@
           }
         }
       ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "background": false
+        }
+      ],
+      "react-native-health-connect",
+      "expo-notifications",
       "./plugins/with-gradle-memory"
     ],
     "extra": {

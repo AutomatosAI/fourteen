@@ -88,3 +88,20 @@ Code comments that cite "docs/app-standard.md rule N" mean that page.
   `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_TERMS_URL` in each EAS environment (`docs/release/eas-env.json`).
 - A state-check line for the server's deployed commit, with the server's first deploy
   (`docs/release/README.md`, State check).
+- Wave 1's native batch (`docs/native-modules.md`, Wave 1's native batch):
+  - The HealthKit capability on the App ID (the `com.apple.developer.healthkit` entitlement; no
+    background delivery), and the Push Notifications capability, which `expo-notifications`' plugin
+    makes the build need (`aps-environment`) although no push token is asked for yet.
+  - The Health Connect declaration in Play Console (the two read permissions and why), and the
+    privacy-policy screen Health Connect opens from its permissions rationale: today the rationale
+    intent opens the app's first screen.
+  - An Android notification icon for the daily question (a white silhouette PNG in
+    `assets/brand/`, wired in `expo-notifications`' plugin options); until then Android draws the
+    app icon.
+  - The launcher badge permissions ShortcutBadger brings through Gradle with `expo-notifications`:
+    read the first merged manifest of the APK and block or record each.
+  - Device checks, on an iPhone and an Android phone: the Health ask and the system prompt, a
+    workout of 20 minutes or more checked in once (and "That wasn't a workout"), a phone without
+    Health Connect told so, weight read from Health and typed, the 21:30 question arriving (and
+    moved, and switched off, and gone after Sign out), Copy code, and the invite card shared as a
+    picture.

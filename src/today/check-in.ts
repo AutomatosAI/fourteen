@@ -125,9 +125,13 @@ export function sessionOf(draft: Draft): ManualCheckIn {
  * there, read from Health or typed earlier) means this one was not added (docs/api.md: 200 with the
  * check-in already there).
  */
-export function wasAdded(sent: ManualCheckIn, kept: CheckIn): boolean {
+export function wasAdded(
+  sent: ManualCheckIn,
+  kept: CheckIn,
+  source: CheckIn['source'] = 'manual',
+): boolean {
   return (
-    kept.source === 'manual' &&
+    kept.source === source &&
     kept.type === sent.type &&
     kept.minutes === sent.minutes &&
     Date.parse(kept.startedAt) === Date.parse(sent.startedAt)

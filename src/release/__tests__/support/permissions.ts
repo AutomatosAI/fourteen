@@ -21,7 +21,9 @@ export const IOS_USAGE_KEYS_PATH = 'docs/release/ios-usage-keys.json';
 export const LIBRARY_MANIFEST = 'android/src/main/AndroidManifest.xml';
 
 const text = z.string().trim().min(1);
-const permissionName = z.string().regex(/^android\.permission\.[A-Z0-9_]+$/);
+// Health Connect's permissions sit in Android's own `health.` namespace
+// (android.permission.health.READ_EXERCISE); no other namespace is a permission name
+const permissionName = z.string().regex(/^android\.permission\.(health\.)?[A-Z0-9_]+$/);
 const reviewed = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const androidPermissionsSchema = z

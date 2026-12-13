@@ -1,0 +1,97 @@
+// Which workouts become check-ins (C-13, US-107): finished, 20 minutes or more, on a day still open,
+// never sent before, on a day with no session yet; the longest one a day; capped at the most a
+// check-in takes. On the phone's own clock, whatever its zone.
+
+import { describe, expect, it } from 'vitest';
+
+import { MINUTES_MOST } from '../../today/check-in';
+import {
+  daysWithSessionOf,
+  localDateOf,
+  minutesOf,
+  sessionsToSend,
+  type QualifyInput,
+} from '../qualify';
+import { workout } from './fake-port';
+
+const NOW = new Date(2027, 0, 17, 20, 0).getTime();
+
+function input(overrides: Partial<QualifyInput>): QualifyInput {
+  return {
+    workouts: [],
+    nowMs: NOW,
+    yesterdayOpen: false,
+    sent: new Set(),
+    daysWithSession: new Set(),
+    ...overrides,
+  };
+}
+
+const ids = (each: QualifyInput) => sessionsToSend(each).map((session) => session.workoutId);
+
+describe('which workouts count', () => {
+  it('a finished workout of 20 minutes today is sent with its own start, length and type', () => {
+    const gym = workout('a', { day: 17, hour: 18, minute: 10 }, 52);
+    expect(sessionsToSend(input({ workouts: [gym] }))).toEqual([
+      { workoutId: 'a', startedAt: gym.startedAt.toISOString(), minutes: 52, type: 'strength' },
+    ]);
+  });
+
+  it('19 minutes is too short; 20 is enough', () => {
+    expect(ids(input({ workouts: [workout('a', { day: 17, hour: 9 }, 19)] }))).toEqual([]);
+    expect(ids(input({ workouts: [workout('a', { day: 17, hour: 9 }, 20)] }))).toEqual(['a']);
+  });
+
+  it('a workout that has not ended is not sent', () => {
+    expect(ids(input({ workouts: [workout('a', { day: 17, hour: 19, minute: 30 }, 45)] }))).toEqual(
+      [],
+    );
+  });
+
+  it('yesterday counts only while it is still open', () => {
+    const yesterday = workout('a', { day: 16, hour: 18 }, 45);
+    expect(ids(input({ workouts: [yesterday] }))).toEqual([]);
+    expect(ids(input({ workouts: [yesterday], yesterdayOpen: true }))).toEqual(['a']);
+    expect(
+      ids(input({ workouts: [workout('b', { day: 15, hour: 18 }, 45)], yesterdayOpen: true })),
+    ).toEqual([]);
+  });
+
+  it('a workout already sent, or on a day with a session, is not sent', () => {
+    const gym = workout('a', { day: 17, hour: 9 }, 45);
+    expect(ids(input({ workouts: [gym], sent: new Set(['a']) }))).toEqual([]);
+    expect(ids(input({ workouts: [gym], daysWithSession: new Set(['2027-01-17']) }))).toEqual([]);
+  });
+
+  it('one a day: the longest, oldest day first', () => {
+    const workouts = [
+      workout('short', { day: 17, hour: 7 }, 25),
+      workout('long', { day: 17, hour: 12 }, 70, 'run'),
+      workout('yesterday', { day: 16, hour: 18 }, 30),
+    ];
+    expect(ids(input({ workouts, yesterdayOpen: true }))).toEqual(['yesterday', 'long']);
+  });
+
+  it('a workout longer than the most is sent as the most', () => {
+    const [session] = sessionsToSend(
+      input({ workouts: [workout('a', { day: 17, hour: 6 }, 700)] }),
+    );
+    expect(session?.minutes).toBe(MINUTES_MOST);
+  });
+});
+
+describe('the helpers', () => {
+  it('counts whole minutes and names the local date', () => {
+    const gym = workout('a', { day: 17, hour: 23, minute: 50 }, 52);
+    expect(minutesOf(gym)).toBe(52);
+    expect(localDateOf(gym.startedAt)).toBe('2027-01-17');
+  });
+
+  it('reads the dates with a session from the week', () => {
+    const days = [
+      { date: '2027-01-11', session: true },
+      { date: '2027-01-12', session: false },
+    ];
+    expect([...daysWithSessionOf(days)]).toEqual(['2027-01-11']);
+  });
+});

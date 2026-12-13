@@ -1,7 +1,8 @@
 // Your targets (C-07; PUT /v1/me/targets): sessions a week, 1 to 7, and the dry days switch, each
 // marked "The group sees this". The onboarding gate's step once the person has a group and no
 // targets (no Back: it is a step), and Me's row later (with Back). Done saves; the gate then moves
-// on, or Back returns to Me. The Weight row is part 2's: not drawn.
+// on (to the Health ask when the ask policy offers it, else Today), or Back returns to Me. The
+// Weight row (US-109) is kept on this phone only: it takes effect at once and is never sent.
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -13,6 +14,8 @@ import { StyleSheet, View } from 'react-native';
 import { queryKeys } from '../api/query-keys';
 import { useApiClient } from '../app-state/session';
 import { useGroup } from '../group/use-group';
+import { offerHealthAsk } from '../health/memory';
+import { healthMemory } from '../health/use-health';
 import { useOneAtATime } from '../lib/one-at-a-time';
 import { routes } from '../navigation/routes';
 import { useGoBack } from '../navigation/use-go-back';
@@ -23,6 +26,7 @@ import { useTokens } from '../styles/theme';
 import { Button, Card, IconButton, SwitchRow, Text, useAnnounce, useToast } from '../ui';
 import { WhoSees } from '../today/WhoSees';
 import { useRefreshDays } from '../today/use-today';
+import { WeightChoice } from '../weight/WeightChoice';
 import { TARGETS_COPY } from './strings';
 import * as rules from './targets';
 
@@ -102,7 +106,9 @@ export function TargetsScreen() {
   const [step] = useState(() => me?.targets === null);
   const [targets, setTargets] = useState(() => rules.startingTargets(me?.targets));
   const goBack = useGoBack(routes.me);
-  const leave = () => (step ? router.replace(routes.home) : goBack());
+  const next = () =>
+    offerHealthAsk(healthMemory.get(), Date.now()) ? routes.healthAsk : routes.home;
+  const leave = () => (step ? router.replace(next()) : goBack());
   const save = useSaveTargets(leave);
   const done = () => once((settled) => save.mutate(targets, { onSettled: settled }));
   return (
@@ -127,6 +133,7 @@ export function TargetsScreen() {
           <WhoSees seen="group" />
         </View>
       </Card>
+      <WeightChoice />
     </FlowScreen>
   );
 }

@@ -76,6 +76,23 @@ export const INVITE_COPY = Object.freeze({
   shareText: (groupName: string, code: string, link: string) =>
     `Join ${groupName} on ${APP_NAME}: ${link}\nOr type the code ${code} in the app.`,
   making: 'Making the invite…',
+  copyCode: 'Copy code',
+  sharePicture: 'Share as a picture',
+});
+
+/** The invite card (C-19): a picture of the group's name and the inviter's own shared numbers. */
+export const INVITE_CARD_COPY = Object.freeze({
+  tag: 'Private group · by invite',
+  joinMe: 'Join me.',
+  dryDays: (days: number) => (days === 1 ? '1 day dry' : `${days} days dry`),
+  sessions: (count: number) => (count === 1 ? '1 session in' : `${count} sessions in`),
+  codeLine: (code: string) => `Code ${code}`,
+  sheetTitle: 'Your invite card',
+  sheetLead: 'Only what the group already sees: your dry days and sessions this season.',
+  share: 'Share',
+  close: 'Close',
+  label: (groupName: string, line: string, name: string, code: string) =>
+    `${APP_NAME} invite card. ${groupName}. ${line} ${name}. Code ${code}.`,
 });
 
 /** What the invite's own actions say when they finish or fail. */
@@ -83,6 +100,9 @@ export const INVITE_NOTES = Object.freeze({
   shareFailed: 'The share sheet didn’t open. Try again.',
   cancelled: 'The invite is cancelled. The old code no longer works.',
   renewed: 'A new invite is ready. The old code no longer works.',
+  copied: 'Code copied.',
+  copyFailed: 'The code didn’t copy. Try again.',
+  pictureFailed: 'The picture didn’t share. Try again, or share the invite as text.',
 });
 
 function lifeLeft(days: number): string {

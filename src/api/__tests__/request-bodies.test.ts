@@ -15,7 +15,7 @@ import { JANUARY_2027 } from '../../group/season';
 import { saveName } from '../../onboarding/name';
 import { fakeServer } from '../../onboarding/__tests__/fake-server';
 import { saveTargets } from '../../targets/targets';
-import { answerDry, checkInByHand, takeBackCheckIn } from '../../today/api';
+import { answerDry, checkInByHand, checkInFromHealth, takeBackCheckIn } from '../../today/api';
 import type { ApiClient } from '../client';
 
 const SRC = join(__dirname, '..', '..');
@@ -91,6 +91,12 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) => answerDry(client, '2027-01-17', 'drink'),
   (client) =>
     checkInByHand(client, { startedAt: '2027-01-17T07:30:00.000Z', minutes: 45, type: 'run' }),
+  (client) =>
+    checkInFromHealth(client, {
+      startedAt: '2027-01-17T07:30:00.000Z',
+      minutes: 600,
+      type: 'strength',
+    }),
   (client) => takeBackCheckIn(client, '2027-01-17'),
 ];
 

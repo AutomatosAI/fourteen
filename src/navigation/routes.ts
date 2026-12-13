@@ -25,6 +25,8 @@ export const routes = Object.freeze({
   yourName: '/your-name',
   /** Your targets (C-07): the gate's step once the person has a group, and Me's row later. */
   yourTargets: '/your-targets',
+  /** Let workouts check in by themselves (C-06): the Health ask, after Your targets and in Settings. */
+  healthAsk: '/health',
   /** Start or join (C-05). */
   startOrJoin: '/start',
   /** Start a group: the name, the season, the invite (C-05, steps 1 to 3). */

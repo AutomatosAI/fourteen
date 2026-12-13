@@ -1,0 +1,93 @@
+// The daily dry question as a local notification (US-108, C-18): at 21:30 on the phone's clock
+// unless the person moves it, every day, only for a person doing the dry days, only once the
+// phone allows notifications, and never while the person has it switched off. Scheduled on the
+// phone; nothing is registered with a server (push is a later slice, on the same module). The time
+// moves in quarter hours between 18:00 (when Today starts asking, dry-card.ts) and 23:45. The app's
+// own ask comes first (src/lib/ask-policy.ts), on Today, once a dry answer has been given: the
+// moment a reminder is first useful. Pure.
+
+import { z } from 'zod';
+
+import { AskMemorySchema, NEVER_ASKED, offerAsk } from '../lib/ask-policy';
+import { ASK_TODAY_FROM_HOUR } from '../today/dry-card';
+
+export const REMINDER_STORAGE_KEY = 'fourteen.dry-question';
+
+const MINUTES_PER_HOUR = 60;
+export const STEP_MINUTES = 15;
+export const EARLIEST_MINUTE = ASK_TODAY_FROM_HOUR * MINUTES_PER_HOUR;
+export const LATEST_MINUTE = 23 * MINUTES_PER_HOUR + 45;
+export const DEFAULT_MINUTE = 21 * MINUTES_PER_HOUR + 30;
+const PAD = 2;
+
+export const ReminderSettingsSchema = z.object({
+  on: z.boolean(),
+  /** Minutes after midnight on the phone's clock. */
+  minute: z.number().int().min(EARLIEST_MINUTE).max(LATEST_MINUTE),
+  ask: AskMemorySchema,
+});
+export type ReminderSettings = z.infer<typeof ReminderSettingsSchema>;
+
+export const REMINDER_FIRST: ReminderSettings = Object.freeze({
+  on: true,
+  minute: DEFAULT_MINUTE,
+  ask: NEVER_ASKED,
+});
+
+/** What the phone's notification settings say: allowed, refused, or never asked. */
+export type Permission = 'granted' | 'denied' | 'undetermined';
+
+export type ReminderPlan =
+  Readonly<{ kind: 'none' }> | Readonly<{ kind: 'daily'; hour: number; minute: number }>;
+
+export type PlanInput = Readonly<{
+  settings: ReminderSettings;
+  /** The person's targets say they are doing the dry days; undefined before they are read. */
+  doingDry: boolean | undefined;
+  permission: Permission;
+}>;
+
+/** Which notification the phone holds: the daily question, or none. */
+export function planOf({ settings, doingDry, permission }: PlanInput): ReminderPlan {
+  if (!settings.on || doingDry !== true || permission !== 'granted') return { kind: 'none' };
+  return {
+    kind: 'daily',
+    hour: Math.floor(settings.minute / MINUTES_PER_HOUR),
+    minute: settings.minute % MINUTES_PER_HOUR,
+  };
+}
+
+/** Whether Today offers the app's own ask now. */
+export function offerReminderAsk(
+  input: PlanInput & Readonly<{ answeredToday: boolean; now: number }>,
+): boolean {
+  return (
+    input.doingDry === true &&
+    input.settings.on &&
+    input.permission === 'undetermined' &&
+    input.answeredToday &&
+    offerAsk(input.settings.ask, input.now)
+  );
+}
+
+export function canEarlier(settings: ReminderSettings): boolean {
+  return settings.minute - STEP_MINUTES >= EARLIEST_MINUTE;
+}
+
+export function canLater(settings: ReminderSettings): boolean {
+  return settings.minute + STEP_MINUTES <= LATEST_MINUTE;
+}
+
+export function earlier(settings: ReminderSettings): ReminderSettings {
+  return canEarlier(settings) ? { ...settings, minute: settings.minute - STEP_MINUTES } : settings;
+}
+
+export function later(settings: ReminderSettings): ReminderSettings {
+  return canLater(settings) ? { ...settings, minute: settings.minute + STEP_MINUTES } : settings;
+}
+
+/** "21:30". */
+export function timeWords(minute: number): string {
+  const pad = (value: number) => String(value).padStart(PAD, '0');
+  return `${pad(Math.floor(minute / MINUTES_PER_HOUR))}:${pad(minute % MINUTES_PER_HOUR)}`;
+}

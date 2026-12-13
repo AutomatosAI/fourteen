@@ -35,15 +35,31 @@ export function answerDry(
 /** A check-in typed by hand: the server works out its day from startedAt. */
 export type ManualCheckIn = Readonly<{ startedAt: string; minutes: number; type: CheckInType }>;
 
-export async function checkInByHand(client: ApiClient, session: ManualCheckIn): Promise<CheckIn> {
+/** Where a check-in came from: typed by hand, or a workout read from Health (docs/api.md). */
+export type CheckInSource = 'manual' | 'health';
+
+async function sendCheckIn(
+  client: ApiClient,
+  session: ManualCheckIn,
+  source: CheckInSource,
+): Promise<CheckIn> {
   const body = {
     startedAt: session.startedAt,
     minutes: session.minutes,
     type: session.type,
-    source: 'manual',
+    source,
   };
   const answer = await client.request(todayRoutes.checkIn, { body, schema: CheckInAnswerSchema });
   return answer.checkIn;
+}
+
+export function checkInByHand(client: ApiClient, session: ManualCheckIn): Promise<CheckIn> {
+  return sendCheckIn(client, session, 'manual');
+}
+
+/** A finished workout found in Health, sent once (src/health/sync.ts). */
+export function checkInFromHealth(client: ApiClient, session: ManualCheckIn): Promise<CheckIn> {
+  return sendCheckIn(client, session, 'health');
 }
 
 export function takeBackCheckIn(client: ApiClient, date: string): Promise<void> {

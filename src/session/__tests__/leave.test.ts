@@ -253,3 +253,35 @@ describe('an invite kept from a link goes with the person', () => {
     takeInvite();
   });
 });
+
+describe('what the phone scheduled goes with the person', () => {
+  it('Sign out and an ended session cancel the daily question before the store goes', async () => {
+    const { log, deps } = await setup();
+    const withSchedule: ClearUserDataDeps = {
+      ...deps,
+      cancelScheduled: async () => {
+        log.push('scheduled');
+      },
+    };
+    await clearUserData(withSchedule);
+    expect(log).toEqual(['cache', 'provider', 'scheduled', 'store', 'user-keys']);
+    const ended = await setup({ signOutFails: true });
+    await endUserSession({
+      ...ended.deps,
+      cancelScheduled: async () => void ended.log.push('scheduled'),
+    });
+    expect(ended.log).toContain('scheduled');
+  });
+
+  it('a notification that will not cancel never stops the clearing', async () => {
+    const { storage, deps } = await setup();
+    const failing: ClearUserDataDeps = {
+      ...deps,
+      cancelScheduled: async () => {
+        throw new Error('notifications');
+      },
+    };
+    await clearUserData(failing);
+    expect(storage.keys()).toEqual([THEME_CHOICE_STORAGE_KEY]);
+  });
+});
