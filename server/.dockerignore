@@ -1,0 +1,8 @@
+# What the image build may not read. The build context is server/ (see Dockerfile).
+node_modules
+dist
+coverage
+.env
+.env.*
+env.example
+src/**/__tests__

@@ -1,0 +1,8 @@
+Copyright (c) 2026 Automatos AI. All rights reserved.
+
+This software and its source code are proprietary. The source is published so that it can be
+read. No part of it may be copied, modified, distributed or used without the prior written
+permission of Automatos AI.
+
+Third-party components keep their own licences (see assets/fonts/SOURCES.md and the licence
+files of the packages in package.json).

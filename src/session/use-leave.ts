@@ -1,0 +1,34 @@
+// The leaving (leave.ts) wired to the app: its one query cache and persister, the session's provider
+// (Clerk, src/auth/AuthRoot.tsx), the keychain's key registry and the encrypted store. Settings'
+// Sign out calls signOut(); the gate calls endSession() when the session is no longer accepted.
+// Every caller of one provider shares one Leave, so its single-flight (a second endSession joins the
+// one running) holds across the screens that ask for it.
+
+import { appPersister, appQueryClient } from '../app-state/query-root';
+import { useAuthSession } from '../auth/AuthRoot';
+import type { AuthProvider } from '../auth/providers/types';
+import { secureKeys } from '../lib/secure-store';
+import { appStorage, isStoragePersistent } from '../storage/mmkv';
+import { createLeave, type Leave } from './leave';
+
+const LEAVES = new WeakMap<AuthProvider, Leave>();
+
+/** The one Leave of a provider, made on first use. */
+export function leaveFor(provider: AuthProvider): Leave {
+  const known = LEAVES.get(provider);
+  if (known) return known;
+  const made = createLeave({
+    queryClient: appQueryClient,
+    persister: appPersister(),
+    provider,
+    keys: secureKeys,
+    storage: appStorage,
+    storagePersistent: isStoragePersistent,
+  });
+  LEAVES.set(provider, made);
+  return made;
+}
+
+export function useLeave(): Leave {
+  return leaveFor(useAuthSession().provider);
+}

@@ -1,0 +1,118 @@
+# TestFlight delivery on EAS Workflows, the template's, with one change: it runs only when it is
+# started by hand, on the owner's word. Nothing builds or ships on a merge in this repository
+# (src/config/__tests__/eas-release.test.ts holds the trigger). The template runs it on every push
+# to main.
+#
+#   npx eas-cli workflow:run .eas/workflows/testflight.yml
+#
+# It runs on Expo's servers with the EAS project's own credentials: no GitHub secret, no
+# EXPO_TOKEN. Needs the EAS project (TEMPLATE.md, 'Owed before a device build').
+#
+#   fingerprint      the iOS fingerprint of the tree (runtimeVersion policy "fingerprint")
+#   get_ios_build    a finished testflight build with that fingerprint? If one with it has already
+#                    started building, wait for it. Two runs whose lookups both come before the
+#                    first one's build exists both build: start the next run once the first
+#                    one's "Build iOS" job is running.
+#   found     →      publish_update: an over-the-air update on channel "testflight" (minutes,
+#                    no build quota); TestFlight installs of that build pick it up on next launch.
+#   not found →      build_ios: a native build (profile testflight, one of the month's iOS builds)
+#                    → submit_testflight: upload it to TestFlight (the submit job). Internal
+#                    groups with automatic distribution get it.
+#
+# Fingerprint and update run in the "preview" environment, the testflight build profile's
+# environment in eas.json, so their hash and EXPO_PUBLIC_* values match the build's.
+name: TestFlight
+
+on:
+  workflow_dispatch: {}
+
+# Never cancel a running delivery: a cancelled build would leave its change off TestFlight.
+# EAS can cancel but not queue runs, so two runs go side by side; publish_update's
+# before_update hook keeps an older run from publishing over a newer one.
+concurrency:
+  cancel_in_progress: false
+  group: ${{ workflow.filename }}-${{ github.ref }}
+
+jobs:
+  fingerprint:
+    name: Fingerprint
+    type: fingerprint
+    environment: preview
+
+  get_ios_build:
+    name: Find a TestFlight build with this fingerprint
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      profile: testflight
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  publish_update:
+    name: Publish an over-the-air update (JS only)
+    needs: [get_ios_build]
+    if: ${{ needs.get_ios_build.outputs.build_id }}
+    type: update
+    environment: preview
+    params:
+      # no message: the update job uses the commit message
+      channel: testflight
+      platform: ios
+      # the repository holds no Sentry token (D-NO-SECRETS); turn on with SENTRY_AUTH_TOKEN on EAS
+      upload_sentry_sourcemaps: false
+    hooks:
+      before_update:
+        # EXPO_PUBLIC_* values are written into the bundle this job exports, and an update runs
+        # no build hook, so the release check runs here too: it refuses a value that is, or looks
+        # like, a secret, and an address the app would refuse. testflight is the build profile
+        # whose environment (preview, eas.json) this job exports with; an update job has no
+        # EAS_BUILD_PROFILE, so the script takes the profile from its argument. It uses Node's
+        # built-ins only, so it needs no install.
+        - name: Check the release environment (no secret in an EXPO_PUBLIC_ value)
+          run: node scripts/check-release-env.js testflight
+        # The newest update on the channel is the one phones run, and main's newer commit
+        # carries this one's change, so only main's head publishes. eas workflow:run has no sha.
+        # main's head is read through the job's own checkout first (a private copy of this
+        # repository can read itself there), then from the public address. When neither answers,
+        # the update still goes out, with a warning: a stop there would stop every update of a
+        # repository nobody can read without a key. git never prompts for a password here, and
+        # its own error lines (which can show a remote's address) are not printed. ls-remote also
+        # lists any ref that only ends in refs/heads/main (a branch x/refs/heads/main, a tag named
+        # so), which anyone who can push may create: only the line for that exact ref is read.
+        - name: Stop if main has moved on (its own run ships this change too)
+          run: |
+            sha="${{ github.sha }}"
+            [ -n "$sha" ] || exit 0
+            export GIT_TERMINAL_PROMPT=0
+            head=$(git ls-remote origin refs/heads/main 2>/dev/null | awk '$2=="refs/heads/main"{print $1}' || true)
+            [ -n "$head" ] || head=$(git ls-remote https://github.com/AutomatosAI/fourteen.git refs/heads/main 2>/dev/null | awk '$2=="refs/heads/main"{print $1}' || true)
+            if [ -z "$head" ]; then
+              echo "WARNING: could not read main's head, through the checkout or from the public address." >&2
+              echo "WARNING: publishing $sha without knowing it is main's head. If main has moved on, this" >&2
+              echo "WARNING: older update can land after the newer run's, and phones then run the older code." >&2
+              echo "WARNING: check that main's newest run published after this one." >&2
+              exit 0
+            fi
+            [ "$head" = "$sha" ] || { echo "main is at $head, past $sha: that run publishes both."; exit 1; }
+
+  build_ios:
+    name: Build iOS (native change)
+    needs: [get_ios_build]
+    if: ${{ !needs.get_ios_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: testflight
+
+  # The submit job, not the testflight job: EAS refuses a testflight job with an EAS build_id
+  # on the free plan ("require a paid plan", run 01a16b62, 24 Oct). submit is the same upload
+  # eas submit does; internal groups with automatic distribution get the build, without "What
+  # to Test" notes.
+  submit_testflight:
+    name: Send the build to TestFlight
+    needs: [build_ios]
+    type: submit
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+      profile: testflight

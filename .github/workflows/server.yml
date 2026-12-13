@@ -1,0 +1,89 @@
+name: Server
+
+# Fourteen's own server (server/). Runs when the server or this file changes. Two jobs: the
+# checks (typecheck, lint, tests with coverage, build) and the built image booted against a real
+# Postgres (server/scripts/smoke-image.sh). It only checks: nothing is pushed, published or
+# deployed.
+on:
+  pull_request:
+    paths:
+      - 'server/**'
+      - '.github/workflows/server.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - '.github/workflows/server.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: server · typecheck · lint · test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      # server/package-lock.json is committed; lifecycle scripts stay off.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # Clerk is a fake verifier with no network; the database is an in-process Postgres (PGlite),
+      # so no Postgres service is needed. Coverage gate 80/80/80, branches 70.
+      - name: Tests
+        run: npm run test:coverage
+
+      - name: Build
+        run: npm run build
+
+  image:
+    name: server · image boots
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # A throwaway password for this job's own database; the smoke script checks it never
+          # reaches a log line (SMOKE_DB_PASSWORD below must match).
+          POSTGRES_PASSWORD: fourteen-ci-only
+          POSTGRES_DB: fourteen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # The image from server/Dockerfile, with server/ as the build context.
+      - name: Build the image
+        run: docker build -t fourteen-server:ci server
+
+      # Booted against the Postgres above: migrations, health, the sign-in refusals (no real Clerk
+      # token in CI), a 404, a stop, refused starts, and logs with no secret in them.
+      - name: Boot it
+        env:
+          SMOKE_DB_PASSWORD: fourteen-ci-only
+        run: bash server/scripts/smoke-image.sh fourteen-server:ci

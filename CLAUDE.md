@@ -1,0 +1,163 @@
+# CLAUDE.md — Fourteen
+
+Fourteen: get fit with your mates. A phone app (iPhone and Android) for a small group's season of
+training and dry days, Powered by Automatos AI. Native Expo app, no WebView. Copied from Automatos
+Go (https://github.com/AutomatosAI/automatos-go) at the commit `TEMPLATE.md` names, which also
+lists what was kept, removed and changed, and where the app differs from the app standard.
+
+The source is public to be read; all rights reserved (`package.json` `"license": "UNLICENSED"`).
+No Apache wording: the template's licence does not apply here.
+
+This is Wave 0: the foundation. Five places (Today, Group, Boards, Coaches, Me), each "Nothing here
+yet."; sign-in; Settings with Sign out and About. Later waves only on the owner's word.
+
+## The rule
+
+CI is the gate. Nothing runs on this machine except pure-Node checks: `npm ci --ignore-scripts`,
+`npm run typecheck`, `npm run lint`, `npx vitest run`, `npm run test:coverage`, `npm run check:core`,
+`npm run check:routes`, `npm run check:bundle`, `npm run check:bundle:android`, `npx expo-doctor`,
+`npx expo config --type introspect`. Never `expo start`, `expo run:*`, `expo prebuild`, `eas *`, a
+simulator, an emulator, Metro's dev server or any server; device checks are the owner's.
+
+## Stack
+
+Expo SDK 54 · React Native 0.81.5 · React 19.1 · TypeScript 5.9 strict · expo-router 6 ·
+`@clerk/expo` ~3.2.16 with `@clerk/expo-passkeys` · TanStack Query with an encrypted MMKV persister ·
+zod · vitest (node environment, no React renderer). Node 22 (`.nvmrc`).
+
+`server/` is its own package (`fourteen-server`: Node 22, Express, Postgres) with its own
+`package.json`, lockfile, README and CI workflow (`.github/workflows/server.yml`). The
+app talks to it and to nothing else; the server holds the Automatos key and is the only thing that
+talks to Automatos. Read `server/README.md` before working there.
+
+## Commands
+
+| Command                                         | What it does                                                                                        |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `npm ci --ignore-scripts`                       | install from the committed lockfile (lifecycle scripts off)                                         |
+| `npm run typecheck`                             | `tsc --noEmit`                                                                                      |
+| `npm run lint`                                  | `eslint .`: the guards in `eslint.config.js`, proved by `scripts/__tests__/eslint-rules*.test.ts`   |
+| `npx vitest run` / `npm run test:coverage`      | tests; coverage gate on `src/core/*.ts`, `src/api/**`, `src/auth/**` (`vitest.config.ts`)           |
+| `npm run check:core`                            | `src/core/web`, `src/core/frozen` and `src/core/route-manifest.json` match `core.lock.json`         |
+| `npm run check:routes`                          | every app route (`src/**/routes.ts`) sits under `/v1/` and none is an Automatos route               |
+| `npm run check:bundle` / `check:bundle:android` | `expo export` for iOS / Android: compiles the JS bundle, no native build                            |
+| `npx expo-doctor`                               | Expo's project checks                                                                               |
+| `node scripts/check-no-keys.mjs`                | no Automatos key, Clerk secret key or webhook signing secret in the repository (CI: `key-scan.yml`) |
+| `node scripts/generate-licences.mjs`            | rewrites `src/about/licences.json` after a dependency change                                        |
+
+CI (`.github/workflows/ci.yml`): jobs `typecheck · lint · test` and `expo-doctor · iOS bundle`
+(names are read by branch protection: do not rename). `key-scan.yml` runs the key scan;
+`server.yml` is the server's; `malware-scan.yml` is never edited. Actions are pinned by SHA
+(`src/config/__tests__/workflow-pins.test.ts`).
+
+## Environment
+
+Build-time `EXPO_PUBLIC_*` values from the EAS environment of the build profile. There is no
+`.env.example` (the workspace's secrets hook blocks `*.env.*` files): this list, README.md,
+`scripts/check-release-env.js` and `docs/release/eas-env.json` are the record, and a new name goes
+in all four. `src/lib/env.ts` parses them with zod (blank = "not configured").
+
+- `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`: the publishable key of Fourteen's own Clerk application;
+  `pk_live_` in production. Never hardcoded; CI uses an obvious placeholder.
+- `EXPO_PUBLIC_SERVER_URL`: the https address of Fourteen's server, nothing more (http only in a
+  development build).
+
+No Automatos address, key, token or workspace id is ever in the app.
+
+## Layout
+
+```
+app/                  expo-router screens: (auth)/sign-in, (app)/(tabs)/{today,group,boards,coaches,me}, me/settings
+src/api/              the one API client: the bearer, the error taxonomy, the one retry after a 401 (reauth.ts)
+src/auth/             AuthRoot (ClerkProvider), the sign-in screens and machine, providers/ (the seam, Clerk)
+src/app-state/        the signed-in gate, the session's client, the persisted cache
+src/session/          leaving (leave.ts: the one clearing), the reinstall check
+src/storage/          the encrypted key-value store and the one keychain registry
+src/places/           the five places and Me
+src/settings/         the Settings screen; app/(app)/(tabs)/me/settings only mounts it
+src/about/            About and Licences (licences.json written by scripts/generate-licences.mjs)
+src/brand/            APP_NAME, POWERED_BY and the "Powered by Automatos AI" caption
+src/styles/, src/ui/  the fourteen palette, type and primitives (tokens only, no colour literals)
+src/shell/            the Tabs shell
+src/navigation/       every app route and outside link
+src/core/             vendored from Automatos at a pinned commit (check:core); never edited by hand
+src/config/           tests only: app.json, the icons and splash, eas.json, the workflows
+src/release/__tests__ the release audits; what differs by app lives in settings/ (rule 14.2)
+scripts/              release-env guard, key scan, sync-core, check-routes, licences; release/ (first release, state check, IPA scan)
+server/               Fourteen's server, its own package
+```
+
+Code rules: HTTP only through `src/api/`; zod at every boundary; files 200–400 lines (never over
+800), functions under 50 lines; immutable updates; no hardcoded URLs or keys; tokens only, never
+colour literals; copy in one `strings.ts` per feature.
+
+## Release
+
+- The audits in `src/release/__tests__/` and `scripts/__tests__/release-*.test.ts` are store
+  requirements, read from the whole product tree. Never weaken, skip or delete one to make a change
+  pass: fix the change, or add an entry to that audit's allowed list in
+  `src/release/__tests__/settings/` with the file, the exact text and the reason.
+- `src/release/__tests__/app-record.test.ts` holds `TEMPLATE.md` (`settings/record.ts` role `copy`):
+  both tables, and only rule numbers in `support/standard-rules.json`.
+- Delivery (`.eas/workflows/testflight.yml`) starts only by hand, on the owner's word: nothing builds
+  or ships on a merge, and `src/config/__tests__/eas-release.test.ts` holds the trigger. Never add a
+  push trigger to a workflow that builds, submits or publishes.
+- The release steps are `docs/release/README.md` (First release, Signing and capabilities, EAS
+  environment, State check) and `scripts/release/`, copied whole from the template (rule 14.7).
+- `docs/native-modules.md` records every native module, the usage keys a bundled library makes
+  Apple require (ITMS-90683), the privacy manifest and the Android permissions. A change to any of
+  them changes that page and its JSON twin in `docs/release/` in the same PR.
+
+## Traps
+
+- **A 401 is not the person leaving.** A token can be refused because it was minted just before it
+  expired, or by a server clock a second ahead. The client asks the provider once for a fresh token
+  (Clerk's `getToken({ skipCache: true })`) and sends the same call again; only a 401 on the fresh
+  token, or no fresh token, ends the session, through the one leave path (`src/session/leave.ts`),
+  and only the session the call was made in (`src/api/reauth.ts`). A 429, a 5xx or a network
+  failure never ends a session. Never add a second path that signs a person out on a 401.
+- **An ended session always leaves.** The person's own Sign out stops if Clerk cannot sign them
+  out (nothing gone but the cache, and they are told). An ended session (the server or Clerk
+  refusing it) clears the whole phone whatever Clerk answers: the store and the keychain items go
+  even when Clerk's sign-out throws (offline, or the session revoked elsewhere), the failure is
+  logged by its class only, and the gate shows sign-in for that session (`AuthSession.endHere`).
+  Ending a session is single-flight (`src/session/leave.ts`): two refusals never run two clearings.
+- **Clerk needs react-dom shims.** `@clerk/expo` imports `react-dom`; `metro.config.js` maps
+  `react-dom` and `react-dom/client` to no-op shims in `shims/react-dom/`.
+- **Clerk ships `import.meta`.** `babel.config.js` keeps `unstable_transformImportMeta: true` and
+  `react-native-worklets/plugin`.
+- **extraPods and iOS 17.** `expo-build-properties` keeps `ios.extraPods` GoogleUtilities and
+  RecaptchaInterop with `modular_headers: true` and `ios.deploymentTarget: "17.0"`: Clerk's
+  autolinked podspecs need both. Clerk's own config plugin is not wired (it adds Sign in with Apple
+  and Clerk's native UI packages).
+- **ITMS-90683.** App Store Connect bounces a binary that references a privacy framework without
+  its usage string, even if the app never asks. Every referenced framework has an honest notice
+  naming Fourteen (`docs/native-modules.md`, Symbols and usage keys).
+- **legacy-peer-deps.** `.npmrc` sets it: the SDK 54 peer graph does not resolve strictly. The
+  lockfile is generated with it under Node 22.
+- **Fingerprint = build quota.** `runtimeVersion.policy: fingerprint`: any change to `app.json`,
+  `eas.json`, `package.json` scripts or a config plugin makes the next build native. Batch native
+  changes per PR.
+- **The `preview` EAS environment holds only public `EXPO_PUBLIC_*` values.** A PR branch's config
+  plugins run in it.
+- **No EAS link yet.** `app.json` has no `owner`, `extra.eas.projectId` or `updates.url`, and
+  `eas.json` no `ascAppId` (TEMPLATE.md, "Owed before a device build").
+- **expo-doctor and `@clerk/expo`.** Never add `expo-modules-core` as a direct dependency.
+- **Storage names.** The keychain and store keys keep the template's `automatos.*` names
+  (`src/storage/secure-registry.ts`): they never leave the phone, and renaming them is a migration.
+
+## Terms
+
+| Term           | Meaning                                                 |
+| -------------- | ------------------------------------------------------- |
+| **Place**      | One of the five tabs: Today, Group, Boards, Coaches, Me |
+| **Season**     | A group's run of training and dry days                  |
+| **The server** | Fourteen's own server (`server/`), never Automatos      |
+
+## Never
+
+- No WebView. Links open the system browser.
+- No secrets: no Clerk secret key, no Automatos key or token, in any file. `EXPO_PUBLIC_*` values
+  come from the EAS environment.
+- No local paths, partner names or private repositories' internals in this public repository.
+- No committed `ios/` or `android/`; no `expo prebuild`.

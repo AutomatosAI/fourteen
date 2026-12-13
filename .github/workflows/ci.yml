@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Obvious placeholders, never real values: the bundle inlines EXPO_PUBLIC_* values, and the app's
+# real ones come from the EAS environment of a build. server/ is its own package with its own
+# workflow (server.yml); nothing here reads it.
+env:
+  EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ci-placeholder-not-a-key
+  EXPO_PUBLIC_SERVER_URL: https://server.invalid
+
+jobs:
+  verify:
+    name: typecheck · lint · test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # package-lock.json is committed; lifecycle scripts stay off in CI.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests (coverage gate on src/core, src/api, src/auth)
+        run: npm run test:coverage
+
+      # src/core/web must match core.lock.json byte for byte (no hand edits, no drift).
+      - name: Vendored core matches the lock
+        run: npm run check:core
+
+      # Fourteen talks to its own server only: every {method, path} in a src/**/routes.ts table is
+      # under /v1/, and none is a route of Automatos's (src/core/route-manifest.json).
+      - name: Route tables are Fourteen's own
+        run: npm run check:routes
+
+  bundle:
+    name: expo-doctor · iOS bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Expo doctor
+        run: npx --yes expo-doctor
+
+      # Compiles the JS bundle only (expo export) — no native build, no EAS.
+      - name: iOS bundle
+        run: npm run check:bundle
+
+      # The same for Android: Metro takes a file's .android.ts twin there, which the iOS bundle
+      # never compiles. The job keeps its name: branch protection reads it.
+      - name: Android bundle
+        run: npm run check:bundle:android

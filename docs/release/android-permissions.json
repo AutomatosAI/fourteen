@@ -1,0 +1,90 @@
+{
+  "about": "The Android permissions of Fourteen, as data. allowed is exactly the uses-permission set the evaluated Android manifest keeps (npx expo config --type introspect): app.json android.permissions plus what each wired config plugin adds, each with why the app needs it and the module that asks for it. denied is what the build must never keep: the ones app.json android.blockedPermissions removes (tools:node=\"remove\", which also strips them from a library's manifest at merge time) and the ones no module declares. src/release/__tests__/permissions.test.ts holds the evaluated manifest and every installed library's AndroidManifest.xml to this file, so a plugin or library that adds a permission fails CI. Gradle dependencies (clerk-android among them) bring manifests that are not in node_modules: only the built APK shows their merged result.",
+  "reviewed": "2026-12-13",
+  "allowed": [
+    {
+      "name": "android.permission.INTERNET",
+      "why": "Fourteen's own server and Clerk sign-in.",
+      "module": "Expo template; also expo-file-system"
+    },
+    {
+      "name": "android.permission.ACCESS_NETWORK_STATE",
+      "why": "Connectivity checks before a request or an over-the-air update.",
+      "module": "expo-updates"
+    }
+  ],
+  "denied": [
+    {
+      "name": "android.permission.READ_MEDIA_IMAGES",
+      "why": "Fourteen reads no photos. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.READ_MEDIA_VIDEO",
+      "why": "Fourteen reads no video. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.READ_MEDIA_AUDIO",
+      "why": "Fourteen reads no audio files from the phone. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+      "why": "Android 14's partial photo access; Fourteen reads no photos. No module declares it; not blocked in app.json, so the APK check confirms no Gradle dependency adds it."
+    },
+    {
+      "name": "android.permission.READ_EXTERNAL_STORAGE",
+      "why": "expo-file-system declares it; Fourteen reads nothing from shared storage. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.WRITE_EXTERNAL_STORAGE",
+      "why": "expo-file-system and the Expo template declare it; Fourteen writes nothing to shared storage. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.ACCESS_FINE_LOCATION",
+      "why": "Fourteen uses no location. Blocked because Gradle dependencies bring manifests this repository cannot inspect. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.ACCESS_COARSE_LOCATION",
+      "why": "As ACCESS_FINE_LOCATION. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.ACCESS_BACKGROUND_LOCATION",
+      "why": "As ACCESS_FINE_LOCATION. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.READ_CONTACTS",
+      "why": "Fourteen reads no contacts. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.WRITE_CONTACTS",
+      "why": "Fourteen writes no contacts. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.SYSTEM_ALERT_WINDOW",
+      "why": "Fourteen draws over no other app. The Expo template adds it. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.VIBRATE",
+      "why": "The Expo template adds it; Fourteen has no haptics. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE",
+      "why": "Fourteen runs nothing in the background. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+      "why": "Fourteen uses no microphone. No module declares it; not blocked in app.json, so the APK check confirms no Gradle dependency adds it."
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+      "why": "Fourteen never shares the screen. No module declares it; not blocked in app.json, so the APK check confirms no Gradle dependency adds it."
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+      "why": "Fourteen plays no audio in the background; kept blocked so a module added later cannot bring it unseen. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.REORDER_TASKS",
+      "why": "Merged from androidx.test:core, a test library that reaches the release manifest; nothing in the app moves tasks. Blocked in app.json."
+    }
+  ]
+}

@@ -1,0 +1,438 @@
+// Vendored from AutomatosAI/automatos-ai frontend/types/chat.ts @ 1a8956c874dc42cff05b96f431c50b7d722a71aa — do not edit — scripts/sync-core.ts
+// Type definitions for PRD-27 AI Chatbot Upgrade
+
+import type { UIMessage } from '../../shims/ai-sdk-react'
+
+/**
+ * Artifact types supported by the system
+ */
+export type ArtifactKind = 'code' | 'text' | 'image' | 'sheet' | 'document'
+
+/**
+ * Artifact data structure
+ */
+export interface Artifact {
+  id: string
+  kind: ArtifactKind
+  title: string
+  content: string
+  language?: string // For code artifacts
+  metadata?: Record<string, any>
+  createdAt?: string
+}
+
+export interface PandasAIChart {
+  filename: string
+  mime_type: string
+  base64: string
+}
+
+export interface PandasAIInsight {
+  summary: string
+  charts?: PandasAIChart[]
+  error?: string
+}
+
+export type ToolCallState = 'running' | 'completed' | 'error'
+
+/**
+ * Tool call lifecycle state for UI transparency
+ */
+export interface ToolCall {
+  toolCallId: string
+  toolName: string
+  state: ToolCallState
+  input?: any
+  error?: string
+  durationMs?: number
+  startedAt?: string
+  endedAt?: string
+  /** PRD-238 S3: one-line result headline from the server (never raw payloads). */
+  summary?: string
+  /** PRD-238 S3: the loop de-duplicated this call — it never ran. */
+  skipped?: boolean
+  /** P256-FIX-RVW-22: an ask for the owner's click — it waits on its card, it did not fail. */
+  waiting?: boolean
+}
+
+/** PRD-238 S6: the compact, live-updatable card for a board ticket in the chat. */
+export interface TaskCardData {
+  id: number
+  /** PRD-252 R4: the ticket's number, #0042; the card names the ticket by it. */
+  number?: string | null
+  title: string
+  status: string
+  assigned_agent: string
+  runtime?: string | null
+  last_tool?: string | null
+  files_touched?: number
+  exit_reason?: string | null
+  denials?: number
+  started_at?: string | null
+  completed_at?: string | null
+}
+
+/** PRD-238 S3: a cap ended the turn; the chat says so instead of going quiet. */
+export interface LimitReached {
+  limit: string
+  value: number
+  message: string
+}
+
+/** F091-C2: the owner said no while a request of Auto's still waits on a yes. */
+export interface WithdrawOffer {
+  message: string
+  requests: Array<{ grant_id: number; action?: string | null; reason?: string | null }>
+}
+
+/** PRD-239 S4: a turn that failed — one plain sentence and a stable code. */
+export interface TurnError {
+  message: string
+  code?: string | null
+}
+
+/**
+ * Database query result
+ */
+export interface DatabaseResult {
+  database: string
+  status?: string
+  sql: string
+  row_count: number
+  data: any[]
+  columns: string[]
+  execution_time_ms: number
+  pandas_ai?: PandasAIInsight
+  explanation?: string
+  rephrased_query?: string
+  visualization?: any
+  follow_up_questions?: string[]
+  clarifications?: string[]
+  clarification_answers?: Record<string, any>
+  original_query?: string
+  message?: string
+}
+
+/**
+ * Code snippet from CodeGraph
+ */
+export interface CodeSnippet {
+  language: string
+  code: string
+  file_path: string
+  line_number?: number
+  symbol_name?: string
+  explanation?: string
+}
+
+/**
+ * Document reference from RAG
+ */
+export interface DocumentReference {
+  id: number
+  filename: string
+  title?: string
+  excerpt: string
+  content?: string
+  preview?: string
+  chunk_count?: number
+  chunk_index?: number
+  preview_chunk_start?: number
+  preview_chunk_end?: number
+  similarity: number
+  has_full_content?: boolean
+  file_path?: string
+  download_url?: string
+  relevance?: number
+  full_content?: string
+  chunks?: Array<{ content: string; excerpt: string }>
+}
+
+/**
+ * Routing decision metadata from universal router
+ */
+export interface RoutingInfo {
+  requestId?: string
+  agentId: number
+  agentName?: string
+  confidence: number
+  routeType: string
+  reasoning: string
+}
+
+/**
+ * Message metadata
+ */
+export interface MessageMetadata {
+  intent?: string
+  confidence?: number
+  // PRD-205 S7: background-authored messages carry their persisted
+  // source.label ("Auto · background") through this slot — any string
+  // renders as a neutral badge; the literals keep their colour branches.
+  source?: 'rag' | 'semantic' | 'codegraph' | 'llm' | 'database' | (string & {})
+  processing_time?: number
+  tools_used?: string[]
+  database_count?: number
+  routing?: RoutingInfo
+}
+
+/**
+ * Custom UI data types for streaming
+ */
+export interface CustomUIDataTypes {
+  textDelta?: string
+  codeDelta?: string
+  documentDelta?: string
+  imageDelta?: string
+  artifact?: Artifact
+  usage?: AppUsage
+  codeSnippets?: CodeSnippet[]
+  documents?: DocumentReference[]
+  database_results?: DatabaseResult[]
+}
+
+/**
+ * Extended chat message with custom types
+ */
+export type ChatMessage = UIMessage<MessageMetadata> & {
+  parts: MessagePart[]
+  codeSnippets?: CodeSnippet[]
+  documents?: DocumentReference[]
+  database_results?: DatabaseResult[]
+  toolCalls?: ToolCall[]
+  routingInfo?: RoutingInfo
+  limitReached?: LimitReached
+  /** F091-C2: offer to withdraw a pending request after a "no" in chat. */
+  withdrawOffer?: WithdrawOffer
+  /** PRD-238 S1: live reasoning text while a reply streams (persisted as a part). */
+  reasoning?: string
+  /** PRD-238 S4: progress lines from a long-running tool call (device-only, not persisted). */
+  progress?: string[]
+  /** PRD-238 S6: tickets this reply filed or checked — rendered as live cards. */
+  taskCards?: TaskCardData[]
+  /** PRD-239 S4: the turn failed; shown in the bubble instead of silence. */
+  error?: TurnError
+  /** PRD-256: what the turn's calls did, live from the `receipts` frame (saved as a part). */
+  receipts?: Receipt[]
+  /** PRD-256 US-002: the lines the platform puts above the reply (a refused write, work not done),
+   * live from the same frame; a reloaded message has them at the top of its text. */
+  receiptsAbove?: string[]
+}
+
+/**
+ * PRD-256: one call of a turn, as the platform recorded it from the call that ran.
+ * The model never writes it.
+ */
+export interface Receipt {
+  action: string
+  kind: 'read' | 'write'
+  /** waiting: an ask for the owner's click, its approval card raised; nothing ran, nothing was refused. */
+  status: 'done' | 'refused' | 'skipped' | 'waiting'
+  /** The thing by number or name: "#0422", an agent, a document's title; '' when none. */
+  subject: string
+  /** What the call did, in plain words: "moved to Done", "sent back to its agent". */
+  effect: string
+  /** The page of what a done call touched (its card, its agent). */
+  link: string | null
+  /** Why a refused or skipped call did nothing, on one line. */
+  reason: string | null
+}
+
+/**
+ * Message part types (text, file, tool result)
+ */
+export type MessagePart =
+  | { type: 'text'; text: string }
+  /** PRD-238 S1: the model's deliberation, stored beside the answer, shown collapsed. */
+  | { type: 'reasoning'; reasoning: string }
+  /** F186: what the model said before its tool calls, stored beside the answer, shown in the activity trail. */
+  | { type: 'narration'; narration: string }
+  /** PRD-256: what the turn's calls did, built by the platform, shown above the reply. */
+  | { type: 'receipts'; receipts: Receipt[] }
+  /** PRD-239 S2: a ticket card persisted with the reply (a session agent's turn). */
+  | { type: 'task_card'; card: TaskCardData }
+  | { type: 'file'; filename: string; mediaType: string; url: string }
+  | { type: 'tool-result'; toolName: string; result: any }
+  | { type: 'artifact'; artifact: Artifact }
+
+/**
+ * App usage/token tracking
+ */
+export interface AppUsage {
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  cost?: number
+}
+
+/**
+ * Chat visibility type
+ */
+export type VisibilityType = 'private' | 'public'
+
+/**
+ * Chat session
+ */
+export interface Chat {
+  id: string
+  userId: string
+  title: string
+  createdAt: string
+  updatedAt: string
+  visibility: VisibilityType
+  lastContext?: AppUsage
+  /** PRD-220: latest message text (truncated server-side) for thread lists. */
+  lastMessagePreview?: string | null
+  /** PRD-205: 'auto' marks the per-user thread where Auto speaks unprompted. */
+  kind?: 'user' | 'auto'
+  /** PRD-237 S7: a reply is still being produced server-side (page reloaded mid-turn). */
+  turnInFlight?: boolean
+}
+
+/**
+ * Vote on a message
+ */
+export interface Vote {
+  chatId: string
+  messageId: string
+  isUpvoted: boolean
+}
+
+/**
+ * Attachment type
+ */
+export interface Attachment {
+  name: string
+  contentType: string
+  url: string
+}
+
+/**
+ * Suggestion for document editing
+ */
+export interface Suggestion {
+  id: string
+  artifactId: string
+  originalText: string
+  suggestedText: string
+  description: string
+  isResolved: boolean
+  createdAt: string
+}
+
+/**
+ * Chat request payload
+ */
+export interface ChatRequest {
+  id?: string
+  message: {
+    role: 'user' | 'assistant'
+    parts: MessagePart[]
+  }
+  selectedChatModel?: string
+  selectedVisibilityType?: VisibilityType
+  // PRD-221 S5: structured page context — references, not payloads. Mirrors
+  // the backend allow-list (services/page_context.py). NEVER carries role or
+  // permission fields; the server derives authz itself.
+  context?: {
+    page?: string
+    route?: string
+    tab?: string
+    selected?: { type: string; id: string }
+    filters?: Record<string, string>
+    visible_ids?: string[]
+  }
+}
+
+/**
+ * Chat response payload
+ */
+export interface ChatResponse {
+  message: ChatMessage
+  chat?: Chat
+  usage?: AppUsage
+}
+
+/**
+ * Stream data types
+ */
+export interface StreamData {
+  type: 'text-delta' | 'code-delta' | 'artifact' | 'usage' | 'tool-result'
+  data: any
+}
+
+// ---------------------------------------------------------------------------
+// US-015: SSE Widget Events
+// ---------------------------------------------------------------------------
+
+/**
+ * A memory record surfaced from the backend memory system.
+ */
+export interface MemorySummary {
+  id: string
+  memory: string
+  tier: 'global' | 'agent' | string
+}
+
+/**
+ * Payload of the `memory-injected` SSE data event.
+ * Emitted when relevant memories are retrieved and injected into the LLM context.
+ */
+export interface MemoryInjectedEvent {
+  memories: MemorySummary[]
+  totalMatched: number
+}
+
+/**
+ * Payload of the `memory-stored` SSE data event.
+ * Emitted after a conversation exchange is persisted to memory.
+ */
+export interface MemoryStoredEvent {
+  memory: {
+    userMessage: string
+    assistantResponse: string
+    chatId?: string
+  }
+  reason: string
+}
+
+/**
+ * Payload of the `workflow-update` SSE data event.
+ * Emitted when a workflow execution changes state.
+ */
+export interface WorkflowUpdateEvent {
+  workflowId: string
+  status: string
+  currentStep?: string
+  progress?: number
+}
+
+/**
+ * Model information
+ */
+export interface Model {
+  id: string
+  name: string
+  provider: string
+  description?: string
+  contextWindow?: number
+  pricing?: {
+    input: number
+    output: number
+  }
+}
+
+/**
+ * Use chat helpers type
+ */
+export interface UseChatHelpers<T> {
+  messages: T[]
+  setMessages: (messages: T[] | ((prev: T[]) => T[])) => void
+  input: string
+  setInput: (input: string) => void
+  append: (message: T) => Promise<void>
+  reload: () => void
+  stop: () => void
+  status: 'idle' | 'streaming' | 'awaiting_message'
+}
+

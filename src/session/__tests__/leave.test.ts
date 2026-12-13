@@ -1,0 +1,230 @@
+// Leaving the session (release KR9, app standard 8.4): Sign out and an ended session clear the query
+// cache and its persisted copy, sign the provider out, then empty the encrypted store of everything
+// but the phone's own choices and delete the person's keychain items, in that order. Over the real
+// QueryClient, persister and a memory store; the provider and keychain are fakes that log.
+
+import { persistQueryClientSave } from '@tanstack/react-query-persist-client';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  createQueryClient,
+  createQueryPersister,
+  persistOptions,
+  QUERY_CACHE_STORAGE_KEY,
+} from '../../api/query-client';
+import { queryKeys } from '../../api/query-keys';
+import { memoryStorage, type ListableStorage } from '../../storage/encrypted-storage';
+import { STORAGE_KEY_ITEM } from '../../storage/secure-registry';
+import { THEME_CHOICE_STORAGE_KEY } from '../../styles/theme-choice';
+import {
+  clearUserData,
+  createLeave,
+  endUserSession,
+  PHONE_CHOICES,
+  type ClearUserDataDeps,
+} from '../leave';
+
+const OTHER_ENTRY = 'automatos.some-person-entry';
+
+type Options = {
+  readonly signOutFails?: boolean;
+  readonly persistent?: boolean;
+  readonly failingEntry?: string;
+  readonly failingKey?: boolean;
+};
+
+function withFailingEntry(store: ListableStorage, key: string | undefined): ListableStorage {
+  if (key === undefined) return store;
+  return {
+    ...store,
+    removeItem: (name: string) => {
+      if (name === key) throw new Error('disk');
+      store.removeItem(name);
+    },
+  };
+}
+
+async function setup(options: Options = {}) {
+  const log: string[] = [];
+  const storage = memoryStorage();
+  storage.setItem(THEME_CHOICE_STORAGE_KEY, 'dark');
+  storage.setItem(OTHER_ENTRY, 'theirs');
+  const persister = createQueryPersister(storage);
+  const queryClient = createQueryClient();
+  queryClient.setQueryData(queryKeys.me(), { id: 'person-1' });
+  await persistQueryClientSave({ queryClient, ...persistOptions(persister, 'person-1') });
+  const removedKeys: string[] = [];
+  const deps: ClearUserDataDeps = {
+    queryClient,
+    persister: {
+      ...persister,
+      removeClient: async () => {
+        log.push('cache');
+        await persister.removeClient();
+      },
+    },
+    provider: {
+      signOut: async () => {
+        log.push('provider');
+        if (options.signOutFails) throw new Error('clerk offline');
+      },
+    },
+    storage: () => {
+      log.push('store');
+      return withFailingEntry(storage, options.failingEntry);
+    },
+    storagePersistent: () => options.persistent ?? true,
+    keys: {
+      keys: async () => {
+        log.push('user-keys');
+        return ['__clerk_client_jwt'];
+      },
+      remove: async (key: string) => {
+        if (key === STORAGE_KEY_ITEM && options.failingKey) throw new Error('locked');
+        removedKeys.push(key);
+      },
+    },
+  };
+  return { log, storage, queryClient, removedKeys, deps };
+}
+
+describe('clearUserData', () => {
+  it('clears the cache, the provider, the store and the keychain, in that order', async () => {
+    const { log, deps } = await setup();
+    await clearUserData(deps);
+    expect(log).toEqual(['cache', 'provider', 'store', 'user-keys']);
+  });
+
+  it("keeps only the phone's own choices in the store, and empties the cache", async () => {
+    const { storage, queryClient, deps } = await setup();
+    expect(storage.getItem(QUERY_CACHE_STORAGE_KEY)).not.toBeNull();
+    await clearUserData(deps);
+    expect(storage.keys()).toEqual([THEME_CHOICE_STORAGE_KEY]);
+    expect(PHONE_CHOICES).toEqual([THEME_CHOICE_STORAGE_KEY]);
+    expect(queryClient.getQueryData(queryKeys.me())).toBeUndefined();
+  });
+
+  it("deletes the person's keychain items, never the store's key when the store was emptied", async () => {
+    const { removedKeys, deps } = await setup();
+    await clearUserData(deps);
+    expect(removedKeys).toEqual(['__clerk_client_jwt']);
+  });
+
+  it('stops when the provider cannot sign out: nothing of the person gone but the cache', async () => {
+    const { log, storage, deps } = await setup({ signOutFails: true });
+    await expect(clearUserData(deps)).rejects.toThrow('clerk offline');
+    expect(log).toEqual(['cache', 'provider']);
+    expect(storage.getItem(OTHER_ENTRY)).toBe('theirs');
+  });
+
+  it("an entry that would not delete costs the store its key, and rejects after the keychain's turn", async () => {
+    const { log, removedKeys, deps } = await setup({ failingEntry: OTHER_ENTRY });
+    await expect(clearUserData(deps)).rejects.toThrow('could not delete 1 encrypted store entries');
+    expect(removedKeys).toEqual([STORAGE_KEY_ITEM, '__clerk_client_jwt']);
+    expect(log.at(-1)).toBe('user-keys');
+  });
+
+  it('a store kept in memory loses its key too; a key that stays fails the leaving', async () => {
+    const shredded = await setup({ persistent: false });
+    await clearUserData(shredded.deps);
+    expect(shredded.removedKeys).toContain(STORAGE_KEY_ITEM);
+    const stuck = await setup({ persistent: false, failingKey: true });
+    await expect(clearUserData(stuck.deps)).rejects.toThrow(
+      'could not delete the encrypted store key',
+    );
+  });
+
+  it('a store that cannot be opened fails the leaving and costs it its key', async () => {
+    const { removedKeys, deps } = await setup();
+    const broken: ClearUserDataDeps = {
+      ...deps,
+      storage: () => {
+        throw new Error('mmkv');
+      },
+    };
+    await expect(clearUserData(broken)).rejects.toThrow('could not clear the encrypted store');
+    expect(removedKeys).toContain(STORAGE_KEY_ITEM);
+  });
+});
+
+describe('endUserSession: an ended session always leaves', () => {
+  it('clears the whole phone though the provider cannot sign out, and resolves', async () => {
+    const { log, storage, removedKeys, queryClient, deps } = await setup({ signOutFails: true });
+    await expect(endUserSession(deps)).resolves.toBeUndefined();
+    expect(log).toEqual(['cache', 'provider', 'store', 'user-keys']);
+    expect(storage.keys()).toEqual([THEME_CHOICE_STORAGE_KEY]);
+    expect(removedKeys).toEqual(['__clerk_client_jwt']);
+    expect(queryClient.getQueryData(queryKeys.me())).toBeUndefined();
+  });
+
+  it("still rejects when the store is left readable, after the keychain's turn", async () => {
+    const { log, deps } = await setup({ signOutFails: true, failingEntry: OTHER_ENTRY });
+    await expect(endUserSession(deps)).rejects.toThrow('could not delete 1 encrypted store');
+    expect(log).toEqual(['cache', 'provider', 'store', 'user-keys']);
+  });
+});
+
+describe('createLeave', () => {
+  it('Sign out and an ended session run the same clearing', async () => {
+    const first = await setup();
+    await createLeave(first.deps).signOut();
+    const second = await setup();
+    await createLeave(second.deps).endSession();
+    expect(first.log).toEqual(second.log);
+  });
+
+  it('Sign out stops when the provider refuses; an ended session goes on', async () => {
+    const own = await setup({ signOutFails: true });
+    await expect(createLeave(own.deps).signOut()).rejects.toThrow('clerk offline');
+    expect(own.storage.getItem(OTHER_ENTRY)).toBe('theirs');
+    const ended = await setup({ signOutFails: true });
+    await expect(createLeave(ended.deps).endSession()).resolves.toBeUndefined();
+    expect(ended.storage.getItem(OTHER_ENTRY)).toBeNull();
+  });
+
+  it('ends a session once at a time: a second request while one runs joins it', async () => {
+    const { deps } = await setup();
+    let release = () => undefined as void;
+    const signOut = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const leave = createLeave({ ...deps, provider: { signOut } });
+    const first = leave.endSession();
+    const second = leave.endSession();
+    expect(second).toBe(first);
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    release();
+    await Promise.all([first, second]);
+    expect(signOut).toHaveBeenCalledTimes(1);
+    const later = leave.endSession();
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(2));
+    release();
+    await later;
+  });
+
+  it('an ended session waits for a Sign out that is running, then runs whole', async () => {
+    const { deps } = await setup();
+    const order: string[] = [];
+    let release = () => undefined as void;
+    const signOut = vi.fn(async () => {
+      order.push('provider');
+      if (order.length === 1) {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        throw new Error('clerk offline');
+      }
+    });
+    const leave = createLeave({ ...deps, provider: { signOut } });
+    const own = leave.signOut();
+    const ended = leave.endSession();
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    release();
+    await expect(own).rejects.toThrow('clerk offline');
+    await ended;
+    expect(signOut).toHaveBeenCalledTimes(2);
+  });
+});

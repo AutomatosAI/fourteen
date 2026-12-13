@@ -1,0 +1,41 @@
+{
+  "about": "Every NS…UsageDescription key in the evaluated Info.plist of Fourteen (npx expo config --type introspect), as data. kind 'used' is a permission the app asks for, with what it is for; kind 'notice' is a key Apple requires because a bundled library references the framework (ITMS-90683), although the app never asks. needs lists the framework classes that require the key, as docs/native-modules.md 'Symbols and usage keys' maps them (Framework: class). proposed is the privacy policy's string for the key (null: Fourteen has no policy draft yet), and differences lists each key whose shipped string and proposal differ. A change is an app.json edit, which moves the fingerprint and costs a native build. src/release/__tests__/permissions.test.ts holds the evaluated Info.plist to keys and strings here.",
+  "reviewed": "2026-12-13",
+  "keys": [
+    {
+      "key": "NSPhotoLibraryUsageDescription",
+      "kind": "notice",
+      "string": "Fourteen does not read your photo library; a bundled library references it, so Apple requires this notice; the app never asks for access.",
+      "needs": ["Photos: PHAsset", "Photos: PHPhotoLibrary"],
+      "proposed": null
+    },
+    {
+      "key": "NSFaceIDUsageDescription",
+      "kind": "notice",
+      "string": "Fourteen does not use Face ID; a bundled library references it, so Apple requires this notice; the app never asks for access.",
+      "needs": ["LocalAuthentication: LAContext"],
+      "proposed": null
+    },
+    {
+      "key": "NSMotionUsageDescription",
+      "kind": "notice",
+      "string": "Fourteen does not use motion data; a bundled library references it, so Apple requires this notice; the app never asks for access.",
+      "needs": ["CoreMotion: CMMotionManager"],
+      "proposed": null
+    }
+  ],
+  "differences": [
+    {
+      "key": "NSPhotoLibraryUsageDescription",
+      "difference": "Fourteen has no privacy policy draft yet, so there is no proposed string to compare (the policy is owed before the first store submission, TEMPLATE.md)."
+    },
+    {
+      "key": "NSFaceIDUsageDescription",
+      "difference": "Fourteen has no privacy policy draft yet, so there is no proposed string to compare (the policy is owed before the first store submission, TEMPLATE.md)."
+    },
+    {
+      "key": "NSMotionUsageDescription",
+      "difference": "Fourteen has no privacy policy draft yet, so there is no proposed string to compare (the policy is owed before the first store submission, TEMPLATE.md)."
+    }
+  ]
+}
