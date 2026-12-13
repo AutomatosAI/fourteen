@@ -12,6 +12,9 @@ export const ERROR_CODES = [
   'name_required',
   'already_in_group',
   'group_full',
+  'name_taken',
+  'turn_in_progress',
+  'forget_in_progress',
   'day_closed',
   'not_in_season',
   'not_doing_dry',
@@ -20,6 +23,7 @@ export const ERROR_CODES = [
   'not_found',
   'not_ready',
   'automatos_unavailable',
+  'automatos_busy',
   'server_error',
 ] as const;
 
@@ -52,6 +56,12 @@ export const MESSAGES = {
   notInSeason: "That day isn't one of your days in the season.",
   sessionNotFinished: 'That session has not finished yet. Check in once it has.',
   notDoingDry: "You're not doing the dry days. Turn them on in your targets first.",
+  nameTaken: 'Someone in that group already goes by that name. Pick another one first.',
+  turnInProgress: 'A coach is still answering. Wait for that reply first.',
+  turnLimit: "That's all the coach time for today. Try again later.",
+  forgetInProgress: 'Already forgetting. Wait a moment, then look again.',
+  coachesUnavailable: "The coaches can't be reached right now. Try again in a moment.",
+  automatosBusy: 'The coaches are busy right now. Try again in a moment.',
 } as const;
 
 /** The invite page (GET /j/{code}), opened in a browser. Plain text: the page escapes it. */

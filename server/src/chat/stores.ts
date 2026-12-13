@@ -1,0 +1,26 @@
+// The chat's stores, made together from one database.
+
+import type { Db } from '../people/db.js';
+import { createCoachStore, type CoachStore } from './coach-store.js';
+import { createEventStore, type EventStore } from './events-store.js';
+import { createPintStore, type PintStore } from './pint-store.js';
+import { createRoomStore, type RoomStore } from './rooms-store.js';
+import { createRoundUpStore, type RoundUpStore } from './round-up-store.js';
+
+export type ChatStores = Readonly<{
+  coaches: CoachStore;
+  events: EventStore;
+  pints: PintStore;
+  rooms: RoomStore;
+  roundUps: RoundUpStore;
+}>;
+
+export function createChatStores(db: Db): ChatStores {
+  return Object.freeze({
+    coaches: createCoachStore(db),
+    events: createEventStore(db),
+    pints: createPintStore(db),
+    rooms: createRoomStore(db),
+    roundUps: createRoundUpStore(db),
+  });
+}

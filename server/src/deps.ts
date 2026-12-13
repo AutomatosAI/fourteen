@@ -3,6 +3,7 @@
 // fetch).
 
 import type { Automatos } from './automatos/index.js';
+import type { ChatStores } from './chat/stores.js';
 import type { Clerk } from './clerk/index.js';
 import type { ConsentStore } from './consent/store.js';
 import type { DayStore } from './days/store.js';
@@ -10,6 +11,7 @@ import type { GroupStore } from './groups/store.js';
 import type { InviteStore } from './invites/store.js';
 import type { Logger } from './logger.js';
 import type { Store } from './people/store.js';
+import { DEFAULT_CHAT_TURNS_PER_DAY, type AgentIds } from './settings.js';
 
 export type AppDeps = Readonly<{
   store: Store;
@@ -22,6 +24,10 @@ export type AppDeps = Readonly<{
   clerk: Clerk;
   /** The one caller of Automatos, with the server key. */
   automatos: Automatos;
+  /** The coaches' threads and turns, the event lines, the room, the pint presses and the round-up. */
+  chat: ChatStores;
+  /** The three coaches' agents in Automatos. */
+  coaches: AgentIds;
   /** The https address invite links start with (INVITE_LINK_BASE_URL), no trailing slash. */
   inviteLinkBase: string;
   log: Logger;
@@ -48,6 +54,11 @@ export type Tuning = Readonly<{
   wrongCodesPerPerson: number;
   wrongCodesPerAddress: number;
   wrongCodeWindowMs: number;
+  /** A person's coach turns in any 24 hours (CHAT_TURNS_PER_DAY). */
+  turnsPerDay: number;
+  /** Group posts one person may send at once, and the time each one takes to come back. */
+  postBurst: number;
+  postRefillMs: number;
 }>;
 
 export const DEFAULT_TUNING: Tuning = Object.freeze({
@@ -60,9 +71,12 @@ export const DEFAULT_TUNING: Tuning = Object.freeze({
   wrongCodesPerPerson: 10,
   wrongCodesPerAddress: 30,
   wrongCodeWindowMs: 15 * 60_000,
+  turnsPerDay: DEFAULT_CHAT_TURNS_PER_DAY,
+  postBurst: 20,
+  postRefillMs: 3000,
 });
 
-export function tuningOf(deps: AppDeps): Tuning {
+export function tuningOf(deps: Pick<AppDeps, 'tuning'>): Tuning {
   return { ...DEFAULT_TUNING, ...deps.tuning };
 }
 

@@ -1,0 +1,114 @@
+// The Sunday round-up and the crown lines: a job the server runs every minute (main.ts), with the
+// clock as an argument, so a test runs it at any instant with no timer.
+//
+// For each group whose season is on around now:
+// 1. Every final week's crown gets its `crown` line, once (the line's unique index is the claim).
+// 2. A week whose round-up is due (from 19:00 on its last day until it is final, Monday at noon)
+//    gets its `round_up` line, once: the week's table as it stands, among the current members who
+//    have agreed to the current wording. Writing the line is the claim, so however many servers
+//    run, a week has one round-up. The ask to Auto is opened with it.
+// Then every ask that is due is claimed (one statement: the try counted, the next one 30 minutes
+// on) and sent: Auto posts in the room, with the facts in words and no figure, under a key made of
+// the group and the week, so Automatos posts it once. A failed ask is tried once more; a week that
+// is final by then gets no words. One group's failure never stops the others.
+
+import type { AppDeps } from '../deps.js';
+import type { GroupState } from '../groups/store.js';
+import { errorKindOf } from '../logger.js';
+import { localNowOf, type GroupInput, type LocalNow } from '../scoring/index.js';
+import { finalCrownsOf, roundUpDue, weekTableOf } from '../scoring/week-table.js';
+import { isFinal, weeksOf } from '../scoring/weeks.js';
+import { groupInputOf } from '../routes/today.js';
+import { roundUpDataOf, type RoundUpData } from './event-data.js';
+import { roundUpContextOf, type FactTable } from './facts.js';
+import { rosterFor } from './items.js';
+import { madeRoomFor, type SyncDeps } from './room-sync.js';
+import type { Ask } from './round-up-store.js';
+import { ROUND_UP_INSTRUCTION } from './words.js';
+
+export type RoundUpDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log'>;
+
+/** How often main.ts runs the job. */
+export const ROUND_UP_EVERY_MS = 60_000;
+
+async function writeCrowns(deps: RoundUpDeps, groupId: string, input: GroupInput, now: Date): Promise<void> {
+  for (const crown of finalCrownsOf(input)) {
+    const written = await deps.chat.events.crownLine(groupId, crown.monday, { week: crown.week, holders: [...crown.holders] }, now);
+    if (written) deps.log.info('crown.written', { group: groupId, count: crown.week });
+  }
+}
+
+async function writeRoundUp(deps: RoundUpDeps, state: GroupState, input: GroupInput, local: LocalNow, now: Date): Promise<void> {
+  const week = weeksOf(input.season).find((one) => roundUpDue(one, local));
+  if (week === undefined) return;
+  const agreed = await deps.chat.roundUps.agreedIn(state.id);
+  const included = new Set(state.members.filter((member) => agreed.has(member.personId)).map((member) => member.memberId));
+  const table = weekTableOf(input, (memberId) => included.has(memberId), week.monday);
+  if (table === null) return;
+  const written = await deps.chat.events.roundUpLine(state.id, week.monday, roundUpDataOf(table), now);
+  // The line is the claim; the ask is opened on every run until the week is final, and opening it
+  // twice changes nothing, so a server stopped between the two still leaves the week its ask.
+  await deps.chat.roundUps.openAsk(state.id, week.monday, now);
+  if (written) deps.log.info('round_up.written', { group: state.id, count: table.people.length });
+}
+
+async function writeLines(deps: RoundUpDeps, groupId: string, now: Date): Promise<void> {
+  const state = await deps.groups.stateOf(groupId, now);
+  const input = await groupInputOf(deps, state, now);
+  await writeCrowns(deps, groupId, input, now);
+  await writeRoundUp(deps, state, input, localNowOf(now, state.timeZone), now);
+}
+
+/** The round-up line's table, with each member's name now, as the facts read it. */
+async function factTableOf(deps: RoundUpDeps, groupId: string, data: RoundUpData): Promise<FactTable> {
+  const roster = rosterFor(await deps.chat.rooms.rosterOf(groupId), null, deps.coaches);
+  return {
+    people: data.people.map((row) => ({ ...row, displayName: roster.member(row.memberId).displayName })),
+    bars: data.bars,
+  };
+}
+
+async function roundUpDataFor(deps: RoundUpDeps, ask: Ask): Promise<RoundUpData | null> {
+  const [line] = await deps.chat.events.eventLinesOf(ask.groupId, { kind: 'week', type: 'round_up', weekMonday: ask.weekMonday, limit: 1 });
+  return line?.type === 'round_up' ? line.data : null;
+}
+
+async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
+  const state = await deps.groups.stateOf(ask.groupId, now);
+  const week = weeksOf(state.season).find((one) => one.monday === ask.weekMonday);
+  const data = await roundUpDataFor(deps, ask);
+  if (week === undefined || data === null || isFinal(week, localNowOf(now, state.timeZone))) {
+    deps.log.info('round_up.failed', { group: ask.groupId, kind: 'too-late' });
+    return;
+  }
+  const syncDeps: SyncDeps = { ...deps, now: () => now };
+  const roomId = await madeRoomFor(syncDeps, { groupId: ask.groupId, members: state.members, make: true });
+  const message = await deps.automatos.agentPost({
+    roomId,
+    agentId: deps.coaches.auto,
+    instruction: ROUND_UP_INSTRUCTION,
+    appContext: roundUpContextOf(state.banter, await factTableOf(deps, ask.groupId, data)),
+    key: `round-up-${ask.groupId}-${ask.weekMonday}`,
+  });
+  await deps.chat.roundUps.askDone(ask.groupId, ask.weekMonday, message.id, now);
+  await deps.chat.rooms.changed(ask.groupId);
+  deps.log.info('round_up.posted', { group: ask.groupId, count: ask.attempt });
+}
+
+async function safely(deps: RoundUpDeps, event: 'job.failed' | 'round_up.failed', groupId: string, work: () => Promise<void>): Promise<void> {
+  try {
+    await work();
+  } catch (error) {
+    deps.log.warn(event, { group: groupId, kind: errorKindOf(error) });
+  }
+}
+
+/** One run of the job at `now`. */
+export async function runRoundUps(deps: RoundUpDeps, now: Date): Promise<void> {
+  for (const groupId of await deps.chat.roundUps.groupsAround(now)) {
+    await safely(deps, 'job.failed', groupId, () => writeLines(deps, groupId, now));
+  }
+  for (const ask of await deps.chat.roundUps.claimAsks(now)) {
+    await safely(deps, 'round_up.failed', ask.groupId, () => sendAsk(deps, ask, now));
+  }
+}

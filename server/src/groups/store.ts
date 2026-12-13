@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { banterSchema, type Banter } from '../chat/banter.js';
 import { replaceInvite, type OpenInvite } from '../invites/store.js';
 import type { InviteCode } from '../invites/codes.js';
 import type { Db, Queryable, Row } from '../people/db.js';
@@ -42,6 +43,8 @@ export type GroupState = Readonly<{
   id: string;
   name: string;
   timeZone: string;
+  /** How hard Auto teases the group. */
+  banter: Banter;
   season: Season;
   members: readonly Member[];
   invite: OpenInvite | null;
@@ -64,6 +67,7 @@ const GroupRow = z.object({
   id: z.string(),
   name: z.string(),
   time_zone: z.string(),
+  banter: banterSchema,
   starts_on: z.string(),
   ends_on: z.string(),
   sessions_target: z.number().int().nullable(),
@@ -132,7 +136,7 @@ async function openInviteOf(db: Db, groupId: string, at: Date): Promise<OpenInvi
 
 async function stateOf(db: Db, groupId: string, at: Date): Promise<GroupState> {
   const groups = await db.query(
-    `SELECT g.id, g.name, g.time_zone, s.starts_on::text AS starts_on, s.ends_on::text AS ends_on,
+    `SELECT g.id, g.name, g.time_zone, g.banter, s.starts_on::text AS starts_on, s.ends_on::text AS ends_on,
             s.sessions_target, s.dry_days_target, s.forfeit
        FROM groups g JOIN seasons s ON s.group_id = g.id
       WHERE g.id = $1`,
@@ -152,6 +156,7 @@ async function stateOf(db: Db, groupId: string, at: Date): Promise<GroupState> {
     id: group.id,
     name: group.name,
     timeZone: group.time_zone,
+    banter: group.banter,
     season: seasonOf(group),
     members: members.rows.map(memberOf),
     invite: await openInviteOf(db, groupId, at),
@@ -196,6 +201,9 @@ async function update(db: Db, groupId: string, patch: PatchGroup): Promise<void>
   await db.transaction(async (tx) => {
     if (patch.name !== undefined) {
       await tx.query('UPDATE groups SET name = $2 WHERE id = $1', [groupId, patch.name]);
+    }
+    if (patch.banter !== undefined) {
+      await tx.query('UPDATE groups SET banter = $2 WHERE id = $1', [groupId, patch.banter]);
     }
     await tx.query(
       `UPDATE seasons

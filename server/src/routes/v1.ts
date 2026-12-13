@@ -9,7 +9,14 @@
 
 import type { RequestHandler } from 'express';
 
-import type { AppDeps } from '../deps.js';
+import { sharedReads } from '../chat/shared-reads.js';
+import { tuningOf, type AppDeps } from '../deps.js';
+import { personLimit } from '../http/person-limit.js';
+import { getChat } from './chat.js';
+import { postChatMessage } from './chat-post.js';
+import { postCoachTurn } from './coaches.js';
+import { deleteMemories, deleteMemory, getMemories } from './memories.js';
+import { deletePintFollowUp, postPint } from './pint.js';
 import { postConsent } from './consent.js';
 import { deleteCheckIn, postCheckIn, putDryDay, putTargets } from './days.js';
 import { getCurrentGroup, patchCurrentGroup, postGroup } from './groups.js';
@@ -26,10 +33,19 @@ export type V1Route = Readonly<{
   gated: boolean;
   /** Takes an invite code: runs behind the wrong-code limit. */
   takesCode?: true;
+  /** Runs after the gate, before the handler (a route's own limit). */
+  before?: readonly RequestHandler[];
   handler: RequestHandler;
 }>;
 
+/** The group-post limit: its own bucket per person, beside the per-person one on every route. */
+function postLimit(deps: AppDeps): RequestHandler {
+  const tuning = tuningOf(deps);
+  return personLimit({ burst: tuning.postBurst, refillMs: tuning.postRefillMs, now: () => deps.now().getTime(), log: deps.log });
+}
+
 export function v1Routes(deps: AppDeps): readonly V1Route[] {
+  const chat = { ...deps, reads: sharedReads() };
   return [
     { method: 'GET', path: '/v1/me', gated: false, handler: getMe(deps) },
     { method: 'POST', path: '/v1/consent', gated: false, handler: postConsent(deps) },
@@ -48,5 +64,19 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'GET', path: '/v1/today', gated: true, handler: getToday(deps) },
     { method: 'GET', path: '/v1/me/days', gated: true, handler: getMyDays(deps) },
     { method: 'GET', path: '/v1/boards', gated: true, handler: getBoards(deps) },
+    { method: 'POST', path: '/v1/coaches/:coach/turns', gated: true, handler: postCoachTurn(deps) },
+    { method: 'GET', path: '/v1/memories', gated: true, handler: getMemories(deps) },
+    { method: 'DELETE', path: '/v1/memories', gated: true, handler: deleteMemories(deps) },
+    { method: 'DELETE', path: '/v1/memories/:id', gated: true, handler: deleteMemory(deps) },
+    { method: 'GET', path: '/v1/groups/current/chat', gated: true, handler: getChat(chat) },
+    {
+      method: 'POST',
+      path: '/v1/groups/current/chat/messages',
+      gated: true,
+      before: [postLimit(deps)],
+      handler: postChatMessage(chat),
+    },
+    { method: 'POST', path: '/v1/pint', gated: true, handler: postPint(deps) },
+    { method: 'DELETE', path: '/v1/pint/follow-up', gated: true, handler: deletePintFollowUp(deps) },
   ];
 }

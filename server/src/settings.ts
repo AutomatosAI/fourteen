@@ -4,12 +4,12 @@
 //
 // Required: the database, the Clerk secret key, Automatos's address, the server key and the
 // retention days sent with each consent (POST /v1/consent records consent in Automatos, and every
-// other route waits on it), and the invite link's base address.
+// other route waits on it), the invite link's base address, and the three coaches' agents (their
+// public ids in Automatos).
 // Optional, each checked when it is set:
 // - PORT (default 8080) and CLERK_AUTHORIZED_PARTIES (no azp check without it);
 // - CLERK_WEBHOOK_SECRET: for Clerk's user.deleted webhook, which arrives with its story;
-// - the three agents' public ids, used once the chat arrives. They are all or nothing: setting one
-//   and not the others is a mistake, named at start.
+// - CHAT_TURNS_PER_DAY: a person's coach turns in any 24 hours (default 60).
 
 import { z } from 'zod';
 
@@ -38,7 +38,10 @@ export const REQUIRED_SETTINGS = [
   'INVITE_LINK_BASE_URL',
 ] as const;
 export const AGENT_SETTINGS = ['AUTOMATOS_AGENT_AUTO_ID', 'AUTOMATOS_AGENT_TRAINER_ID', 'AUTOMATOS_AGENT_CHEF_ID'] as const;
-export const OPTIONAL_SETTINGS = ['PORT', 'CLERK_AUTHORIZED_PARTIES', 'CLERK_WEBHOOK_SECRET'] as const;
+export const OPTIONAL_SETTINGS = ['PORT', 'CLERK_AUTHORIZED_PARTIES', 'CLERK_WEBHOOK_SECRET', 'CHAT_TURNS_PER_DAY'] as const;
+/** A person's coach turns in any 24 hours when CHAT_TURNS_PER_DAY is not set (FR-17). */
+export const DEFAULT_CHAT_TURNS_PER_DAY = 60;
+const MAX_CHAT_TURNS_PER_DAY = 10_000;
 export type SettingName =
   | (typeof REQUIRED_SETTINGS)[number]
   | (typeof AGENT_SETTINGS)[number]
@@ -51,8 +54,8 @@ export type AutomatosSettings = Readonly<{
   serverKey: string;
   /** Sent as retention_days with each consent record. */
   retentionDays: number;
-  /** Null until the agents are set; the chat needs them. */
-  agents: AgentIds | null;
+  /** The three coaches' agents. */
+  agents: AgentIds;
 }>;
 
 export type Settings = Readonly<{
@@ -66,6 +69,8 @@ export type Settings = Readonly<{
   /** The https address an invite link starts with, no trailing slash: the link is `<base>/j/<code>`. */
   inviteLinkBase: string;
   port: number;
+  /** A person's coach turns in any 24 hours. */
+  chatTurnsPerDay: number;
 }>;
 
 type Rule = Readonly<{ schema: z.ZodType<unknown>; reason: string }>;
@@ -122,6 +127,14 @@ const RULES: Readonly<Record<SettingName, Rule>> = {
     schema: httpsAddress.transform(withoutTrailingSlash),
     reason: 'must be the https address invite links start with, with no sign-in, query or fragment',
   },
+  CHAT_TURNS_PER_DAY: {
+    schema: z
+      .string()
+      .regex(WHOLE_NUMBER)
+      .transform(Number)
+      .refine((value) => value <= MAX_CHAT_TURNS_PER_DAY),
+    reason: `must be a whole number of turns from 1 to ${MAX_CHAT_TURNS_PER_DAY}`,
+  },
   AUTOMATOS_AGENT_AUTO_ID: agentId,
   AUTOMATOS_AGENT_TRAINER_ID: agentId,
   AUTOMATOS_AGENT_CHEF_ID: agentId,
@@ -139,11 +152,6 @@ function present(env: Env, name: SettingName): string | undefined {
   return value === undefined || value === '' ? undefined : value;
 }
 
-/** True when at least one agent's id is set: then all three must be. */
-function agentsWanted(env: Env): boolean {
-  return AGENT_SETTINGS.some((name) => present(env, name) !== undefined);
-}
-
 type Check = Readonly<{ problem: string | null; value?: unknown }>;
 
 function checkOne(env: Env, name: SettingName, required: boolean): Check {
@@ -155,10 +163,9 @@ function checkOne(env: Env, name: SettingName, required: boolean): Check {
 
 /** Every setting checked; the values when all are good, else one line per problem. */
 export function readSettings(env: Env): Loaded<Values> {
-  const wantAgents = agentsWanted(env);
   const names: ReadonlyArray<readonly [SettingName, boolean]> = [
     ...REQUIRED_SETTINGS.map((name) => [name, true] as const),
-    ...AGENT_SETTINGS.map((name) => [name, wantAgents] as const),
+    ...AGENT_SETTINGS.map((name) => [name, true] as const),
     ...OPTIONAL_SETTINGS.map((name) => [name, false] as const),
   ];
   const checks = names.map(([name, required]) => [name, checkOne(env, name, required)] as const);
@@ -175,8 +182,7 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function agentsOf(v: Values): AgentIds | null {
-  if (v.AUTOMATOS_AGENT_AUTO_ID === undefined) return null;
+function agentsOf(v: Values): AgentIds {
   return Object.freeze({
     auto: text(v.AUTOMATOS_AGENT_AUTO_ID),
     trainer: text(v.AUTOMATOS_AGENT_TRAINER_ID),
@@ -218,6 +224,7 @@ export function loadSettings(env: Env): Loaded<Settings> {
       automatos: automatosOf(v),
       inviteLinkBase: text(v.INVITE_LINK_BASE_URL),
       port: typeof v.PORT === 'number' ? v.PORT : DEFAULT_PORT,
+      chatTurnsPerDay: typeof v.CHAT_TURNS_PER_DAY === 'number' ? v.CHAT_TURNS_PER_DAY : DEFAULT_CHAT_TURNS_PER_DAY,
     }),
   };
 }

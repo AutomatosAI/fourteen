@@ -4,6 +4,7 @@
 
 import { z } from 'zod';
 
+import { banterSchema } from '../chat/banter.js';
 import { forfeitSchema, groupNameSchema } from '../text/names.js';
 import { isSeasonLength, TARGET_MAX } from './season.js';
 
@@ -46,6 +47,7 @@ export const patchGroupBody = z.strictObject({
   name: groupNameSchema.optional(),
   targets: z.strictObject({ sessions: targetSchema.optional(), dryDays: targetSchema.optional() }).optional(),
   forfeit: forfeitSchema.optional(),
+  banter: banterSchema.optional(),
 });
 
 export type PatchGroup = z.infer<typeof patchGroupBody>;

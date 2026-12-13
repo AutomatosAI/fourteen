@@ -61,6 +61,7 @@ function chainOf(deps: AppDeps, limits: Limits, route: V1Route): RequestHandler[
     limits.person,
     ...(route.gated ? [consentGate(deps)] : []),
     ...(route.takesCode === true ? [limits.wrongCodes] : []),
+    ...(route.before ?? []),
     route.handler,
   ];
 }

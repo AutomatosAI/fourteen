@@ -13,12 +13,14 @@
 #   5. a second boot applies no migration;
 #   6. a missing required setting, or a wrongly shaped one, stops the boot, names the setting and
 #      never prints its value (Automatos's address, key and retention and the invite link's base
-#      are required);
-#   7. one agent's id without the other two stops the boot and names the missing ones;
+#      are required, and CHAT_TURNS_PER_DAY when set must be 1 to 10000);
+#   7. the three agents' ids are required: one without the other two stops the boot and names the
+#      missing ones;
 #   8. the saved logs hold no token, no key-shaped value and no database password.
 # A well-formed token would make the server fetch Clerk's signing keys with the secret key, and CI
 # has no real one: that case is the unit tests'. Automatos's address is a .invalid host and only a
-# person's POST /v1/consent calls it, which no step sends; no step reaches Clerk; so nothing leaves
+# signed-in person's routes and the round-up (which finds no group in an empty database) call it,
+# which no step reaches; no step reaches Clerk; so nothing leaves
 # the runner. A setting given twice to docker run takes the last value, which is how one is emptied
 # or made wrong below.
 set -euo pipefail
@@ -151,18 +153,19 @@ stop second
 grep -q '"event":"migrate.done","count":0}' "$OUT/boot-second.log" || fail "the second boot applied a migration"
 
 echo "6. a missing or wrongly shaped setting stops the boot, named, never its value"
-refused_start "DATABASE_URL is not set" "$DB_PASSWORD" "${BASE_SETTINGS[@]}" -e DATABASE_URL=
-refused_start "CLERK_SECRET_KEY is not set" "" "${BASE_SETTINGS[@]}" -e CLERK_SECRET_KEY=
-refused_start "CLERK_SECRET_KEY must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" -e "CLERK_SECRET_KEY=$WRONG_MARKER"
-refused_start "DATABASE_URL must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" \
+refused_start "DATABASE_URL is not set" "$DB_PASSWORD" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e DATABASE_URL=
+refused_start "CLERK_SECRET_KEY is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e CLERK_SECRET_KEY=
+refused_start "CLERK_SECRET_KEY must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e "CLERK_SECRET_KEY=$WRONG_MARKER"
+refused_start "DATABASE_URL must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" \
   -e "DATABASE_URL=mysql://user:${WRONG_MARKER}@127.0.0.1/fourteen"
-refused_start "AUTOMATOS_SERVER_KEY is not set" "" "${BASE_SETTINGS[@]}" -e AUTOMATOS_SERVER_KEY=
-refused_start "AUTOMATOS_SERVER_KEY must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" -e "AUTOMATOS_SERVER_KEY=$WRONG_MARKER"
-refused_start "AUTOMATOS_API_URL is not set" "" "${BASE_SETTINGS[@]}" -e AUTOMATOS_API_URL=
-refused_start "AUTOMATOS_RETENTION_DAYS must be" "" "${BASE_SETTINGS[@]}" -e AUTOMATOS_RETENTION_DAYS=0
-refused_start "INVITE_LINK_BASE_URL is not set" "" "${BASE_SETTINGS[@]}" -e INVITE_LINK_BASE_URL=
+refused_start "AUTOMATOS_SERVER_KEY is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e AUTOMATOS_SERVER_KEY=
+refused_start "AUTOMATOS_SERVER_KEY must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e "AUTOMATOS_SERVER_KEY=$WRONG_MARKER"
+refused_start "AUTOMATOS_API_URL is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e AUTOMATOS_API_URL=
+refused_start "AUTOMATOS_RETENTION_DAYS must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e AUTOMATOS_RETENTION_DAYS=0
+refused_start "INVITE_LINK_BASE_URL is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e INVITE_LINK_BASE_URL=
+refused_start "CHAT_TURNS_PER_DAY must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e CHAT_TURNS_PER_DAY=0
 
-echo "7. one agent's id without the other two stops the boot, naming them"
+echo "7. the three agents' ids are required: one without the other two stops the boot, naming them"
 refused_start "AUTOMATOS_AGENT_TRAINER_ID is not set" "" "${BASE_SETTINGS[@]}" \
   -e "AUTOMATOS_AGENT_AUTO_ID=5b0c9a3e-1f2d-4c6b-9e8a-7d6c5b4a3f21"
 grep -qF "AUTOMATOS_AGENT_CHEF_ID is not set" <<<"$LAST_OUT" || fail "the refused start did not name AUTOMATOS_AGENT_CHEF_ID"

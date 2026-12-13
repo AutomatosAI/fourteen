@@ -26,6 +26,7 @@ describe('POST /v1/groups', () => {
       name: 'Sunday League',
       timeZone: 'Europe/Lisbon',
       role: 'owner',
+      banter: 'banter',
       season: {
         startsOn: '2027-01-01',
         endsOn: '2027-01-31',
@@ -161,6 +162,16 @@ describe('PATCH /v1/groups/current', () => {
     expect(second.season.forfeit).toBeNull();
     expect(second.name).toBe('Monday Club');
     expect((await patch({})).statusCode).toBe(200);
+  });
+
+  it('changes the banter level, starting from banter, and refuses one that is not a level', async () => {
+    const h = await harness(db);
+    const sam = await consented(h, 'Sam');
+    expect((await startGroup(h, sam)).banter).toBe('banter');
+    const patch = (payload: object) => h.request({ method: 'PATCH', url: '/v1/groups/current', headers: sam.headers, payload });
+    expect((await patch({ banter: 'merciless' })).json<{ group: GroupView }>().group.banter).toBe('merciless');
+    expect((await patch({ name: 'Monday Club' })).json<{ group: GroupView }>().group.banter).toBe('merciless');
+    expect(errorOf(await patch({ banter: 'brutal' })).code).toBe('invalid_request');
   });
 
   it('refuses a member 403 owner_only, a person in none 404 no_group, and a bad body 400', async () => {

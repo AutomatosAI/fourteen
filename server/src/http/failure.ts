@@ -44,6 +44,17 @@ export const notInSeason = (): Failure => new Failure(409, 'not_in_season', MESS
 export const notDoingDry = (): Failure => new Failure(409, 'not_doing_dry', MESSAGES.notDoingDry);
 /** A check-in that ends later than the server's clock allows: a check-in is a finished session. */
 export const sessionNotFinished = (): Failure => new Failure(409, 'session_not_finished', MESSAGES.sessionNotFinished);
+export const nameTaken = (): Failure => new Failure(409, 'name_taken', MESSAGES.nameTaken);
+/** Another of the person's turns (a coach answering) is still running. */
+export const turnInProgress = (): Failure => new Failure(409, 'turn_in_progress', MESSAGES.turnInProgress);
+export const forgetInProgress = (): Failure => new Failure(409, 'forget_in_progress', MESSAGES.forgetInProgress);
+/** The person's turns a day are used up (FR-17); `seconds` until one is free again. */
+export const turnLimitReached = (seconds: number): Failure =>
+  new Failure(429, 'limit_reached', MESSAGES.turnLimit, seconds);
+/** Automatos is down, slow or refused a call for a coach, the room or the memories. */
+export const coachesUnavailable = (): Failure => new Failure(502, 'automatos_unavailable', MESSAGES.coachesUnavailable);
+/** Automatos says the product is over its own limit: try after `seconds`. */
+export const automatosBusy = (seconds: number): Failure => new Failure(503, 'automatos_busy', MESSAGES.automatosBusy, seconds);
 /** Automatos did not take a call the server made for the person; what the server keeps is kept. */
 export const automatosUnavailable = (): Failure =>
   new Failure(502, 'automatos_unavailable', MESSAGES.automatosUnavailable);

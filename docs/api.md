@@ -44,7 +44,7 @@ Body `{ "version": "2027-01" }`. Records that the person agreed to that wording:
 
 ### `PUT /v1/me/name`
 
-Body `{ "displayName": "Sam" }`. What the group calls the person: 1 to 40 characters of letters (any alphabet, with their accents), digits, spaces, `.`, `'` (or the curly `’` a phone's keyboard types) and `-`, with at least one letter or digit, no more than three accents (combining marks) in a row, and no line break. Spaces at either end are trimmed, and the name is kept in Unicode's composed form (NFC), so the answer may differ from what was sent. The 40 counts Unicode code points after trimming and NFC, as a group's name does (below). The rule is narrow on purpose: a display name is shown to a model beside other members' words. `200 { "displayName": "Sam" }` with the name as kept, or `400 invalid_request`.
+Body `{ "displayName": "Sam" }`. What the group calls the person: 1 to 40 characters of letters (any alphabet, with their accents), digits, spaces, `.`, `'` (or the curly `’` a phone's keyboard types) and `-`, with at least one letter or digit, no more than three accents (combining marks) in a row, no line break, and no character that shows as nothing (Unicode's `Default_Ignorable_Code_Point`, such as the Hangul filler U+3164 or a variation selector: Automatos refuses a name that holds one). Spaces at either end are trimmed, and the name is kept in Unicode's composed form (NFC), so the answer may differ from what was sent. The 40 counts Unicode code points after trimming and NFC, as a group's name does (below). The rule is narrow on purpose: a display name is shown to a model beside other members' words. `200 { "displayName": "Sam" }` with the name as kept, `409 name_taken` when the person is in a group and another current member holds the same name ([Display names in a group](#display-names-in-a-group)), or `400 invalid_request`.
 
 `server/name-cases.json` lists cases of this rule and of a group's name: what a person types, what the server keeps and answers, and what it refuses. The server's tests and the app's are held to the same file.
 
@@ -103,7 +103,7 @@ Starts a group. The caller becomes its owner.
 
 ### `PATCH /v1/groups/current`
 
-The owner changes `name`, `targets` (a number, or `null` to go back to the proposed one) or `forfeit`. Any subset, by the rules of `POST /v1/groups`; a field left out is unchanged, and `targets` may name one of the two. `200 { "group": <group> }`. `403 owner_only`. `404 no_group`. `400 invalid_request`.
+The owner changes `name`, `targets` (a number, or `null` to go back to the proposed one), `forfeit` or `banter` ([The banter level](#the-banter-level)). Any subset, by the rules of `POST /v1/groups`; a field left out is unchanged, and `targets` may name one of the two. `200 { "group": <group> }`. `403 owner_only`. `404 no_group`. `400 invalid_request`.
 
 ## Invites
 
@@ -144,6 +144,7 @@ Joins the group. `200 { "group": <group> }`.
 
 - `404 invite_not_found`, as above, and the same limit.
 - `409 group_full` for a 21st person, also when two people try for the last place at once.
+- `409 name_taken` when a current member of the group already holds the joiner's display name ([Display names in a group](#display-names-in-a-group)). Checked after `group_full`, and held when two people with one name join at once.
 - `409 name_required`. `409 already_in_group`. Both are answered before the code is looked at, in that order.
 
 ## The season's days
@@ -236,6 +237,7 @@ Everything the Today place shows, worked out by the server.
 - `streak.state` says which words the app shows: `running` (the count stands), `waiting` (yesterday is still open and not answered), `restarts` (the last closed day was a drink or missed: it starts again tonight) or `starts` (nothing counted yet).
 - `streak.days` counts `dry` answers back from today: today unanswered is passed over; yesterday unanswered while open is passed over and makes the state `waiting`; a drink, or a closed day with no answer, ends it; so does a day in a week the person was not doing dry days (quietly: `starts` if nothing was counted). A dry answer today counts at once.
 - `yesterday.open` is true until noon.
+- `pint` says whether the pint button's follow-up is waiting ([The next morning](#the-next-morning)).
 
 ### `GET /v1/me/days?from=2027-01-01&to=2027-01-31`
 
@@ -309,6 +311,312 @@ Every board in one answer (a group holds 20 at most).
 ### Whose days count
 
 A person's targets, dry answers and check-ins belong to their membership of the group, not to the person. Only current members are scored and shown. Leaving a group and erasing a person come later; today, deleting a membership's row would delete its days with it (the database cascades), and marking it left keeps them but takes the person off every board and total, past crowns included.
+
+## Coaches
+
+Three coaches, named in the API by fixed names: `auto`, `trainer` and `chef`. Each is an agent in Automatos; the server holds which one (three settings), and the app never sees an agent's, a person's or a room's Automatos id. A message's `id` in the group chat is opaque to the app (it is the message's id in Automatos, and means nothing outside this API). A coach's name in a path or a body that is not one of the three is `400 invalid_request`.
+
+A coach's words reach the app only as a stream (below). The server keeps none of them.
+
+### Streams
+
+A route that answers with a coach's words answers `200` with `Content-Type: text/plain; charset=utf-8`, one frame a line, in the line format the app already reads for Automatos chat (`src/core/ai-sdk-stream.ts`): `0:` and a JSON string is text, `d:` and a JSON object with a `type` is a data frame, `e:` and `{ "message", "code" }` is an error. The server sends only the frames each route lists, whatever Automatos sends; a reasoning, tool or usage frame, or an agent's id, never reaches the app.
+
+- `0:"…"`: the next piece of the coach's reply.
+- `d:{"type":"withdraw","data":{"text":"…"}}`: text already sent that is not the reply (words the coach wrote before it looked something up, or a draft it replaced). Remove the last exact occurrence of `text` from that coach's reply as shown. It can come after the reply's own text has started.
+- `e:{"message":"The coach could not reply this time.","code":"…"}`: always that one sentence. `code` is one of `rate_limited`, `model_unavailable`, `provider_failed`, `turn_failed`, `turn_stopped`, `room_busy`, `turn_in_progress` and `limit_reached` (the pint button's, below), or `automatos_unavailable` (Automatos was down, refused, or sent nothing for too long). A code Automatos sends that is not on this list is sent as `turn_failed`. What went wrong goes to the server's log by its kind only.
+- `d:{"type":"end",…}`: always the last line. A stream that stops without it was cut off: the app shows the fixed sentence.
+
+Once a stream has started its status stays `200`: a failure after that is an `e:` line, then `end`. A refusal before it starts is an ordinary error answer.
+
+If the phone goes away during a stream, the coach still finishes in Automatos: a private reply is then part of the conversation the next private turn continues (it is not on the phone), and a reply in the group shows on the next read of the chat.
+
+### Limits for coach turns
+
+A **turn** is a private turn, or a group post that mentions a coach. A press of the pint button has its own rules ([The pint button](#the-pint-button)): it is never refused for the limit on turns a day and does not count towards it, but it shares the one-at-a-time rule.
+
+- One turn at a time for a person: another while one runs is `409 turn_in_progress`. It is held in the database, so it holds across server instances; a turn holds it for 5 minutes at most (the stream's 3 minutes, and the calls that open it), so a server that stops mid-turn frees it then.
+- `CHAT_TURNS_PER_DAY` turns for a person in any 24 hours (FR-17), 60 unless set: one more is `429 limit_reached` with `Retry-After`. A refused turn does not count.
+- A stream waits at most 30 seconds for Automatos's first frame, 60 seconds between frames and 3 minutes in all; then `e:` with `automatos_unavailable`, then `end`.
+- `503 automatos_busy` with `Retry-After` when Automatos says the product is over its own limit. Nothing is kept, and the turn does not count.
+
+### `POST /v1/coaches/{coach}/turns`
+
+A private turn with one coach. No group is needed.
+
+```json
+{ "text": "Sore knee after yesterday's run. Swim instead?" }
+```
+
+- `text`: 1 to 2,000 characters after trimming. Line breaks are allowed. No other field: a body with any other field is `400 invalid_request`.
+- Nothing about the person's group goes into a private turn: no board, no other member's name, no event line.
+
+The server keeps which Automatos conversation carries the person's thread with each coach, so the coach reads the thread so far; it keeps none of the words. If Automatos starts a new conversation (the old one is gone), the server keeps the new one.
+
+The answer is a stream of `0:`, `withdraw`, `e:` and `d:{"type":"end","data":{}}`.
+
+Refusals before the stream: `400 invalid_request`, `409 turn_in_progress`, `429 limit_reached`, `503 automatos_busy`, and `502 automatos_unavailable` when Automatos is down or refuses the turn (nothing kept, and the turn does not count).
+
+**There is no history route.** Automatos does not let the product's key read a conversation back, so the server serves no `GET /v1/coaches/{coach}/messages`. The phone keeps each thread. On a new phone a thread starts empty, and the coach still knows the person: what they told it is in their memories (below), and the next turn continues the same Automatos conversation.
+
+## What Auto knows
+
+The person's memories in Automatos: what the coaches learned in private turns. Every coach reads them in a private turn; a turn in the group never does. Only the person sees them. There is no route to add one.
+
+### `GET /v1/memories`
+
+```json
+{ "memories": [{ "id": "…", "text": "Training for a 10k in March.", "createdAt": "…" }] }
+```
+
+Newest first, at most 200 (Automatos lists no more at once). `id` is opaque. Automatos does not say which coach a memory was told to, so none names one.
+
+### `DELETE /v1/memories/{id}`
+
+Forgets one. `204`, also when it was already gone. An `id` that is not 1 to 64 letters, digits and `-` is `400 invalid_request`.
+
+### `DELETE /v1/memories`
+
+Forgets every one. Automatos has no single call for this short of erasing the person, so the server lists and forgets them one by one until none is left. `204` when none is left. `502 automatos_unavailable` when some could not be forgotten: those already forgotten stay forgotten, and the same call finishes the rest. One at a time for a person: `409 forget_in_progress`.
+
+Each route here answers `502 automatos_unavailable` when Automatos is down or does not answer within 10 seconds.
+
+## The group chat
+
+Everything here needs the person to be in a group (`404 no_group`).
+
+**The room.** Each group has one room in Automatos, holding every current member and the three coaches. The app never sees its id.
+
+- It is made the first time the group needs it (the first post, or the first round-up), not when the group is made.
+- It is brought up to date before every post and round-up. The server compares the group's current members and their display names with what it last put in the room, and adds, renames and removes the difference.
+- Starting a group, joining, renaming and leaving never wait for Automatos, so none of them fails because Automatos is down; the room catches up at its next call.
+- Its title is the same neutral words for every group, never the group's name or a person's: Automatos keeps a room's title in its audit records after a person is erased.
+- A display name goes to Automatos with a curly `’` sent as a straight `'`.
+- If Automatos refuses a call because the room no longer holds someone, or a name is already held, the server reads the room's members back, puts right the difference and tries once more. If the room is gone, the server makes a new one at the next call; the old messages are gone.
+- While a group's first room is being made, another post in it is `503 automatos_busy` with `Retry-After: 2`.
+
+### Display names in a group
+
+**This changes slice A's contract.** Display names are distinct within a group, compared as Automatos compares them: composed (NFC) and case folded (`Ana`, `ANA` and `ana` are one name), with `’` read as `'` (`O’Brien` and `O'Brien` are one name). Accents count: `Sean` and `Seán` are two names. A name is free again once its holder leaves.
+
+- `POST /v1/invites/{code}/join` answers `409 name_taken` when a current member holds the joiner's name.
+- `PUT /v1/me/name` answers `409 name_taken` when the person is in a group and another current member holds the name.
+
+`server/name-cases.json` gains `oneNameInAGroup` (pairs that are one name) and `twoNamesInAGroup` (pairs that are two), and its `personNames.invalid` gains names with an invisible character: a name may not hold a Unicode default-ignorable character (for example U+3164, U+115F, U+FFA0, a variation selector, U+034F or a Mongolian variation selector), as Automatos refuses them.
+
+### The banter level
+
+How hard Auto teases the group: `gentle`, `banter` or `merciless`. A group starts at `banter`. The owner changes it with `PATCH /v1/groups/current` and `{ "banter": "merciless" }` (`403 owner_only` for anyone else). The group answer carries `"banter"` at its top level, after `role`.
+
+### `GET /v1/groups/current/chat`
+
+The timeline: the room's messages and the server's event lines, merged in time order.
+
+- With no cursor: the newest page.
+- `?before=<cursor>`: the page before.
+- `?after=<cursor>`: everything newer than that cursor, for the app's poll every few seconds while the chat is open.
+- `limit`: 1 to 100, 50 unless sent. `before` and `after` together, or any other parameter, is `400 invalid_request`.
+
+```json
+{
+  "items": [],
+  "before": "…",
+  "after": "…",
+  "more": false,
+  "messages": "ok"
+}
+```
+
+- `items` are oldest first.
+- `before` is the cursor for the page before this one, `null` at the start.
+- `after` is the cursor for the next poll. Only the newest page and a poll give one; a `before` page answers `"after": null`.
+- `gone` (a poll only, `[]` otherwise) lists the `id`s of event lines taken back since the cursor (a check-in taken back): the app drops them.
+- An item can come again in a later poll (a check-in line that changed, or a message read twice at a page's edge): the app replaces an item it holds by `id`.
+- With `?after=`, `more` is true when there were more than `limit` newer items: ask again at once with the new `after`.
+- Cursors are opaque, and good only for the group that gave them.
+- `messages` is `missing` when Automatos could not be read. The event lines are still there, and the `after` cursor still asks for the messages it missed.
+- Until the group has a room, the page holds event lines only.
+
+When nothing has been posted in the room since `after`, the server answers from its own table without asking Automatos, so a poll costs Automatos nothing until somebody posts. The members of a group share one read. When a coach's stream ran past its time limit, the coach may still finish in Automatos, so for 5 minutes after it every poll reads the room. A poll reads at most the 100 newest messages.
+
+**A message:**
+
+```json
+{
+  "kind": "message",
+  "id": "…",
+  "author": { "type": "member", "memberId": "…", "displayName": "Bob", "you": false },
+  "text": "Who's in for Saturday?",
+  "removed": false,
+  "failed": false,
+  "mentions": [
+    { "type": "coach", "coach": "trainer" },
+    { "type": "member", "memberId": "…" }
+  ],
+  "replyTo": null,
+  "createdAt": "…"
+}
+```
+
+- A coach's message has `"author": { "type": "coach", "coach": "auto", "ai": true }`.
+- `author` is `null` when the writer was erased, or is an agent that is none of the three coaches. In a stream's `turn`, `withdraw` and `turn-end` frames, `coach` is `null` for such an agent.
+- A member's `displayName` is the one the server holds now; a member who has left keeps the last one they had.
+- `removed: true` with `text: null`: the words were erased (their writer was erased, or Automatos's retention took them).
+- `failed: true` with `text: null`: a coach's note that it could not reply. The app shows its own words.
+- `id` is opaque; `replyTo` is another message's `id`.
+
+**An event line:** `{ "kind": "event", "id": "…", "type": "check_in", "data": {}, "createdAt": "…" }`. The app owns every event line's words; the server sends data only. A `member` in `data` is `{ "memberId", "displayName", "you" }`, named as the server holds the name now (a member who has left keeps their last one).
+
+| `type`     | `data`                                                           | Written when                                                                                                                      |
+| ---------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `check_in` | `{ "member", "type": "run", "minutes": 42, "source": "health" }` | A person's day gets its check-in. A check-in that takes another's place changes the line, and taking the check-in back removes it |
+| `pint`     | `{ "member" }`                                                   | A press of the pint button with `"tell": "group"`, at most once a member in 30 minutes                                            |
+| `joined`   | `{ "member" }`                                                   | A person joins by invite                                                                                                          |
+| `crown`    | `{ "week": 2, "holders": ["member"] }`                           | A week becomes final (Monday at noon) and gives a crown                                                                           |
+| `round_up` | the week's table ([The Sunday round-up](#the-sunday-round-up))   | Sunday at 19:00, or the season's last day at 19:00                                                                                |
+
+No event line holds a weight, a place, a route or a heart rate.
+
+Every event line is read through one function in the server (`eventLinesOf` in `server/src/chat/events-store.ts`), which already takes a `visible` rule: slice D's per-member switch for what a member's lines show hangs off it, with no change to this page's shapes.
+
+### `POST /v1/groups/current/chat/messages`
+
+```json
+{
+  "text": "Trainer, what should Bob do on Saturday?",
+  "mentions": [
+    { "type": "coach", "coach": "trainer" },
+    { "type": "member", "memberId": "…" }
+  ],
+  "replyTo": null
+}
+```
+
+- `text`: 1 to 2,000 characters after trimming.
+- `mentions`: data, never read from the text. A coach by name, each at most once. A member by the `memberId` of a current member of this group, at most 20. Anything else is `400 invalid_request`.
+- `replyTo`: optional, the `id` of a message in this group's timeline (not an event line), or `null`.
+
+**With no coach mentioned**, no coach runs: `201 { "item": <message> }`.
+
+**With a coach mentioned**, the answer is a stream. First the person's own message, saved; then each mentioned coach's turn, one at a time; then the end:
+
+```
+d:{"type":"saved","data":{"item":{"kind":"message","id":"…"}}}
+d:{"type":"turn","data":{"coach":"trainer"}}
+0:"Saturday is a long, easy run, "
+0:"Bob."
+d:{"type":"withdraw","data":{"coach":"trainer","text":"…"}}
+e:{"message":"The coach could not reply this time.","code":"room_busy"}
+d:{"type":"turn-end","data":{"coach":"trainer","itemId":"…"}}
+d:{"type":"end","data":{"itemId":"…"}}
+```
+
+- `saved` carries the person's message as the timeline shows it.
+- `turn-end`'s `itemId` names the coach's reply, or its note that it failed, and is `null` when it saved neither.
+- `end`'s `itemId` is the person's message.
+- An `e:` line between turns (`room_busy`) means the room was busy and the rest did not run.
+
+**What a mentioned coach is given (FR-12).** Automatos gives it the room's recent messages. For that turn only, the server adds the following, in fixed words:
+
+- the week's board as the group sees it, among the members who have agreed to the current wording, with no figures (R6): who leads, who shares the lead, who holds the crown, who rose most on last week, who has met their session target, and whether each group bar is on course;
+- the last 10 event lines, as who did what with no minutes and no count ("Tom checked in: a run.", "Bob joined the group.");
+- the banter level.
+
+It never adds a person's memories, anything from a private turn, a person's own targets, a date, a week's number, or any figure. A server test reads the request sent to Automatos and finds no digit in it once the group's display names are taken out: a name is sent as its holder wrote it, digits and all (`Declan 2`), and is the only place a digit can be.
+
+The safety gate does not stop a group post: that is the phone's concern.
+
+Refusals: `400 invalid_request`; `404 no_group`; with a coach mentioned, `409 turn_in_progress` and `429 limit_reached`; more than 20 posts in a minute from one person is `429 limit_reached` too; `503 automatos_busy`; `502 automatos_unavailable` when Automatos is down before the message is saved (nothing is kept). Once `saved` has been sent the message is kept, and a failure after it is an `e:` line, then `end`.
+
+### The Sunday round-up
+
+At 19:00 on Sunday in the group's time zone, for each week of the season:
+
+1. The server claims the group's week once, in the database, so a week has one round-up however many servers run.
+2. It works out the week's table from the scoring module and writes a `round_up` event line holding it.
+3. It asks Auto to post in the room, keyed by the group and the week, so Auto posts once.
+
+The week is not final at 19:00 on Sunday (Sunday's dry answers stay open until Monday at noon), so the table is the week as it stands, and the crown in it is the one held now. A week the season's end cuts short of a Sunday gets its round-up at 19:00 on its last day. If no server was running at 19:00, the round-up runs once one is, until the week is final (Monday at noon); after that, the week has none. The `crown` line is written when the week becomes final.
+
+```json
+{
+  "week": { "number": 3, "startsOn": "2027-01-11", "endsOn": "2027-01-17" },
+  "people": [
+    {
+      "member": { "memberId": "…", "displayName": "Bob", "you": false },
+      "rank": 1,
+      "score": 13,
+      "outOf": 14,
+      "sessions": 4,
+      "dryDays": 7,
+      "holdsCrown": false,
+      "mostImproved": { "up": 5 },
+      "metTarget": true
+    }
+  ],
+  "bars": {
+    "sessions": { "done": 41, "target": 65, "onCourse": true },
+    "dryDays": { "done": 77, "target": 155, "onCourse": false }
+  }
+}
+```
+
+- `week` has no Monday date: `startsOn` and `endsOn` say which week it is.
+- `people` are the current members who have agreed to the current wording and have days in the week, in board order and ranked among themselves (equal scores share a rank; the next rank skips). A person who has not agreed, or has left, is in neither the table nor Auto's words.
+- `onCourse` is true when `done` is at least `target` × the season's days so far (today counted) ÷ the season's days, rounded up.
+
+**Auto's words.** Auto is given names and plain facts in words, in this order: who leads, who shares the lead, who holds the crown, who rose most on last week, who met their session target, and whether each bar is on course. It also gets the banter level. It is given no figure of any kind (R6, FR-13). Its message is an ordinary coach message, after the `round_up` line.
+
+If Automatos is down, the table still shows (it is the server's own line), and the ask is tried once more 30 minutes later, with the same key. If that fails too, the week has no words.
+
+## The pint button
+
+### `POST /v1/pint`
+
+Body `{ "tell": "auto" }` or `{ "tell": "group" }`.
+
+1. The server records the press. Every press is kept, whatever follows; nothing is built on them yet.
+2. With `"group"` it also writes a `pint` event line in the group's timeline, at most once a member in 30 minutes (a second press inside that time is kept, with no second line).
+3. It runs a private turn with Auto, in the person's thread with Auto. The message is one fixed line the server sends as the person's: "I have just pressed the pint button: I am thinking about having a drink." The app shows its own line for the tap.
+
+The answer is always a `200` stream, as a private turn's. The press is never refused for the limit on turns a day, and does not count towards it. Inside the stream:
+
+- Auto answers at most 6 presses a member in any hour. Past that the press is kept and the stream is `e:` with `limit_reached`, then `end`.
+- While another of the person's turns is running, `e:` with `turn_in_progress`, then `end`.
+- When Automatos is down, busy or refuses, `e:` with `automatos_unavailable`, then `end`.
+
+Refusals, before anything is kept: `400 invalid_request` and `404 no_group` only.
+
+### The next morning
+
+`GET /v1/today` carries `"pint": { "followUp": { "pressedAt": "…" } }` when the person pressed the button yesterday (in the group's time zone) and has not acknowledged it, and `"pint": { "followUp": null }` otherwise. The app asks its own question.
+
+### `DELETE /v1/pint/follow-up`
+
+Acknowledges the waiting follow-up. `204`, also when none was waiting. `404 no_group`.
+
+## When Automatos is down or slow
+
+| Route                                   | What the app gets                                                      | What is kept                                                             |
+| --------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `POST /v1/coaches/{coach}/turns`        | `502 automatos_unavailable` before the stream; `e:` and `end` after it | Nothing on the server. A reply Automatos finishes is in its conversation |
+| `POST /v1/pint`                         | `e:` and `end` inside the stream, never a `503`                        | The press and its event line                                             |
+| `GET /v1/groups/current/chat`           | `200` with the event lines and `"messages": "missing"`                 | Nothing changes                                                          |
+| `POST /v1/groups/current/chat/messages` | `502` before the message is saved; `e:` and `end` after                | The message, once `saved` has been sent                                  |
+| The round-up                            | The table shows                                                        | The event line; the ask is tried once more                               |
+| `GET` and `DELETE /v1/memories…`        | `502 automatos_unavailable`                                            | What was already forgotten                                               |
+| Join, rename, start, leave, `PATCH`     | Never ask Automatos                                                    | Everything; the room catches up at its next call                         |
+
+`503 automatos_busy` with `Retry-After` answers any of them but the pint button, before anything is kept, when Automatos says the product is over its own limit.
+
+## Room for slice D
+
+Slice D adds mute, report, block, push and leaving the group. It hangs off what is here, without changing a shape above:
+
+- **Mute and push**: per member, on the member (`memberId`); a push will name the item's `id` and the group, never its words.
+- **Report**: will name a message's `id` (opaque, as above) or an event line's `id`.
+- **Block**: per member pair, by `memberId`; the timeline will filter on the item's `author.memberId` and an event line's `member.memberId`, and event lines through the `visible` rule above.
+- **Leaving**: takes the member out of the room at the next post or round-up (as it does now), and their past items keep their last `displayName`.
 
 ## Not under `/v1`: the invite link
 

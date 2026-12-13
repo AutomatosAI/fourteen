@@ -2,7 +2,8 @@
 // made on their first call, with their display name, where their consent stands, their group and
 // their targets (the latest they set in their current group; null until set or with no group).
 // Never the Clerk user id.
-// PUT /v1/me/name (behind the gate): the name the group sees. Never logged.
+// PUT /v1/me/name (behind the gate): the name the group sees. Never logged. 409 name_taken when
+// another current member of the person's group holds it, compared as Automatos compares names.
 
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -12,6 +13,7 @@ import type { AppDeps } from '../deps.js';
 import { clerkUserOf } from '../http/auth.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
+import { nameTaken } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import { latestTargets } from '../scoring/index.js';
 import { nameSchema } from '../text/names.js';
@@ -49,7 +51,7 @@ export function putName(deps: Pick<AppDeps, 'store' | 'log'>) {
   return async (req: Request, res: Response): Promise<void> => {
     const { displayName } = bodyOf(DisplayNameBody, req);
     const person = personOf(res);
-    await deps.store.setDisplayName(person.id, displayName);
+    if ((await deps.store.setDisplayName(person.id, displayName)) === 'name_taken') throw nameTaken();
     deps.log.info('name.set', { person: person.id, requestId: requestIdOf(res) });
     res.status(200).json({ displayName });
   };

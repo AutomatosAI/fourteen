@@ -12,6 +12,9 @@
 // and on or after the day the person joined (409 not_in_season), for a dry day whether the person
 // is doing them that week (409 not_doing_dry), then open (409 day_closed). Nothing a person
 // answers is logged: a line holds the event, the person, the group and what happened.
+//
+// A check-in writes the group's check_in event line (chat/events-store.ts); a health check-in that
+// takes a manual one's place changes it, and taking the check-in back removes it.
 
 import type { Request, Response } from 'express';
 
@@ -25,7 +28,7 @@ import type { DayContext } from '../days/store.js';
 import { checkInBody, dateSchema, dryDayBody, targetsBody } from '../days/schemas.js';
 import { dayRefusalOf, localDateOf, localNowOf, mondayOf, targetsIn } from '../scoring/index.js';
 
-type Deps = Pick<AppDeps, 'days' | 'log' | 'now'>;
+type Deps = Pick<AppDeps, 'days' | 'chat' | 'log' | 'now'>;
 
 /** How far a session's end may be ahead of the server's clock (a phone's clock running fast). */
 export const CHECK_IN_CLOCK_SKEW_MS = 5 * 60_000;
@@ -99,6 +102,9 @@ export function postCheckIn(deps: Deps) {
     const date = localDateOf(startedAt, context.zone);
     refuseUnlessOpen(context, date, at);
     const { outcome, checkIn } = await deps.days.recordCheckIn(context.memberId, { ...body, date, startedAt }, at);
+    // Written for every outcome, so a retry after a failure here puts the line right.
+    const line = { type: checkIn.type, minutes: checkIn.minutes, source: checkIn.source };
+    await deps.chat.events.checkInLine(context.groupId, context.memberId, date, line, at);
     deps.log.info('check_in.recorded', {
       person: person.id,
       group: context.groupId,
@@ -116,8 +122,10 @@ export function deleteCheckIn(deps: Deps) {
     const date = dateParamOf(req);
     const person = personOf(res);
     const context = await contextOrRefuse(deps, person);
-    refuseUnlessOpen(context, date, deps.now());
+    const at = deps.now();
+    refuseUnlessOpen(context, date, at);
     await deps.days.deleteCheckIn(context.memberId, date);
+    await deps.chat.events.removeCheckInLine(context.memberId, date, at);
     deps.log.info('check_in.deleted', { person: person.id, group: context.groupId, requestId: requestIdOf(res) });
     res.status(204).end();
   };

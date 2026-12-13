@@ -4,12 +4,9 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { createConsentStore } from '../consent/store.js';
-import { createGroupStore } from '../groups/store.js';
-import { createDayStore } from '../days/store.js';
-import { createInviteStore } from '../invites/store.js';
 import { createStore, type Store } from '../people/store.js';
 import { ERROR_CODES, MESSAGES } from '../strings.js';
+import { bareDeps } from './support/bare-deps.js';
 import { bearer, errorOf, harness } from './support/harness.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 
@@ -35,24 +32,8 @@ describe('every answer', () => {
 
   it('makes a random UUID for a request id when none is injected', async () => {
     const { createApp } = await import('../app.js');
-    const { createLogger } = await import('../logger.js');
     const inject = (await import('light-my-request')).default;
-    const app = createApp({
-      store: createStore(db),
-      consents: createConsentStore(db),
-      groups: createGroupStore(db),
-      invites: createInviteStore(db),
-      days: createDayStore(db),
-      clerk: {
-        userOfToken: () => Promise.reject(new Error('not in this test')),
-        signedRecently: () => Promise.resolve(false),
-      },
-      automatos: { recordConsent: () => Promise.reject(new Error('not in this test')) },
-      inviteLinkBase: 'https://fourteen.test',
-      log: createLogger(() => undefined),
-      trustRealIp: false,
-      now: () => new Date(),
-    });
+    const app = createApp(bareDeps(db));
     const answer = await inject(app, { method: 'GET', url: '/healthz' });
     expect(answer.headers['x-request-id']).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });

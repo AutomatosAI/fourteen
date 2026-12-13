@@ -6,6 +6,8 @@ import pg from 'pg';
 
 import { createApp } from './app.js';
 import { createAutomatos } from './automatos/index.js';
+import { ROUND_UP_EVERY_MS, runRoundUps } from './chat/round-up.js';
+import { createChatStores } from './chat/stores.js';
 import { createClerk } from './clerk/index.js';
 import { createConsentStore } from './consent/store.js';
 import { createDayStore } from './days/store.js';
@@ -34,6 +36,15 @@ function behindRailway(env: NodeJS.ProcessEnv): boolean {
   return Boolean(env.RAILWAY_ENVIRONMENT_ID ?? env.RAILWAY_PROJECT_ID);
 }
 
+/** The Sunday round-up and the crown lines, every minute (chat/round-up.ts). */
+function startRoundUps(deps: AppDeps): NodeJS.Timeout {
+  const timer = setInterval(() => {
+    runRoundUps(deps, new Date()).catch((error: unknown) => log.error('job.failed', { kind: errorKindOf(error) }));
+  }, ROUND_UP_EVERY_MS);
+  timer.unref();
+  return timer;
+}
+
 function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
   const pool = new pg.Pool({
     connectionString: settings.databaseUrl,
@@ -42,7 +53,7 @@ function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
   });
   pool.on('error', (error) => log.error('database.fault', { kind: errorKindOf(error), sqlState: sqlStateOf(error) }));
   const db = pgDb(pool);
-  // Nothing calls Automatos at start: the first call is a person's POST /v1/consent.
+  // Nothing calls Automatos at start: the first call is a person's POST /v1/consent, or the round-up.
   const deps: AppDeps = {
     store: createStore(db),
     consents: createConsentStore(db),
@@ -55,18 +66,23 @@ function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
       serverKey: settings.automatos.serverKey,
       retentionDays: settings.automatos.retentionDays,
     }),
+    chat: createChatStores(db),
+    coaches: settings.automatos.agents,
     inviteLinkBase: settings.inviteLinkBase,
     log,
     trustRealIp: behindRailway(env),
     now: () => new Date(),
+    tuning: { turnsPerDay: settings.chatTurnsPerDay },
   };
   const server = createApp(deps).listen(settings.port, () => log.info('server.started', { count: settings.port }));
   server.on('error', (error) => {
     log.error('server.fault', { kind: errorKindOf(error) });
     process.exit(1);
   });
+  const roundUps = startRoundUps(deps);
   const stop = (): void => {
     log.info('server.stopping');
+    clearInterval(roundUps);
     setTimeout(() => process.exit(0), STOP_GRACE_MS).unref();
     server.close(() => {
       void db.close().finally(() => process.exit(0));

@@ -1,34 +1,19 @@
-// The one caller of Automatos, with the product's one server key. This slice makes one call:
-// recording a person's consent.
-//
-//   PUT {AUTOMATOS_API_URL}/api/memory/end-users/{person id}
-//   Authorization: Bearer <server key>          (the key's scope: memory:write)
-//   {"consent": true, "retention_days": <AUTOMATOS_RETENTION_DAYS>}
-//   200 {"end_user_id", "retention_days", "consent_recorded_at"}
-//
-// as Automatos core serves it (orchestrator/api/end_user_memory.py `record_consent`, PRD-274 Wave 3).
-// The call is idempotent: sending it again for the same person updates the same record, so a retry
-// after a failure is safe. Any other answer (401/403 for the key, 409 while the person is being
-// erased, 422, 429, a 5xx) is a failure the route answers 502 automatos_unavailable.
-//
-// Every call has a time limit covering the answer and its body. The key goes in the Authorization
-// header and nowhere else; a redirect is never followed, so the key never goes to another address.
+// The one caller of Automatos, with the product's one server key: consent, a person's memories, a
+// private turn with an agent, and the group's room. Each call is in calls.ts, as core's routes take
+// it. Every call has a time limit; a stream has its own (lines.ts). Any answer that is not a 2xx,
+// or a 2xx the call cannot read, is an AutomatosError, and the caller decides what the app is told.
 // A refusal's body is thrown away unread, and a success is read by the fields the route names
-// only: nothing Automatos sends reaches the app. Nothing here logs or retries: the caller logs the
-// failure's kind, status and time (errors.ts).
-
-import { z } from 'zod';
+// only: nothing Automatos sends reaches the app unchecked. Nothing here logs or retries: the
+// caller logs the failure's kind, status and time (errors.ts).
 
 import type { PersonId } from '../people/ids.js';
-import { AutomatosError, type AutomatosFailure } from './errors.js';
+import * as calls from './calls.js';
+import { DEFAULT_STREAM_LIMITS, REAL_TIMERS, type StreamLimits, type Timers } from './lines.js';
+import type { RelayFrame } from './relay.js';
+import type { CoreMemory, CoreMessage, CorePage, CoreRoom } from './shapes.js';
+import type { FetchLike } from './transport.js';
 
-/** A `fetch` the client may be given in place of the global one (the tests' fake). */
-export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
-
-export const DEFAULT_TIMEOUT_MS = 10_000;
-/** A consent answer is a few dozen bytes; anything far longer is not one. */
-const ANSWER_MAX_CHARS = 16_384;
-const END_USERS_PATH = '/api/memory/end-users';
+export { DEFAULT_TIMEOUT_MS, type FetchLike } from './transport.js';
 
 export type AutomatosOptions = Readonly<{
   /** The Automatos API's https address (AUTOMATOS_API_URL). */
@@ -40,98 +25,48 @@ export type AutomatosOptions = Readonly<{
   fetch?: FetchLike;
   timeoutMs?: number;
   now?: () => number;
+  /** A stream's limits: the first frame, between frames, in all. */
+  streamLimits?: StreamLimits;
+  /** The waits behind the stream's limits; the tests' own drive them. */
+  timers?: Timers;
 }>;
 
 export interface Automatos {
-  /** Records the person's consent, with the product's retention. Throws an AutomatosError. */
+  /** Records the person's consent, with the product's retention. */
   recordConsent(personId: PersonId): Promise<void>;
-}
-
-type Call = Readonly<{ method: 'PUT'; path: string; body: unknown }>;
-
-type Answer = Readonly<{ status: number; text: string }>;
-
-const ConsentAnswer = z.object({ end_user_id: z.string() });
-
-/** What fetch's failure was: the time limit, or anything else on the way. */
-function failureOf(signal: AbortSignal): AutomatosFailure {
-  return signal.aborted ? 'timeout' : 'network';
-}
-
-async function discard(response: Response): Promise<void> {
-  try {
-    await response.body?.cancel();
-  } catch {
-    // the body is not wanted; a failure to cancel it changes nothing about the refusal
-  }
-}
-
-function requestOf(options: AutomatosOptions, call: Call, signal: AbortSignal): RequestInit {
-  return {
-    method: call.method,
-    headers: {
-      Authorization: `Bearer ${options.serverKey}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify(call.body),
-    signal,
-    redirect: 'error',
-  };
-}
-
-/** Sends the call and reads a 2xx answer's text, all within the time limit. */
-async function exchange(options: AutomatosOptions, call: Call): Promise<Answer> {
-  const now = options.now ?? Date.now;
-  const startedAt = now();
-  const elapsed = (): number => now() - startedAt;
-  const signal = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-  const send = options.fetch ?? fetch;
-  const address = `${options.apiUrl.replace(/\/+$/, '')}${call.path}`;
-  let response: Response;
-  try {
-    response = await send(address, requestOf(options, call, signal));
-  } catch {
-    throw new AutomatosError(failureOf(signal), null, elapsed());
-  }
-  if (!response.ok) {
-    await discard(response);
-    throw new AutomatosError('refused', response.status, elapsed());
-  }
-  try {
-    return { status: response.status, text: await response.text() };
-  } catch {
-    throw new AutomatosError(failureOf(signal), response.status, elapsed());
-  }
-}
-
-function jsonOf(answer: Answer): unknown {
-  if (answer.text.length > ANSWER_MAX_CHARS) return undefined;
-  try {
-    return JSON.parse(answer.text) as unknown;
-  } catch {
-    return undefined; // not JSON: refused as unreadable by the caller
-  }
-}
-
-async function recordConsent(options: AutomatosOptions, personId: PersonId): Promise<void> {
-  const now = options.now ?? Date.now;
-  const startedAt = now();
-  const call: Call = {
-    method: 'PUT',
-    path: `${END_USERS_PATH}/${encodeURIComponent(personId)}`,
-    body: { consent: true, retention_days: options.retentionDays },
-  };
-  const answer = await exchange(options, call);
-  const parsed = ConsentAnswer.safeParse(jsonOf(answer));
-  if (!parsed.success || parsed.data.end_user_id !== personId) {
-    throw new AutomatosError('unreadable', answer.status, now() - startedAt);
-  }
+  listMemories(personId: PersonId): Promise<CoreMemory[]>;
+  forgetMemory(personId: PersonId, memoryId: string): Promise<'forgotten' | 'gone'>;
+  /** A private turn with an agent: the frames of its reply. */
+  privateTurn(turn: calls.PrivateTurn): Promise<AsyncIterable<RelayFrame>>;
+  createRoom(title: string, members: readonly calls.RoomMember[]): Promise<CoreRoom>;
+  /** The room, or null when there is none of that id. */
+  getRoom(roomId: string): Promise<CoreRoom | null>;
+  addRoomMember(roomId: string, member: calls.RoomMember): Promise<void>;
+  renameRoomMember(roomId: string, personId: PersonId, name: string): Promise<void>;
+  removeRoomMember(roomId: string, type: 'end_user' | 'agent', id: string): Promise<void>;
+  roomMessages(ask: calls.PageAsk): Promise<CorePage>;
+  postRoomMessage(roomId: string, post: calls.RoomPost): Promise<calls.Posted>;
+  agentPost(post: calls.AgentPost): Promise<CoreMessage>;
 }
 
 export function createAutomatos(options: AutomatosOptions): Automatos {
-  const frozen = Object.freeze({ ...options });
+  const o: calls.ClientOptions = Object.freeze({
+    ...options,
+    streamLimits: options.streamLimits ?? DEFAULT_STREAM_LIMITS,
+    timers: options.timers ?? REAL_TIMERS,
+  });
   return Object.freeze({
-    recordConsent: (personId: PersonId) => recordConsent(frozen, personId),
+    recordConsent: (personId: PersonId) => calls.recordConsent(o, personId),
+    listMemories: (personId: PersonId) => calls.listMemories(o, personId),
+    forgetMemory: (personId: PersonId, memoryId: string) => calls.forgetMemory(o, personId, memoryId),
+    privateTurn: (turn: calls.PrivateTurn) => calls.privateTurn(o, turn),
+    createRoom: (title: string, members: readonly calls.RoomMember[]) => calls.createRoom(o, title, members),
+    getRoom: (roomId: string) => calls.getRoom(o, roomId),
+    addRoomMember: (roomId: string, member: calls.RoomMember) => calls.addRoomMember(o, roomId, member),
+    renameRoomMember: (roomId: string, personId: PersonId, name: string) => calls.renameRoomMember(o, roomId, personId, name),
+    removeRoomMember: (roomId: string, type: 'end_user' | 'agent', id: string) => calls.removeRoomMember(o, roomId, type, id),
+    roomMessages: (ask: calls.PageAsk) => calls.roomMessages(o, ask),
+    postRoomMessage: (roomId: string, post: calls.RoomPost) => calls.postRoomMessage(o, roomId, post),
+    agentPost: (post: calls.AgentPost) => calls.agentPost(o, post),
   });
 }

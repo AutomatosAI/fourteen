@@ -1,9 +1,9 @@
 // A group or invite step the database refused for a reason the app is told: a person already in a
-// group, a full group, a code that does not work. The routes answer each with its own code; any
+// group, a full group, a code that does not work, a name another member holds. The routes answer each with its own code; any
 // other database error stays a fault (500). Read from Postgres's SQLSTATE and the constraint's name
 // (server/migrations), never its message.
 
-export type GroupRefusalReason = 'already_in_group' | 'group_full' | 'invite_not_found';
+export type GroupRefusalReason = 'already_in_group' | 'group_full' | 'invite_not_found' | 'name_taken';
 
 export class GroupRefusal extends Error {
   readonly reason: GroupRefusalReason;

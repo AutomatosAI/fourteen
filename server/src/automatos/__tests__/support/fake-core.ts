@@ -1,20 +1,12 @@
-// Automatos core faked behind `fetch`, for the tests: no network. By default it answers the consent
-// route as core does (orchestrator/api/end_user_memory.py `record_consent`): PUT
-// /api/memory/end-users/{id} with a server key → 200 {end_user_id, retention_days,
-// consent_recorded_at}. A test can make the next answers anything else, or make fetch fail.
+// Automatos core faked behind `fetch`, for the tests: no network. By default it answers as core does
+// (fake-world.ts: consent, memories, a private turn, the product rooms), with state a test can read
+// and change in `world`. A test can make the next answers anything else, or make fetch fail.
 
 import type { FetchLike } from '../../client.js';
+import type { RecordedCall, Responder } from './fake-http.js';
+import { newWorld, worldResponder, type World } from './fake-world.js';
 
-export type RecordedCall = Readonly<{
-  url: string;
-  method: string;
-  headers: Readonly<Record<string, string>>;
-  body: unknown;
-  redirect: RequestInit['redirect'];
-}>;
-
-/** What the fake does with a call: a Response, or a thrown error (as fetch rejects). */
-export type Responder = (call: RecordedCall, signal: AbortSignal | undefined) => Promise<Response>;
+export { json, type RecordedCall, type Responder } from './fake-http.js';
 
 export type FakeCore = Readonly<{
   fetch: FetchLike;
@@ -23,26 +15,9 @@ export type FakeCore = Readonly<{
   answerWith: (responder: Responder) => void;
   /** Goes back to core's own answer. */
   answerAsCore: () => void;
+  /** What the fake core holds. */
+  world: World;
 }>;
-
-const END_USER_PATH = /\/api\/memory\/end-users\/([^/]+)$/;
-
-export const json = (status: number, body: unknown): Response =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-
-/** Core's own answer to a consent call. */
-export const asCore: Responder = (call) => {
-  const id = END_USER_PATH.exec(new URL(call.url).pathname)?.[1];
-  if (call.method !== 'PUT' || id === undefined) return Promise.resolve(json(404, { detail: 'Not Found' }));
-  const { retention_days } = call.body as { retention_days?: number };
-  return Promise.resolve(
-    json(200, {
-      end_user_id: decodeURIComponent(id),
-      retention_days: retention_days ?? null,
-      consent_recorded_at: '2026-12-13T10:00:00+00:00',
-    }),
-  );
-};
 
 /** Never answers; rejects when the call's signal aborts (the client's time limit). */
 export const hangs: Responder = (_call, signal) =>
@@ -56,7 +31,9 @@ function headersOf(init: RequestInit): Record<string, string> {
 
 export function fakeCore(): FakeCore {
   const calls: RecordedCall[] = [];
-  let responder: Responder = asCore;
+  const world = newWorld();
+  const core = worldResponder(world);
+  let responder: Responder = core;
   const fetch: FetchLike = (url, init) => {
     const call: RecordedCall = {
       url,
@@ -75,7 +52,8 @@ export function fakeCore(): FakeCore {
       responder = next;
     },
     answerAsCore: () => {
-      responder = asCore;
+      responder = core;
     },
+    world,
   };
 }

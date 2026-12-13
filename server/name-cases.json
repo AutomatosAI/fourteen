@@ -88,7 +88,14 @@
       "Tom & Bob",
       "\u0301Sam",
       "Zx\u0301\u0302\u0303\u0304",
-      "\u202eSam"
+      "\u202eSam",
+      "Sa\u3164m",
+      "\u3164",
+      "\u115fSam",
+      "Sam\uffa0",
+      "Sam\ufe0f",
+      "Sa\u034fm",
+      "Sam\u180b"
     ]
   },
   "groupNames": {
@@ -174,5 +181,20 @@
       "\u202elads",
       "lads \u2066x\u2069"
     ]
-  }
+  },
+  "oneNameInAGroup": [
+    ["Ana", "ANA"],
+    ["ana", "Ana"],
+    ["O'Brien", "O’Brien"],
+    ["Straße", "STRASSE"],
+    ["Дмитрий", "ДМИТРИЙ"],
+    ["Νίκος", "ΝΊΚΟΣ"],
+    ["Jose\u0301", "Jos\u00e9"]
+  ],
+  "twoNamesInAGroup": [
+    ["Sean", "Seán"],
+    ["Ana", "Anna"],
+    ["Ann-Marie", "Ann Marie"],
+    ["Declan 2", "Declan"]
+  ]
 }

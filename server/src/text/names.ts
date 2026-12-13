@@ -7,8 +7,16 @@
 // marks), digits, spaces, `.`, `-` and an apostrophe, straight (') or curly (’, what a phone's
 // keyboard types), with at least one letter or digit, and at most three marks in a row (enough for
 // any script's stacked accents, not for text piled over its neighbours). No line break: the trim
-// takes them off the ends and the rule refuses one inside. Narrow on purpose: it is shown to a model
-// beside other members' words.
+// takes them off the ends and the rule refuses one inside. No character that shows as nothing
+// (Unicode's Default_Ignorable_Code_Point: a Hangul filler, a variation selector): Automatos refuses
+// a name that holds one. Narrow on purpose: it is shown to a model beside other members' words.
+//
+// Display names are distinct within a group, compared as Automatos compares them in a room: the
+// name with a curly apostrophe read as a straight one, composed (NFC), then case folded (`nameKeyOf`).
+// Automatos folds with Unicode's full case folding; this folds lower, upper, then lower again, which
+// folds every pair full folding does (ß and SS, ς and σ, ſ and s) and a few more (ı and i): it may
+// call two names one that Automatos would call two, never the other way, so no name it lets through
+// is refused in the room.
 //
 // A group's name: 1 to 40 characters of any text (a comma, `!`, `&`, an emoji) but control
 // characters, line or paragraph breaks and the invisible marks that reorder text (bidirectional
@@ -28,6 +36,8 @@ const NAME_CHARS = /^[\p{L}\p{M}\p{Nd} .'’-]+$/u;
 const HAS_LETTER_OR_DIGIT = /[\p{L}\p{Nd}]/u;
 const STARTS_WITH_MARK = /^\p{M}/u;
 const MARKS_PILED = /\p{M}{4,}/u;
+const SHOWS_AS_NOTHING = /\p{Default_Ignorable_Code_Point}/u;
+const CURLY_APOSTROPHE = /’/g;
 const SEEN_CHAR = /[^\p{White_Space}\p{Cf}]/u;
 const FORBIDDEN_IN_TEXT = /[\p{Cc}\p{Zl}\p{Zp}‪-‮⁦-⁩]/u;
 
@@ -42,7 +52,8 @@ export function isName(value: string): boolean {
     NAME_CHARS.test(value) &&
     HAS_LETTER_OR_DIGIT.test(value) &&
     !STARTS_WITH_MARK.test(value) &&
-    !MARKS_PILED.test(value)
+    !MARKS_PILED.test(value) &&
+    !SHOWS_AS_NOTHING.test(value)
   );
 }
 
@@ -54,6 +65,16 @@ export function isGroupName(value: string): boolean {
 export function isForfeit(value: string): boolean {
   const length = charsIn(value);
   return length >= 1 && length <= FORFEIT_MAX_CHARS && !FORBIDDEN_IN_TEXT.test(value);
+}
+
+/** A display name as Automatos takes it: the curly apostrophe sent as a straight one. */
+export function nameForAutomatos(name: string): string {
+  return name.replace(CURLY_APOSTROPHE, "'");
+}
+
+/** What two display names are compared by: equal keys are one name in a group. */
+export function nameKeyOf(name: string): string {
+  return nameForAutomatos(name).normalize('NFC').toLowerCase().toUpperCase().toLowerCase().normalize('NFC');
 }
 
 /** A person's display name, tidied, or refused. */

@@ -14,7 +14,8 @@ import { consented, startGroup, type Someone } from '../../__tests__/support/peo
 import { testDb, type TestDb } from '../../__tests__/support/pglite-db.js';
 import type { GroupView } from '../../groups/view.js';
 import { newPersonId } from '../../people/ids.js';
-import { groupNameSchema, nameSchema } from '../names.js';
+import { groupNameSchema, nameKeyOf, nameSchema } from '../names.js';
+import { inviteCodeIn, joined } from '../../__tests__/support/people.js';
 
 const CASES_URL = new URL('../../../name-cases.json', import.meta.url);
 
@@ -22,7 +23,15 @@ const RuleCases = z.strictObject({
   valid: z.array(z.strictObject({ typed: z.string(), kept: z.string() })).min(1),
   invalid: z.array(z.string()).min(1),
 });
-const NameCases = z.strictObject({ personNames: RuleCases, groupNames: RuleCases });
+const Pairs = z.array(z.tuple([z.string(), z.string()])).min(1);
+const NameCases = z.strictObject({
+  personNames: RuleCases,
+  groupNames: RuleCases,
+  /** Two names a group holds as one (one member's name refuses the other's), as Automatos compares. */
+  oneNameInAGroup: Pairs,
+  /** Two names a group holds as two. */
+  twoNamesInAGroup: Pairs,
+});
 
 const cases = NameCases.parse(JSON.parse(readFileSync(CASES_URL, 'utf8')));
 
@@ -43,6 +52,15 @@ describe('the rules hold every case in name-cases.json', () => {
   ] as const)('%s', (_name, schema, rule) => {
     for (const { typed, kept } of rule.valid) expect(schema.safeParse(typed)).toEqual({ success: true, data: kept });
     for (const typed of rule.invalid) expect(schema.safeParse(typed).success, JSON.stringify(typed)).toBe(false);
+  });
+
+  it('holds the names a group holds as one, and as two, and every one of them is a good name', () => {
+    for (const [a, b] of cases.oneNameInAGroup) expect(nameKeyOf(nameSchema.parse(a)), `${a} ${b}`).toBe(nameKeyOf(nameSchema.parse(b)));
+    for (const [a, b] of cases.twoNamesInAGroup) expect(nameKeyOf(nameSchema.parse(a)), `${a} ${b}`).not.toBe(nameKeyOf(nameSchema.parse(b)));
+  });
+
+  it('refuses every name that holds a character that shows as nothing', () => {
+    for (const typed of ['Sa\u3164m', '\u3164', 'Sam\ufe0f', 'Sa\u034fm']) expect(nameSchema.safeParse(typed).success).toBe(false);
   });
 
   it('covers the cases the app and the server agreed on', () => {
@@ -100,5 +118,38 @@ describe('the routes that take a name answer every case', () => {
     }
     for (const typed of cases.groupNames.invalid) expect(errorOf(await patchName(typed)).code).toBe('invalid_request');
     expect(h.logs.join('\n')).not.toContain('January, lads');
+  });
+});
+
+describe('a group holds each name once (name_taken), compared as Automatos compares', () => {
+  it.each(cases.oneNameInAGroup)('refuses %s joining a group that holds %s, and the rename to it', async (taken, joining) => {
+    const h = await harness(db);
+    const owner = await consented(h, taken);
+    const group = await startGroup(h, owner);
+    const joiner = await consented(h, joining);
+    const join = await h.request({ method: 'POST', url: `/v1/invites/${inviteCodeIn(group)}/join`, headers: joiner.headers });
+    expect(errorOf(join).code).toBe('name_taken');
+    expect(join.statusCode).toBe(409);
+    const other = await consented(h, 'Zed');
+    await joined(h, other, inviteCodeIn(group));
+    const rename = await h.request({ method: 'PUT', url: '/v1/me/name', headers: other.headers, payload: { displayName: joining } });
+    expect(errorOf(rename).code).toBe('name_taken');
+    const own = await h.request({ method: 'PUT', url: '/v1/me/name', headers: owner.headers, payload: { displayName: joining } });
+    expect(own.statusCode).toBe(200);
+  });
+
+  it.each(cases.twoNamesInAGroup)('lets %s join a group that holds %s', async (held, joining) => {
+    const h = await harness(db);
+    const group = await startGroup(h, await consented(h, held));
+    await joined(h, await consented(h, joining), inviteCodeIn(group));
+  });
+
+  it('frees a name once its holder renames, and outside a group any name is free', async () => {
+    const h = await harness(db);
+    const sam = await consented(h, 'Sam');
+    const group = await startGroup(h, sam);
+    const second = await consented(h, 'SAM');
+    expect((await h.request({ method: 'PUT', url: '/v1/me/name', headers: sam.headers, payload: { displayName: 'Samuel' } })).statusCode).toBe(200);
+    await joined(h, second, inviteCodeIn(group));
   });
 });

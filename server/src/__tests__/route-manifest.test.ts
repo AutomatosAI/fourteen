@@ -5,12 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '../app.js';
-import { createConsentStore } from '../consent/store.js';
-import { createGroupStore } from '../groups/store.js';
-import { createDayStore } from '../days/store.js';
-import { createInviteStore } from '../invites/store.js';
-import { createLogger } from '../logger.js';
-import { createStore } from '../people/store.js';
+import { bareDeps } from './support/bare-deps.js';
 import { byRoute, readManifest, servedRoutes } from './support/manifest.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 
@@ -25,19 +20,7 @@ const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 describe('route-manifest.json', () => {
   it('lists every /v1 route the router serves, and nothing else', () => {
-    const app = createApp({
-      store: createStore(db),
-      consents: createConsentStore(db),
-      groups: createGroupStore(db),
-      invites: createInviteStore(db),
-      days: createDayStore(db),
-      clerk: { userOfToken: () => Promise.reject(new Error('unused')), signedRecently: () => Promise.resolve(false) },
-      automatos: { recordConsent: () => Promise.reject(new Error('unused')) },
-      inviteLinkBase: 'https://fourteen.test',
-      log: createLogger(() => undefined),
-      trustRealIp: false,
-      now: () => new Date(),
-    });
+    const app = createApp(bareDeps(db));
     const served = servedRoutes(app);
     expect(served.length).toBeGreaterThan(0);
     expect([...readManifest()].sort(byRoute)).toEqual(served);

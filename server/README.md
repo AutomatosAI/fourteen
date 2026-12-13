@@ -6,11 +6,14 @@ Postgres, and is the only thing that calls the Automatos API, with the one serve
 settings. It follows the product-server pattern in Automatos Go's `docs/product-apps.md` (rules 2,
 3, 4 and 9).
 
-Wave 1, first slice: a person signs in, agrees to the wording of what leaves the phone (recorded
+Wave 1 so far: a person signs in, agrees to the wording of what leaves the phone (recorded
 here and in Automatos), picks the name their group sees, starts a group or joins one with an
-invite code. The routes and their shapes are the contract in `docs/api.md` (at the repository's
-root); `route-manifest.json` lists them for the app's route check. Rooms, check-ins, dry days,
-scores, push, leaving a group and erasing a person come later in the wave.
+invite code; sets targets, answers dry days and checks in; sees the boards and the crown; talks
+privately with three coaches, sees and forgets what Auto knows, talks in the group chat (a room in
+Automatos) with the coaches in it, presses the pint button, and gets Auto's Sunday round-up. The
+routes and their shapes are the contract in `docs/api.md` (at the repository's root);
+`route-manifest.json` lists them for the app's route check. Push, mute, report, block, leaving a
+group and erasing a person come later in the wave.
 
 Node 22, TypeScript (ES modules), Express 5, Postgres through `pg`, `node-pg-migrate`, `zod` and
 `@clerk/backend`, each pinned to an exact version in `package.json`. The server is on zod 4
@@ -31,7 +34,7 @@ bodies and the answers.
 | `PUT /v1/me/name` | gated | The name the group sees |
 | `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite |
 | `GET /v1/groups/current` | gated | The caller's group as they see it |
-| `PATCH /v1/groups/current` | gated | The owner changes the name, the targets or the forfeit |
+| `PATCH /v1/groups/current` | gated | The owner changes the name, the targets, the forfeit or the banter level |
 | `POST /v1/groups/current/invite` | gated | The owner makes a new invite; the open one stops |
 | `DELETE /v1/groups/current/invite` | gated | The owner cancels the open invite |
 | `GET /v1/invites/{code}` | gated | What "Join" shows: the group's name, the members' names, the forfeit, whether it is full |
@@ -43,6 +46,14 @@ bodies and the answers.
 | `GET /v1/today` | gated | Everything the Today place shows |
 | `GET /v1/me/days` | gated | The person's own days, from a date to a date |
 | `GET /v1/boards` | gated | Every board, the crowns, and the season's end |
+| `POST /v1/coaches/{coach}/turns` | gated | A private turn with `auto`, `trainer` or `chef`: the stream of the reply |
+| `GET /v1/memories` | gated | What Auto knows about the person (their memories in Automatos) |
+| `DELETE /v1/memories/{id}` | gated | Forgets one |
+| `DELETE /v1/memories` | gated | Forgets every one, one by one, until none is left |
+| `GET /v1/groups/current/chat` | gated | The timeline: the room's messages and the event lines; `?before=` and `?after=` (the poll) |
+| `POST /v1/groups/current/chat/messages` | gated | A post in the room; with a coach mentioned, the stream of the coaches' turns |
+| `POST /v1/pint` | gated | The pint button: the press kept, a line in the group if asked, Auto's reply as a stream |
+| `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up |
 
 Anything else is 404 `not_found`.
 
@@ -53,7 +64,7 @@ the one table of `/v1` routes, each marked gated or open; `src/__tests__/consent
 walks `route-manifest.json` and calls every route, and `route-manifest.test.ts` holds the file
 equal to the router.
 
-**Consent in Automatos** (`src/automatos/client.ts`, the only module allowed `fetch`): `PUT
+**Automatos** (`src/automatos/`, the only place allowed `fetch`). **Consent**: `PUT
 {AUTOMATOS_API_URL}/api/memory/end-users/{person id}` with `Authorization: Bearer <server key>`
 and `{"consent": true, "retention_days": <AUTOMATOS_RETENTION_DAYS>}`, as core's
 `orchestrator/api/end_user_memory.py` serves it (the key needs the `memory:write` scope). Only a
@@ -62,6 +73,45 @@ its body, never follows a redirect, and throws its failure away unread: a refusa
 while the person is being erased, 422, 429, 5xx), a timeout, a network failure or an unreadable
 answer is 502 `automatos_unavailable` to the app, with the server's own record kept; the same call
 finishes it. A call that has succeeded is not made again.
+
+**Coaches, memories and the room** go through the same client (`src/automatos/client.ts`), as core's
+product-rooms and end-user routes serve them: a private turn is core's chat stream with the agent
+and the person; memories are listed and forgotten one at a time; the group's room is made, read,
+posted to and kept in step through core's product-rooms routes. A stream is read line by line with
+three limits (the first frame in 30 seconds, 60 between frames, 3 minutes in all;
+`src/automatos/lines.ts`), and only the frames `docs/api.md` lists reach the app
+(`src/automatos/relay.ts`, `src/chat/relays.ts`): no reasoning, tool or usage frame, no agent id,
+and an error is always the one fixed sentence with a code from a fixed list. The server keeps none
+of the words: which Automatos conversation carries each private thread, what it last put in the
+room (members' names as sent, and the agents), and its own event lines.
+
+**The room** (`src/chat/room-sync.ts`) is made on the first post or round-up, with one claim in
+the database so two requests never make two. Before each post it is put in step with the group:
+removals, renames, adds. When core refuses because the room has moved on (404 or 409), the server
+reads the room's members back and puts right the difference, once; when the room is gone it makes
+a new one. Joins, renames and leaving never call Automatos.
+
+**What a coach is given in the room** (`src/chat/facts.ts`, `src/chat/words.ts`): the week's board
+in words with no figure, the last 10 event lines as who did what, and the banter level. Never a
+memory, a private turn, a target, a date or a number; a test reads every request and finds no digit
+once the group's names are taken out.
+
+**The timeline** (`src/chat/timeline.ts`) merges core's messages with the server's event lines.
+A poll reads core only when the server has written into the room since the poll's cursor (a
+counter on the group's room), or for 5 minutes after a coach's stream ran out of time; the group's
+members share one read per change (`src/chat/shared-reads.ts`). Event lines are read through one
+function (`eventLinesOf`, `src/chat/events-store.ts`), with a `visible` rule for slice D.
+
+**The round-up** (`src/chat/round-up.ts`) runs every minute, with the clock passed in: for each
+group whose week is due (Sunday at 19:00 in its zone, or the season's last day), the `round_up`
+line is the claim (one per group and week, however many servers run); the table holds only current
+members who have agreed to the current wording. Then one ask to Auto per group and week, keyed so
+Auto posts once, tried a second time 30 minutes later if Automatos was down. A `crown` line is
+written when a week becomes final.
+
+**The pint button** (`src/routes/pint.ts`): every press is kept; Auto answers at most 6 an hour a
+member (`PINT_PRESSES_AN_HOUR`); a press is never refused for the turns-a-day limit and does not
+count towards it; the group line at most once a member in 30 minutes.
 
 **People and groups.** One group a person; 20 people a group. A join locks the group's row,
 counts its members and inserts only below 20, so two joins racing for the last place get one 200
@@ -223,6 +273,12 @@ table per replica, with a bounded size (10,000 entries for each table; when full
 least recently is forgotten; `src/windows.ts`). The route limits' numbers are in
 `src/deps.ts`; the key-id limit's in `src/clerk/key-ids.ts`.
 
+- **Coach turns** (`src/chat/turn-guard.ts`, `src/chat/coach-store.ts`), held in the database so
+  they hold across replicas: one turn at a time a person (a lease of 5 minutes at most, freed on
+  its own if a server stops), and `CHAT_TURNS_PER_DAY` turns in any 24 hours (429 with
+  `Retry-After`). A forget-all is one at a time a person too. Group posts: a burst of 20, one
+  coming back every 3 seconds, per person, on top of the per-person limit.
+
 ## Settings
 
 Each is read once at start and checked with zod (`src/settings.ts`). A missing, empty or wrong
@@ -235,21 +291,37 @@ go in the host's settings.
 | `DATABASE_URL` | yes | The Postgres address (`postgres://…`) |
 | `CLERK_SECRET_KEY` | yes | The secret key of Fourteen's own Clerk application (`sk_live_…`, or `sk_test_…` for a development instance). Checks every session token |
 | `AUTOMATOS_API_URL` | yes | The Automatos API's https address, with no sign-in, query or fragment |
-| `AUTOMATOS_SERVER_KEY` | yes | The product's server key (`ak_srv_…`, with the `memory:write` scope). In the host's settings only: never in a file, a build setting or a log |
+| `AUTOMATOS_SERVER_KEY` | yes | The product's server key (`ak_srv_…`, with the scopes below). In the host's settings only: never in a file, a build setting or a log |
 | `AUTOMATOS_RETENTION_DAYS` | yes | Days Automatos keeps a person's memories, 1 to 3650, sent with each consent record. Must match what the consent wording says |
 | `INVITE_LINK_BASE_URL` | yes | The https address invite links start with (a link is `<this>/j/<code>`); this server serves `/j/` |
 | `PORT` | no | The port to listen on. Default 8080 |
 | `CLERK_AUTHORIZED_PARTIES` | no | Comma-separated origins a token's `azp` may name, at most 20. Not set: no `azp` check |
 | `CLERK_WEBHOOK_SECRET` | no, for now | The signing secret of the Clerk webhook endpoint (`whsec_…`). Checked when set; used once the `user.deleted` webhook arrives |
-| `AUTOMATOS_AGENT_AUTO_ID` | no, for now | The public id (UUID, as Studio shows it) of the Auto agent |
-| `AUTOMATOS_AGENT_TRAINER_ID` | no, for now | The public id of the trainer agent |
-| `AUTOMATOS_AGENT_CHEF_ID` | no, for now | The public id of the chef agent |
+| `AUTOMATOS_AGENT_AUTO_ID` | yes | The public id (UUID, as Studio shows it) of the Auto agent |
+| `AUTOMATOS_AGENT_TRAINER_ID` | yes | The public id of the trainer agent |
+| `AUTOMATOS_AGENT_CHEF_ID` | yes | The public id of the chef agent |
+| `CHAT_TURNS_PER_DAY` | no | A person's coach turns in any 24 hours, 1 to 10,000. Default 60 |
 
 **Automatos's address, key and retention are required** because every route but two waits on
 consent, and consent is recorded in Automatos. Nothing calls Automatos at start: the first call is
-a person's `POST /v1/consent`. **The agents' ids** are optional until the chat uses them, and all
-three or none: setting one without the other two stops the server, naming the missing ones.
-`CLERK_WEBHOOK_SECRET` is optional until the webhook's story.
+a person's `POST /v1/consent`, or the round-up once a group's week is due. **The three agents'
+ids** are required: a missing one stops the server, named. `CLERK_WEBHOOK_SECRET` is optional
+until the webhook's story.
+
+## What must be true before the server runs
+
+Settings alone are not enough. In Automatos, before the first person signs in:
+
+- **The server key's scopes**: `memory:write` (consent, forgetting), `memory:read` (listing
+  memories), `agents:chat` (private turns and the pint button), `rooms:read`, `rooms:post` and
+  `rooms:manage` (the group chat and the round-up). A missing scope shows as `502
+  automatos_unavailable` on the routes that need it, and `automatos.failed` with `kind: refused`
+  in the log.
+- **The two core flags** on the Automatos install: `ROOMS_ENABLED` and `PRODUCTS_ENABLED`. With
+  either off, the chat and the round-up fail as above; private turns and memories still work.
+- **Three lean agents**, Auto, the trainer and the chef, made in the workspace the key belongs to,
+  each able to answer (a model set, nothing that needs a person to approve a step), with their
+  public ids in the three settings.
 
 ## Logs
 
@@ -272,6 +344,14 @@ group's id), `invite.not_found` (the request id only), and `targets.set`, `dry_d
 `check_in.recorded` (with `kind`: `created`, `replaced` or `kept`) and `check_in.deleted` (by the
 person's and the group's ids: never the date, the answer or the session).
 
+The chat's events never hold a word of a message, a reply, a memory or a name: `coach.turn` and
+`coach.turn_failed` (the coach and the failure's code), `room.made`, `room.synced` (counts),
+`room.posted`, `room.read_failed`, `room.sync_failed`, `memory.forgotten`, `memories.listed`,
+`memories.forgotten` (counts), `pint.pressed` (`kind`: `auto` or `group`), `pint.acknowledged`,
+`crown.written`, `round_up.written`, `round_up.posted`, `round_up.failed` and `job.failed`, and
+`automatos.failed` with `call` naming the call. The chat tests send marked words and read the log
+lines for them.
+
 ## Migrations
 
 `migrations/*.sql`, applied by `node-pg-migrate` on every boot before the server listens
@@ -290,6 +370,14 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `member_targets` | One row a member a week: `from_monday`, `sessions_a_week`, `dry`, `set_at` | A `from_monday` that is not a Monday; sessions outside 1 to 7 |
 | `dry_days` | One answer a member a day: `day`, `answer` (`dry` or `drink`), `answered_at` | Another answer; a second row for a day |
 | `check_ins` | One a member a day: `day`, `started_at`, `minutes`, `type`, `source` (`health` or `manual`), `recorded_at` | Minutes outside 20 to 600; an unknown type or source; a second row for a day |
+| `groups.banter` | The banter level (`migrations/1797206400003_fourteen-chat.sql`, as are the rest below) | Anything but `gentle`, `banter` or `merciless` |
+| `coach_threads` | Which Automatos conversation carries a person's thread with each coach. No words | An unknown coach; a conversation id of the wrong shape |
+| `turn_leases` | One turn, and one forget-all, at a time a person: a token and when it runs out | An unknown kind |
+| `coach_turns` | When each of a person's turns started, for the turns-a-day limit. No words | |
+| `group_rooms` | A group's room id, what the server last put in it (`synced`), `changed_seq` (moved on every write into the room), `watch_until`, `claimed_at` | A room id of the wrong shape |
+| `chat_events` | The event lines: `seq` (orders them for polls; a changed line takes a new one), `type`, the member, `day`, `week_monday`, `data`, `removed_at` | An unknown type; a member line with no member; a week line with no week; a second check-in line a member a day; a second crown or round-up a group a week |
+| `pint_presses` | Every press: when, its day in the group's zone, `tell`, `acknowledged_at` | An unknown `tell` |
+| `round_up_asks` | The ask to Auto for a week's words: `attempts`, `next_try_at`, `message_id`, `done_at` | More than two attempts |
 
 Dates are read as text (`::text`), never turned into a JavaScript Date in the server's time zone.
 
@@ -302,7 +390,7 @@ Run from `server/`:
 | `npm ci --ignore-scripts` | Installs from the committed `package-lock.json` |
 | `npm run typecheck` | `tsc --noEmit` over the source and the tests |
 | `npm run lint` | `eslint .`: no `console`, no `fetch` outside `src/automatos/`, `@clerk/backend` only in `src/clerk/`, files warn over 400 lines and fail over 800, functions 50 lines, depth 4, complexity 10, type-aware rules |
-| `npm test` / `npm run test:coverage` | vitest. The database is PGlite, a Postgres inside the test process, built from the migration files' own SQL (one connection: its transactions run one at a time). Clerk is the real adapter around a fake `verifyToken` (`src/clerk/__tests__/support/fake-verifier.ts`); the adapter is also tested with `@clerk/backend`'s own `verifyToken` on tokens signed in the test, with Clerk's keys answered by a stubbed `fetch`. Automatos is the real client around a fake `fetch` that answers as core's consent route does (`src/automatos/__tests__/support/fake-core.ts`). No socket, no server, no network. Coverage gate 80/80/80, branches 70 |
+| `npm test` / `npm run test:coverage` | vitest. The database is PGlite, a Postgres inside the test process, built from the migration files' own SQL (one connection: its transactions run one at a time). Clerk is the real adapter around a fake `verifyToken` (`src/clerk/__tests__/support/fake-verifier.ts`); the adapter is also tested with `@clerk/backend`'s own `verifyToken` on tokens signed in the test, with Clerk's keys answered by a stubbed `fetch`. Automatos is the real client around a fake `fetch` that answers as core's routes do, with state a test can read (`src/automatos/__tests__/support/fake-core.ts`, `fake-world.ts`): consent, memories, the chat stream, and the product rooms. Every stream's waits and the round-up's clock come from the test, so no test waits on a real timer. No socket, no server, no network. Coverage gate 80/80/80, branches 70 |
 | `npm run build` | `tsc -p tsconfig.build.json` into `dist/` |
 | `npm start` | `node dist/main.js` (needs the settings and a database) |
 
@@ -316,7 +404,8 @@ CI (`.github/workflows/server.yml`, on every change under `server/`) runs two jo
   unknown path is 404; the invite page answers 200 with its policy, no cookie and no script;
   SIGTERM stops the server with exit code 0 and nothing called Automatos at start; a second boot
   applies nothing; a missing or wrongly shaped setting (Automatos's included) stops the boot,
-  named, never printed; one agent's id without the other two stops the boot, naming them; and the
+  named, never printed; the three agents' ids are required, and one without the other two stops
+  the boot, naming them; and the
   logs hold no token, key or database password. Automatos's address in CI is a `.invalid` host. It is CI only: never run it on a laptop. A signed-in person's routes need a real Clerk
   session token, which CI does not have; the tests cover them.
 
@@ -335,9 +424,8 @@ and every per-address limit can be dodged: stop and fix that before going on.
 
 Each arrives with its story:
 
-- **Rooms**: a group's room in Automatos, with its members and the three agents; the chat.
+- **Mute, report and block** in the group chat (`docs/api.md`, "Room for slice D").
 - **Leaving a group**, removing a person, and the owner passing on when they leave.
 - **Erase**: deleting a person here, in Automatos and in Clerk.
 - **Clerk's `user.deleted` webhook**: deleting a person when their Clerk account goes.
-- **Turns**: the calls to Automatos's three agents, added to `src/automatos/`.
 - **Push**.

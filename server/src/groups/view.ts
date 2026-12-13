@@ -3,6 +3,7 @@
 // open invite (null when none is open), so any of them can share it; only the owner makes or
 // cancels one (routes/invites.ts).
 
+import type { Banter } from '../chat/banter.js';
 import { inviteLinkOf } from '../invites/codes.js';
 import type { OpenInvite } from '../invites/store.js';
 import type { PersonId } from '../people/ids.js';
@@ -24,6 +25,7 @@ export type GroupView = Readonly<{
   name: string;
   timeZone: string;
   role: Role;
+  banter: Banter;
   season: Readonly<{ startsOn: string; endsOn: string; targets: Targets; forfeit: string | null }>;
   members: readonly MemberView[];
   invite: InviteView | null;
@@ -46,6 +48,7 @@ export function groupViewOf(state: GroupState, viewer: PersonId, linkBase: strin
     name: state.name,
     timeZone: state.timeZone,
     role,
+    banter: state.banter,
     season: { startsOn: state.season.startsOn, endsOn: state.season.endsOn, targets, forfeit: state.season.forfeit },
     members: state.members.map((member) => ({
       memberId: member.memberId,

@@ -10,19 +10,24 @@
 //
 // A join is one transaction: the invite's group is found and its row locked (FOR UPDATE), its
 // current members counted, and the person inserted only when there are fewer than 20. Two joins for
-// the last place wait for each other on the lock, so the second sees 20 and is refused. The
+// the last place wait for each other on the lock, so the second sees 20 and is refused. Then the
+// joiner's display name is compared with the current members' (people/store.ts `nameHeld`): one
+// already held is refused, name_taken, and two joins with one name wait on the same lock. The
 // database's own members_cap trigger and members_one_current_group index refuse the same cases
-// should anything get past this code (groups/refusal.ts).
+// should anything get past this code (groups/refusal.ts). The group's `joined` event line is written
+// in the same transaction. Nothing here asks Automatos: the room catches up at its next call.
 
 import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { joinedLine } from '../chat/events-store.js';
 import { MEMBER_ORDER } from '../groups/order.js';
 import { GroupRefusal, refusalOf } from '../groups/refusal.js';
 import { GROUP_MAX_PEOPLE } from '../groups/season.js';
 import type { Db, Queryable } from '../people/db.js';
 import type { PersonId } from '../people/ids.js';
+import { nameHeld, otherNamesIn } from '../people/store.js';
 import { INVITE_LIFETIME_MS, newInviteCode, type InviteCode } from './codes.js';
 
 export type OpenInvite = Readonly<{ code: InviteCode; expiresAt: Date }>;
@@ -55,6 +60,7 @@ const PreviewRow = z.object({
 });
 const GroupIdRow = z.object({ id: z.string() });
 const CountRow = z.object({ people: z.number().int() });
+const NameRow = z.object({ display_name: z.string().nullable() });
 
 const VALID_INVITE = 'i.code = $1 AND i.cancelled_at IS NULL AND i.expires_at > $2';
 /** Never before the invite was made: a request's clock read before it waited on the group's lock
@@ -141,10 +147,16 @@ async function joinIn(tx: Queryable, code: InviteCode, personId: PersonId, at: D
     [groupId],
   );
   if (CountRow.parse(counted.rows[0]).people >= GROUP_MAX_PEOPLE) throw new GroupRefusal('group_full');
+  const name = NameRow.parse((await tx.query('SELECT display_name FROM people WHERE id = $1', [personId])).rows[0]);
+  if (name.display_name !== null && nameHeld(await otherNamesIn(tx, groupId, personId), name.display_name)) {
+    throw new GroupRefusal('name_taken');
+  }
+  const memberId = randomUUID();
   await tx.query(
     `INSERT INTO members (id, group_id, person_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
-    [randomUUID(), groupId, personId, at],
+    [memberId, groupId, personId, at],
   );
+  await joinedLine(tx, groupId, memberId, at);
   return groupId;
 }
 

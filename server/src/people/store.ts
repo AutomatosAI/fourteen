@@ -9,7 +9,8 @@
 import { z } from 'zod';
 
 import type { ClerkUserId } from '../clerk/index.js';
-import type { Db, Row } from './db.js';
+import { nameKeyOf } from '../text/names.js';
+import type { Db, Queryable, Row } from './db.js';
 import { isPersonId, newPersonId, type PersonId } from './ids.js';
 
 export type Person = Readonly<{ id: PersonId; displayName: string | null }>;
@@ -21,7 +22,8 @@ export interface Store {
   personForClerkUser(clerkUserId: ClerkUserId): Promise<Person | null>;
   /** The person for this Clerk user, made now if there is none (created true). */
   findOrCreatePerson(clerkUserId: ClerkUserId): Promise<Found>;
-  setDisplayName(personId: PersonId, displayName: string): Promise<void>;
+  /** Sets the name, unless another current member of the person's group holds it (name_taken). */
+  setDisplayName(personId: PersonId, displayName: string): Promise<'set' | 'name_taken'>;
 }
 
 const PersonRow = z.object({ id: z.string().refine(isPersonId), display_name: z.string().nullable() });
@@ -61,6 +63,47 @@ async function findOrCreatePerson(db: Db, clerkUserId: ClerkUserId, makeId: () =
   return { person: winner, created: false };
 }
 
+const NamesRow = z.object({ display_name: z.string().nullable() });
+
+/** The display names of the current members of a group but one, inside a transaction. */
+export async function otherNamesIn(tx: Queryable, groupId: string, personId: PersonId): Promise<string[]> {
+  const result = await tx.query(
+    `SELECT p.display_name FROM members m JOIN people p ON p.id = m.person_id
+      WHERE m.group_id = $1 AND m.left_at IS NULL AND m.person_id <> $2`,
+    [groupId, personId],
+  );
+  return result.rows.flatMap((row) => {
+    const name = NamesRow.parse(row).display_name;
+    return name === null ? [] : [name];
+  });
+}
+
+/** True when `name` is one of `names`, compared as Automatos compares display names in a room. */
+export function nameHeld(names: readonly string[], name: string): boolean {
+  const key = nameKeyOf(name);
+  return names.some((other) => nameKeyOf(other) === key);
+}
+
+const GroupOfRow = z.object({ group_id: z.string() });
+
+/** In one transaction: the person's current group's row locked (as a join locks it), its other
+ * members' names compared, then the name set. Two people taking one name at once wait in turn. */
+async function setDisplayName(db: Db, personId: PersonId, displayName: string): Promise<'set' | 'name_taken'> {
+  return db.transaction(async (tx) => {
+    const found = await tx.query(
+      `SELECT g.id AS group_id FROM members m JOIN groups g ON g.id = m.group_id
+        WHERE m.person_id = $1 AND m.left_at IS NULL FOR UPDATE OF g`,
+      [personId],
+    );
+    const [row] = found.rows;
+    if (row !== undefined && nameHeld(await otherNamesIn(tx, GroupOfRow.parse(row).group_id, personId), displayName)) {
+      return 'name_taken';
+    }
+    await tx.query('UPDATE people SET display_name = $2 WHERE id = $1', [personId, displayName]);
+    return 'set';
+  });
+}
+
 export type StoreOptions = Readonly<{
   /** Leave out for newPersonId; the tests pass their own. */
   makeId?: () => PersonId;
@@ -74,8 +117,6 @@ export function createStore(db: Db, options: StoreOptions = {}): Store {
     },
     personForClerkUser: (clerkUserId: ClerkUserId) => personForClerkUser(db, clerkUserId),
     findOrCreatePerson: (clerkUserId: ClerkUserId) => findOrCreatePerson(db, clerkUserId, makeId),
-    setDisplayName: async (personId: PersonId, displayName: string): Promise<void> => {
-      await db.query('UPDATE people SET display_name = $2 WHERE id = $1', [personId, displayName]);
-    },
+    setDisplayName: (personId: PersonId, displayName: string) => setDisplayName(db, personId, displayName),
   });
 }

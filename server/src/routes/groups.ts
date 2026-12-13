@@ -2,7 +2,7 @@
 //
 // POST  /v1/groups          starts a group: the caller is its owner, and it has an open invite.
 // GET   /v1/groups/current  the caller's group as they see it (groups/view.ts).
-// PATCH /v1/groups/current  the owner changes the name, the targets or the forfeit.
+// PATCH /v1/groups/current  the owner changes the name, the targets, the forfeit or the banter level.
 //
 // Names and the forfeit are never logged: a line holds the group's id and the person's.
 
@@ -11,7 +11,7 @@ import type { Request, Response } from 'express';
 import type { AppDeps } from '../deps.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
-import { alreadyInGroup, groupFull, inviteNotFound, nameRequired, noGroup, ownerOnly } from '../http/failure.js';
+import { alreadyInGroup, groupFull, inviteNotFound, nameRequired, nameTaken, noGroup, ownerOnly } from '../http/failure.js';
 import type { Failure } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import { GroupRefusal, type GroupRefusalReason } from '../groups/refusal.js';
@@ -26,6 +26,7 @@ const REFUSALS: Readonly<Record<GroupRefusalReason, () => Failure>> = {
   already_in_group: alreadyInGroup,
   group_full: groupFull,
   invite_not_found: inviteNotFound,
+  name_taken: nameTaken,
 };
 
 /** A GroupRefusal as the failure the app is answered with; anything else is thrown on. */

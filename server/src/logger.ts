@@ -36,7 +36,24 @@ export type LogEvent =
   | 'targets.set'
   | 'dry_day.answered'
   | 'check_in.recorded'
-  | 'check_in.deleted';
+  | 'check_in.deleted'
+  | 'coach.turn'
+  | 'coach.turn_failed'
+  | 'room.made'
+  | 'room.synced'
+  | 'room.posted'
+  | 'room.read_failed'
+  | 'room.sync_failed'
+  | 'memory.forgotten'
+  | 'memories.listed'
+  | 'memories.forgotten'
+  | 'pint.pressed'
+  | 'pint.acknowledged'
+  | 'round_up.written'
+  | 'round_up.posted'
+  | 'round_up.failed'
+  | 'crown.written'
+  | 'job.failed';
 
 export type LogFields = Readonly<{
   requestId?: string;
@@ -46,6 +63,8 @@ export type LogFields = Readonly<{
   route?: string;
   method?: string;
   call?: string;
+  /** A coach's fixed name (auto, trainer, chef). */
+  coach?: string;
   status?: number;
   ms?: number;
   count?: number;

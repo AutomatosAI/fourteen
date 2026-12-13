@@ -15,5 +15,13 @@
   { "method": "DELETE", "path": "/v1/check-ins/{date}" },
   { "method": "GET", "path": "/v1/today" },
   { "method": "GET", "path": "/v1/me/days" },
-  { "method": "GET", "path": "/v1/boards" }
+  { "method": "GET", "path": "/v1/boards" },
+  { "method": "POST", "path": "/v1/coaches/{coach}/turns" },
+  { "method": "GET", "path": "/v1/memories" },
+  { "method": "DELETE", "path": "/v1/memories" },
+  { "method": "DELETE", "path": "/v1/memories/{id}" },
+  { "method": "GET", "path": "/v1/groups/current/chat" },
+  { "method": "POST", "path": "/v1/groups/current/chat/messages" },
+  { "method": "POST", "path": "/v1/pint" },
+  { "method": "DELETE", "path": "/v1/pint/follow-up" }
 ]
