@@ -1,0 +1,43 @@
+// Every route under /v1, in one table: its method, its path, whether it runs behind the consent
+// gate, and its handlers. app.ts mounts each behind the sign-in check and the per-person limit, then
+// the gate where it says so. server/route-manifest.json lists the same routes, and
+// src/__tests__/route-manifest.test.ts fails when the two differ.
+//
+// Only GET /v1/me and POST /v1/consent are open before consent: the app needs them to show and
+// record the wording. Every other route answers 403 consent_required until it is on record on the
+// server and in Automatos (http/consent-gate.ts).
+
+import type { RequestHandler } from 'express';
+
+import type { AppDeps } from '../deps.js';
+import { postConsent } from './consent.js';
+import { getCurrentGroup, patchCurrentGroup, postGroup } from './groups.js';
+import { deleteInvite, getInvite, postInvite, postJoin } from './invites.js';
+import { getMe, putName } from './me.js';
+
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+export type V1Route = Readonly<{
+  method: Method;
+  /** Express's pattern: `:name` for a parameter. */
+  path: string;
+  gated: boolean;
+  /** Takes an invite code: runs behind the wrong-code limit. */
+  takesCode?: true;
+  handler: RequestHandler;
+}>;
+
+export function v1Routes(deps: AppDeps): readonly V1Route[] {
+  return [
+    { method: 'GET', path: '/v1/me', gated: false, handler: getMe(deps) },
+    { method: 'POST', path: '/v1/consent', gated: false, handler: postConsent(deps) },
+    { method: 'PUT', path: '/v1/me/name', gated: true, handler: putName(deps) },
+    { method: 'POST', path: '/v1/groups', gated: true, handler: postGroup(deps) },
+    { method: 'GET', path: '/v1/groups/current', gated: true, handler: getCurrentGroup(deps) },
+    { method: 'PATCH', path: '/v1/groups/current', gated: true, handler: patchCurrentGroup(deps) },
+    { method: 'POST', path: '/v1/groups/current/invite', gated: true, handler: postInvite(deps) },
+    { method: 'DELETE', path: '/v1/groups/current/invite', gated: true, handler: deleteInvite(deps) },
+    { method: 'GET', path: '/v1/invites/:code', gated: true, takesCode: true, handler: getInvite(deps) },
+    { method: 'POST', path: '/v1/invites/:code/join', gated: true, takesCode: true, handler: postJoin(deps) },
+  ];
+}

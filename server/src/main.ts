@@ -5,8 +5,12 @@
 import pg from 'pg';
 
 import { createApp } from './app.js';
+import { createAutomatos } from './automatos/index.js';
 import { createClerk } from './clerk/index.js';
+import { createConsentStore } from './consent/store.js';
 import type { AppDeps } from './deps.js';
+import { createGroupStore } from './groups/store.js';
+import { createInviteStore } from './invites/store.js';
 import { createLogger, errorKindOf } from './logger.js';
 import { migrate, sqlStateOf } from './migrate.js';
 import { pgDb } from './people/db.js';
@@ -37,9 +41,19 @@ function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
   });
   pool.on('error', (error) => log.error('database.fault', { kind: errorKindOf(error), sqlState: sqlStateOf(error) }));
   const db = pgDb(pool);
+  // Nothing calls Automatos at start: the first call is a person's POST /v1/consent.
   const deps: AppDeps = {
     store: createStore(db),
+    consents: createConsentStore(db),
+    groups: createGroupStore(db),
+    invites: createInviteStore(db),
     clerk: createClerk({ secretKey: settings.clerkSecretKey, authorizedParties: settings.clerkAuthorizedParties }),
+    automatos: createAutomatos({
+      apiUrl: settings.automatos.apiUrl,
+      serverKey: settings.automatos.serverKey,
+      retentionDays: settings.automatos.retentionDays,
+    }),
+    inviteLinkBase: settings.inviteLinkBase,
     log,
     trustRealIp: behindRailway(env),
     now: () => new Date(),

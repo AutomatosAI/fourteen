@@ -2,13 +2,14 @@
 // spaces counts as missing. A problem is reported by the setting's name and a fixed reason, never
 // by zod's own message (some of those repeat the value they refused) and never with the value.
 //
-// Required now: DATABASE_URL and CLERK_SECRET_KEY, the two this wave uses.
-// Optional now, each checked when it is set:
+// Required: the database, the Clerk secret key, Automatos's address, the server key and the
+// retention days sent with each consent (POST /v1/consent records consent in Automatos, and every
+// other route waits on it), and the invite link's base address.
+// Optional, each checked when it is set:
 // - PORT (default 8080) and CLERK_AUTHORIZED_PARTIES (no azp check without it);
 // - CLERK_WEBHOOK_SECRET: for Clerk's user.deleted webhook, which arrives with its story;
-// - the Automatos group (AUTOMATOS_API_URL, AUTOMATOS_SERVER_KEY and the three agents' public
-//   ids). Nothing calls Automatos yet. The group is all or nothing: setting one and not the others
-//   is a mistake, named at start. The first route that calls Automatos makes the group required.
+// - the three agents' public ids, used once the chat arrives. They are all or nothing: setting one
+//   and not the others is a mistake, named at start.
 
 import { z } from 'zod';
 
@@ -18,6 +19,7 @@ import {
   DEFAULT_PORT,
   MAX_AUTHORIZED_PARTIES,
   MAX_PORT,
+  MAX_RETENTION_DAYS,
   SERVER_KEY_PREFIX,
   VISIBLE_ASCII,
   WEBHOOK_SECRET_SHAPE,
@@ -27,24 +29,30 @@ import { httpsAddress, originList, postgresAddress } from './setting-addresses.j
 
 export { DEFAULT_PORT, MAX_AUTHORIZED_PARTIES } from './setting-shapes.js';
 
-export const REQUIRED_SETTINGS = ['DATABASE_URL', 'CLERK_SECRET_KEY'] as const;
-export const AUTOMATOS_SETTINGS = [
+export const REQUIRED_SETTINGS = [
+  'DATABASE_URL',
+  'CLERK_SECRET_KEY',
   'AUTOMATOS_API_URL',
   'AUTOMATOS_SERVER_KEY',
-  'AUTOMATOS_AGENT_AUTO_ID',
-  'AUTOMATOS_AGENT_TRAINER_ID',
-  'AUTOMATOS_AGENT_CHEF_ID',
+  'AUTOMATOS_RETENTION_DAYS',
+  'INVITE_LINK_BASE_URL',
 ] as const;
+export const AGENT_SETTINGS = ['AUTOMATOS_AGENT_AUTO_ID', 'AUTOMATOS_AGENT_TRAINER_ID', 'AUTOMATOS_AGENT_CHEF_ID'] as const;
 export const OPTIONAL_SETTINGS = ['PORT', 'CLERK_AUTHORIZED_PARTIES', 'CLERK_WEBHOOK_SECRET'] as const;
 export type SettingName =
   | (typeof REQUIRED_SETTINGS)[number]
-  | (typeof AUTOMATOS_SETTINGS)[number]
+  | (typeof AGENT_SETTINGS)[number]
   | (typeof OPTIONAL_SETTINGS)[number];
+
+export type AgentIds = Readonly<{ auto: string; trainer: string; chef: string }>;
 
 export type AutomatosSettings = Readonly<{
   apiUrl: string;
   serverKey: string;
-  agents: Readonly<{ auto: string; trainer: string; chef: string }>;
+  /** Sent as retention_days with each consent record. */
+  retentionDays: number;
+  /** Null until the agents are set; the chat needs them. */
+  agents: AgentIds | null;
 }>;
 
 export type Settings = Readonly<{
@@ -54,8 +62,9 @@ export type Settings = Readonly<{
   clerkAuthorizedParties: readonly string[];
   /** Null until the webhook's story sets it. */
   clerkWebhookSecret: string | null;
-  /** Null until the first story that calls Automatos. */
-  automatos: AutomatosSettings | null;
+  automatos: AutomatosSettings;
+  /** The https address an invite link starts with, no trailing slash: the link is `<base>/j/<code>`. */
+  inviteLinkBase: string;
   port: number;
 }>;
 
@@ -68,6 +77,8 @@ const agentId: Rule = {
     .transform((value) => value.toLowerCase()),
   reason: "must be the agent's public id from Studio (a UUID), never its internal number",
 };
+
+const withoutTrailingSlash = (value: string): string => value.replace(/\/+$/, '');
 
 const RULES: Readonly<Record<SettingName, Rule>> = {
   DATABASE_URL: { schema: postgresAddress, reason: 'must be a postgres:// address' },
@@ -99,6 +110,18 @@ const RULES: Readonly<Record<SettingName, Rule>> = {
     schema: z.string().regex(VISIBLE_ASCII).startsWith(SERVER_KEY_PREFIX),
     reason: `must be an Automatos server key (${SERVER_KEY_PREFIX}...)`,
   },
+  AUTOMATOS_RETENTION_DAYS: {
+    schema: z
+      .string()
+      .regex(WHOLE_NUMBER)
+      .transform(Number)
+      .refine((value) => value <= MAX_RETENTION_DAYS),
+    reason: `must be a whole number of days from 1 to ${MAX_RETENTION_DAYS}`,
+  },
+  INVITE_LINK_BASE_URL: {
+    schema: httpsAddress.transform(withoutTrailingSlash),
+    reason: 'must be the https address invite links start with, with no sign-in, query or fragment',
+  },
   AUTOMATOS_AGENT_AUTO_ID: agentId,
   AUTOMATOS_AGENT_TRAINER_ID: agentId,
   AUTOMATOS_AGENT_CHEF_ID: agentId,
@@ -116,9 +139,9 @@ function present(env: Env, name: SettingName): string | undefined {
   return value === undefined || value === '' ? undefined : value;
 }
 
-/** True when at least one Automatos setting is set: then all of them must be. */
-function automatosWanted(env: Env): boolean {
-  return AUTOMATOS_SETTINGS.some((name) => present(env, name) !== undefined);
+/** True when at least one agent's id is set: then all three must be. */
+function agentsWanted(env: Env): boolean {
+  return AGENT_SETTINGS.some((name) => present(env, name) !== undefined);
 }
 
 type Check = Readonly<{ problem: string | null; value?: unknown }>;
@@ -132,10 +155,10 @@ function checkOne(env: Env, name: SettingName, required: boolean): Check {
 
 /** Every setting checked; the values when all are good, else one line per problem. */
 export function readSettings(env: Env): Loaded<Values> {
-  const wantAutomatos = automatosWanted(env);
+  const wantAgents = agentsWanted(env);
   const names: ReadonlyArray<readonly [SettingName, boolean]> = [
     ...REQUIRED_SETTINGS.map((name) => [name, true] as const),
-    ...AUTOMATOS_SETTINGS.map((name) => [name, wantAutomatos] as const),
+    ...AGENT_SETTINGS.map((name) => [name, wantAgents] as const),
     ...OPTIONAL_SETTINGS.map((name) => [name, false] as const),
   ];
   const checks = names.map(([name, required]) => [name, checkOne(env, name, required)] as const);
@@ -147,21 +170,26 @@ export function readSettings(env: Env): Loaded<Values> {
   return { ok: true, value: values };
 }
 
-/** A checked value as text. Every rule above yields a string except PORT and the parties. */
+/** A checked value as text. Every rule above yields a string except the numbers and the parties. */
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function automatosOf(v: Values): AutomatosSettings | null {
-  if (v.AUTOMATOS_API_URL === undefined) return null;
+function agentsOf(v: Values): AgentIds | null {
+  if (v.AUTOMATOS_AGENT_AUTO_ID === undefined) return null;
+  return Object.freeze({
+    auto: text(v.AUTOMATOS_AGENT_AUTO_ID),
+    trainer: text(v.AUTOMATOS_AGENT_TRAINER_ID),
+    chef: text(v.AUTOMATOS_AGENT_CHEF_ID),
+  });
+}
+
+function automatosOf(v: Values): AutomatosSettings {
   return Object.freeze({
     apiUrl: text(v.AUTOMATOS_API_URL),
     serverKey: text(v.AUTOMATOS_SERVER_KEY),
-    agents: Object.freeze({
-      auto: text(v.AUTOMATOS_AGENT_AUTO_ID),
-      trainer: text(v.AUTOMATOS_AGENT_TRAINER_ID),
-      chef: text(v.AUTOMATOS_AGENT_CHEF_ID),
-    }),
+    retentionDays: Number(v.AUTOMATOS_RETENTION_DAYS),
+    agents: agentsOf(v),
   });
 }
 
@@ -188,6 +216,7 @@ export function loadSettings(env: Env): Loaded<Settings> {
       clerkAuthorizedParties: partiesOf(v.CLERK_AUTHORIZED_PARTIES),
       clerkWebhookSecret: v.CLERK_WEBHOOK_SECRET === undefined ? null : text(v.CLERK_WEBHOOK_SECRET),
       automatos: automatosOf(v),
+      inviteLinkBase: text(v.INVITE_LINK_BASE_URL),
       port: typeof v.PORT === 'number' ? v.PORT : DEFAULT_PORT,
     }),
   };

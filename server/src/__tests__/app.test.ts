@@ -4,6 +4,9 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { createConsentStore } from '../consent/store.js';
+import { createGroupStore } from '../groups/store.js';
+import { createInviteStore } from '../invites/store.js';
 import { createStore, type Store } from '../people/store.js';
 import { ERROR_CODES, MESSAGES } from '../strings.js';
 import { bearer, errorOf, harness } from './support/harness.js';
@@ -35,10 +38,15 @@ describe('every answer', () => {
     const inject = (await import('light-my-request')).default;
     const app = createApp({
       store: createStore(db),
+      consents: createConsentStore(db),
+      groups: createGroupStore(db),
+      invites: createInviteStore(db),
       clerk: {
         userOfToken: () => Promise.reject(new Error('not in this test')),
         signedRecently: () => Promise.resolve(false),
       },
+      automatos: { recordConsent: () => Promise.reject(new Error('not in this test')) },
+      inviteLinkBase: 'https://fourteen.test',
       log: createLogger(() => undefined),
       trustRealIp: false,
       now: () => new Date(),

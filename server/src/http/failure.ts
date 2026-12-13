@@ -27,6 +27,19 @@ export const notReady = (): Failure => new Failure(503, 'not_ready', MESSAGES.no
 /** Clerk could not be asked, or the server held back from asking: never a 401. */
 export const signInUnavailable = (): Failure => new Failure(502, 'server_error', MESSAGES.signInUnavailable);
 export const internalError = (): Failure => new Failure(500, 'server_error', MESSAGES.serverError);
+/** A request body that does not match its route's schema. The message never repeats it. */
+export const invalidRequest = (): Failure => new Failure(400, 'invalid_request', MESSAGES.badBody);
+export const consentRequired = (): Failure => new Failure(403, 'consent_required', MESSAGES.consentRequired);
+export const consentVersionStale = (): Failure => new Failure(409, 'consent_version_stale', MESSAGES.consentStale);
+export const ownerOnly = (): Failure => new Failure(403, 'owner_only', MESSAGES.ownerOnly);
+export const noGroup = (): Failure => new Failure(404, 'no_group', MESSAGES.noGroup);
+export const inviteNotFound = (): Failure => new Failure(404, 'invite_not_found', MESSAGES.inviteNotFound);
+export const nameRequired = (): Failure => new Failure(409, 'name_required', MESSAGES.nameRequired);
+export const alreadyInGroup = (): Failure => new Failure(409, 'already_in_group', MESSAGES.alreadyInGroup);
+export const groupFull = (): Failure => new Failure(409, 'group_full', MESSAGES.groupFull);
+/** Automatos did not take a call the server made for the person; what the server keeps is kept. */
+export const automatosUnavailable = (): Failure =>
+  new Failure(502, 'automatos_unavailable', MESSAGES.automatosUnavailable);
 
 export type Envelope = Readonly<{ error: Readonly<{ code: ErrorCode; message: string; requestId: string }> }>;
 

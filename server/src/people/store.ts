@@ -1,5 +1,6 @@
 // Fourteen's records of people (server/migrations). Every row read is checked with zod; every
-// statement is parameterised. A person is found by their Clerk user id, or made for it.
+// statement is parameterised. A person is found by their Clerk user id, or made for it, and may set
+// the name their group sees (checked by text/names.ts before it gets here).
 //
 // Making one is safe when two requests race: the insert names the unique Clerk user id with
 // ON CONFLICT DO NOTHING, so the second insert writes nothing and reads back the row the first one
@@ -11,7 +12,7 @@ import type { ClerkUserId } from '../clerk/index.js';
 import type { Db, Row } from './db.js';
 import { isPersonId, newPersonId, type PersonId } from './ids.js';
 
-export type Person = Readonly<{ id: PersonId }>;
+export type Person = Readonly<{ id: PersonId; displayName: string | null }>;
 export type Found = Readonly<{ person: Person; created: boolean }>;
 
 export interface Store {
@@ -20,17 +21,18 @@ export interface Store {
   personForClerkUser(clerkUserId: ClerkUserId): Promise<Person | null>;
   /** The person for this Clerk user, made now if there is none (created true). */
   findOrCreatePerson(clerkUserId: ClerkUserId): Promise<Found>;
+  setDisplayName(personId: PersonId, displayName: string): Promise<void>;
 }
 
-const PersonRow = z.object({ id: z.string().refine(isPersonId) });
+const PersonRow = z.object({ id: z.string().refine(isPersonId), display_name: z.string().nullable() });
 
 function personOfRow(row: Row): Person {
   const parsed = PersonRow.parse(row);
-  return { id: parsed.id };
+  return { id: parsed.id, displayName: parsed.display_name };
 }
 
 async function personForClerkUser(db: Db, clerkUserId: ClerkUserId): Promise<Person | null> {
-  const result = await db.query('SELECT id FROM people WHERE clerk_user_id = $1', [clerkUserId]);
+  const result = await db.query('SELECT id, display_name FROM people WHERE clerk_user_id = $1', [clerkUserId]);
   const [row] = result.rows;
   return row === undefined ? null : personOfRow(row);
 }
@@ -49,7 +51,7 @@ async function findOrCreatePerson(db: Db, clerkUserId: ClerkUserId, makeId: () =
   const inserted = await db.query(
     `INSERT INTO people (id, clerk_user_id) VALUES ($1, $2)
      ON CONFLICT (clerk_user_id) DO NOTHING
-     RETURNING id`,
+     RETURNING id, display_name`,
     [makeId(), clerkUserId],
   );
   const [row] = inserted.rows;
@@ -72,5 +74,8 @@ export function createStore(db: Db, options: StoreOptions = {}): Store {
     },
     personForClerkUser: (clerkUserId: ClerkUserId) => personForClerkUser(db, clerkUserId),
     findOrCreatePerson: (clerkUserId: ClerkUserId) => findOrCreatePerson(db, clerkUserId, makeId),
+    setDisplayName: async (personId: PersonId, displayName: string): Promise<void> => {
+      await db.query('UPDATE people SET display_name = $2 WHERE id = $1', [personId, displayName]);
+    },
   });
 }

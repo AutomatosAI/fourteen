@@ -1,14 +1,15 @@
 // The database for the tests: PGlite, a real Postgres in this process (WASM), with no socket and
 // no server. The schema is the migration files' own text, the part under "-- Up Migration", so the
-// tests run on exactly the SQL a deploy applies.
+// tests run on exactly the SQL a deploy applies. PGlite has one connection: its transactions run one
+// at a time, and a query outside one waits for it to finish.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { PGlite } from '@electric-sql/pglite';
+import { PGlite, type Transaction } from '@electric-sql/pglite';
 
 import { MIGRATIONS_DIR } from '../../migrate.js';
-import type { Db, Row } from '../../people/db.js';
+import type { Db, Queryable, Row } from '../../people/db.js';
 
 const UP = /^\s*--[\s-]*up\s+migration/im;
 const DOWN = /^\s*--[\s-]*down\s+migration/im;
@@ -29,7 +30,16 @@ export function migrationFiles(): string[] {
 
 export type TestDb = Db & Readonly<{ pglite: PGlite; reset: () => Promise<void> }>;
 
-const EVERY_TABLE = 'TRUNCATE people CASCADE';
+const EVERY_TABLE = 'TRUNCATE people, groups CASCADE';
+
+function queryableOf(target: PGlite | Transaction): Queryable {
+  return {
+    query: async (text, params = []) => {
+      const result = await target.query<Row>(text, [...params]);
+      return { rows: result.rows };
+    },
+  };
+}
 
 export async function testDb(): Promise<TestDb> {
   const pglite = new PGlite();
@@ -38,10 +48,8 @@ export async function testDb(): Promise<TestDb> {
   }
   return {
     pglite,
-    query: async (text, params = []) => {
-      const result = await pglite.query<Row>(text, [...params]);
-      return { rows: result.rows };
-    },
+    ...queryableOf(pglite),
+    transaction: (work) => pglite.transaction((tx) => work(queryableOf(tx))),
     reset: async () => {
       await pglite.exec(EVERY_TABLE);
     },

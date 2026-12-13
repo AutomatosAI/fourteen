@@ -23,11 +23,22 @@ export type LogEvent =
   | 'token.refused'
   | 'clerk.refused'
   | 'limit.reached'
-  | 'person.created';
+  | 'person.created'
+  | 'name.set'
+  | 'consent.recorded'
+  | 'automatos.failed'
+  | 'group.created'
+  | 'group.updated'
+  | 'group.joined'
+  | 'invite.created'
+  | 'invite.cancelled'
+  | 'invite.not_found';
 
 export type LogFields = Readonly<{
   requestId?: string;
   person?: PersonId;
+  /** A group's id (a UUID): never its name. */
+  group?: string;
   route?: string;
   method?: string;
   call?: string;

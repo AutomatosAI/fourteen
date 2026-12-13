@@ -1,6 +1,7 @@
 // The last handler: every failure leaves in the one envelope (failure.ts). A Failure is answered
 // as it is. A body the JSON parser turned away is invalid_request, logged by its type only (its
-// message can quote the body). Anything else is a 500 server_error, logged by its class only:
+// message can quote the body). A path the router cannot decode (a broken %-escape, such as
+// /j/%ZZ) is invalid_request too: the router throws it while matching, before any route runs. Anything else is a 500 server_error, logged by its class only:
 // Express's own handler would print the stack, so it is never reached.
 
 import type { NextFunction, Request, Response } from 'express';
@@ -34,6 +35,10 @@ function failureOf(log: Logger, error: unknown, req: Request, res: Response): Fa
   if (refused !== null) {
     log.warn('request.refused', { ...fields, kind: refused.type });
     return refused.failure;
+  }
+  if (error instanceof URIError) {
+    log.warn('request.refused', { ...fields, kind: 'undecodable-path' });
+    return new Failure(400, 'invalid_request', MESSAGES.badAddress);
   }
   log.error('request.failed', { ...fields, kind: errorKindOf(error) });
   return internalError();

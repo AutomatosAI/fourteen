@@ -1,0 +1,102 @@
+// Consent records (server/migrations, table consents): one row per person and wording version.
+// Agreeing writes the server's row first; once Automatos has taken the consent record, the row is
+// marked. A person has agreed to a version only when both are on record.
+
+import { z } from 'zod';
+
+import type { ClerkUserId } from '../clerk/index.js';
+import type { Db, Row } from '../people/db.js';
+import { isPersonId, type PersonId } from '../people/ids.js';
+import type { Person } from '../people/store.js';
+
+/** The wording of what leaves the phone that a person agrees to now. One constant: change it, and
+ * everyone is asked again. */
+export const CURRENT_CONSENT_VERSION = '2027-01';
+
+export type ConsentRecord = Readonly<{ version: string; agreedAt: Date; automatosRecordedAt: Date | null }>;
+
+export type GatedPerson = Readonly<{ person: Person; agreed: boolean }>;
+
+export interface ConsentStore {
+  /** The person's most recent consent on the server, or null when they have agreed to none. */
+  latestFor(personId: PersonId): Promise<ConsentRecord | null>;
+  /** Records that the person agreed to `version` at `at`; a second time keeps the first time. */
+  agree(personId: PersonId, version: string, at: Date): Promise<ConsentRecord>;
+  /** Marks the record as taken by Automatos at `at`. */
+  markRecorded(personId: PersonId, version: string, at: Date): Promise<void>;
+  /** The Clerk user's person and whether they have agreed to `version` in both places. */
+  gate(clerkUserId: ClerkUserId, version: string): Promise<GatedPerson | null>;
+}
+
+const ConsentRow = z.object({
+  version: z.string(),
+  agreed_at: z.date(),
+  automatos_recorded_at: z.date().nullable(),
+});
+
+const GateRow = z.object({
+  id: z.string().refine(isPersonId),
+  display_name: z.string().nullable(),
+  agreed: z.boolean(),
+});
+
+function recordOf(row: Row): ConsentRecord {
+  const parsed = ConsentRow.parse(row);
+  return { version: parsed.version, agreedAt: parsed.agreed_at, automatosRecordedAt: parsed.automatos_recorded_at };
+}
+
+const COLUMNS = 'version, agreed_at, automatos_recorded_at';
+
+async function latestFor(db: Db, personId: PersonId): Promise<ConsentRecord | null> {
+  const result = await db.query(
+    `SELECT ${COLUMNS} FROM consents WHERE person_id = $1 ORDER BY agreed_at DESC, version DESC LIMIT 1`,
+    [personId],
+  );
+  const [row] = result.rows;
+  return row === undefined ? null : recordOf(row);
+}
+
+async function agree(db: Db, personId: PersonId, version: string, at: Date): Promise<ConsentRecord> {
+  await db.query(
+    `INSERT INTO consents (person_id, version, agreed_at) VALUES ($1, $2, $3)
+     ON CONFLICT (person_id, version) DO NOTHING`,
+    [personId, version, at],
+  );
+  const result = await db.query(`SELECT ${COLUMNS} FROM consents WHERE person_id = $1 AND version = $2`, [
+    personId,
+    version,
+  ]);
+  const [row] = result.rows;
+  if (row === undefined) throw new Error('The consent just written could not be read back.');
+  return recordOf(row);
+}
+
+async function gate(db: Db, clerkUserId: ClerkUserId, version: string): Promise<GatedPerson | null> {
+  const result = await db.query(
+    `SELECT p.id, p.display_name, (c.automatos_recorded_at IS NOT NULL) AS agreed
+       FROM people p
+       LEFT JOIN consents c ON c.person_id = p.id AND c.version = $2
+      WHERE p.clerk_user_id = $1`,
+    [clerkUserId, version],
+  );
+  const [row] = result.rows;
+  if (row === undefined) return null;
+  const parsed = GateRow.parse(row);
+  return { person: { id: parsed.id, displayName: parsed.display_name }, agreed: parsed.agreed };
+}
+
+export function createConsentStore(db: Db): ConsentStore {
+  return Object.freeze({
+    latestFor: (personId: PersonId) => latestFor(db, personId),
+    agree: (personId: PersonId, version: string, at: Date) => agree(db, personId, version, at),
+    markRecorded: async (personId: PersonId, version: string, at: Date): Promise<void> => {
+      await db.query(
+        // Never before the agreement, whichever replica's clock wrote it.
+        `UPDATE consents SET automatos_recorded_at = GREATEST($3::timestamptz, agreed_at)
+          WHERE person_id = $1 AND version = $2 AND automatos_recorded_at IS NULL`,
+        [personId, version, at],
+      );
+    },
+    gate: (clerkUserId: ClerkUserId, version: string) => gate(db, clerkUserId, version),
+  });
+}

@@ -1,14 +1,26 @@
 // What the app is built from. main.ts makes the real ones; the tests make fakes at the edges (the
-// database on an in-process Postgres, Clerk as a verifier with no network).
+// database on an in-process Postgres, Clerk as a verifier with no network, Automatos as a fake
+// fetch).
 
+import type { Automatos } from './automatos/index.js';
 import type { Clerk } from './clerk/index.js';
+import type { ConsentStore } from './consent/store.js';
+import type { GroupStore } from './groups/store.js';
+import type { InviteStore } from './invites/store.js';
 import type { Logger } from './logger.js';
 import type { Store } from './people/store.js';
 
 export type AppDeps = Readonly<{
   store: Store;
+  consents: ConsentStore;
+  groups: GroupStore;
+  invites: InviteStore;
   /** The product's own Clerk application: the session token's check. */
   clerk: Clerk;
+  /** The one caller of Automatos, with the server key. */
+  automatos: Automatos;
+  /** The https address invite links start with (INVITE_LINK_BASE_URL), no trailing slash. */
+  inviteLinkBase: string;
   log: Logger;
   /** True behind Railway's edge: the per-address limit reads X-Real-IP. */
   trustRealIp: boolean;
@@ -29,6 +41,10 @@ export type Tuning = Readonly<{
   /** Refused sign-ins (401s) one address may have on /v1 in a window before it is held back. */
   refusalsPerWindow: number;
   refusalWindowMs: number;
+  /** Wrong invite codes (404 invite_not_found) one person, and one address, may try in a window. */
+  wrongCodesPerPerson: number;
+  wrongCodesPerAddress: number;
+  wrongCodeWindowMs: number;
 }>;
 
 export const DEFAULT_TUNING: Tuning = Object.freeze({
@@ -38,11 +54,14 @@ export const DEFAULT_TUNING: Tuning = Object.freeze({
   addressWindowMs: 60_000,
   refusalsPerWindow: 30,
   refusalWindowMs: 60_000,
+  wrongCodesPerPerson: 10,
+  wrongCodesPerAddress: 30,
+  wrongCodeWindowMs: 15 * 60_000,
 });
 
 export function tuningOf(deps: AppDeps): Tuning {
   return { ...DEFAULT_TUNING, ...deps.tuning };
 }
 
-/** Enough for any body a route takes today (none do yet). A route that needs more says so. */
+/** Enough for any body a route takes (the largest, POST /v1/groups, is well under 1 KB). */
 export const BODY_LIMIT = '16kb';

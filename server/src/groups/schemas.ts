@@ -1,0 +1,51 @@
+// The request bodies of the group routes, checked with zod. Every object is strict: a field the
+// contract does not name is refused (400 invalid_request), so nothing unexpected, a weight least of
+// all (PRD-001 D11), is ever taken in. The group's name and the forfeit follow text/names.ts.
+
+import { z } from 'zod';
+
+import { forfeitSchema, groupNameSchema } from '../text/names.js';
+import { isSeasonLength, TARGET_MAX } from './season.js';
+
+const TIME_ZONE_SHAPE = /^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/;
+
+/** The zone's canonical IANA name (Intl's), or null when it is not one. */
+export function canonicalTimeZone(value: string): string | null {
+  if (!TIME_ZONE_SHAPE.test(value)) return null;
+  try {
+    const resolved = new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone;
+    return TIME_ZONE_SHAPE.test(resolved) ? resolved : null;
+  } catch {
+    return null; // Intl does not know the zone
+  }
+}
+
+const timeZoneSchema = z
+  .string()
+  .transform((value) => canonicalTimeZone(value))
+  .refine((value): value is string => value !== null);
+
+/** A target: the owner's whole number, or null for the proposed one. */
+const targetSchema = z.number().int().min(1).max(TARGET_MAX).nullable();
+
+const seasonSchema = z
+  .strictObject({ startsOn: z.string(), endsOn: z.string() })
+  .refine((season) => isSeasonLength(season.startsOn, season.endsOn));
+
+export const createGroupBody = z.strictObject({
+  name: groupNameSchema,
+  timeZone: timeZoneSchema,
+  season: seasonSchema,
+  targets: z.strictObject({ sessions: targetSchema, dryDays: targetSchema }),
+  forfeit: forfeitSchema,
+});
+
+export type CreateGroup = z.infer<typeof createGroupBody>;
+
+export const patchGroupBody = z.strictObject({
+  name: groupNameSchema.optional(),
+  targets: z.strictObject({ sessions: targetSchema.optional(), dryDays: targetSchema.optional() }).optional(),
+  forfeit: forfeitSchema.optional(),
+});
+
+export type PatchGroup = z.infer<typeof patchGroupBody>;

@@ -1,0 +1,178 @@
+{
+  "personNames": {
+    "valid": [
+      {
+        "typed": "Sam",
+        "kept": "Sam"
+      },
+      {
+        "typed": "  Sam  ",
+        "kept": "Sam"
+      },
+      {
+        "typed": "Sam\n",
+        "kept": "Sam"
+      },
+      {
+        "typed": "O'Neill",
+        "kept": "O'Neill"
+      },
+      {
+        "typed": "O’Neill",
+        "kept": "O’Neill"
+      },
+      {
+        "typed": "Anne-Marie",
+        "kept": "Anne-Marie"
+      },
+      {
+        "typed": "J. R.",
+        "kept": "J. R."
+      },
+      {
+        "typed": "U\u0308nal",
+        "kept": "Ünal"
+      },
+      {
+        "typed": "Jose\u0301 Mari\u0301a",
+        "kept": "José María"
+      },
+      {
+        "typed": "Zx\u0301\u0302\u0303",
+        "kept": "Zx\u0301\u0302\u0303"
+      },
+      {
+        "typed": "Ἀλέξανδρος",
+        "kept": "Ἀλέξανδρος"
+      },
+      {
+        "typed": "Дмитрий",
+        "kept": "Дмитрий"
+      },
+      {
+        "typed": "محمد",
+        "kept": "محمد"
+      },
+      {
+        "typed": "द\u0947व",
+        "kept": "द\u0947व"
+      },
+      {
+        "typed": "Declan 2",
+        "kept": "Declan 2"
+      },
+      {
+        "typed": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "kept": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+        "typed": "  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  ",
+        "kept": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    ],
+    "invalid": [
+      "",
+      "   ",
+      "--",
+      "'",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "Sam\nBo",
+      "Sam\u2028Bo",
+      "Sam\tBo",
+      "Sam (Bo)",
+      "Sam [2]",
+      "Sa\u200bm",
+      "Sam 🍺",
+      "January, lads",
+      "Sam!",
+      "Tom & Bob",
+      "\u0301Sam",
+      "Zx\u0301\u0302\u0303\u0304",
+      "\u202eSam"
+    ]
+  },
+  "groupNames": {
+    "valid": [
+      {
+        "typed": "January, lads",
+        "kept": "January, lads"
+      },
+      {
+        "typed": "  January, lads  ",
+        "kept": "January, lads"
+      },
+      {
+        "typed": "Tom & Bob!",
+        "kept": "Tom & Bob!"
+      },
+      {
+        "typed": "Dry January 🍺",
+        "kept": "Dry January 🍺"
+      },
+      {
+        "typed": "🇵🇹 lads",
+        "kept": "🇵🇹 lads"
+      },
+      {
+        "typed": "Sunday League (2027)",
+        "kept": "Sunday League (2027)"
+      },
+      {
+        "typed": "O'Neill's lot",
+        "kept": "O'Neill's lot"
+      },
+      {
+        "typed": "O’Neill’s lot",
+        "kept": "O’Neill’s lot"
+      },
+      {
+        "typed": "Cafe\u0301 crew",
+        "kept": "Café crew"
+      },
+      {
+        "typed": "Ομάδα Ιανουαρίου",
+        "kept": "Ομάδα Ιανουαρίου"
+      },
+      {
+        "typed": "فريق يناير",
+        "kept": "فريق يناير"
+      },
+      {
+        "typed": "Zx\u0301\u0302\u0303\u0304",
+        "kept": "Zx\u0301\u0302\u0303\u0304"
+      },
+      {
+        "typed": "Jan\u200buary",
+        "kept": "Jan\u200buary"
+      },
+      {
+        "typed": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "kept": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+        "typed": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🍺",
+        "kept": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🍺"
+      },
+      {
+        "typed": "   xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+        "kept": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    ],
+    "invalid": [
+      "",
+      "   ",
+      "\u200b",
+      "\u200b \u200b",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🍺",
+      "January\nlads",
+      "January\r\nlads",
+      "January\u2028lads",
+      "January\u2029lads",
+      "January\tlads",
+      "Jan\u0007",
+      "\u202elads",
+      "lads \u2066x\u2069"
+    ]
+  }
+}
