@@ -11,8 +11,10 @@ No Apache wording: the template's licence does not apply here.
 Wave 0 was the foundation: five places (Today, Group, Boards, Coaches, Me) and Settings with Sign out
 and About. Wave 1 is being built. Its first slice: the first run (C-01, C-02), sign-up and sign-in by
 email code (US-101), consent (US-102), the person's name, start a group and its invite (US-103, the
-first box of US-111), join by code or link (US-104), the Group place and Group settings. Today,
-Boards and Coaches still say "Nothing here yet.". Later waves only on the owner's word.
+first box of US-111), join by code or link (US-104), the Group place and Group settings. Its second
+slice, part 1: your targets (C-07), Today with the dry question and a check-in by hand (C-08,
+C-13), the boards and the crown (C-12), Me's month (C-15) and the season's end (C-20). Coaches
+still says "Nothing here yet.". Later waves only on the owner's word.
 
 ## The rule
 
@@ -76,7 +78,7 @@ No Automatos address, key, token or workspace id is ever in the app.
 ## Layout
 
 ```
-app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join},
+app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join,your-targets},
                       (app)/(tabs)/{today,group,boards,coaches,me}, group/settings, me/settings, invite/[code]
 src/api/              the one API client: the bearer, the error taxonomy, the one retry after a 401 (reauth.ts)
 src/auth/             AuthRoot (ClerkProvider), the sign-up/sign-in screens and machine, providers/ (the seam, Clerk)
@@ -87,7 +89,11 @@ src/group/            start, join, the invite, the Group place and Group setting
 src/app-state/        the signed-in gate, the session's client, the persisted cache
 src/session/          leaving (leave.ts: the one clearing), the reinstall check
 src/storage/          the encrypted key-value store and the one keychain registry
-src/places/           the five places and Me
+src/places/           the places' shared words (Coaches is still a placeholder)
+src/today/            Today: the dry question and its offline outbox, the week, the group, check in by hand
+src/boards/           the boards, the crown and the season's end
+src/me/               Me: the month and the tiles
+src/targets/          Your targets (sessions a week, the dry days switch)
 src/settings/         the Settings screen; app/(app)/(tabs)/me/settings only mounts it
 src/about/            About and Licences (licences.json written by scripts/generate-licences.mjs)
 src/brand/            APP_NAME, POWERED_BY and the "Powered by Automatos AI" caption

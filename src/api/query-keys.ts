@@ -1,8 +1,8 @@
 // Every TanStack Query key the app uses (D-CACHE, K5): features build their keys here. Each family
 // also says whether it may be persisted (query-client.ts): an allowlist, so a key no family claims
 // is never written to the phone. The template's families (workspace, discovery, board, chat and
-// the rest) went with the features that read them. Fourteen's: the person (me), their group, and
-// what an invite code names.
+// the rest) went with the features that read them. Fourteen's: the person (me), their group, what
+// an invite code names, Today, the boards and the person's own days (Me's month).
 
 import type { QueryKey } from '@tanstack/react-query';
 
@@ -13,11 +13,17 @@ export const queryKeys = Object.freeze({
   group: () => ['group', 'current'] as const,
   /** GET /v1/invites/{code}: what Join shows before the person joins. */
   invite: (code: string) => ['invite', code] as const,
+  /** GET /v1/today: everything Today shows (src/today/routes.ts). */
+  today: () => ['today'] as const,
+  /** GET /v1/boards: every board in one answer (src/boards/routes.ts). */
+  boards: () => ['boards'] as const,
+  /** GET /v1/me/days: the person's own days from `from` to `to` (src/me/routes.ts). */
+  days: (from: string, to: string) => ['days', from, to] as const,
 });
 
 type Segment = string;
 
-export type KeyFamilyName = 'me' | 'group' | 'invite';
+export type KeyFamilyName = 'me' | 'group' | 'invite' | 'today' | 'boards' | 'days';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -31,8 +37,8 @@ type KeyFamily = {
 };
 
 /**
- * No family is persisted yet, so the saved cache (src/app-state/query-root.tsx) writes and restores
- * nothing; it is kept, bound to the session's owner, for the first family that may be kept. The
+ * Today, the boards and the person's own days are kept (C-08 out of date: "Showing what this phone
+ * holds"), in the encrypted store, bound to the session's owner (src/app-state/query-root.tsx). The
  * person, their consent and their group are read afresh on every launch: the onboarding gate must
  * never decide on a saved answer.
  */
@@ -40,6 +46,9 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   me: { pattern: ['me'], persist: false },
   group: { pattern: ['group'], persist: false },
   invite: { pattern: ['invite'], persist: false },
+  today: { pattern: ['today'], persist: true },
+  boards: { pattern: ['boards'], persist: true },
+  days: { pattern: ['days'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];

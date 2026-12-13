@@ -23,6 +23,8 @@ export const routes = Object.freeze({
   consent: '/consent',
   /** The name the group calls the person (no frame: one step before start or join). */
   yourName: '/your-name',
+  /** Your targets (C-07): the gate's step once the person has a group, and Me's row later. */
+  yourTargets: '/your-targets',
   /** Start or join (C-05). */
   startOrJoin: '/start',
   /** Start a group: the name, the season, the invite (C-05, steps 1 to 3). */

@@ -14,6 +14,13 @@ const LETTER_OR_DIGIT = /[\p{L}\p{Nd}]/u;
 const STARTS_WITH_MARK = /^\p{M}/u;
 /** More than three combining marks in a row: piled over the text around them. */
 const MARKS_PILED = /\p{M}{4,}/u;
+/**
+ * A character that shows as nothing (Unicode's Default_Ignorable_Code_Point: a Hangul filler, a
+ * variation selector), written out rather than as \p{Default_Ignorable_Code_Point} so the phone's
+ * engine needs no binary property; __tests__/typed-names.test.ts holds the two equal.
+ */
+export const SHOWS_AS_NOTHING =
+  /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFF8\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E0FFF}]/u;
 /** Never in a group's name or a forfeit: control characters and line or paragraph separators. */
 const NOT_ON_ONE_LINE = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 /** The invisible marks that reorder text (bidirectional overrides and isolates). */
@@ -37,7 +44,9 @@ export function nameProblem(typed: string): NameProblem {
   if (charactersIn(name) > NAME_MOST) return 'long';
   if (!NAME_CHARACTERS.test(name)) return 'characters';
   if (!LETTER_OR_DIGIT.test(name)) return 'noLetter';
-  return STARTS_WITH_MARK.test(name) || MARKS_PILED.test(name) ? 'characters' : null;
+  return STARTS_WITH_MARK.test(name) || MARKS_PILED.test(name) || SHOWS_AS_NOTHING.test(name)
+    ? 'characters'
+    : null;
 }
 
 export type GroupNameProblem = 'empty' | 'long' | 'characters' | null;

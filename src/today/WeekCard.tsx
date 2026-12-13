@@ -1,0 +1,122 @@
+// Your week (C-08): the server's week score in the dot numerals, out of the server's number, the
+// legend, the week by day, then the dry streak in words (only for a person doing dry days) and the
+// way to check in by hand, or to take today's check-in back while today is open.
+
+import { StyleSheet, View } from 'react-native';
+
+import { useTokens } from '../styles/theme';
+import { Button, Card, Divider, Text } from '../ui';
+import { DotNumber } from './DotNumber';
+import type { Today, Week } from './schemas';
+import { STREAK_COPY, WEEK_COPY } from './strings';
+import { weekColumns } from './week-view';
+import { WeekGrid, WeekLegend } from './WeekGrid';
+import { WhoSees } from './WhoSees';
+import { streakWords } from './words';
+
+const SCORE_PITCH = 9;
+const LINE_LEVEL = 3;
+
+export type WeekCardProps = {
+  readonly today: Today;
+  readonly week: Week;
+  readonly onCheckIn: () => void;
+  readonly onTakeBack: () => void;
+  readonly takingBack: boolean;
+};
+
+function Score({ week, doing }: { readonly week: Week; readonly doing: boolean }) {
+  const { spacing } = useTokens();
+  return (
+    <View style={[styles.row, styles.between, { gap: spacing.space3 }]}>
+      <View style={[styles.row, styles.bottom, { gap: spacing.space3 }]}>
+        <DotNumber
+          value={week.score}
+          pitch={SCORE_PITCH}
+          accessibilityLabel={WEEK_COPY.scoreLabel(week.score, week.outOf)}
+        />
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text variant="title" level={3} tone="muted">
+            {WEEK_COPY.outOf(week.outOf)}
+          </Text>
+          <Text level={LINE_LEVEL} weight={600}>
+            {WEEK_COPY.score}
+          </Text>
+        </View>
+      </View>
+      <WeekLegend doing={doing} />
+    </View>
+  );
+}
+
+function Streak({ today }: { readonly today: Today }) {
+  const { spacing } = useTokens();
+  return (
+    <View style={[styles.row, styles.between, { gap: spacing.space3 }]}>
+      <Text level={LINE_LEVEL} style={styles.grow}>
+        {`${STREAK_COPY.label} `}
+        <Text level={LINE_LEVEL} weight={700}>
+          {streakWords(today.dry.streak)}
+        </Text>
+      </Text>
+      <WhoSees seen="you" />
+    </View>
+  );
+}
+
+function CheckInAction(props: WeekCardProps) {
+  const { spacing } = useTokens();
+  const mine = props.week.days.find((day) => day.date === props.today.date);
+  if (mine?.session) {
+    return (
+      <View style={[styles.row, styles.between, { gap: spacing.space3 }]}>
+        <Text level={LINE_LEVEL} weight={600}>
+          {WEEK_COPY.checkedIn}
+        </Text>
+        <Button
+          label={WEEK_COPY.takeBack}
+          variant="ghost"
+          size="sm"
+          onPress={props.onTakeBack}
+          busy={props.takingBack}
+        />
+      </View>
+    );
+  }
+  if (mine === undefined) return null;
+  return <Button label={WEEK_COPY.checkIn} variant="outline" onPress={props.onCheckIn} fullWidth />;
+}
+
+export function WeekCard(props: WeekCardProps) {
+  const { spacing } = useTokens();
+  const { today, week } = props;
+  const doing = today.dry.doing;
+  return (
+    <Card>
+      <View style={{ gap: spacing.space3 }}>
+        <View style={[styles.row, styles.between, { gap: spacing.space3 }]}>
+          <Text variant="title" level={4} accessibilityRole="header">
+            {WEEK_COPY.title}
+          </Text>
+          <WhoSees seen="group" />
+        </View>
+        <Score week={week} doing={doing} />
+        <WeekGrid columns={weekColumns(week)} doing={doing} />
+        {doing ? (
+          <>
+            <Divider />
+            <Streak today={today} />
+          </>
+        ) : null}
+        <CheckInAction {...props} />
+      </View>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center' },
+  between: { justifyContent: 'space-between' },
+  bottom: { alignItems: 'flex-end' },
+  grow: { flex: 1 },
+});

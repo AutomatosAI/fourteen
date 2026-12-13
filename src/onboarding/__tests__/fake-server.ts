@@ -48,6 +48,7 @@ export const ME_NEW = Object.freeze({
   displayName: null,
   consent: { agreed: false, version: null, current: '2027-01' },
   group: null,
+  targets: null,
 });
 
 export const ME_READY = Object.freeze({
@@ -55,4 +56,5 @@ export const ME_READY = Object.freeze({
   displayName: 'Sam',
   consent: { agreed: true, version: '2027-01', current: '2027-01' },
   group: { id: 'g-1', name: 'Sunday League', role: 'owner' },
+  targets: { sessionsAWeek: 3, dry: true },
 });

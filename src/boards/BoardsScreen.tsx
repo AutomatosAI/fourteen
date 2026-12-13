@@ -1,0 +1,136 @@
+// Boards (C-12; US-110): Week or Season by Score, Sessions or Dry days, all from one GET /v1/boards.
+// Each board in the server's order and ranks, the crown with its words, most improved on the Week
+// board, and the person's own row pinned at the foot while it is off screen on a long board. Once
+// the season has ended and its last week is final, the place is the season's end (C-20). After a
+// failed refresh it keeps what the phone holds under the out-of-date line.
+
+import { useRef, useState } from 'react';
+import { FlatList, View, type ViewToken } from 'react-native';
+
+import { PLACE_COPY } from '../places/strings';
+import { TAB_SCREEN_EDGES } from '../shell/tabs';
+import { useTokens } from '../styles/theme';
+import { Header, OutOfDateNote, Screen, SegmentedControl, Text } from '../ui';
+import { DayStates } from '../today/DayStates';
+import { DAY_STATE_COPY } from '../today/strings';
+import { WhoSees } from '../today/WhoSees';
+import { useBoards } from './api';
+import {
+  boardLine,
+  boardNote,
+  MEASURE_WORDS,
+  pinnedRow,
+  rowsOf,
+  type BoardRow,
+} from './board-view';
+import { BoardRowView } from './BoardRowView';
+import type { Boards, Measure, Period } from './schemas';
+import { SeasonEnd } from './SeasonEnd';
+import { BOARDS_COPY } from './strings';
+
+const PERIODS = [
+  { value: 'week', label: BOARDS_COPY.week },
+  { value: 'season', label: BOARDS_COPY.season },
+] as const;
+const MEASURES = (['score', 'sessions', 'dryDays'] as const).map((value) => ({
+  value,
+  label: MEASURE_WORDS[value],
+}));
+
+type Choice = Readonly<{ period: Period; measure: Measure }>;
+
+function BoardHead(props: {
+  readonly boards: Boards;
+  readonly choice: Choice;
+  readonly onChoice: (choice: Choice) => void;
+  readonly outOfDate: boolean;
+}) {
+  const { spacing } = useTokens();
+  const { boards, choice, onChoice } = props;
+  const note = boardNote(boards, rowsOf(boards, choice.period, choice.measure), choice.measure);
+  return (
+    <View style={{ gap: spacing.space3, paddingBottom: spacing.space2 }}>
+      {props.outOfDate ? <OutOfDateNote words={BOARDS_COPY.outOfDate} /> : null}
+      <SegmentedControl
+        options={PERIODS}
+        value={choice.period}
+        onChange={(period) => onChoice({ ...choice, period })}
+        accessibilityLabel={BOARDS_COPY.period}
+      />
+      <SegmentedControl
+        options={MEASURES}
+        value={choice.measure}
+        onChange={(measure) => onChoice({ ...choice, measure })}
+        accessibilityLabel={BOARDS_COPY.measure}
+      />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.space3 }}>
+        <Text variant="eyebrow" tone="muted">
+          {boardLine(boards, choice.period, choice.measure)}
+        </Text>
+        <WhoSees seen="group" />
+      </View>
+      {note === null ? null : (
+        <Text level={4} tone="muted">
+          {note}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function Board({ boards, outOfDate }: { readonly boards: Boards; readonly outOfDate: boolean }) {
+  const { spacing } = useTokens();
+  const [choice, setChoice] = useState<Choice>({ period: 'week', measure: 'score' });
+  const [onScreen, setOnScreen] = useState<ReadonlySet<string>>(new Set());
+  const seen = useRef(({ viewableItems }: { viewableItems: ViewToken<BoardRow>[] }) =>
+    setOnScreen(new Set(viewableItems.map((token) => token.item.memberId))),
+  );
+  const rows = rowsOf(boards, choice.period, choice.measure);
+  const pinned = pinnedRow(rows, onScreen);
+  return (
+    <View style={{ flex: 1 }}>
+      <FlatList
+        data={rows}
+        keyExtractor={(row) => row.memberId}
+        renderItem={({ item }) => <BoardRowView row={item} />}
+        onViewableItemsChanged={seen.current}
+        ListHeaderComponent={
+          <BoardHead boards={boards} choice={choice} onChoice={setChoice} outOfDate={outOfDate} />
+        }
+        contentContainerStyle={{ paddingHorizontal: spacing.space4, paddingBottom: spacing.space6 }}
+      />
+      {pinned === null ? null : (
+        <View style={{ paddingHorizontal: spacing.space4 }}>
+          <BoardRowView row={pinned} pinned />
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function BoardsScreen() {
+  const query = useBoards();
+  const { spacing } = useTokens();
+  const boards = query.data;
+  if (boards !== undefined && boards.end !== null) {
+    return (
+      <Screen edges={TAB_SCREEN_EDGES} scroll>
+        <Header title={PLACE_COPY.boards.label} root />
+        <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
+          {query.isRefetchError ? <OutOfDateNote words={BOARDS_COPY.outOfDate} /> : null}
+          <SeasonEnd boards={boards} end={boards.end} />
+        </View>
+      </Screen>
+    );
+  }
+  return (
+    <Screen edges={TAB_SCREEN_EDGES}>
+      <Header title={PLACE_COPY.boards.label} root />
+      {boards === undefined ? (
+        <DayStates query={query} loading={DAY_STATE_COPY.loadingBoards} />
+      ) : (
+        <Board boards={boards} outOfDate={query.isRefetchError} />
+      )}
+    </Screen>
+  );
+}

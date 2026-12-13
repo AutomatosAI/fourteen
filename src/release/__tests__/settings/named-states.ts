@@ -5,8 +5,11 @@
 // can hold older data is in one of the last two lists, never both.
 
 import { AUTH_COPY } from '../../../auth/strings';
+import { BOARDS_COPY } from '../../../boards/strings';
 import { GROUP_PLACE_COPY, GROUP_STATE_COPY } from '../../../group/strings';
+import { ME_COPY } from '../../../me/strings';
 import { GATE_COPY } from '../../../onboarding/strings';
+import { DRY_COPY, OUT_OF_DATE_COPY } from '../../../today/strings';
 import { frozen } from './types';
 
 /** The five states rule 6.4 names: each is shown, or listed as not in this app with its reason. */
@@ -47,20 +50,41 @@ export const SHOWN: readonly Shown[] = frozen([
     file: 'src/group/GroupPlaceScreen.tsx',
     reads: 'GROUP_PLACE_COPY.outOfDate',
   },
+  {
+    state: 'out of date',
+    words: OUT_OF_DATE_COPY.holds,
+    file: 'src/today/TodayScreen.tsx',
+    reads: 'OUT_OF_DATE_COPY.holds',
+  },
+  {
+    state: 'out of date',
+    words: BOARDS_COPY.outOfDate,
+    file: 'src/boards/BoardsScreen.tsx',
+    reads: 'BOARDS_COPY.outOfDate',
+  },
+  {
+    state: 'out of date',
+    words: ME_COPY.outOfDate,
+    file: 'src/me/MeScreen.tsx',
+    reads: 'ME_COPY.outOfDate',
+  },
+  {
+    // A dry answer given offline waits on the phone and is sent once when Today next loads
+    // (src/today/outbox.ts); its card says so, with the time it was given (a sample time here).
+    state: 'waiting to send',
+    words: DRY_COPY.savedAt('21:34'),
+    file: 'src/today/DryCard.tsx',
+    reads: 'DRY_COPY.savedAt',
+  },
 ]);
 
 /** A state the rule names that this app cannot be in yet, and why. */
 export type NotInThisApp = Readonly<{ state: NamedState; reason: string }>;
 
-// Wave 1's first slice reads the person and the group, so out of date and offline are shown. A
-// state moves to SHOWN with the wave whose screen can be in it.
+// Wave 1 reads the person, the group and the season's days, so out of date and offline are shown,
+// and a dry answer given offline waits to send. A state moves to SHOWN with the wave whose screen
+// can be in it.
 export const NOT_IN_THIS_APP: readonly NotInThisApp[] = frozen([
-  {
-    state: 'waiting to send',
-    reason:
-      'the phone keeps no queue: consent, the name, a group, a join and an owner’s change are ' +
-      'sent at once or fail where they were made, in words, with the action still there to retry',
-  },
   { state: 'not downloaded', reason: 'the phone keeps no files and downloads nothing' },
 ]);
 
@@ -68,13 +92,16 @@ export const NOT_IN_THIS_APP: readonly NotInThisApp[] = frozen([
 export const OUT_OF_DATE_LINES: readonly Pick<Shown, 'file' | 'reads'>[] = frozen([
   { file: 'src/group/GroupPlaceScreen.tsx', reads: 'GROUP_PLACE_COPY.outOfDate' },
   { file: 'src/group/settings/GroupSettingsScreen.tsx', reads: 'GROUP_PLACE_COPY.outOfDate' },
+  { file: 'src/today/TodayScreen.tsx', reads: 'OUT_OF_DATE_COPY.holds' },
+  { file: 'src/boards/BoardsScreen.tsx', reads: 'BOARDS_COPY.outOfDate' },
+  { file: 'src/me/MeScreen.tsx', reads: 'ME_COPY.outOfDate' },
 ]);
 
 /** A screen or sheet that can hold older data and does not draw the line yet, and why it waits. */
 export type Owed = Readonly<{ file: string; reason: string }>;
 
 /**
- * The screens and sheets still owed the out-of-date line. None here: both group screens draw it. An
+ * The screens and sheets still owed the out-of-date line. None here: every one draws it. An
  * app lists each of its own until it draws the line, and then moves it to OUT_OF_DATE_LINES, or
  * the audit fails.
  */

@@ -22,12 +22,22 @@ const stay = (step: Step, where: string, pendingInvite: string | null = null) =>
   gateMove({ step, path: where, pendingInvite }).kind === 'stay';
 
 describe('the step, from GET /v1/me', () => {
-  it('consent first, then the name, then a group, then ready', () => {
+  it('consent first, then the name, then a group, then the targets, then ready', () => {
     expect(stepOf(me(ME_NEW))).toBe('consent');
     const agreed = { ...ME_NEW, consent: { agreed: true, version: '2027-01', current: '2027-01' } };
     expect(stepOf(me(agreed))).toBe('name');
     expect(stepOf(me({ ...agreed, displayName: 'Sam' }))).toBe('group');
+    expect(stepOf(me({ ...ME_READY, targets: null }))).toBe('targets');
     expect(stepOf(me(ME_READY))).toBe('ready');
+  });
+
+  it('reads the targets, and refuses a number of sessions outside 1 to 7', () => {
+    expect(me(ME_READY).targets).toEqual({ sessionsAWeek: 3, dry: true });
+    for (const sessionsAWeek of [0, 8, 2.5]) {
+      const odd = { ...ME_READY, targets: { sessionsAWeek, dry: true } };
+      expect(MeSchema.safeParse(odd).success).toBe(false);
+    }
+    expect(MeSchema.safeParse({ ...ME_READY, targets: undefined }).success).toBe(false);
   });
 
   it('a name with no consent is still consent first', () => {
@@ -121,6 +131,29 @@ describe('the name, then start or join', () => {
   });
 });
 
+describe('a person with a group and no targets yet', () => {
+  it('may be on the targets step, the invite step of Start a group, or Join, and nothing else', () => {
+    expect(EVERY_PATH.filter((where) => stay('targets', where)).sort()).toEqual(
+      [routes.yourTargets, routes.startGroup, routes.join].sort(),
+    );
+    expect(gateMove({ step: 'targets', path: routes.today, pendingInvite: null })).toEqual({
+      kind: 'go',
+      href: routes.yourTargets,
+    });
+  });
+
+  it('is offered a kept invite, and Join is never sent back to the targets', () => {
+    expect(
+      gateMove({ step: 'targets', path: routes.yourTargets, pendingInvite: 'K7M2QX' }),
+    ).toEqual({ kind: 'go', href: routes.join });
+    expect(stay('targets', routes.join, 'K7M2QX')).toBe(true);
+  });
+
+  it('once set, Your targets stays open, for Me', () => {
+    expect(stay('ready', routes.yourTargets)).toBe(true);
+  });
+});
+
 describe('a person who is set up', () => {
   it('sees the five places and every screen but the steps behind them', () => {
     for (const where of [routes.today, routes.group, routes.groupSettings, routes.settings]) {
@@ -152,6 +185,7 @@ describe('what the gate draws (gateView)', () => {
     consent: me(ME_NEW),
     name: me(agreed),
     group: me({ ...agreed, displayName: 'Sam' }),
+    targets: me({ ...ME_READY, targets: null }),
     ready: me(ME_READY),
   };
   const view = (
@@ -196,6 +230,13 @@ describe('what the gate draws (gateView)', () => {
       [routes.join, routes.startOrJoin, routes.startGroup].sort(),
     );
     expect(view(PEOPLE.group, routes.today)).toEqual({ kind: 'go', href: routes.startOrJoin });
+  });
+
+  it('then only the targets, the invite step and Join', () => {
+    expect(shown(PEOPLE.targets).sort()).toEqual(
+      [routes.join, routes.startGroup, routes.yourTargets].sort(),
+    );
+    expect(view(PEOPLE.targets, routes.today)).toEqual({ kind: 'go', href: routes.yourTargets });
   });
 
   it('then everything but the steps behind, and a kept invite is offered first', () => {

@@ -8,7 +8,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { forfeitProblem, forfeitToSend, groupNameProblem, nameProblem, tidy } from '../typed-names';
+import {
+  SHOWS_AS_NOTHING,
+  forfeitProblem,
+  forfeitToSend,
+  groupNameProblem,
+  nameProblem,
+  tidy,
+} from '../typed-names';
 
 const CASES_FILE = path.resolve(__dirname, '../../../server/name-cases.json');
 
@@ -101,5 +108,19 @@ describe('the forfeit', () => {
   it('is sent tidied, and blank is none', () => {
     expect(forfeitToSend('  Last place cooks  ')).toBe('Last place cooks');
     expect(forfeitToSend('   ')).toBeNull();
+  });
+});
+
+describe('a character that shows as nothing', () => {
+  it('is every Default_Ignorable_Code_Point, written out, and nothing else', () => {
+    const property = /\p{Default_Ignorable_Code_Point}/u;
+    const differ: string[] = [];
+    for (let code = 0; code <= 0x10ffff; code += 1) {
+      const character = String.fromCodePoint(code);
+      if (property.test(character) !== SHOWS_AS_NOTHING.test(character)) {
+        differ.push(code.toString(16));
+      }
+    }
+    expect(differ).toEqual([]);
   });
 });

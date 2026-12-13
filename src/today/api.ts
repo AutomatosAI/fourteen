@@ -1,0 +1,51 @@
+// The season's-days calls (docs/api.md): Today, the dry answer, a check-in and taking it back, each
+// through the one client with its answer parsed by zod. Plain functions over an ApiClient, so the
+// tests run them over a fake transport; the screens call them through TanStack Query
+// (use-today.ts). No body carries a weight, a place, a route or a heart rate (US-109, 6.12).
+
+import type { ApiClient } from '../api/client';
+import { todayRoutes } from './routes';
+import {
+  CheckInAnswerSchema,
+  DryDayAnswerSchema,
+  TodaySchema,
+  type CheckIn,
+  type CheckInType,
+  type DryAnswer,
+  type DryDayAnswer,
+  type Today,
+} from './schemas';
+
+export function readToday(client: ApiClient): Promise<Today> {
+  return client.request(todayRoutes.today, { schema: TodaySchema });
+}
+
+export function answerDry(
+  client: ApiClient,
+  date: string,
+  answer: DryAnswer,
+): Promise<DryDayAnswer> {
+  return client.request(todayRoutes.dryDay, {
+    params: { date },
+    body: { answer },
+    schema: DryDayAnswerSchema,
+  });
+}
+
+/** A check-in typed by hand: the server works out its day from startedAt. */
+export type ManualCheckIn = Readonly<{ startedAt: string; minutes: number; type: CheckInType }>;
+
+export async function checkInByHand(client: ApiClient, session: ManualCheckIn): Promise<CheckIn> {
+  const body = {
+    startedAt: session.startedAt,
+    minutes: session.minutes,
+    type: session.type,
+    source: 'manual',
+  };
+  const answer = await client.request(todayRoutes.checkIn, { body, schema: CheckInAnswerSchema });
+  return answer.checkIn;
+}
+
+export function takeBackCheckIn(client: ApiClient, date: string): Promise<void> {
+  return client.request(todayRoutes.takeBack, { params: { date } });
+}

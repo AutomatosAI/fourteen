@@ -14,6 +14,9 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   me: queryKeys.me(),
   group: queryKeys.group(),
   invite: queryKeys.invite('K7M2QX'),
+  today: queryKeys.today(),
+  boards: queryKeys.boards(),
+  days: queryKeys.days('2027-01-01', '2027-01-31'),
 };
 
 describe('query keys', () => {
@@ -39,8 +42,21 @@ describe('query keys', () => {
     expect(queryKeys.invite('K7M2QX')).toEqual(['invite', 'K7M2QX']);
   });
 
-  it('persists none of them: the gate decides on a fresh answer every launch', () => {
-    for (const key of Object.values(SAMPLES)) expect(isPersistableKey(key)).toBe(false);
+  it('never persists what the gate decides on: the person, the group, an invite', () => {
+    for (const key of [SAMPLES.me, SAMPLES.group, SAMPLES.invite]) {
+      expect(isPersistableKey(key)).toBe(false);
+    }
+  });
+
+  it('keeps Today, the boards and the month, for a phone with no signal', () => {
+    for (const key of [SAMPLES.today, SAMPLES.boards, SAMPLES.days]) {
+      expect(isPersistableKey(key)).toBe(true);
+    }
+    expect(queryKeys.days('2027-01-01', '2027-01-31')).toEqual([
+      'days',
+      '2027-01-01',
+      '2027-01-31',
+    ]);
   });
 
   it('claims no key outside the families', () => {
