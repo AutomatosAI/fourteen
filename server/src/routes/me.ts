@@ -1,5 +1,6 @@
 // GET /v1/me (signed in, not behind the consent gate): the person for the session's Clerk user,
-// made on their first call, with their display name, where their consent stands and their group.
+// made on their first call, with their display name, where their consent stands, their group and
+// their targets (the latest they set in their current group; null until set or with no group).
 // Never the Clerk user id.
 // PUT /v1/me/name (behind the gate): the name the group sees. Never logged.
 
@@ -12,6 +13,7 @@ import { clerkUserOf } from '../http/auth.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
 import { requestIdOf } from '../http/request-id.js';
+import { latestTargets } from '../scoring/index.js';
 import { nameSchema } from '../text/names.js';
 
 const DisplayNameBody = z.strictObject({ displayName: nameSchema });
@@ -24,19 +26,21 @@ export function consentViewOf(latest: ConsentRecord | null): ConsentView {
   return { agreed, version: latest?.version ?? null, current: CURRENT_CONSENT_VERSION };
 }
 
-export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'log'>) {
+export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'days' | 'log'>) {
   return async (_req: Request, res: Response): Promise<void> => {
     const { person, created } = await deps.store.findOrCreatePerson(clerkUserOf(res));
     if (created) deps.log.info('person.created', { person: person.id, requestId: requestIdOf(res) });
-    const [latest, membership] = await Promise.all([
+    const [latest, membership, days] = await Promise.all([
       deps.consents.latestFor(person.id),
       deps.groups.membershipOf(person.id),
+      deps.days.contextOf(person.id),
     ]);
     res.status(200).json({
       id: person.id,
       displayName: person.displayName,
       consent: consentViewOf(latest),
       group: membership === null ? null : { id: membership.groupId, name: membership.name, role: membership.role },
+      targets: days === null ? null : latestTargets(days.targets),
     });
   };
 }

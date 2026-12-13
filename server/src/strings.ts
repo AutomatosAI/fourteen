@@ -12,6 +12,10 @@ export const ERROR_CODES = [
   'name_required',
   'already_in_group',
   'group_full',
+  'day_closed',
+  'not_in_season',
+  'not_doing_dry',
+  'session_not_finished',
   'limit_reached',
   'not_found',
   'not_ready',
@@ -44,6 +48,10 @@ export const MESSAGES = {
   nameRequired: 'Pick the name your group will see first.',
   alreadyInGroup: "You're already in a group.",
   groupFull: 'That group is full: it has 20 people.',
+  dayClosed: "That day isn't open: today can be answered all day, and yesterday until noon.",
+  notInSeason: "That day isn't one of your days in the season.",
+  sessionNotFinished: 'That session has not finished yet. Check in once it has.',
+  notDoingDry: "You're not doing the dry days. Turn them on in your targets first.",
 } as const;
 
 /** The invite page (GET /j/{code}), opened in a browser. Plain text: the page escapes it. */

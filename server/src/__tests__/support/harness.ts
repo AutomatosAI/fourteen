@@ -11,6 +11,7 @@ import { createAutomatos } from '../../automatos/index.js';
 import { fakeVerifier, type FakeVerifier } from '../../clerk/__tests__/support/fake-verifier.js';
 import { createClerk, keyIds, type KeyIdLimits } from '../../clerk/index.js';
 import { createConsentStore } from '../../consent/store.js';
+import { createDayStore } from '../../days/store.js';
 import type { AppDeps } from '../../deps.js';
 import { createGroupStore } from '../../groups/store.js';
 import { createInviteStore } from '../../invites/store.js';
@@ -62,6 +63,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     consents: createConsentStore(db),
     groups: createGroupStore(db),
     invites: createInviteStore(db),
+    days: createDayStore(db),
     clerk: createClerk({
       secretKey: TEST_CLERK_KEY,
       authorizedParties: options.authorizedParties ?? [],

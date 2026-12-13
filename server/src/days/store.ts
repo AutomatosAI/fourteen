@@ -1,0 +1,212 @@
+// The season's days in the database (migrations/1797206400002_fourteen-days.sql): a member's
+// targets, dry-day answers and check-ins, every row keyed by the membership. Every row read is
+// checked with zod, every statement is parameterised, and dates come back as text.
+//
+// A check-in is one statement: inserted when the day has none; when it has one, replaced only by a
+// `health` check-in over a `manual` one, else left as it is. Two sent at once for one day make one
+// row (the primary key), and the second is answered with the row the first made.
+
+import { z } from 'zod';
+
+import type { Db } from '../people/db.js';
+import type { PersonId } from '../people/ids.js';
+import {
+  CHECK_IN_SOURCES,
+  CHECK_IN_TYPES,
+  type Answer,
+  type CheckIn,
+  type DryAnswer,
+  type PersonRecord,
+  type Targets,
+  type TargetsFrom,
+} from '../scoring/index.js';
+
+export type DayContext = Readonly<{
+  memberId: string;
+  groupId: string;
+  zone: string;
+  season: Readonly<{ startsOn: string; endsOn: string }>;
+  joinedAt: Date;
+  targets: readonly TargetsFrom[];
+}>;
+
+export type CheckInOutcome = 'created' | 'replaced' | 'kept';
+
+/** A current member as the group store reads them: enough to hang their days on. */
+export type MemberRef = Readonly<{ memberId: string; displayName: string; joinedAt: Date }>;
+
+export interface DayStore {
+  /** The person's current membership, its group's zone and season, and their targets; null in none. */
+  contextOf(personId: PersonId): Promise<DayContext | null>;
+  setTargets(memberId: string, fromMonday: string, targets: Targets, at: Date): Promise<void>;
+  answerDry(memberId: string, date: string, answer: Answer, at: Date): Promise<DryAnswer>;
+  recordCheckIn(memberId: string, checkIn: CheckIn, at: Date): Promise<Readonly<{ outcome: CheckInOutcome; checkIn: CheckIn }>>;
+  deleteCheckIn(memberId: string, date: string): Promise<void>;
+  /** Every current member's records, in the order given. */
+  recordsOf(groupId: string, members: readonly MemberRef[]): Promise<PersonRecord[]>;
+  /** One membership's records. */
+  recordOf(member: MemberRef): Promise<PersonRecord>;
+}
+
+const ContextRow = z.object({
+  member_id: z.string(),
+  group_id: z.string(),
+  time_zone: z.string(),
+  starts_on: z.string(),
+  ends_on: z.string(),
+  joined_at: z.date(),
+});
+const TargetsRow = z.object({ member_id: z.string(), from_monday: z.string(), sessions_a_week: z.number().int(), dry: z.boolean() });
+const DryRow = z.object({ member_id: z.string(), day: z.string(), answer: z.enum(['dry', 'drink']), answered_at: z.date() });
+const CheckInRow = z.object({
+  member_id: z.string(),
+  day: z.string(),
+  started_at: z.date(),
+  minutes: z.number().int(),
+  type: z.enum(CHECK_IN_TYPES),
+  source: z.enum(CHECK_IN_SOURCES),
+});
+const UpsertedRow = CheckInRow.extend({ inserted: z.boolean() });
+
+const CHECK_IN_COLUMNS = 'member_id, day::text AS day, started_at, minutes, type, source';
+
+const UPSERT_CHECK_IN = `
+  INSERT INTO check_ins AS c (member_id, day, started_at, minutes, type, source, recorded_at)
+  VALUES ($1, $2, $3, $4, $5, $6, $7)
+  ON CONFLICT (member_id, day) DO UPDATE
+     SET started_at = EXCLUDED.started_at, minutes = EXCLUDED.minutes, type = EXCLUDED.type,
+         source = EXCLUDED.source, recorded_at = EXCLUDED.recorded_at
+   WHERE c.source = 'manual' AND EXCLUDED.source = 'health'
+  RETURNING ${CHECK_IN_COLUMNS}, (xmax = 0) AS inserted`;
+
+/** A row lost to a delete between the insert and the read is tried once more, then refused. */
+const CHECK_IN_ATTEMPTS = 2;
+
+export class CheckInLost extends Error {
+  constructor() {
+    super('The check-in could not be written.');
+    this.name = 'CheckInLost';
+  }
+}
+
+function checkInOf(row: z.infer<typeof CheckInRow>): CheckIn {
+  return { date: row.day, startedAt: row.started_at, minutes: row.minutes, type: row.type, source: row.source };
+}
+
+function targetsOf(row: z.infer<typeof TargetsRow>): TargetsFrom {
+  return { fromMonday: row.from_monday, sessionsAWeek: row.sessions_a_week, dry: row.dry };
+}
+
+async function contextOf(db: Db, personId: PersonId): Promise<DayContext | null> {
+  const found = await db.query(
+    `SELECT m.id AS member_id, m.group_id, g.time_zone, s.starts_on::text AS starts_on,
+            s.ends_on::text AS ends_on, m.joined_at
+       FROM members m JOIN groups g ON g.id = m.group_id JOIN seasons s ON s.group_id = g.id
+      WHERE m.person_id = $1 AND m.left_at IS NULL`,
+    [personId],
+  );
+  const [row] = found.rows;
+  if (row === undefined) return null;
+  const parsed = ContextRow.parse(row);
+  const targets = await db.query(
+    'SELECT member_id, from_monday::text AS from_monday, sessions_a_week, dry FROM member_targets WHERE member_id = $1',
+    [parsed.member_id],
+  );
+  return {
+    memberId: parsed.member_id,
+    groupId: parsed.group_id,
+    zone: parsed.time_zone,
+    season: { startsOn: parsed.starts_on, endsOn: parsed.ends_on },
+    joinedAt: parsed.joined_at,
+    targets: targets.rows.map((target) => targetsOf(TargetsRow.parse(target))),
+  };
+}
+
+async function recordCheckIn(
+  db: Db,
+  memberId: string,
+  checkIn: CheckIn,
+  at: Date,
+  attempt = 1,
+): Promise<Readonly<{ outcome: CheckInOutcome; checkIn: CheckIn }>> {
+  const params = [memberId, checkIn.date, checkIn.startedAt, checkIn.minutes, checkIn.type, checkIn.source, at];
+  const [written] = (await db.query(UPSERT_CHECK_IN, params)).rows;
+  if (written !== undefined) {
+    const parsed = UpsertedRow.parse(written);
+    return { outcome: parsed.inserted ? 'created' : 'replaced', checkIn: checkInOf(parsed) };
+  }
+  const [kept] = (
+    await db.query(`SELECT ${CHECK_IN_COLUMNS} FROM check_ins WHERE member_id = $1 AND day = $2`, [memberId, checkIn.date])
+  ).rows;
+  if (kept !== undefined) return { outcome: 'kept', checkIn: checkInOf(CheckInRow.parse(kept)) };
+  if (attempt >= CHECK_IN_ATTEMPTS) throw new CheckInLost();
+  return recordCheckIn(db, memberId, checkIn, at, attempt + 1);
+}
+
+function byMember<T extends Readonly<{ member_id: string }>>(rows: readonly T[], memberId: string): T[] {
+  return rows.filter((row) => row.member_id === memberId);
+}
+
+/** Which members' rows a read takes: a group's current members, or one membership. */
+type Scope = Readonly<{ where: string; param: string }>;
+
+const groupScope = (groupId: string): Scope => ({
+  where: 'member_id IN (SELECT id FROM members WHERE group_id = $1 AND left_at IS NULL)',
+  param: groupId,
+});
+const memberScope = (memberId: string): Scope => ({ where: 'member_id = $1', param: memberId });
+
+async function recordsOf(db: Db, scope: Scope, members: readonly MemberRef[]): Promise<PersonRecord[]> {
+  const [targets, dry, checkIns] = await Promise.all([
+    db.query(
+      `SELECT member_id, from_monday::text AS from_monday, sessions_a_week, dry FROM member_targets WHERE ${scope.where}`,
+      [scope.param],
+    ),
+    db.query(`SELECT member_id, day::text AS day, answer, answered_at FROM dry_days WHERE ${scope.where}`, [scope.param]),
+    db.query(`SELECT ${CHECK_IN_COLUMNS} FROM check_ins WHERE ${scope.where}`, [scope.param]),
+  ]);
+  const targetRows = targets.rows.map((row) => TargetsRow.parse(row));
+  const dryRows = dry.rows.map((row) => DryRow.parse(row));
+  const checkInRows = checkIns.rows.map((row) => CheckInRow.parse(row));
+  return members.map((member) => ({
+    ...member,
+    targets: byMember(targetRows, member.memberId).map(targetsOf),
+    dry: new Map(byMember(dryRows, member.memberId).map((row) => [row.day, { answer: row.answer, answeredAt: row.answered_at }])),
+    checkIns: new Map(byMember(checkInRows, member.memberId).map((row) => [row.day, checkInOf(row)])),
+  }));
+}
+
+/** One membership's record: what GET /v1/me/days reads, without the rest of the group's rows. */
+async function recordOf(db: Db, member: MemberRef): Promise<PersonRecord> {
+  const [record] = await recordsOf(db, memberScope(member.memberId), [member]);
+  if (record === undefined) throw new Error('A record was asked for and none was made.');
+  return record;
+}
+
+export function createDayStore(db: Db): DayStore {
+  return Object.freeze({
+    contextOf: (personId: PersonId) => contextOf(db, personId),
+    setTargets: async (memberId: string, fromMonday: string, targets: Targets, at: Date): Promise<void> => {
+      await db.query(
+        `INSERT INTO member_targets (member_id, from_monday, sessions_a_week, dry, set_at) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (member_id, from_monday)
+         DO UPDATE SET sessions_a_week = EXCLUDED.sessions_a_week, dry = EXCLUDED.dry, set_at = EXCLUDED.set_at`,
+        [memberId, fromMonday, targets.sessionsAWeek, targets.dry, at],
+      );
+    },
+    answerDry: async (memberId: string, date: string, answer: Answer, at: Date): Promise<DryAnswer> => {
+      await db.query(
+        `INSERT INTO dry_days (member_id, day, answer, answered_at) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (member_id, day) DO UPDATE SET answer = EXCLUDED.answer, answered_at = EXCLUDED.answered_at`,
+        [memberId, date, answer, at],
+      );
+      return { answer, answeredAt: at };
+    },
+    recordCheckIn: (memberId: string, checkIn: CheckIn, at: Date) => recordCheckIn(db, memberId, checkIn, at),
+    deleteCheckIn: async (memberId: string, date: string): Promise<void> => {
+      await db.query('DELETE FROM check_ins WHERE member_id = $1 AND day = $2', [memberId, date]);
+    },
+    recordsOf: (groupId: string, members: readonly MemberRef[]) => recordsOf(db, groupScope(groupId), members),
+    recordOf: (member: MemberRef) => recordOf(db, member),
+  });
+}

@@ -32,7 +32,11 @@ export type LogEvent =
   | 'group.joined'
   | 'invite.created'
   | 'invite.cancelled'
-  | 'invite.not_found';
+  | 'invite.not_found'
+  | 'targets.set'
+  | 'dry_day.answered'
+  | 'check_in.recorded'
+  | 'check_in.deleted';
 
 export type LogFields = Readonly<{
   requestId?: string;

@@ -5,6 +5,7 @@
 import type { Automatos } from './automatos/index.js';
 import type { Clerk } from './clerk/index.js';
 import type { ConsentStore } from './consent/store.js';
+import type { DayStore } from './days/store.js';
 import type { GroupStore } from './groups/store.js';
 import type { InviteStore } from './invites/store.js';
 import type { Logger } from './logger.js';
@@ -15,6 +16,8 @@ export type AppDeps = Readonly<{
   consents: ConsentStore;
   groups: GroupStore;
   invites: InviteStore;
+  /** The season's days: targets, dry-day answers and check-ins. */
+  days: DayStore;
   /** The product's own Clerk application: the session token's check. */
   clerk: Clerk;
   /** The one caller of Automatos, with the server key. */

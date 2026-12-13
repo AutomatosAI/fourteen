@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { createConsentStore } from '../consent/store.js';
 import { createGroupStore } from '../groups/store.js';
+import { createDayStore } from '../days/store.js';
 import { createInviteStore } from '../invites/store.js';
 import { createStore, type Store } from '../people/store.js';
 import { ERROR_CODES, MESSAGES } from '../strings.js';
@@ -41,6 +42,7 @@ describe('every answer', () => {
       consents: createConsentStore(db),
       groups: createGroupStore(db),
       invites: createInviteStore(db),
+      days: createDayStore(db),
       clerk: {
         userOfToken: () => Promise.reject(new Error('not in this test')),
         signedRecently: () => Promise.resolve(false),

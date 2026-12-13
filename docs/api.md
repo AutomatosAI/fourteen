@@ -26,11 +26,12 @@ The person for this session, made on their first call.
   "id": "fourteen:…",
   "displayName": "Sam",
   "consent": { "agreed": true, "version": "2027-01", "current": "2027-01" },
-  "group": { "id": "…", "name": "Sunday League", "role": "owner" }
+  "group": { "id": "…", "name": "Sunday League", "role": "owner" },
+  "targets": { "sessionsAWeek": 3, "dry": true }
 }
 ```
 
-`displayName` is `null` until set. `consent.agreed` is true only when the current wording is on record on the server **and** in Automatos. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `group` is `null` when the person is in none.
+`displayName` is `null` until set. `consent.agreed` is true only when the current wording is on record on the server **and** in Automatos. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `group` is `null` when the person is in none. `targets` is the person's latest targets in their current group (`PUT /v1/me/targets`), or `null` until set or while in no group.
 
 ### `POST /v1/consent`
 
@@ -144,6 +145,170 @@ Joins the group. `200 { "group": <group> }`.
 - `404 invite_not_found`, as above, and the same limit.
 - `409 group_full` for a 21st person, also when two people try for the last place at once.
 - `409 name_required`. `409 already_in_group`. Both are answered before the code is looked at, in that order.
+
+## The season's days
+
+Everything here needs the person to be in a group. Without one: `404 no_group`.
+
+**A day** is a calendar date in the group's time zone. A day is **open** for a person's answers from its start until noon the next day: today can be answered or changed all day, and yesterday until 12:00. After that the day is closed (`409 day_closed`); a day not yet begun is not open either, and gets the same answer. A day outside the season, or before the person joined, takes nothing (`409 not_in_season`).
+
+A day is checked in this order: for a check-in, first that the session has finished (`409 session_not_finished`, below); then in the season and on or after the day the person joined (`409 not_in_season`), for a dry day whether the person is doing them that week (`409 not_doing_dry`), then open (`409 day_closed`). A `{date}` in a path is a real date, `YYYY-MM-DD`, or `400 invalid_request`. A body, path date or query that does not match its route is `400` before the group is looked at, so a person in no group sending one gets `400`, not `404`.
+
+**A week** runs Monday to Sunday in the group's time zone, cut to the season: January 2027's first week is Friday 1 to Sunday 3. A week is **final** when its last day closes (Monday at noon).
+
+### `PUT /v1/me/targets`
+
+Body `{ "sessionsAWeek": 3, "dry": true }`. `sessionsAWeek` is 1 to 7. `dry` says whether the person is doing the dry days at all; with `false` they are asked nothing and score no dry points. `200` with the same shape. `GET /v1/me` carries `"targets"`: that shape, or `null` until set. Until a person has set them, they score as 3 sessions a week and doing the dry days, and nothing is asked of them but this step.
+
+A change counts from the week it is made in. A week that is already final keeps its score. How: each change is kept with the Monday (in the group's zone) of the week it was made in, and a week is scored by the latest change made in or before it; a second change in one week replaces the first. Nothing is written for a week already begun before the change, so no past week's score moves. A change made before the season counts from its first week. Whether yesterday can still be answered as a dry day follows yesterday's week: on a Monday morning, Sunday still takes an answer under last week's targets.
+
+Weight is not here and never will be: "Off" or "Only me" is kept on the phone.
+
+### `PUT /v1/dry-days/{date}`
+
+Body `{ "answer": "dry" }` or `{ "answer": "drink" }`. The person's answer for that day; sending again while the day is open changes it. `200 { "date", "answer", "answeredAt" }`, `answeredAt` the server's time of this answer.
+
+`409 day_closed`, `409 not_in_season`, and `409 not_doing_dry` when the person's targets say `dry: false`.
+
+### `POST /v1/check-ins`
+
+```json
+{ "startedAt": "2027-01-16T09:12:00Z", "minutes": 42, "type": "strength", "source": "health" }
+```
+
+- `minutes`: 20 to 600. Under 20 is `400 invalid_request`: the app does not send it.
+- `type`: one of `run`, `walk`, `cycle`, `swim`, `strength`, `hiit`, `yoga`, `sport`, `other`.
+- `source`: `health` (read from Apple Health or Health Connect) or `manual` (typed; shown to the group as "self-reported").
+- `startedAt`: an ISO 8601 time with `Z` or an offset.
+- The server works out the day from `startedAt` and the group's time zone. The caller does not name it (a `date` field is `400`, as is any field not listed here).
+
+One check-in a person a day. `201 { "checkIn": { "date", "startedAt", "minutes", "type", "source" } }` for the day's first; `200` with the check-in already there for any later one, which changes nothing. One case does change it: a `health` check-in for an open day that holds a `manual` one takes its place (`200` with the new one), so a session typed by hand stops reading "self-reported" once the phone has read it. A `manual` one never takes the place of a `health` one, and a second `health` one changes nothing. Two sent at once for one day make one: one is answered `201`, the other `200` with it. `409 session_not_finished`, `409 not_in_season`, `409 day_closed`.
+
+A check-in is a session that has finished: one whose `startedAt` plus `minutes` is more than 5 minutes later than the server's clock (5 minutes allows for a phone's clock running fast) is `409 session_not_finished`, and nothing is kept. It is checked once the body is valid and the person's group is known, before the day rules.
+
+No request carries a place, a route, a heart rate or any other sample.
+
+### `DELETE /v1/check-ins/{date}`
+
+Takes back the person's check-in for an open day (a mistake by hand), whichever its source. `204`, also when the day had none. `409 not_in_season`, `409 day_closed`.
+
+### `GET /v1/today`
+
+Everything the Today place shows, worked out by the server.
+
+```json
+{
+  "date": "2027-01-17",
+  "season": { "state": "running", "startsOn": "2027-01-01", "endsOn": "2027-01-31" },
+  "dry": {
+    "doing": true,
+    "today": { "date": "2027-01-17", "answer": null, "answeredAt": null },
+    "yesterday": { "date": "2027-01-16", "answer": "dry", "answeredAt": "…", "open": false },
+    "streak": { "days": 2, "state": "running" },
+    "seasonDays": 12
+  },
+  "week": {
+    "number": 3,
+    "startsOn": "2027-01-11",
+    "endsOn": "2027-01-17",
+    "score": 10,
+    "outOf": 14,
+    "sessions": { "done": 3, "target": 3, "met": true },
+    "days": [{ "date": "2027-01-11", "dry": "dry", "session": true }]
+  },
+  "group": {
+    "people": 5,
+    "sessions": { "done": 41, "target": 65 },
+    "dryDays": { "done": 77, "target": 155 },
+    "forfeit": "Last place cooks dinner on 1 February.",
+    "trainedToday": [{ "memberId": "…", "displayName": "Bob", "you": false, "trained": true }]
+  }
+}
+```
+
+- `season.state`: `before` (today is before `startsOn`), `running` or `ended` (today is after `endsOn`). Before the season, `week` is `null` and `dry.today` is `null`. Once it has ended, `dry.today` is `null` and `week` is the season's last week, still as it stands until it is final. On the day after the season, `yesterday` is its last day (open until noon, then `open: false`, as any yesterday); from the day after that it is `null`.
+- `dry.doing` follows the person's targets for the current week (the season's last once it has ended, so a change made after the season does not change it; before the season, this calendar week). `dry.today` is `null` unless today is one of the person's days and they are doing dry days this week; `yesterday` likewise for yesterday (so it is `null` on the person's first day, and on the season's first day).
+- `week` is the person's: their days in it (see the week score below), so `days` lists only those, in date order, and `sessions.target` is their prorated target. It is `null` before the season, and for a person with no days in it (one who joined after the season ended).
+- `dry.seasonDays` is the person's dry answers in the season, in the weeks they were doing dry days.
+- `group.sessions.done` and `group.dryDays.done` count the season's check-in days and scoring dry days of the current members; the targets are the season's (the owner's numbers or the proposed ones).
+- `group.trainedToday` lists every current member, in the order `GET /v1/groups/current` lists them; `trained` is true for a check-in today, and false for everyone outside the season.
+- A day's `dry` is `dry`, `drink`, `open` (not answered, still open), `missed` (closed with no answer: it scores nothing) or `to_come`. With `doing: false` it is `off`.
+- `streak.state` says which words the app shows: `running` (the count stands), `waiting` (yesterday is still open and not answered), `restarts` (the last closed day was a drink or missed: it starts again tonight) or `starts` (nothing counted yet).
+- `streak.days` counts `dry` answers back from today: today unanswered is passed over; yesterday unanswered while open is passed over and makes the state `waiting`; a drink, or a closed day with no answer, ends it; so does a day in a week the person was not doing dry days (quietly: `starts` if nothing was counted). A dry answer today counts at once.
+- `yesterday.open` is true until noon.
+
+### `GET /v1/me/days?from=2027-01-01&to=2027-01-31`
+
+The person's own days, for the month on the Me place: `{ "days": [{ "date", "dry": "dry", "session": { "type", "minutes", "source" } }] }`. `session` is `null` for a day with none. `dry` is as in Today. Only the person's days are listed: a date outside the season or before they joined is left out. `from` and `to` are real dates, `to` not before `from`, at most 92 days both ends counted; a missing one, or any other parameter, is `400 invalid_request`.
+
+## The week score, the boards and the crown
+
+**The week score** is worked out by the server and nowhere else:
+
+- 1 for each dry day in the week, up to 7;
+- 1 for each check-in day, up to 5;
+- 2 for meeting the person's own `sessionsAWeek` in that week.
+
+**A person's days in a week** are the week's days that are in the season and on or after the day they joined. With all 7 the score is out of 14. With fewer (the season's short first week, or the week a person joined in), the session target is the person's own × their days ÷ 7, rounded up, and `outOf` is what a perfect run of those days scores: 1 a day dry, 1 a day checked in up to 5, and the 2. A person not doing dry days scores no dry points, and their `outOf` leaves them out.
+
+A day scores as it stands: an open day with no answer scores nothing yet, and a closed one with no answer never does.
+
+**The crown** goes to the highest score of a final week, and is held for the week that follows. A tie shares it. Nobody holds it until the first week is final, and a week in which everybody scored 0 gives none.
+
+**Most improved** is the biggest rise on the week before, from the second week on. A tie names each. No rise, no name.
+
+### `GET /v1/boards`
+
+Every board in one answer (a group holds 20 at most).
+
+```json
+{
+  "season": {
+    "state": "running",
+    "startsOn": "2027-01-01",
+    "endsOn": "2027-01-31",
+    "weeksSoFar": 3
+  },
+  "week": { "number": 3, "startsOn": "2027-01-11", "endsOn": "2027-01-17", "final": false },
+  "people": [
+    {
+      "memberId": "…",
+      "displayName": "Bob",
+      "you": false,
+      "holdsCrown": true,
+      "heldCrownLastWeek": false,
+      "crowns": { "won": 2, "shared": 0 },
+      "mostImproved": null,
+      "week": { "score": 13, "outOf": 14, "sessions": 4, "dryDays": 7 },
+      "season": { "score": 30, "sessions": 11, "dryDays": 17 }
+    }
+  ],
+  "boards": {
+    "week": {
+      "score": [{ "memberId": "…", "value": 13, "rank": 1 }],
+      "sessions": [],
+      "dryDays": []
+    },
+    "season": { "score": [], "sessions": [], "dryDays": [] }
+  },
+  "crowns": [{ "week": 2, "holders": ["…"], "score": 13 }],
+  "end": null
+}
+```
+
+- Each board is in order. Equal values share a rank, and the next rank skips (1, 1, 3). Within a rank the order is by display name, case and accents aside (two of one name by `memberId`).
+- `week` is the current week, and once the season has ended its last week; `final` says whether its scores are fixed. `season.weeksSoFar` is the number of weeks begun (0 before the season, all of them after it).
+- `boards.week` holds the people with days in that week, by their score as it stands, their check-in days, and (only those doing dry days that week) their dry days. `boards.season` holds every current member by their season totals; its dry-days board, those who were doing dry days in any week so far.
+- `people` lists every current member in the order `GET /v1/groups/current` lists them. A person's `week` is `{ "score": 0, "outOf": 0, "sessions": 0, "dryDays": 0 }` when they have no days in it; their `season` is the sum of their weeks so far.
+- `holdsCrown` is true for the holders of the latest final week's crown: they keep it until the next week is final (so through the Monday morning before it is). `heldCrownLastWeek` is true for the holders of the final week before that one (the app can say the crown was kept). `crowns.won` counts the crowns a person held alone, `crowns.shared` the ones they shared.
+- `mostImproved` is `{ "up": 5 }` for the person or people it names: the board week as it stands against the week before, among people with days in both, from the second week on.
+- `crowns` lists every final week's crown, oldest first; a week that gave none is not listed.
+- Before the season starts `week` is `null` and every board is empty; `people` are listed with nothing scored.
+- When the season has ended and its last week is final, `end` is `{ "lastPlace": ["memberId"], "forfeit": "…", "sessions": { "done", "target", "met" }, "dryDays": { "done", "target", "met" } }`. `lastPlace` is the lowest season score among the current members; a tie names each, in name order. `met` is `done` at or over `target`. Until then it is `null`.
+
+### Whose days count
+
+A person's targets, dry answers and check-ins belong to their membership of the group, not to the person. Only current members are scored and shown. Leaving a group and erasing a person come later; today, deleting a membership's row would delete its days with it (the database cascades), and marking it left keeps them but takes the person off every board and total, past crowns included.
 
 ## Not under `/v1`: the invite link
 

@@ -1,0 +1,24 @@
+// The scoring: one pure module. Nothing in src/scoring/ reads a clock, a database or the network;
+// the instant and the group's time zone come in as arguments (docs/api.md, "The season's days" and
+// "The week score, the boards and the crown").
+
+export { dayOf, localDateOf, localNowOf, mondayOf, type LocalNow } from './calendar.js';
+export { boardsOf, type BoardsView } from './boards.js';
+export type { GroupInput, SeasonInput } from './group.js';
+export {
+  CHECK_IN_SOURCES,
+  CHECK_IN_TYPES,
+  joinedOnOf,
+  latestTargets,
+  targetsIn,
+  type Answer,
+  type CheckIn,
+  type CheckInSource,
+  type CheckInType,
+  type DryAnswer,
+  type PersonRecord,
+  type Targets,
+  type TargetsFrom,
+} from './person.js';
+export { dayRefusalOf, type DayRefusal } from './streak.js';
+export { daysOf, todayOf, type DayView, type TodayView } from './today.js';

@@ -8,6 +8,7 @@ import { createApp } from './app.js';
 import { createAutomatos } from './automatos/index.js';
 import { createClerk } from './clerk/index.js';
 import { createConsentStore } from './consent/store.js';
+import { createDayStore } from './days/store.js';
 import type { AppDeps } from './deps.js';
 import { createGroupStore } from './groups/store.js';
 import { createInviteStore } from './invites/store.js';
@@ -47,6 +48,7 @@ function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
     consents: createConsentStore(db),
     groups: createGroupStore(db),
     invites: createInviteStore(db),
+    days: createDayStore(db),
     clerk: createClerk({ secretKey: settings.clerkSecretKey, authorizedParties: settings.clerkAuthorizedParties }),
     automatos: createAutomatos({
       apiUrl: settings.automatos.apiUrl,

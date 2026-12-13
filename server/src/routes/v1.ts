@@ -11,9 +11,11 @@ import type { RequestHandler } from 'express';
 
 import type { AppDeps } from '../deps.js';
 import { postConsent } from './consent.js';
+import { deleteCheckIn, postCheckIn, putDryDay, putTargets } from './days.js';
 import { getCurrentGroup, patchCurrentGroup, postGroup } from './groups.js';
 import { deleteInvite, getInvite, postInvite, postJoin } from './invites.js';
 import { getMe, putName } from './me.js';
+import { getBoards, getMyDays, getToday } from './today.js';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -39,5 +41,12 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'DELETE', path: '/v1/groups/current/invite', gated: true, handler: deleteInvite(deps) },
     { method: 'GET', path: '/v1/invites/:code', gated: true, takesCode: true, handler: getInvite(deps) },
     { method: 'POST', path: '/v1/invites/:code/join', gated: true, takesCode: true, handler: postJoin(deps) },
+    { method: 'PUT', path: '/v1/me/targets', gated: true, handler: putTargets(deps) },
+    { method: 'PUT', path: '/v1/dry-days/:date', gated: true, handler: putDryDay(deps) },
+    { method: 'POST', path: '/v1/check-ins', gated: true, handler: postCheckIn(deps) },
+    { method: 'DELETE', path: '/v1/check-ins/:date', gated: true, handler: deleteCheckIn(deps) },
+    { method: 'GET', path: '/v1/today', gated: true, handler: getToday(deps) },
+    { method: 'GET', path: '/v1/me/days', gated: true, handler: getMyDays(deps) },
+    { method: 'GET', path: '/v1/boards', gated: true, handler: getBoards(deps) },
   ];
 }

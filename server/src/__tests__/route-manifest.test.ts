@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { createConsentStore } from '../consent/store.js';
 import { createGroupStore } from '../groups/store.js';
+import { createDayStore } from '../days/store.js';
 import { createInviteStore } from '../invites/store.js';
 import { createLogger } from '../logger.js';
 import { createStore } from '../people/store.js';
@@ -29,6 +30,7 @@ describe('route-manifest.json', () => {
       consents: createConsentStore(db),
       groups: createGroupStore(db),
       invites: createInviteStore(db),
+      days: createDayStore(db),
       clerk: { userOfToken: () => Promise.reject(new Error('unused')), signedRecently: () => Promise.resolve(false) },
       automatos: { recordConsent: () => Promise.reject(new Error('unused')) },
       inviteLinkBase: 'https://fourteen.test',

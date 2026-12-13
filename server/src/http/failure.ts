@@ -37,6 +37,13 @@ export const inviteNotFound = (): Failure => new Failure(404, 'invite_not_found'
 export const nameRequired = (): Failure => new Failure(409, 'name_required', MESSAGES.nameRequired);
 export const alreadyInGroup = (): Failure => new Failure(409, 'already_in_group', MESSAGES.alreadyInGroup);
 export const groupFull = (): Failure => new Failure(409, 'group_full', MESSAGES.groupFull);
+/** A day not open to answers: closed (after noon the next day) or not yet begun. */
+export const dayClosed = (): Failure => new Failure(409, 'day_closed', MESSAGES.dayClosed);
+/** A day outside the season, or before the person joined the group. */
+export const notInSeason = (): Failure => new Failure(409, 'not_in_season', MESSAGES.notInSeason);
+export const notDoingDry = (): Failure => new Failure(409, 'not_doing_dry', MESSAGES.notDoingDry);
+/** A check-in that ends later than the server's clock allows: a check-in is a finished session. */
+export const sessionNotFinished = (): Failure => new Failure(409, 'session_not_finished', MESSAGES.sessionNotFinished);
 /** Automatos did not take a call the server made for the person; what the server keeps is kept. */
 export const automatosUnavailable = (): Failure =>
   new Failure(502, 'automatos_unavailable', MESSAGES.automatosUnavailable);

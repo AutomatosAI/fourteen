@@ -36,6 +36,7 @@ describe('GET /v1/me', () => {
       displayName: null,
       consent: { agreed: false, version: null, current: CURRENT_CONSENT_VERSION },
       group: null,
+      targets: null,
     });
     expect(second.json()).toEqual(me);
     expect(first.payload).not.toContain(clerkUserId);
@@ -53,6 +54,7 @@ describe('GET /v1/me', () => {
       displayName: 'Sam',
       consent: { agreed: true, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION },
       group: { id: group.id, name: 'Sunday League', role: 'owner' },
+      targets: null,
     });
   });
 

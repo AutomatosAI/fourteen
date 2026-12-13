@@ -26,7 +26,7 @@ bodies and the answers.
 | `GET /healthz` | (no sign-in) | 200 `{status: "ok"}` while the process is up. Touches nothing else |
 | `GET /readyz` | (no sign-in) | 200 `{status: "ready"}` when the database answers; 503 `not_ready` when it does not |
 | `GET /j/{code}` | (no sign-in) | The invite link's page: a static page with the code and a `fourteen://join/{code}` link. Never looks the code up |
-| `GET /v1/me` | open | The person (made on their first call): id, display name, consent, group |
+| `GET /v1/me` | open | The person (made on their first call): id, display name, consent, group, targets |
 | `POST /v1/consent` | open | Records the agreement here, then in Automatos (below) |
 | `PUT /v1/me/name` | gated | The name the group sees |
 | `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite |
@@ -36,6 +36,13 @@ bodies and the answers.
 | `DELETE /v1/groups/current/invite` | gated | The owner cancels the open invite |
 | `GET /v1/invites/{code}` | gated | What "Join" shows: the group's name, the members' names, the forfeit, whether it is full |
 | `POST /v1/invites/{code}/join` | gated | Joins the code's group |
+| `PUT /v1/me/targets` | gated | The person's sessions a week and whether they do dry days, from this week on |
+| `PUT /v1/dry-days/{date}` | gated | The person's dry answer for an open day |
+| `POST /v1/check-ins` | gated | A session (20 minutes or more): one a person a day; health takes the place of manual |
+| `DELETE /v1/check-ins/{date}` | gated | Takes back the check-in of an open day |
+| `GET /v1/today` | gated | Everything the Today place shows |
+| `GET /v1/me/days` | gated | The person's own days, from a date to a date |
+| `GET /v1/boards` | gated | Every board, the crowns, and the season's end |
 
 Anything else is 404 `not_found`.
 
@@ -68,6 +75,18 @@ white space or invisible. Both are trimmed and kept in NFC, and counted in code 
 the app. Every member sees the group's open invite; only the owner makes or cancels one. The join
 preview names the current members, never by memberId.
 
+**The season's days.** A day is a date in the group's time zone, open for answers until noon the
+next day on the group's clocks (`src/scoring/calendar.ts`, Intl's zone rules, summer time
+included). Targets, dry answers and check-ins hang off the membership
+(`migrations/1797206400002_fourteen-days.sql`). Targets are kept with the Monday of the week they
+were set in, so a change counts from its own week and a final week keeps its score.
+
+**The scoring** (`src/scoring/`) is one pure module: no database, no clock, no network. The routes
+(`src/routes/today.ts`) read the group's records and pass them in with the server's clock and the
+group's zone. It works out the week score, a person's days in a week and their prorated target,
+`outOf`, ranks (1, 1, 3, then by name), the crowns, most improved, the dry streak, the group's two
+bars and the season's end. Nothing else in the server computes a score.
+
 **Invite codes** (`src/invites/codes.ts`): six characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`,
 each picked with `crypto.randomInt`; taken in any case (ASCII letters only, so a look-alike such as
 `ſ` that upper-cases to `S` is no code); never reused; 7 days. A new invite cancels
@@ -99,6 +118,10 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `name_required` | 409 | Starting or joining a group with no display name |
 | `already_in_group` | 409 | Starting or joining a group while in one |
 | `group_full` | 409 | Joining a group of 20 |
+| `session_not_finished` | 409 | A check-in whose `startedAt` plus `minutes` is more than 5 minutes after the server's clock (`CHECK_IN_CLOCK_SKEW_MS`); nothing is kept |
+| `not_in_season` | 409 | A day outside the season, or before the person joined the group |
+| `not_doing_dry` | 409 | A dry answer from a person not doing dry days that week |
+| `day_closed` | 409 | A day not open for answers: after noon the next day (group's zone), or not yet begun |
 | `limit_reached` | 429 | Over the per-person limit, the per-address limit, the limit on refused sign-ins, or the wrong-code limit (below). Sent with `Retry-After` in seconds |
 | `not_found` | 404 | No such route |
 | `not_ready` | 503 | `/readyz` cannot reach the database |
@@ -245,7 +268,9 @@ Display names, group names, forfeits and invite codes are never logged. The even
 `automatos.failed` (`call: consent`, `kind`: `refused`, `timeout`, `network` or `unreadable`, the
 status when there was one, and the time taken: never the key, the address or the answer),
 `group.created`, `group.updated`, `group.joined` and `invite.created`, `invite.cancelled` (by the
-group's id), and `invite.not_found` (the request id only).
+group's id), `invite.not_found` (the request id only), and `targets.set`, `dry_day.answered`,
+`check_in.recorded` (with `kind`: `created`, `replaced` or `kept`) and `check_in.deleted` (by the
+person's and the group's ids: never the date, the answer or the session).
 
 ## Migrations
 
@@ -262,6 +287,9 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `members` | `id` (the `memberId`), `group_id`, `person_id`, `role` (`owner` or `member`), `joined_at`, `left_at` (null: current) | A second current group for a person (`members_one_current_group`); a second owner; a 21st current member (`members_cap` trigger: it locks the group's row and counts) |
 | `seasons` | One a group: `starts_on`, `ends_on`, `sessions_target` and `dry_days_target` (null: proposed), `forfeit` | A season under 2 or over 92 days; a target outside 1 to 1840; a forfeit over 120 characters |
 | `invites` | `code` (the key: never reused), `group_id`, `created_at`, `expires_at`, `cancelled_at` | A code of the wrong shape; a second invite of a group not cancelled (`invites_one_open`) |
+| `member_targets` | One row a member a week: `from_monday`, `sessions_a_week`, `dry`, `set_at` | A `from_monday` that is not a Monday; sessions outside 1 to 7 |
+| `dry_days` | One answer a member a day: `day`, `answer` (`dry` or `drink`), `answered_at` | Another answer; a second row for a day |
+| `check_ins` | One a member a day: `day`, `started_at`, `minutes`, `type`, `source` (`health` or `manual`), `recorded_at` | Minutes outside 20 to 600; an unknown type or source; a second row for a day |
 
 Dates are read as text (`::text`), never turned into a JavaScript Date in the server's time zone.
 
@@ -312,5 +340,4 @@ Each arrives with its story:
 - **Erase**: deleting a person here, in Automatos and in Clerk.
 - **Clerk's `user.deleted` webhook**: deleting a person when their Clerk account goes.
 - **Turns**: the calls to Automatos's three agents, added to `src/automatos/`.
-- **Check-ins**, dry days and scores.
 - **Push**.

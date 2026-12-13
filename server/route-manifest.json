@@ -8,5 +8,12 @@
   { "method": "POST", "path": "/v1/groups/current/invite" },
   { "method": "DELETE", "path": "/v1/groups/current/invite" },
   { "method": "GET", "path": "/v1/invites/{code}" },
-  { "method": "POST", "path": "/v1/invites/{code}/join" }
+  { "method": "POST", "path": "/v1/invites/{code}/join" },
+  { "method": "PUT", "path": "/v1/me/targets" },
+  { "method": "PUT", "path": "/v1/dry-days/{date}" },
+  { "method": "POST", "path": "/v1/check-ins" },
+  { "method": "DELETE", "path": "/v1/check-ins/{date}" },
+  { "method": "GET", "path": "/v1/today" },
+  { "method": "GET", "path": "/v1/me/days" },
+  { "method": "GET", "path": "/v1/boards" }
 ]
