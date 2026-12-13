@@ -5,6 +5,8 @@
 // can hold older data is in one of the last two lists, never both.
 
 import { AUTH_COPY } from '../../../auth/strings';
+import { GROUP_PLACE_COPY, GROUP_STATE_COPY } from '../../../group/strings';
+import { GATE_COPY } from '../../../onboarding/strings';
 import { frozen } from './types';
 
 /** The five states rule 6.4 names: each is shown, or listed as not in this app with its reason. */
@@ -27,29 +29,52 @@ export const SHOWN: readonly Shown[] = frozen([
     file: 'src/auth/AuthRoot.tsx',
     reads: 'AUTH_COPY.notConfiguredMessage',
   },
+  {
+    state: 'offline',
+    words: GATE_COPY.offlineMessage,
+    file: 'src/onboarding/OnboardingGate.tsx',
+    reads: 'GATE_COPY.offlineMessage',
+  },
+  {
+    state: 'offline',
+    words: GROUP_STATE_COPY.offlineMessage,
+    file: 'src/group/GroupStates.tsx',
+    reads: 'GROUP_STATE_COPY.offlineMessage',
+  },
+  {
+    state: 'out of date',
+    words: GROUP_PLACE_COPY.outOfDate,
+    file: 'src/group/GroupPlaceScreen.tsx',
+    reads: 'GROUP_PLACE_COPY.outOfDate',
+  },
 ]);
 
 /** A state the rule names that this app cannot be in yet, and why. */
 export type NotInThisApp = Readonly<{ state: NamedState; reason: string }>;
 
-// Wave 0 is a shell: five places that each say "Nothing here yet." and read nothing from the
-// server. A state moves to SHOWN with the wave whose screen can be in it.
-const NO_DATA_YET = 'no screen reads data from the server yet: every place is empty (Wave 0)';
+// Wave 1's first slice reads the person and the group, so out of date and offline are shown. A
+// state moves to SHOWN with the wave whose screen can be in it.
 export const NOT_IN_THIS_APP: readonly NotInThisApp[] = frozen([
-  { state: 'out of date', reason: NO_DATA_YET },
-  { state: 'offline', reason: NO_DATA_YET },
-  { state: 'waiting to send', reason: 'nothing is sent from the phone yet: no screen takes input' },
+  {
+    state: 'waiting to send',
+    reason:
+      'the phone keeps no queue: consent, the name, a group, a join and an owner’s change are ' +
+      'sent at once or fail where they were made, in words, with the action still there to retry',
+  },
   { state: 'not downloaded', reason: 'the phone keeps no files and downloads nothing' },
 ]);
 
-/** Every screen and sheet that keeps what it read after a failed refresh, and its line. None yet. */
-export const OUT_OF_DATE_LINES: readonly Pick<Shown, 'file' | 'reads'>[] = frozen([]);
+/** Every screen and sheet that keeps what it read after a failed refresh, and its line. */
+export const OUT_OF_DATE_LINES: readonly Pick<Shown, 'file' | 'reads'>[] = frozen([
+  { file: 'src/group/GroupPlaceScreen.tsx', reads: 'GROUP_PLACE_COPY.outOfDate' },
+  { file: 'src/group/settings/GroupSettingsScreen.tsx', reads: 'GROUP_PLACE_COPY.outOfDate' },
+]);
 
 /** A screen or sheet that can hold older data and does not draw the line yet, and why it waits. */
 export type Owed = Readonly<{ file: string; reason: string }>;
 
 /**
- * The screens and sheets still owed the out-of-date line. None here: no screen holds data yet. An
+ * The screens and sheets still owed the out-of-date line. None here: both group screens draw it. An
  * app lists each of its own until it draws the line, and then moves it to OUT_OF_DATE_LINES, or
  * the audit fails.
  */

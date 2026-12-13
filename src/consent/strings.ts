@@ -1,0 +1,73 @@
+// The consent step's wording (US-102; frame C-04 What goes where; PRD-001 6.12): what leaves the
+// phone, where it goes and what stays, in plain words, and the AI companies the agents run on. The
+// wording carries a version, CONSENT_VERSION, which POST /v1/consent records: a change to any word
+// here, or to the list of AI companies, is a new wording and needs a new version (the test in
+// __tests__/wording.test.ts fails until both move together, and the server's current version moves
+// with them).
+
+import aiCompaniesList from './ai-companies.json';
+
+/** The wording's version, as the server knows it (docs/api.md: "2027-01"). */
+export const CONSENT_VERSION = '2027-01';
+
+/**
+ * The AI companies whose models Auto, Trainer and Chef run on, in the order the wording names
+ * them. The models are set by the owner on Automatos and are not known in this repository, so the
+ * list is filled by hand (src/consent/ai-companies.json). Empty, the wording still reads correctly
+ * and names none; scripts/check-release-env.js refuses a production or TestFlight build while it
+ * is empty (TEMPLATE.md, owed).
+ */
+export const AI_COMPANIES: readonly string[] = Object.freeze(
+  (aiCompaniesList as readonly unknown[]).filter(
+    (name): name is string => typeof name === 'string' && name.trim() !== '',
+  ),
+);
+
+/** One section of the wording: a heading and its lines. */
+export type ConsentSection = Readonly<{ heading: string; lines: readonly string[] }>;
+
+/** The words that never change with the list of companies. */
+export const CONSENT_COPY = Object.freeze({
+  title: 'What goes where',
+  groupSees: Object.freeze({
+    heading: 'Your group sees',
+    lines: Object.freeze([
+      'Check-ins, dry days, sessions and your week score',
+      'What you post in Group',
+    ]),
+  }),
+  serversKeep: Object.freeze({
+    heading: 'Our servers keep',
+    lines: Object.freeze([
+      'Your email, your group and those numbers, so the table is the same on every phone',
+      'Sign-in is handled by Clerk, with your email',
+    ]),
+  }),
+  coachesHeading: 'The coaches read',
+  /** The coaches' first line: who runs them, then (when the list is not empty) on whose models. */
+  coachesRunBy: 'Auto, Trainer and Chef are AI, run by Automatos AI',
+  coachesRead: 'They read what you say to them and your numbers, to answer you.',
+  messagesLine: 'Messages you send in Group and to a coach go through Automatos AI.',
+  staysOnPhone: Object.freeze({
+    heading: 'Stays on this phone',
+    lines: Object.freeze(['Your raw workouts from Health', 'Your weight']),
+  }),
+  /** "Full detail in the", the link, "." — drawn only when the build has the policy's address. */
+  detailBefore: 'Full detail in the',
+  privacyPolicy: 'Privacy policy',
+  detailAfter: '.',
+  agree: 'Agree and continue',
+  notNow: 'Not now',
+});
+
+/** Words for what happens after Agree (POST /v1/consent; docs/api.md). */
+export const CONSENT_NOTES = Object.freeze({
+  /** 409 consent_version_stale with this wording still the server's: it changed while reading. */
+  changed: 'The wording was just updated. Read it again, then agree.',
+  /** The server's current wording is not this app's: the app must be updated first. */
+  appBehind: 'This wording has changed since this version of Fourteen. Update the app to carry on.',
+  /** 502 automatos_unavailable: the server kept the answer; the same call finishes it. */
+  notFinished: 'We kept your answer but couldn’t finish recording it. Try again.',
+  tryAgain: 'Try again',
+  agreeing: 'Recording your answer…',
+});

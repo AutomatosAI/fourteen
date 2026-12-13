@@ -1,16 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ENV_NAMES, SERVER_ADDRESS_FAULT, env, isServerAddress, parseEnv } from '../env';
+import {
+  ENV_NAMES,
+  PAGE_ADDRESS_FAULT,
+  SERVER_ADDRESS_FAULT,
+  env,
+  isPageAddress,
+  isServerAddress,
+  parseEnv,
+} from '../env';
+
+const NO_PAGES = { privacyUrl: '', termsUrl: '' };
 
 describe('parseEnv', () => {
   it('turns missing values into empty strings', () => {
-    expect(parseEnv({})).toEqual({ clerkPublishableKey: '', serverUrl: '' });
+    expect(parseEnv({})).toEqual({ clerkPublishableKey: '', serverUrl: '', ...NO_PAGES });
   });
 
   it('accepts empty values', () => {
     expect(parseEnv({ serverUrl: '', clerkPublishableKey: '' })).toEqual({
       clerkPublishableKey: '',
       serverUrl: '',
+      ...NO_PAGES,
     });
   });
 
@@ -22,6 +33,7 @@ describe('parseEnv', () => {
     expect(parsed).toEqual({
       clerkPublishableKey: 'pk_test_abc',
       serverUrl: 'https://api.example.test',
+      ...NO_PAGES,
     });
   });
 
@@ -57,11 +69,32 @@ describe('parseEnv', () => {
     );
   });
 
-  it('reads exactly the two public values: the Clerk key and the server address', () => {
+  it('reads exactly four public values: the Clerk key, the server and the two pages', () => {
     expect(ENV_NAMES).toEqual({
       clerkPublishableKey: 'EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY',
       serverUrl: 'EXPO_PUBLIC_SERVER_URL',
+      privacyUrl: 'EXPO_PUBLIC_PRIVACY_URL',
+      termsUrl: 'EXPO_PUBLIC_TERMS_URL',
     });
+  });
+
+  it('keeps the privacy policy and the Terms as given, trimmed', () => {
+    const parsed = parseEnv({
+      privacyUrl: ' https://fourteen.example.test/privacy ',
+      termsUrl: 'https://fourteen.example.test/terms?v=1',
+    });
+    expect(parsed.privacyUrl).toBe('https://fourteen.example.test/privacy');
+    expect(parsed.termsUrl).toBe('https://fourteen.example.test/terms?v=1');
+  });
+
+  it('refuses a page address that is not one, naming the variable and never the value', () => {
+    const value = 'https://user:secret@fourteen.example.test/privacy';
+    const refused = () => parseEnv({ privacyUrl: value });
+    expect(refused).toThrow(`${ENV_NAMES.privacyUrl} ${PAGE_ADDRESS_FAULT}`);
+    expect(refused).not.toThrow(/secret/);
+    expect(() => parseEnv({ termsUrl: 'http://fourteen.example.test/terms' })).toThrow(
+      ENV_NAMES.termsUrl,
+    );
   });
 
   it('returns a frozen object', () => {
@@ -73,6 +106,29 @@ describe('env', () => {
   it('is parsed and frozen at import', () => {
     expect(Object.isFrozen(env)).toBe(true);
     expect(Object.keys(env).sort()).toEqual(Object.keys(ENV_NAMES).sort());
+  });
+});
+
+describe('the pages a build links to', () => {
+  it.each([
+    'https://fourteen.example.test/privacy',
+    'https://fourteen.example.test',
+    'https://fourteen.example.test/legal/terms#section-2',
+  ])('accepts %s', (value) => {
+    expect(isPageAddress(value)).toBe(true);
+  });
+
+  it.each([
+    ['plain http', 'http://fourteen.example.test/privacy'],
+    ['a user name', 'https://user@fourteen.example.test/privacy'],
+    ['a backslash', 'https://fourteen.example.test\\@elsewhere.test'],
+    ['a space', 'https://fourteen.example.test/privacy policy'],
+    ['another scheme', 'javascript:alert(1)'],
+    ['no slashes', 'https:fourteen.example.test'],
+    ['a non-ASCII host', 'https://b\u00fccher.example/privacy'],
+    ['words', 'the privacy policy'],
+  ])('refuses %s', (_what, value) => {
+    expect(isPageAddress(value)).toBe(false);
   });
 });
 

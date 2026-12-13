@@ -82,7 +82,7 @@ export function AppGate({ children }: { readonly children: ReactNode }) {
   useForgetWhenSignedOut(access.kind === 'signed_out');
 
   if (access.kind === 'loading') return <GateLoading />;
-  if (access.kind === 'signed_out') return <Redirect href={routes.signIn} />;
+  if (access.kind === 'signed_out') return <Redirect href={routes.welcome} />;
   return (
     <PersistedCache ownerId={access.ownerId}>
       {/* keyed by the Clerk session, so a new session mounts every screen afresh */}

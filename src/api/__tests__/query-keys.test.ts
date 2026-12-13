@@ -12,6 +12,8 @@ import {
 /** One key per family, built the way the features build them. */
 const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   me: queryKeys.me(),
+  group: queryKeys.group(),
+  invite: queryKeys.invite('K7M2QX'),
 };
 
 describe('query keys', () => {
@@ -31,8 +33,14 @@ describe('query keys', () => {
     },
   );
 
-  it('builds the me key', () => {
+  it('builds the me, group and invite keys', () => {
     expect(queryKeys.me()).toEqual(['me']);
+    expect(queryKeys.group()).toEqual(['group', 'current']);
+    expect(queryKeys.invite('K7M2QX')).toEqual(['invite', 'K7M2QX']);
+  });
+
+  it('persists none of them: the gate decides on a fresh answer every launch', () => {
+    for (const key of Object.values(SAMPLES)) expect(isPersistableKey(key)).toBe(false);
   });
 
   it('claims no key outside the families', () => {

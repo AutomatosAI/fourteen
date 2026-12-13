@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { APP_IDENTITY } from '../../release/__tests__/settings/identity';
 import {
+  APP_SCHEMES,
   LINK_MAX_LENGTH,
   OUTSIDE_LINK_LOST,
   appPathForOutsideLink,
@@ -51,6 +52,51 @@ describe("the app's root, the one row of the table", () => {
     expect(open(`${SCHEME}://?from=elsewhere`)).toBe(routes.home);
     expect(open(`${SCHEME}:///?a=b#x`)).toBe(routes.home);
     expect(open('/?a=b')).toBe(routes.home);
+  });
+});
+
+describe('an invite, the second row of the table (US-104)', () => {
+  const HOST = 'fourteen.example.test';
+  const invite = (link: string) => appPathForOutsideLink(link, false, HOST);
+
+  it.each([
+    `${SCHEME}://join/K7M2QX`,
+    `${SCHEME}://join/k7m2qx`,
+    `${SCHEME}:///join/K7M2QX/`,
+    `${BUNDLE_ID}://join/K7M2QX`,
+    `${SCHEME}://join/K7M2QX?from=message`,
+    `${SCHEME.toUpperCase()}://join/K7M2QX`,
+    '/join/K7M2QX',
+    `https://${HOST}:443/j/K7M2QX`,
+    `https://${HOST}/j/K7M2QX`,
+    `https://${HOST.toUpperCase()}/j/k7m2qx`,
+    `  https://${HOST}/j/K7M2QX/  `,
+  ])('%s keeps the code, in capitals', (link) => {
+    expect(invite(link)).toBe(`${routes.inviteLink}/K7M2QX`);
+  });
+
+  it.each([
+    ['a code with a letter no code has', `${SCHEME}://join/K7M2Q0`],
+    ['a short code', `${SCHEME}://join/K7M`],
+    ['a long code', `${SCHEME}://join/K7M2QXA`],
+    ['an encoded code', `${SCHEME}://join/%4B7M2QX`],
+    ['a web invite with a bad code', `https://${HOST}/j/hello`],
+  ])('%s opens "That link goes nowhere"', (_what, link) => {
+    expect(invite(link)).toBe(routes.linkNowhere);
+  });
+
+  it.each([
+    ['another site', 'https://elsewhere.example/j/K7M2QX'],
+    ['plain http to the server', `http://${HOST}/j/K7M2QX`],
+    ['another scheme', 'foo:join/K7M2QX'],
+    ['another scheme, with slashes', 'foo://join/K7M2QX'],
+    ['the development client scheme', `exp+${SCHEME}://join/K7M2QX`],
+    ['the server on another port', `https://${HOST}:8443/j/K7M2QX`],
+    ['a deeper path', `${SCHEME}://join/K7M2QX/more`],
+    ['the server with no server in the build', `https://${HOST}/j/K7M2QX`],
+  ])('%s is no invite: Lost', (what, link) => {
+    const host = what.startsWith('the server with no server') ? '' : HOST;
+    expect(appPathForOutsideLink(link, false, host)).toBe(OUTSIDE_LINK_LOST);
   });
 });
 
@@ -115,5 +161,18 @@ describe("the router's hook", () => {
     expect(source).toMatch(/export const redirectSystemPath/);
     expect(source).toMatch(/=> *\n? *appPathForOutsideLink\(path\)/);
     expect(source).not.toMatch(/useRouter|Linking\.|router\.(?:push|replace|navigate)/);
+  });
+});
+
+describe("the app's own schemes", () => {
+  it("are app.json's scheme and the bundle id iOS registers, and nothing else", () => {
+    const app = JSON.parse(readFileSync(path.join(ROOT, 'app.json'), 'utf8')) as {
+      expo: { scheme: string; ios: { bundleIdentifier: string } };
+    };
+    expect([...APP_SCHEMES]).toEqual([
+      app.expo.scheme,
+      app.expo.ios.bundleIdentifier.toLowerCase(),
+    ]);
+    expect([...APP_SCHEMES]).toEqual([SCHEME, BUNDLE_ID.toLowerCase()]);
   });
 });

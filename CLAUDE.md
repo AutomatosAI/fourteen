@@ -8,8 +8,11 @@ lists what was kept, removed and changed, and where the app differs from the app
 The source is public to be read; all rights reserved (`package.json` `"license": "UNLICENSED"`).
 No Apache wording: the template's licence does not apply here.
 
-This is Wave 0: the foundation. Five places (Today, Group, Boards, Coaches, Me), each "Nothing here
-yet."; sign-in; Settings with Sign out and About. Later waves only on the owner's word.
+Wave 0 was the foundation: five places (Today, Group, Boards, Coaches, Me) and Settings with Sign out
+and About. Wave 1 is being built. Its first slice: the first run (C-01, C-02), sign-up and sign-in by
+email code (US-101), consent (US-102), the person's name, start a group and its invite (US-103, the
+first box of US-111), join by code or link (US-104), the Group place and Group settings. Today,
+Boards and Coaches still say "Nothing here yet.". Later waves only on the owner's word.
 
 ## The rule
 
@@ -32,18 +35,18 @@ talks to Automatos. Read `server/README.md` before working there.
 
 ## Commands
 
-| Command                                         | What it does                                                                                        |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `npm ci --ignore-scripts`                       | install from the committed lockfile (lifecycle scripts off)                                         |
-| `npm run typecheck`                             | `tsc --noEmit`                                                                                      |
-| `npm run lint`                                  | `eslint .`: the guards in `eslint.config.js`, proved by `scripts/__tests__/eslint-rules*.test.ts`   |
-| `npx vitest run` / `npm run test:coverage`      | tests; coverage gate on `src/core/*.ts`, `src/api/**`, `src/auth/**` (`vitest.config.ts`)           |
-| `npm run check:core`                            | `src/core/web`, `src/core/frozen` and `src/core/route-manifest.json` match `core.lock.json`         |
-| `npm run check:routes`                          | every app route (`src/**/routes.ts`) sits under `/v1/` and none is an Automatos route               |
-| `npm run check:bundle` / `check:bundle:android` | `expo export` for iOS / Android: compiles the JS bundle, no native build                            |
-| `npx expo-doctor`                               | Expo's project checks                                                                               |
-| `node scripts/check-no-keys.mjs`                | no Automatos key, Clerk secret key or webhook signing secret in the repository (CI: `key-scan.yml`) |
-| `node scripts/generate-licences.mjs`            | rewrites `src/about/licences.json` after a dependency change                                        |
+| Command                                         | What it does                                                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci --ignore-scripts`                       | install from the committed lockfile (lifecycle scripts off)                                                                     |
+| `npm run typecheck`                             | `tsc --noEmit`                                                                                                                  |
+| `npm run lint`                                  | `eslint .`: the guards in `eslint.config.js`, proved by `scripts/__tests__/eslint-rules*.test.ts`                               |
+| `npx vitest run` / `npm run test:coverage`      | tests; coverage gate on `src/core/*.ts`, `src/api/**`, `src/auth/**` (`vitest.config.ts`)                                       |
+| `npm run check:core`                            | `src/core/web`, `src/core/frozen` and `src/core/route-manifest.json` match `core.lock.json`                                     |
+| `npm run check:routes`                          | every app route (`src/**/routes.ts`) sits under `/v1/`, none is an Automatos route, and each is in `server/route-manifest.json` |
+| `npm run check:bundle` / `check:bundle:android` | `expo export` for iOS / Android: compiles the JS bundle, no native build                                                        |
+| `npx expo-doctor`                               | Expo's project checks                                                                                                           |
+| `node scripts/check-no-keys.mjs`                | no Automatos key, Clerk secret key or webhook signing secret in the repository (CI: `key-scan.yml`)                             |
+| `node scripts/generate-licences.mjs`            | rewrites `src/about/licences.json` after a dependency change                                                                    |
 
 CI (`.github/workflows/ci.yml`): jobs `typecheck · lint · test` and `expo-doctor · iOS bundle`
 (names are read by branch protection: do not rename). `key-scan.yml` runs the key scan;
@@ -61,15 +64,26 @@ in all four. `src/lib/env.ts` parses them with zod (blank = "not configured").
   `pk_live_` in production. Never hardcoded; CI uses an obvious placeholder.
 - `EXPO_PUBLIC_SERVER_URL`: the https address of Fourteen's server, nothing more (http only in a
   development build).
+- `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL`: the https addresses of the privacy policy and
+  the Terms (`src/navigation/links-out.ts`). Blank in a build = no link drawn; the release check
+  refuses a production or TestFlight build without both.
+
+The release check also refuses a production or TestFlight build while `src/consent/ai-companies.json`
+(the AI companies the consent step names) is empty.
 
 No Automatos address, key, token or workspace id is ever in the app.
 
 ## Layout
 
 ```
-app/                  expo-router screens: (auth)/sign-in, (app)/(tabs)/{today,group,boards,coaches,me}, me/settings
+app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join},
+                      (app)/(tabs)/{today,group,boards,coaches,me}, group/settings, me/settings, invite/[code]
 src/api/              the one API client: the bearer, the error taxonomy, the one retry after a 401 (reauth.ts)
-src/auth/             AuthRoot (ClerkProvider), the sign-in screens and machine, providers/ (the seam, Clerk)
+src/auth/             AuthRoot (ClerkProvider), the sign-up/sign-in screens and machine, providers/ (the seam, Clerk)
+src/welcome/          the first run: Welcome and Who it's for (the alcohol line, the group rules)
+src/consent/          the consent step, its wording, version and AI-company list
+src/onboarding/       the onboarding gate over GET /v1/me, the name step, the flow frame
+src/group/            start, join, the invite, the Group place and Group settings
 src/app-state/        the signed-in gate, the session's client, the persisted cache
 src/session/          leaving (leave.ts: the one clearing), the reinstall check
 src/storage/          the encrypted key-value store and the one keychain registry
@@ -79,7 +93,7 @@ src/about/            About and Licences (licences.json written by scripts/gener
 src/brand/            APP_NAME, POWERED_BY and the "Powered by Automatos AI" caption
 src/styles/, src/ui/  the fourteen palette, type and primitives (tokens only, no colour literals)
 src/shell/            the Tabs shell
-src/navigation/       every app route and outside link
+src/navigation/       every app route, outside link (in and out) and the invite kept from a link
 src/core/             vendored from Automatos at a pinned commit (check:core); never edited by hand
 src/config/           tests only: app.json, the icons and splash, eas.json, the workflows
 src/release/__tests__ the release audits; what differs by app lives in settings/ (rule 14.2)

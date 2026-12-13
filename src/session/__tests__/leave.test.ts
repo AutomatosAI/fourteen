@@ -13,6 +13,7 @@ import {
   QUERY_CACHE_STORAGE_KEY,
 } from '../../api/query-client';
 import { queryKeys } from '../../api/query-keys';
+import { keepInvite, pendingInvite, takeInvite } from '../../navigation/pending-invite';
 import { memoryStorage, type ListableStorage } from '../../storage/encrypted-storage';
 import { STORAGE_KEY_ITEM } from '../../storage/secure-registry';
 import { THEME_CHOICE_STORAGE_KEY } from '../../styles/theme-choice';
@@ -226,5 +227,29 @@ describe('createLeave', () => {
     await expect(own).rejects.toThrow('clerk offline');
     await ended;
     expect(signOut).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('an invite kept from a link goes with the person', () => {
+  it('Sign out forgets it', async () => {
+    const { deps } = await setup();
+    keepInvite('K7M2QX');
+    await createLeave(deps).signOut();
+    expect(pendingInvite()).toBeNull();
+  });
+
+  it('an ended session forgets it, even when the provider cannot sign out', async () => {
+    const { deps } = await setup({ signOutFails: true });
+    keepInvite('K7M2QX');
+    await createLeave(deps).endSession();
+    expect(pendingInvite()).toBeNull();
+  });
+
+  it('a Sign out the provider refuses keeps it: the person is still signed in', async () => {
+    const { deps } = await setup({ signOutFails: true });
+    keepInvite('K7M2QX');
+    await expect(createLeave(deps).signOut()).rejects.toThrow('clerk offline');
+    expect(pendingInvite()).toBe('K7M2QX');
+    takeInvite();
   });
 });

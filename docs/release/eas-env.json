@@ -1,7 +1,17 @@
 {
   "note": "The names each EAS environment must hold for this app: names only, never a value. src/lib/env.ts reads them and scripts/check-release-env.js checks them in the build hook. preview is the testflight profile's environment (eas.json), so the TestFlight builds, their updates and the PR check's fingerprint read it; production is the store build's.",
   "environments": {
-    "preview": ["EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY", "EXPO_PUBLIC_SERVER_URL"],
-    "production": ["EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY", "EXPO_PUBLIC_SERVER_URL"]
+    "preview": [
+      "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY",
+      "EXPO_PUBLIC_SERVER_URL",
+      "EXPO_PUBLIC_PRIVACY_URL",
+      "EXPO_PUBLIC_TERMS_URL"
+    ],
+    "production": [
+      "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY",
+      "EXPO_PUBLIC_SERVER_URL",
+      "EXPO_PUBLIC_PRIVACY_URL",
+      "EXPO_PUBLIC_TERMS_URL"
+    ]
   }
 }

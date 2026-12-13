@@ -1,18 +1,23 @@
 // Every TanStack Query key the app uses (D-CACHE, K5): features build their keys here. Each family
 // also says whether it may be persisted (query-client.ts): an allowlist, so a key no family claims
 // is never written to the phone. The template's families (workspace, discovery, board, chat and
-// the rest) went with the features that read them; Fourteen's first feature story adds its own.
+// the rest) went with the features that read them. Fourteen's: the person (me), their group, and
+// what an invite code names.
 
 import type { QueryKey } from '@tanstack/react-query';
 
 export const queryKeys = Object.freeze({
   /** GET /v1/me: the person signed in, as the server knows them (routes.ts). */
   me: () => ['me'] as const,
+  /** GET /v1/groups/current: the person's group (src/group/routes.ts). */
+  group: () => ['group', 'current'] as const,
+  /** GET /v1/invites/{code}: what Join shows before the person joins. */
+  invite: (code: string) => ['invite', code] as const,
 });
 
 type Segment = string;
 
-export type KeyFamilyName = 'me';
+export type KeyFamilyName = 'me' | 'group' | 'invite';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -27,10 +32,14 @@ type KeyFamily = {
 
 /**
  * No family is persisted yet, so the saved cache (src/app-state/query-root.tsx) writes and restores
- * nothing; it is kept, bound to the session's owner, for the first family that may be kept.
+ * nothing; it is kept, bound to the session's owner, for the first family that may be kept. The
+ * person, their consent and their group are read afresh on every launch: the onboarding gate must
+ * never decide on a saved answer.
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
+  group: { pattern: ['group'], persist: false },
+  invite: { pattern: ['invite'], persist: false },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];

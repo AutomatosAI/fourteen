@@ -7,8 +7,10 @@ It is a native Expo app for iPhone and Android, built from the Automatos Go temp
 (https://github.com/AutomatosAI/automatos-go); `TEMPLATE.md` says what was kept, removed and
 changed. The app talks only to Fourteen's own server, in `server/`.
 
-This is Wave 0, the foundation: sign-in, the five places (Today, Group, Boards, Coaches, Me) and
-Settings. The features come in later waves.
+Wave 0 laid the foundation: the five places (Today, Group, Boards, Coaches, Me) and Settings. Wave 1
+is under way. Built so far: the first run, sign-up and sign-in with an email code, consent, the
+person's name, starting a group and sharing its invite, joining by code or link, the Group place and
+Group settings. The rest of the features come in later waves.
 
 ## Where things are
 
@@ -33,6 +35,9 @@ Set in the EAS environment of each build profile (there is no `.env.example`):
 - `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`: the publishable key of Fourteen's Clerk application
   (`pk_live_` in production).
 - `EXPO_PUBLIC_SERVER_URL`: the https address of Fourteen's server.
+- `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL`: the https addresses of the privacy policy
+  and the Terms, linked from the first screen. A build without one shows no link for it; a
+  production or TestFlight build is refused without both.
 
 ## Checks
 

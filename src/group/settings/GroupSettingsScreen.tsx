@@ -1,0 +1,53 @@
+// Group settings (C-GS), pushed on Group's stack: the owner's chip, the group, the targets, the
+// forfeit, the members and the invite. The owner changes the targets and the
+// forfeit through the edit sheet; a member reads the same cards without the changes. After a
+// failed refresh the group stays on screen under the out-of-date line.
+
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { routes } from '../../navigation/routes';
+import { useTokens } from '../../styles/theme';
+import { Chip, Header, OutOfDateNote, Screen } from '../../ui';
+import { GroupStates } from '../GroupStates';
+import type { Group } from '../schemas';
+import { GROUP_PLACE_COPY, GROUP_SETTINGS_COPY } from '../strings';
+import { useGroup } from '../use-group';
+import { EditSheet, type Editing } from './EditSheets';
+import { InviteCard } from './InviteCard';
+import { ForfeitCard, GroupCard, MembersCard, TargetsCard } from './SettingsCards';
+
+function Cards({ group }: { readonly group: Group }) {
+  const { spacing } = useTokens();
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const owner = group.role === 'owner';
+  return (
+    <View style={{ gap: spacing.space4 }}>
+      {owner ? <Chip label={GROUP_SETTINGS_COPY.youOwn} tone="accent" /> : null}
+      <GroupCard group={group} />
+      <TargetsCard group={group} onEdit={setEditing} />
+      <ForfeitCard group={group} onEdit={setEditing} />
+      <MembersCard group={group} />
+      <InviteCard group={group} />
+      <EditSheet editing={editing} season={group.season} onClose={() => setEditing(null)} />
+    </View>
+  );
+}
+
+export function GroupSettingsScreen() {
+  const query = useGroup();
+  const { spacing } = useTokens();
+  return (
+    <Screen scroll>
+      <Header title={GROUP_SETTINGS_COPY.title} backFallback={routes.group} />
+      {query.data === undefined ? (
+        <GroupStates query={query} />
+      ) : (
+        <View style={{ gap: spacing.space3 }}>
+          {query.isRefetchError ? <OutOfDateNote words={GROUP_PLACE_COPY.outOfDate} /> : null}
+          <Cards group={query.data} />
+        </View>
+      )}
+    </Screen>
+  );
+}

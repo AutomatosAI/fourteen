@@ -23,7 +23,7 @@ const listed = new Map(SEND_SURFACES.map((entry) => [entry.file, entry.sends]));
 describe('every way to talk to an AI is in the explicit list', () => {
   it('scans the whole product tree', () => {
     expect(products.length).toBeGreaterThan(100);
-    expect(products).toContain('src/auth/screens/SignInScreen.tsx');
+    expect(products).toContain('src/auth/screens/SignUpScreen.tsx');
   });
 
   it('finds no product file the list does not name, or with a marker it is not given', () => {

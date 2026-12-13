@@ -110,8 +110,9 @@ describe('KeyboardAvoidingView on Android', () => {
         .join('\n')
         .match(/\bautomaticallyAdjustKeyboardInsets\b(?!=\{false\})/g)?.length ?? 0;
     const insetOnly = sources.filter(({ text }) => uses(text) > 0);
-    // the template's Questions tab and Connect screen went with the Command Centre and pairing
-    expect(insetOnly.map(({ file }) => file).sort()).toEqual(['src/auth/screens/SignInScreen.tsx']);
+    // the template's Questions tab and Connect screen went with the Command Centre and pairing; the
+    // first-run, sign-up, onboarding and group steps are all drawn in the one flow frame
+    expect(insetOnly.map(({ file }) => file).sort()).toEqual(['src/onboarding/FlowScreen.tsx']);
     // a lift for each such scroll view in the file, not one for the file
     const unlifted = insetOnly
       .filter(({ text }) => (text.match(/<KeyboardLift>/g)?.length ?? 0) < uses(text))

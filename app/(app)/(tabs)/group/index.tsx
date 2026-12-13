@@ -1,6 +1,6 @@
-// Group (routes.group): the place's root. The screen only wires; it is src/places/PlaceScreen.tsx.
-import { PlaceScreen } from '../../../../src/places/PlaceScreen';
+// Group (routes.group): the place's root. The screen only wires; it is src/group/GroupPlaceScreen.tsx.
+import { GroupPlaceScreen } from '../../../../src/group/GroupPlaceScreen';
 
 export default function Group() {
-  return <PlaceScreen place="group" />;
+  return <GroupPlaceScreen />;
 }

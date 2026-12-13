@@ -45,6 +45,22 @@ describe('kindForStatus', () => {
 });
 
 describe('detailOf', () => {
+  it("reads the code of Fourteen's server's envelope, and never its message", () => {
+    const body = JSON.stringify({
+      error: { code: 'group_full', message: 'The group is full.', requestId: 'r-1' },
+    });
+    expect(detailOf(body)).toEqual({ code: 'group_full' });
+    expect(errorFromResponse(409, body)).toMatchObject({ kind: 'conflict', code: 'group_full' });
+    expect(errorFromResponse(409, body).serverMessage).toBeUndefined();
+  });
+
+  it('ignores an envelope with no code, and one that is not an object', () => {
+    expect(detailOf(JSON.stringify({ error: { message: 'x' }, code: 'outer' }))).toEqual({
+      code: 'outer',
+    });
+    expect(detailOf(JSON.stringify({ error: 'x' }))).toEqual({});
+  });
+
   it('reads a string detail as the server message', () => {
     expect(detailOf('{"detail":"Your account is paused. Contact support."}')).toEqual({
       serverMessage: 'Your account is paused. Contact support.',

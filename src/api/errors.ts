@@ -9,6 +9,9 @@
 // when the limit lifts, from its Retry-After (else that retry_after_seconds) read against the
 // client's clock (retry-after.ts), and its words say roughly when to try again. Statuses outside
 // the named ones (400, 402, 422, …) are 'server': the server refused and the app cannot fix it.
+// Fourteen's own server answers `{ "error": { "code", "message", "requestId" } }` (docs/api.md): its
+// code is read, and wins over any other; its message is for a log and is never kept, so it can
+// never reach a screen.
 
 import { z } from 'zod';
 
@@ -113,7 +116,10 @@ export function kindForStatus(status: number): ApiErrorKind {
 const optionalString = z.string().optional().catch(undefined);
 /** A wait in seconds: a finite number, never negative; anything else is dropped. */
 const optionalSeconds = z.number().finite().nonnegative().optional().catch(undefined);
+/** Fourteen's server's envelope: only the code is read (docs/api.md: the message is never shown). */
+const EnvelopeSchema = z.object({ code: optionalString }).optional().catch(undefined);
 const ErrorBodySchema = z.object({
+  error: EnvelopeSchema,
   code: optionalString,
   retry_after_seconds: optionalSeconds,
   detail: z
@@ -145,13 +151,17 @@ function retryAfterOf(seconds: number | undefined): Pick<ApiErrorDetail, 'retryA
 type BodyDetail = Pick<ApiErrorDetail, 'code' | 'serverMessage' | 'retryAfterSeconds'>;
 
 /**
- * The code, words and wait a FastAPI error body carries, when it carries any (a non-JSON body:
- * none). The detail's own code and wait win over the ones beside it.
+ * The code, words and wait an error body carries, when it carries any (a non-JSON body: none).
+ * Fourteen's envelope gives its code alone. A FastAPI body: the detail's own code and wait win
+ * over the ones beside it.
  */
 export function detailOf(body: string): BodyDetail {
   const parsed = ErrorBodySchema.safeParse(parseJson(body)?.value);
   if (!parsed.success) return {};
-  const { code, detail, retry_after_seconds: retryAfter } = parsed.data;
+  const { error, detail, retry_after_seconds: retryAfter } = parsed.data;
+  // the server's own code first: an envelope carries no words to keep
+  if (error?.code) return { ...codeOf(error.code), ...retryAfterOf(retryAfter) };
+  const { code } = parsed.data;
   if (typeof detail === 'string') {
     return { ...codeOf(code), ...retryAfterOf(retryAfter), serverMessage: clip(detail) };
   }
