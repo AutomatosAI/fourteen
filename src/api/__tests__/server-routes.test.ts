@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { env } from '../../lib/env';
 import { routes } from '../routes';
 import { builtInServer, hostedServerFrom } from '../server';
 
@@ -19,8 +20,9 @@ describe('hostedServerFrom', () => {
     expect(Object.isFrozen(hostedServerFrom({ serverUrl: 'https://a.example' }))).toBe(true);
   });
 
-  it('reads the environment for the built-in server (blank in tests)', () => {
-    expect(builtInServer()).toBeNull();
+  // Whatever the run's environment holds: blank on a developer's machine, a placeholder in CI.
+  it("reads the build's own values for the built-in server", () => {
+    expect(builtInServer()).toEqual(hostedServerFrom(env));
   });
 });
 
