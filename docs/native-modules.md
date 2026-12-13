@@ -1,0 +1,202 @@
+# Native modules
+
+Every native module Fourteen's first build carries, why it is there, and what each one makes the
+binary need from Apple and Google. Fourteen was copied from Automatos Go
+(https://github.com/AutomatosAI/automatos-go) at the commit TEMPLATE.md names, and kept only the
+modules its kept features use: voice, camera, the pickers, video, push, local authentication, crash
+reporting and the other styles' modules were removed with those features (TEMPLATE.md).
+
+A native change (a native dependency, a config plugin, `app.json`) moves the fingerprint and costs a
+native build, so modules are added in batches, each with its row here.
+
+## Modules
+
+| Need                                      | Package                                                                                                 | Version (lock)                | Config plugin                                                                      | iOS frameworks / usage keys                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Sign-in                                   | `@clerk/expo`                                                                                           | 3.2.16 (`~3.2.16`)            | ships one; deliberately not wired (CLAUDE.md, Traps)                               | none                                                                    |
+| Passkeys                                  | `@clerk/expo-passkeys`                                                                                  | 2.1.1 (exact)                 | none; needs a `webcredentials` associated domain, owed (see [Passkeys](#passkeys)) | none (AuthenticationServices needs no key)                              |
+| Sign-in storage, the store's key          | `expo-secure-store`                                                                                     | 15.0.8 (`~15.0.8`)            | `expo-secure-store`                                                                | `LAContext` → `NSFaceIDUsageDescription` (notice)                       |
+| Sign-in helpers (optional peers of Clerk) | `expo-auth-session`, `expo-web-browser`, `expo-crypto`                                                  | 7.0.11, 15.0.11, 15.0.9       | none wired                                                                         | none                                                                    |
+| Files (through `expo`)                    | `expo-file-system`                                                                                      | 19.0.x (with `expo`)          | applied by prebuild without an entry                                               | `PHAsset`, `PHPhotoLibrary` → `NSPhotoLibraryUsageDescription` (notice) |
+| Encrypted query cache                     | `react-native-mmkv`                                                                                     | 4.3.2 (exact)                 | none                                                                               | none (the MMKVCore pod)                                                 |
+| MMKV 4 runtime                            | `react-native-nitro-modules`                                                                            | 0.37.1 (exact)                | none                                                                               | none                                                                    |
+| Screens and navigation                    | `expo-router`, `react-native-screens`, `react-native-safe-area-context`, `react-native-gesture-handler` | 6.0.24, 4.16.0, 5.6.2, 2.28.0 | `expo-router`                                                                      | none                                                                    |
+| Animation                                 | `react-native-reanimated`, `react-native-worklets`                                                      | 4.1.7, 0.5.1                  | none                                                                               | `CMMotionManager` → `NSMotionUsageDescription` (notice)                 |
+| Icons and marks                           | `react-native-svg`, `lucide-react-native`                                                               | 15.12.1, 1.60.0 (JavaScript)  | none                                                                               | none                                                                    |
+| Fonts                                     | `expo-font`                                                                                             | 14.0.12 (`~14.0.12`)          | `expo-font`, the 16 font files embedded                                            | none                                                                    |
+| Splash                                    | `expo-splash-screen`                                                                                    | 31.0.13 (`~31.0.13`)          | `expo-splash-screen` (image, grounds)                                              | none                                                                    |
+| Light and dark on Android                 | `expo-system-ui`                                                                                        | 6.0.9 (`~6.0.9`)              | `expo-system-ui`                                                                   | none                                                                    |
+| Build settings                            | `expo-build-properties`                                                                                 | 1.0.10 (`~1.0.10`)            | `expo-build-properties` (see [Minimum OS versions](#minimum-os-versions))          | none (config only)                                                      |
+| The `development` profile                 | `expo-dev-client`                                                                                       | 6.0.21 (`~6.0.21`)            | applied by prebuild without an entry                                               | none                                                                    |
+| Updates                                   | `expo-updates`                                                                                          | 29.0.20 (`~29.0.20`)          | applied by prebuild without an entry; no update URL until the EAS link exists      | none                                                                    |
+| App identity, links, status bar           | `expo-constants`, `expo-linking`, `expo-status-bar`                                                     | 18.0.14, 8.0.12, 3.0.9        | none                                                                               | none                                                                    |
+
+## Clerk passkeys and React 19.1.0
+
+Every published `@clerk/expo-passkeys` line from 1.0.0 to 2.1.1 peers
+`react "^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0"`; none accepts the 19.1.0 that React
+Native 0.81.5's renderer requires exactly. 2.1.1 is kept because its `dist/` imports no `react`, its
+`@clerk/shared` is the copy `@clerk/expo` 3.2.16 already installs, and the mismatch is the one
+`@clerk/react` 6.x already carries, which `.npmrc`'s `legacy-peer-deps=true` covers.
+
+## MMKV
+
+`react-native-mmkv` 4.3.2 is a Nitro module, so `react-native-nitro-modules` 0.37.1 is installed
+beside it. The query cache is encrypted with a key kept in the keychain
+(`src/storage/secure-registry.ts`).
+
+## What is not installed
+
+- `react-native-webview`: never, not even transitively.
+- `expo-apple-authentication`: no Sign in with Apple.
+- `@react-native-async-storage/async-storage`: MMKV is the store.
+
+## Config plugins
+
+`app.json` `plugins`, in order:
+
+| Plugin                         | Options                                                                                                                                                         | Why                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `expo-router`                  | none                                                                                                                                                            | the screens                                                   |
+| `expo-secure-store`            | none                                                                                                                                                            | sign-in storage                                               |
+| `expo-system-ui`               | none                                                                                                                                                            | carries `userInterfaceStyle: automatic` to Android            |
+| `expo-splash-screen`           | image, `imageWidth` 220, `backgroundColor` and `dark.backgroundColor` `#0a0a0b`                                                                                 | the splash (assets/brand/SOURCES.md)                          |
+| `expo-font`                    | the 16 embedded font files                                                                                                                                      | the type (assets/fonts/SOURCES.md)                            |
+| `expo-build-properties`        | iOS `deploymentTarget: '17.0'`, `extraPods`; Android `compileSdkVersion: 37`, `targetSdkVersion: 36`, `buildToolsVersion: '37.0.0'`, `packagingOptions.exclude` | CLAUDE.md, Traps; [Minimum OS versions](#minimum-os-versions) |
+| `./plugins/with-gradle-memory` | none                                                                                                                                                            | [Gradle memory](#gradle-memory)                               |
+
+Prebuild applies some plugins without an entry (`expo config --type introspect` lists them in
+`_internal.pluginHistory`): `expo-dev-client`, `expo-file-system`, `expo-updates` and the SDK's own.
+Not wired, on purpose: `@clerk/expo` (CLAUDE.md, Traps) and `expo-web-browser` (its plugin acts only
+on Android `experimentalLauncherActivity`).
+
+## Symbols and usage keys
+
+App Store processing bounces a binary that references a privacy framework without its
+`NS…UsageDescription` (ITMS-90683), even when the app never asks. So every key a bundled module
+references is in `ios.infoPlist`. Fourteen asks for no permission today, so each key is a notice:
+"Fourteen does not …; a bundled library references it, so Apple requires this notice; the app never
+asks for access." `docs/release/ios-usage-keys.json` holds the same keys as data, and
+`scripts/release/usage-symbols.json` the classes the IPA scan looks for.
+
+| Framework: class                    | Referenced by                                                      | Key                              | The app          |
+| ----------------------------------- | ------------------------------------------------------------------ | -------------------------------- | ---------------- |
+| Photos: `PHAsset`, `PHPhotoLibrary` | `expo-file-system` (through `expo`)                                | `NSPhotoLibraryUsageDescription` | does not: notice |
+| LocalAuthentication: `LAContext`    | `expo-secure-store`                                                | `NSFaceIDUsageDescription`       | does not: notice |
+| CoreMotion: `CMMotionManager`       | `react-native-reanimated` (only `useAnimatedSensor`, never called) | `NSMotionUsageDescription`       | does not: notice |
+
+Checked and referenced by no bundled module, so there is no key (a notice would be untrue);
+`app-config.test.ts` asserts each is absent:
+
+- `AVCaptureDevice` (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`),
+  `requestRecordPermission` (AVAudioSession), `AVAudioApplication`, `SFSpeechRecognizer`
+  (`NSSpeechRecognitionUsageDescription`): the camera, voice and video modules were removed.
+- `CLLocationManager` (`NSLocation…UsageDescription`): CoreLocation appears only as React Native's
+  `RCTConvert+CoreLocation` data-type converters.
+- `CNContactStore` (`NSContactsUsageDescription`), `EKEventStore` (`NSCalendars…`),
+  `MPMediaLibrary` (`NSAppleMusicUsageDescription`), `CBCentralManager` / `CBPeripheralManager`
+  (`NSBluetoothAlwaysUsageDescription`), `HKHealthStore` (`NSHealthShareUsageDescription`),
+  `NFCNDEFReaderSession`, `NWBrowser` / `NSNetServiceBrowser` (`NSLocalNetworkUsageDescription`),
+  `CMPedometer`, `CMMotionActivityManager`: no reference at all.
+- `ATTrackingManager` (`NSUserTrackingUsageDescription`): no module imports AppTrackingTransparency.
+
+How it was checked (13 Dec 2026): `grep -rlE` for each class above over the iOS sources (`.swift`,
+`.m`, `.mm`, `.h`, `.cpp`) of every `node_modules` directory that holds a podspec.
+
+Not checkable here, because `pod install` fetches them as binaries: MMKVCore, hermes-engine, and
+GoogleSignIn with its dependencies (through `@clerk/expo`'s `ClerkGoogleSignIn` podspec). Before the
+first submit of every native build, `node scripts/release/scan-ipa.mjs <ipa>` reads the binary for
+the classes above ([release/README.md](release/README.md)); a hit means a key here and a new build.
+
+## Privacy manifest
+
+`ios.privacyManifests` in `app.json` is the app's own `PrivacyInfo.xcprivacy`; prebuild merges it
+into the file and adds it to the Xcode project, so the first upload is not bounced (ITMS-91053).
+
+**Tracking:** `NSPrivacyTracking` false, `NSPrivacyTrackingDomains` empty.
+
+**Collected data types:** `EmailAddress`, `Name` and `UserID`, each linked to the person, not used
+for tracking, for app functionality only: the sign-in account. Nothing else is collected yet; no
+crash data (no crash reporting). A feature that collects more adds its type here and in `app.json`
+in its own PR, and costs a build.
+
+**Accessed API types** are the union of every `PrivacyInfo.xcprivacy` under `node_modules`
+(13 Dec 2026), de-duplicated by category with every reason kept:
+
+| File                                                                | Category: reasons                                         |
+| ------------------------------------------------------------------- | --------------------------------------------------------- |
+| `expo-application/ios/PrivacyInfo.xcprivacy`                        | FileTimestamp: C617.1                                     |
+| `expo-constants/ios/PrivacyInfo.xcprivacy`                          | UserDefaults: CA92.1                                      |
+| `expo-file-system/ios/PrivacyInfo.xcprivacy`                        | FileTimestamp: 0A2A.1, 3B52.1 · DiskSpace: E174.1, 85F4.1 |
+| `expo-system-ui/ios/PrivacyInfo.xcprivacy`                          | UserDefaults: CA92.1                                      |
+| `react-native/React/Resources/PrivacyInfo.xcprivacy`                | FileTimestamp: C617.1 · UserDefaults: CA92.1              |
+| `react-native/ReactCommon/cxxreact/PrivacyInfo.xcprivacy`           | FileTimestamp: C617.1                                     |
+| `react-native/third-party-podspecs/RCT-Folly/PrivacyInfo.xcprivacy` | FileTimestamp: C617.1                                     |
+| `react-native/third-party-podspecs/boost/PrivacyInfo.xcprivacy`     | FileTimestamp: C617.1 · SystemBootTime: 35F9.1            |
+| `react-native/third-party-podspecs/glog/PrivacyInfo.xcprivacy`      | FileTimestamp: C617.1                                     |
+
+The resulting list (`NSPrivacyAccessedAPICategory…`):
+
+- `DiskSpace`: 85F4.1, E174.1
+- `FileTimestamp`: 0A2A.1, 3B52.1, C617.1
+- `SystemBootTime`: 35F9.1
+- `UserDefaults`: CA92.1
+
+`app-privacy.test.ts` re-reads every `PrivacyInfo.xcprivacy` under `node_modules` and fails when the
+declared reasons are not exactly this union, so a dependency bump that adds a reason shows up in CI.
+
+## App Transport Security and cleartext
+
+- iOS: `ios.infoPlist.NSAppTransportSecurity` is `{ NSAllowsLocalNetworking: true }`. Expo merges
+  `ios.infoPlist` one level deep, so this replaces the Expo template's whole ATS dictionary: no
+  `NSAllowsArbitraryLoads` (introspection showed it before this was set). Every other host needs
+  HTTPS. `NSAllowsLocalNetworking` stays: a development build needs it to reach a server on this
+  machine or the local network over http. A release build never sends http whatever ATS allows:
+  `src/lib/env.ts` and the API client (`src/api/client.ts`) take an https address only.
+- Android: no cleartext. `usesCleartextTraffic` is not set, so Android's default (off from API 28)
+  holds; the server is reached over HTTPS.
+
+## Android permissions
+
+`android.permissions` lists what the final manifest keeps; `android.blockedPermissions` gets
+`tools:node="remove"`, which also strips the permission from a library's manifest at merge time.
+`docs/release/android-permissions.json` holds the same lists as data, with a reason for each.
+
+| Declared               | Why                                                    |
+| ---------------------- | ------------------------------------------------------ |
+| `INTERNET`             | the server and Clerk                                   |
+| `ACCESS_NETWORK_STATE` | connectivity checks in `expo-updates` and React Native |
+
+Blocked: `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`,
+`READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`,
+`READ_MEDIA_AUDIO`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`,
+`READ_CONTACTS`, `WRITE_CONTACTS`, `REORDER_TASKS` and `VIBRATE`: the app uses none of them, and
+Gradle dependencies bring manifests this repository cannot inspect before the first Android build.
+
+`android.allowBackup` is `false`: Android's auto backup takes none of the app's data.
+
+## Minimum OS versions
+
+iOS `deploymentTarget` is `17.0`, for `@clerk/expo`'s `ClerkExpo.podspec`; passkeys need iOS 16 at
+run time. Android `compileSdkVersion` 37, `buildToolsVersion` 37.0.0 and `targetSdkVersion` 36 come
+from the template; `minSdkVersion` is React Native 0.81.5's default, 24.
+
+## Passkeys
+
+Clerk's Expo passkeys guide asks for an iOS `webcredentials:<Frontend API>` associated domain and,
+on Android, an auto-verified `https://<Frontend API>` intent filter. Fourteen has its own Clerk
+application, whose Frontend API host is not set yet, so neither is wired: passkeys do not work on a
+device until they are (TEMPLATE.md, "Owed before a device build"). Email code and password sign-in
+need neither.
+
+## Gradle memory
+
+`plugins/with-gradle-memory.js` sets `-Xmx4096m -XX:MaxMetaspaceSize=1536m
+-XX:+HeapDumpOnOutOfMemoryError` on `org.gradle.jvmargs` (the Expo template's 512m Metaspace ran out
+in a local release build of the template) and keeps any other flag. It is for local builds: an EAS
+Android worker passes its own `org.gradle.jvmargs`. If an EAS Android build runs out of Metaspace,
+set `GRADLE_OPTS` in the build profile's `env` in `eas.json`.
+
+## expo-doctor
+
+`npx expo-doctor` runs in CI (`expo-doctor · iOS bundle`); no `expo.doctor` exclusion exists.

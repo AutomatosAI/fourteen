@@ -1,5 +1,52 @@
 # Fourteen
 
-A phone app for a group of friends who train and stay dry together. Powered by Automatos AI.
+Fourteen is a phone app for getting fit with your mates: a small group trains, keeps dry days and
+cheers each other on through a season. Powered by Automatos AI.
 
-In development. Nothing here is released.
+It is a native Expo app for iPhone and Android, built from the Automatos Go template
+(https://github.com/AutomatosAI/automatos-go); `TEMPLATE.md` says what was kept, removed and
+changed. The app talks only to Fourteen's own server, in `server/`.
+
+This is Wave 0, the foundation: sign-in, the five places (Today, Group, Boards, Coaches, Me) and
+Settings. The features come in later waves.
+
+## Where things are
+
+- `docs/prd/PRD-001-FOURTEEN.md`: what the product is, its rules and its stories, wave by wave.
+- `docs/design/`: the design's tokens and vectors, and how its step names map onto the app's.
+- `docs/persona/`: the personas of the three agents (Auto, Trainer, Chef), as they are given to
+  Automatos.
+- `server/`: Fourteen's server, its own package (`server/README.md`).
+- `TEMPLATE.md`: what came from the template, and where the app differs from the app standard.
+
+## Licence
+
+Copyright Automatos AI. All rights reserved (`LICENSE`). The source is published so it can be
+read; it is not licensed for use, copying or redistribution. The third-party packages the app ships
+keep their own licences, listed in the app under Settings > About > Licences; the bundled fonts'
+are in `assets/fonts/`.
+
+## Environment
+
+Set in the EAS environment of each build profile (there is no `.env.example`):
+
+- `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`: the publishable key of Fourteen's Clerk application
+  (`pk_live_` in production).
+- `EXPO_PUBLIC_SERVER_URL`: the https address of Fourteen's server.
+
+## Checks
+
+```bash
+npm ci --ignore-scripts
+npm run typecheck
+npm run lint
+npm run test:coverage
+npm run check:core
+npm run check:routes
+npm run check:bundle
+npm run check:bundle:android
+npx expo-doctor
+```
+
+CI runs them on every pull request (`.github/workflows/ci.yml`). How the app is built and released:
+`CLAUDE.md`, `docs/native-modules.md` and `docs/release/README.md`.
