@@ -1,5 +1,6 @@
 // The signed-out group: loading while Clerk reads its stored client, home once a session is active
-// (a returning user, or a sign-in that just completed), otherwise the sign-in screens. Mounted only
+// (a returning user, or a sign-in that just completed), otherwise the first run and the sign-up screens
+// (welcome, who it's for, sign-up). Mounted only
 // under AuthRoot with a key configured, so useAuthSession() always has a session to read.
 import { Redirect, Stack } from 'expo-router';
 

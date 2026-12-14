@@ -27,6 +27,49 @@ export const notReady = (): Failure => new Failure(503, 'not_ready', MESSAGES.no
 /** Clerk could not be asked, or the server held back from asking: never a 401. */
 export const signInUnavailable = (): Failure => new Failure(502, 'server_error', MESSAGES.signInUnavailable);
 export const internalError = (): Failure => new Failure(500, 'server_error', MESSAGES.serverError);
+/** A request body that does not match its route's schema. The message never repeats it. */
+export const invalidRequest = (): Failure => new Failure(400, 'invalid_request', MESSAGES.badBody);
+export const consentRequired = (): Failure => new Failure(403, 'consent_required', MESSAGES.consentRequired);
+export const consentVersionStale = (): Failure => new Failure(409, 'consent_version_stale', MESSAGES.consentStale);
+export const ownerOnly = (): Failure => new Failure(403, 'owner_only', MESSAGES.ownerOnly);
+export const noGroup = (): Failure => new Failure(404, 'no_group', MESSAGES.noGroup);
+export const inviteNotFound = (): Failure => new Failure(404, 'invite_not_found', MESSAGES.inviteNotFound);
+export const nameRequired = (): Failure => new Failure(409, 'name_required', MESSAGES.nameRequired);
+export const alreadyInGroup = (): Failure => new Failure(409, 'already_in_group', MESSAGES.alreadyInGroup);
+export const groupFull = (): Failure => new Failure(409, 'group_full', MESSAGES.groupFull);
+/** A day not open to answers: closed (after noon the next day) or not yet begun. */
+export const dayClosed = (): Failure => new Failure(409, 'day_closed', MESSAGES.dayClosed);
+/** A day outside the season, or before the person joined the group. */
+export const notInSeason = (): Failure => new Failure(409, 'not_in_season', MESSAGES.notInSeason);
+export const notDoingDry = (): Failure => new Failure(409, 'not_doing_dry', MESSAGES.notDoingDry);
+/** A check-in that ends later than the server's clock allows: a check-in is a finished session. */
+export const sessionNotFinished = (): Failure => new Failure(409, 'session_not_finished', MESSAGES.sessionNotFinished);
+export const nameTaken = (): Failure => new Failure(409, 'name_taken', MESSAGES.nameTaken);
+/** Another of the person's turns (a coach answering) is still running. */
+export const turnInProgress = (): Failure => new Failure(409, 'turn_in_progress', MESSAGES.turnInProgress);
+export const forgetInProgress = (): Failure => new Failure(409, 'forget_in_progress', MESSAGES.forgetInProgress);
+/** The person's turns a day are used up (FR-17); `seconds` until one is free again. */
+export const turnLimitReached = (seconds: number): Failure =>
+  new Failure(429, 'limit_reached', MESSAGES.turnLimit, seconds);
+/** Automatos is down, slow or refused a call for a coach, the room or the memories. */
+export const coachesUnavailable = (): Failure => new Failure(502, 'automatos_unavailable', MESSAGES.coachesUnavailable);
+/** Automatos says the product is over its own limit: try after `seconds`. */
+export const automatosBusy = (seconds: number): Failure => new Failure(503, 'automatos_busy', MESSAGES.automatosBusy, seconds);
+/** Automatos did not take a call the server made for the person; what the server keeps is kept. */
+export const automatosUnavailable = (): Failure =>
+  new Failure(502, 'automatos_unavailable', MESSAGES.automatosUnavailable);
+
+/** The person's delete-all has begun: only DELETE /v1/me goes on. */
+export const eraseInProgress = (): Failure => new Failure(409, 'erase_in_progress', MESSAGES.eraseInProgress);
+/** A step of delete all that Automatos did not take; the same call carries on from it. */
+export const eraseUnavailable = (): Failure => new Failure(502, 'automatos_unavailable', MESSAGES.eraseUnavailable);
+/** Clerk did not delete the account; the same call carries on from it. */
+export const eraseClerkUnavailable = (): Failure => new Failure(502, 'server_error', MESSAGES.eraseUnavailable);
+export const memberNotFound = (): Failure => new Failure(404, 'member_not_found', MESSAGES.memberNotFound);
+export const itemNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.itemNotFound);
+export const reportUnavailable = (): Failure => new Failure(502, 'automatos_unavailable', MESSAGES.reportUnavailable);
+/** The person's reports an hour are used up; `seconds` until one is free again. */
+export const reportLimitReached = (seconds: number): Failure => new Failure(429, 'limit_reached', MESSAGES.reportLimit, seconds);
 
 export type Envelope = Readonly<{ error: Readonly<{ code: ErrorCode; message: string; requestId: string }> }>;
 

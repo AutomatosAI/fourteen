@@ -5,12 +5,18 @@
 // value or any part of it.
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { checkReleaseEnv, profileFrom, PUBLIC_TOKEN_NAMES } from '../check-release-env';
+import {
+  checkReleaseEnv,
+  profileFrom,
+  PUBLIC_TOKEN_NAMES,
+  readAiCompanies,
+} from '../check-release-env';
 
 const SCRIPT = path.resolve(__dirname, '../check-release-env.js');
 const BODY = 'x'.repeat(24);
@@ -22,6 +28,8 @@ const accessKeyId = (...pieces: string[]) => `${pieces.join('')}${'X'.repeat(16)
 const COMPLETE = {
   EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: madeUp('pk_', 'live_'),
   EXPO_PUBLIC_SERVER_URL: 'https://api.example.test',
+  EXPO_PUBLIC_PRIVACY_URL: 'https://fourteen.example.test/privacy',
+  EXPO_PUBLIC_TERMS_URL: 'https://fourteen.example.test/terms',
 };
 const EVERY_PROFILE = ['production', 'preview', 'testflight', 'development', '', 'unknown'];
 const EXTRA = 'EXPO_PUBLIC_EXTRA';
@@ -271,9 +279,64 @@ describe('the profile, and the script as the hooks run it', () => {
   });
 
   it('the update job: passes a clean environment for the profile it names', () => {
-    const result = runScript(['testflight'], COMPLETE);
+    const result = runScript(['preview'], COMPLETE);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('[release-env] ok for profile "preview"\n');
+  });
+
+  // the consent step's AI companies are filled by hand (src/consent/ai-companies.json). The hook
+  // reads the list beside it, so each run below is the script copied into a folder of its own with
+  // the list that run needs: one proves the refusal, the other the pass, whatever the repo holds.
+  const scriptWithList = (companies: readonly string[]) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'release-env-'));
+    mkdirSync(path.join(root, 'scripts'));
+    mkdirSync(path.join(root, 'src', 'consent'), { recursive: true });
+    copyFileSync(SCRIPT, path.join(root, 'scripts', 'check-release-env.js'));
+    writeFileSync(
+      path.join(root, 'src', 'consent', 'ai-companies.json'),
+      JSON.stringify(companies),
+    );
+    return { root, script: path.join(root, 'scripts', 'check-release-env.js') };
+  };
+  const runWithList = (
+    companies: readonly string[],
+    args: string[],
+    env: Record<string, string>,
+  ) => {
+    const { root, script } = scriptWithList(companies);
+    try {
+      return spawnSync(process.execPath, [script, ...args], {
+        encoding: 'utf8',
+        env: { NODE_ENV: 'test', ...env },
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  it('the update job: refuses testflight while the AI companies list is empty, in its own words', () => {
+    const result = runWithList([], ['testflight'], COMPLETE);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('src/consent/ai-companies.json is empty');
+    expect(result.stderr).not.toContain('set the missing values');
+  });
+
+  it('the update job: passes testflight once the AI companies are named', () => {
+    const result = runWithList(['Example Models'], ['testflight'], COMPLETE);
     expect(result.status).toBe(0);
     expect(result.stdout).toBe('[release-env] ok for profile "testflight"\n');
+  });
+
+  it('the update job: refuses testflight without the privacy policy and Terms addresses', () => {
+    const { EXPO_PUBLIC_PRIVACY_URL: _p, EXPO_PUBLIC_TERMS_URL: _t, ...noPages } = COMPLETE;
+    const result = runWithList(['Example Models'], ['testflight'], noPages);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('EXPO_PUBLIC_PRIVACY_URL is not set');
+    expect(result.stderr).toContain('EXPO_PUBLIC_TERMS_URL is not set');
+  });
+
+  it('reads the repository’s list as the hook does', () => {
+    expect(Array.isArray(readAiCompanies())).toBe(true);
   });
 
   it('the build hook, no argument: still reads EAS_BUILD_PROFILE and fails production as before', () => {

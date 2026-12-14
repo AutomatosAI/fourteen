@@ -1,5 +1,6 @@
 // The real Clerk: @clerk/backend 1.x for the product's own Clerk application. Only this folder
-// imports @clerk/backend (eslint holds it).
+// imports @clerk/backend (eslint holds it). Besides checking session tokens, it deletes a user for
+// delete all (users.deleteUser, with CLERK_SECRET_KEY): a 404 counts as deleted.
 //
 // A session token is checked with verifyToken(token, { secretKey, authorizedParties }).
 // @clerk/backend 1.34.0 does it in this order: it resolves the token's key id against the
@@ -31,7 +32,8 @@
 // loaded, or verifyToken throws anything that is not its verdict on the token: unavailable, and
 // the pause starts. The key-id limit's own refusal is unavailable too, and starts no pause.
 
-import { verifyToken as clerkVerifyToken } from '@clerk/backend';
+import { createClerkClient, verifyToken as clerkVerifyToken } from '@clerk/backend';
+import { z } from 'zod';
 import { TokenVerificationError, TokenVerificationErrorReason } from '@clerk/backend/errors';
 
 import { errorKindOf } from '../logger.js';
@@ -43,6 +45,8 @@ import { ClerkError, type Clerk, type ClerkUserId, type ExpiredToken } from './t
 
 type VerifyOptions = Readonly<{ secretKey: string; authorizedParties?: string[]; clockSkewInMs?: number }>;
 export type VerifyToken = (token: string, options: VerifyOptions) => Promise<SessionClaims>;
+/** Deletes a Clerk user by id; throws Clerk's error (with its HTTP `status`) when Clerk refuses. */
+export type DeleteUser = (clerkUserId: string) => Promise<unknown>;
 
 export type ClerkOptions = Readonly<{
   /** CLERK_SECRET_KEY: Clerk's signing keys are fetched with it, and cached. */
@@ -55,6 +59,8 @@ export type ClerkOptions = Readonly<{
   keyIds?: KeyIds;
   /** Leave out for the clock; the tests pass their own. */
   now?: () => number;
+  /** Leave out for Clerk's Backend API (users.deleteUser); the tests pass their own. */
+  deleteUser?: DeleteUser;
 }>;
 
 /** The key-id limit's reason, for the log. */
@@ -83,6 +89,24 @@ export function verifyFailureOf(error: unknown): ClerkError {
     return new ClerkError(KEYS_NOT_LOADED.has(reason) ? 'unavailable' : 'invalid_token', reason);
   }
   return new ClerkError('unavailable', errorKindOf(error));
+}
+
+const Refusal = z.object({ status: z.number().int() });
+const HTTP_NOT_FOUND = 404;
+
+/** Deletes the user: Clerk not having them is done; any other failure is unavailable. */
+async function deleteUserWith(remove: DeleteUser, clerkUserId: ClerkUserId): Promise<void> {
+  try {
+    await remove(clerkUserId);
+  } catch (error) {
+    const refusal = Refusal.safeParse(error);
+    if (refusal.success && refusal.data.status === HTTP_NOT_FOUND) return;
+    throw new ClerkError('unavailable', refusal.success ? `status-${refusal.data.status}` : errorKindOf(error));
+  }
+}
+
+function realDeleteUser(secretKey: string): DeleteUser {
+  return (clerkUserId) => createClerkClient({ secretKey }).users.deleteUser(clerkUserId);
 }
 
 function verifyOptionsOf(options: ClerkOptions): VerifyOptions {
@@ -138,5 +162,8 @@ export function createClerk(options: ClerkOptions): Clerk {
     );
   };
 
-  return Object.freeze({ userOfToken, signedRecently });
+  const remove = options.deleteUser ?? realDeleteUser(options.secretKey);
+  const deleteUser = (clerkUserId: ClerkUserId): Promise<void> => deleteUserWith(remove, clerkUserId);
+
+  return Object.freeze({ userOfToken, signedRecently, deleteUser });
 }

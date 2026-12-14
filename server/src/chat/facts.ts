@@ -1,0 +1,110 @@
+// The app context the server sends with a group turn: the group's facts in fixed words (words.ts),
+// with no figure of any kind (R6, FR-13). Names are the only text not written by the server, and
+// every one goes in as quoted data (words.ts nameAsData), never bare.
+//
+// - For a turn a member starts by mentioning a coach: the week's board as the group sees it, the last
+//   event lines (who and what: never minutes or counts), and the banter level.
+// - For the Sunday round-up: the week's table as the round_up line keeps it, and the banter level.
+//
+// Nothing here reads a person's memories, a private turn, a person's own targets or a number.
+
+import type { Banter } from './banter.js';
+import type { EventLine } from './events-store.js';
+import { BANTER_WORDS, EVENT_WORDS, FACT_WORDS, ROOM_CONTEXT_HEADING, nameAsData, namesInWords } from './words.js';
+
+/** A row of the week's table as the facts read it. */
+export type FactRow = Readonly<{
+  displayName: string;
+  rank: number;
+  score: number;
+  holdsCrown: boolean;
+  mostImproved: Readonly<{ up: number }> | null;
+  metTarget: boolean;
+}>;
+
+export type FactTable = Readonly<{
+  people: readonly FactRow[];
+  bars: Readonly<{ sessions: Readonly<{ onCourse: boolean }>; dryDays: Readonly<{ onCourse: boolean }> }>;
+}>;
+
+/** The last event lines a coach in the group is given. */
+export const CONTEXT_EVENT_LINES = 10;
+
+const namesOf = (rows: readonly FactRow[]): string[] => rows.map((row) => nameAsData(row.displayName));
+
+function leadWords(table: FactTable): string {
+  const leaders = table.people.filter((row) => row.rank === 1 && row.score > 0);
+  if (leaders.length === 0) return FACT_WORDS.nobodyScored;
+  const names = namesOf(leaders);
+  return names.length === 1 ? FACT_WORDS.leads(names[0] ?? '') : FACT_WORDS.shareLead(namesInWords(names));
+}
+
+function crownWords(table: FactTable): string {
+  const names = namesOf(table.people.filter((row) => row.holdsCrown));
+  if (names.length === 0) return FACT_WORDS.noCrown;
+  return names.length === 1 ? FACT_WORDS.crown(names[0] ?? '') : FACT_WORDS.shareCrown(namesInWords(names));
+}
+
+function targetWords(table: FactTable): string {
+  const names = namesOf(table.people.filter((row) => row.metTarget));
+  if (names.length === 0) return FACT_WORDS.metNone;
+  return names.length === 1 ? FACT_WORDS.metOne(names[0] ?? '') : FACT_WORDS.metMany(namesInWords(names));
+}
+
+/** The week's facts in words, in the order the contract names: no figure in any of them. */
+export function tableWords(table: FactTable | null): string[] {
+  if (table === null) return [FACT_WORDS.noSeason];
+  const risers = namesOf(table.people.filter((row) => row.mostImproved !== null));
+  return [
+    leadWords(table),
+    crownWords(table),
+    ...(risers.length === 0 ? [] : [FACT_WORDS.rose(namesInWords(risers))]),
+    targetWords(table),
+    FACT_WORDS.sessionsBar(table.bars.sessions.onCourse),
+    FACT_WORDS.dryBar(table.bars.dryDays.onCourse),
+  ];
+}
+
+/** One event line in words: who and what, never minutes or counts. */
+export function eventWords(line: EventLine, displayNameOf: (memberId: string | null) => string): string {
+  const nameOf = (memberId: string | null): string => nameAsData(displayNameOf(memberId));
+  switch (line.type) {
+    case 'check_in':
+      return EVENT_WORDS.checkIn(nameOf(line.memberId), line.data.type, line.data.source === 'manual');
+    case 'pint':
+      return EVENT_WORDS.pint(nameOf(line.memberId));
+    case 'joined':
+      return EVENT_WORDS.joined(nameOf(line.memberId));
+    case 'left':
+      return EVENT_WORDS.left(nameOf(line.memberId));
+    case 'crown':
+      return EVENT_WORDS.crown(line.data.holders.map((memberId) => nameOf(memberId)));
+    case 'round_up':
+      return EVENT_WORDS.roundUp;
+  }
+}
+
+const bullets = (lines: readonly string[]): string[] => lines.map((line) => `- ${line}`);
+
+/** The context for a turn a member starts in the group. `lines` are oldest first. */
+export function roomContextOf(
+  banter: Banter,
+  table: FactTable | null,
+  lines: readonly EventLine[],
+  nameOf: (memberId: string | null) => string,
+): string {
+  const events = lines.map((line) => eventWords(line, nameOf));
+  return [
+    ROOM_CONTEXT_HEADING,
+    BANTER_WORDS[banter],
+    FACT_WORDS.weekHeading,
+    ...bullets(tableWords(table)),
+    FACT_WORDS.eventsHeading,
+    ...(events.length === 0 ? [FACT_WORDS.noEvents] : bullets(events)),
+  ].join('\n');
+}
+
+/** The context for the Sunday round-up. */
+export function roundUpContextOf(banter: Banter, table: FactTable): string {
+  return [ROOM_CONTEXT_HEADING, BANTER_WORDS[banter], FACT_WORDS.weekHeading, ...bullets(tableWords(table))].join('\n');
+}

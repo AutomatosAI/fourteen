@@ -9,7 +9,10 @@
 // After: only a session token signs in. A Clerk JWT-template token signed by the same application
 // carries no `sid` by default (reason `sid`), and a pending session, one with tasks outstanding
 // (`sts` "pending"), counts as signed out, as the library's own toAuth() treats it (reason
-// `pending`).
+// `pending`). A token that carries an expiry must carry its issue time too, and live at most
+// TOKEN_LIFETIME_MAX_S (reason `lifetime`): Clerk's session tokens live 60 seconds, and this bound
+// is what lets delete all forget an account once no token made before it can still be accepted
+// (people/erase-store.ts). @clerk/backend refuses a token with no expiry itself.
 
 import { decodeJwt } from '@clerk/backend/jwt';
 
@@ -17,9 +20,18 @@ import { ClerkError, clerkUserIdOf, type ClerkUserId } from './types.js';
 
 export const MAX_KID_CHARS = 128;
 const PENDING = 'pending';
+/** The longest a session token may live, from its issue time to its expiry. */
+export const TOKEN_LIFETIME_MAX_S = 3600;
 
 /** The claims the server reads after the library has verified a token. */
-export type SessionClaims = Readonly<{ sub?: unknown; sid?: unknown; sts?: unknown }>;
+export type SessionClaims = Readonly<{ sub?: unknown; sid?: unknown; sts?: unknown; iat?: unknown; exp?: unknown }>;
+
+/** False for a token that expires but has no issue time, or lives longer than TOKEN_LIFETIME_MAX_S. */
+function lifetimeTaken(claims: SessionClaims): boolean {
+  if (claims.exp === undefined) return true;
+  if (typeof claims.exp !== 'number' || typeof claims.iat !== 'number') return false;
+  return claims.exp - claims.iat <= TOKEN_LIFETIME_MAX_S;
+}
 
 const isObject = (value: unknown): boolean => typeof value === 'object' && value !== null;
 
@@ -52,5 +64,6 @@ export function sessionUserOf(claims: SessionClaims): ClerkUserId {
   if (userId === null) throw new ClerkError('invalid_token', 'sub');
   if (typeof claims.sid !== 'string' || claims.sid === '') throw new ClerkError('invalid_token', 'sid');
   if (claims.sts === PENDING) throw new ClerkError('invalid_token', PENDING);
+  if (!lifetimeTaken(claims)) throw new ClerkError('invalid_token', 'lifetime');
   return userId;
 }

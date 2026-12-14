@@ -1,6 +1,8 @@
 // Leaving the session (release KR9, app standard 8.4): nothing of one person ever reaches the next.
 // Sign out (signOut) and a session the server ended (endSession: a 401, or Clerk refusing the
-// session) run the same steps, in this order: the query cache and its persisted copy
+// session) run the same steps, in this order: the phone's push token taken back on the server
+// (unregisterPush: DELETE /v1/me/push-token, best effort, bounded in time, a failure logged by its
+// class and never a reason to stop; src/push/registration.ts), the query cache and its persisted copy
 // (clearQueryCache), the provider (Clerk's sign-out on Fourteen's own Clerk application, then the
 // person's keychain items), every entry of the encrypted store but the phone's own choices
 // (PHONE_CHOICES: Light / Dark / System), then every keychain item that is the person's again
@@ -11,7 +13,7 @@
 // is left and starts a new file.
 //
 // Kept from Automatos Go's server switch (its clearUserData), without what Fourteen does not have:
-// push, the workspace id, pairing, the consent step's memory and the person's files. The provider is
+// the workspace id, pairing, the consent step's memory and the person's files. The provider is
 // signed out before anything of the person's is deleted: Clerk still needs its client item.
 //
 // The two ways out differ only when the provider cannot sign out (Clerk offline, or a session
@@ -37,6 +39,8 @@ import type { ListableStorage } from '../storage/encrypted-storage';
 import { clearUserKeys, STORAGE_KEY_ITEM } from '../storage/secure-registry';
 import { THEME_CHOICE_STORAGE_KEY } from '../styles/theme-choice';
 import { logger } from '../lib/logger';
+import { takeInvite } from '../navigation/pending-invite';
+import { advanceGeneration } from './generation';
 
 /**
  * The encrypted store's entries leaving keeps: how the phone looks, not whose it was. Everything
@@ -56,6 +60,13 @@ export type ClearUserDataDeps = {
   readonly storage: () => Pick<ListableStorage, 'keys' | 'removeItem'>;
   /** false when this launch's store fell back to memory: the file was never opened or cleared. */
   readonly storagePersistent: () => boolean;
+  /** What the phone schedules for the person (the daily dry question, src/reminders): removed. */
+  readonly cancelScheduled?: () => Promise<void>;
+  /**
+   * The phone's push token taken back on the server (src/push/registration.ts), before anything is
+   * cleared: best effort, it settles on its own within a few seconds and never throws.
+   */
+  readonly unregisterPush?: () => Promise<void>;
 };
 
 export type Leave = {
@@ -110,9 +121,32 @@ async function shredUnlessEmptied(
 
 /** The person's store entries and keychain items; a store left readable rejects at the end. */
 async function clearPersonData(deps: ClearUserDataDeps): Promise<void> {
+  advanceGeneration(); // work started before this point writes, sends and schedules nothing more
+  takeInvite(); // an invite kept from a link is offered to the person who opened it, no one else
+  await cancelScheduled(deps);
   const storeLeft = await shredUnlessEmptied(deps, clearStore(deps.storage));
   await clearUserKeys(deps.keys);
   if (storeLeft) throw storeLeft;
+}
+
+/** A notification left scheduled is logged by its class and never stops the clearing. */
+async function cancelScheduled(deps: ClearUserDataDeps): Promise<void> {
+  if (deps.cancelScheduled === undefined) return;
+  try {
+    await deps.cancelScheduled();
+  } catch (error) {
+    logger.warn('[session] could not cancel a scheduled notification', classOf(error));
+  }
+}
+
+/** The push token taken back first, while the session can still call; never stops the leaving. */
+async function unregisterPush(deps: ClearUserDataDeps): Promise<void> {
+  if (deps.unregisterPush === undefined) return;
+  try {
+    await deps.unregisterPush();
+  } catch (error) {
+    logger.warn('[session] could not take the push token back', classOf(error));
+  }
 }
 
 /** An error's class, the only thing logged of a provider's failure (its message may name a person). */
@@ -125,6 +159,7 @@ function classOf(error: unknown): string {
  * or a keychain item that could not be deleted rejects at the end.
  */
 export async function clearUserData(deps: ClearUserDataDeps): Promise<void> {
+  await unregisterPush(deps);
   await clearQueryCache(deps.queryClient, deps.persister);
   await deps.provider.signOut();
   await clearPersonData(deps);
@@ -135,6 +170,7 @@ export async function clearUserData(deps: ClearUserDataDeps): Promise<void> {
  * so the phone holds nothing of the person whatever the provider answered.
  */
 export async function endUserSession(deps: ClearUserDataDeps): Promise<void> {
+  await unregisterPush(deps);
   await clearQueryCache(deps.queryClient, deps.persister);
   try {
     await deps.provider.signOut();

@@ -1,18 +1,52 @@
 // Every TanStack Query key the app uses (D-CACHE, K5): features build their keys here. Each family
 // also says whether it may be persisted (query-client.ts): an allowlist, so a key no family claims
 // is never written to the phone. The template's families (workspace, discovery, board, chat and
-// the rest) went with the features that read them; Fourteen's first feature story adds its own.
+// the rest) went with the features that read them. Fourteen's: the person (me), their group, what
+// an invite code names, Today, the boards, the person's own days (Me's month), what Auto knows
+// (the person's memories), the group chat's newest page, and their settings: what the group
+// sees, their notifications and the people they blocked.
 
 import type { QueryKey } from '@tanstack/react-query';
 
 export const queryKeys = Object.freeze({
   /** GET /v1/me: the person signed in, as the server knows them (routes.ts). */
   me: () => ['me'] as const,
+  /** GET /v1/groups/current: the person's group (src/group/routes.ts). */
+  group: () => ['group', 'current'] as const,
+  /** GET /v1/invites/{code}: what Join shows before the person joins. */
+  invite: (code: string) => ['invite', code] as const,
+  /** GET /v1/today: everything Today shows (src/today/routes.ts). */
+  today: () => ['today'] as const,
+  /** GET /v1/boards: every board in one answer (src/boards/routes.ts). */
+  boards: () => ['boards'] as const,
+  /** GET /v1/me/days: the person's own days from `from` to `to` (src/me/routes.ts). */
+  days: (from: string, to: string) => ['days', from, to] as const,
+  /** GET /v1/memories: what Auto knows about the person (src/memories/routes.ts). */
+  memories: () => ['memories'] as const,
+  /** GET /v1/groups/current/chat: the timeline as far as its newest page (src/chat/routes.ts). */
+  chat: () => ['chat', 'newest'] as const,
+  /** GET /v1/me/sharing: the person's switches for what the group sees (src/sharing). */
+  sharing: () => ['sharing'] as const,
+  /** GET /v1/me/notifications: friends' check-ins, quiet hours and the mute (src/push). */
+  notifications: () => ['notifications'] as const,
+  /** GET /v1/blocks: the people the person blocked who are in their group now (src/blocks). */
+  blocks: () => ['blocks'] as const,
 });
 
 type Segment = string;
 
-export type KeyFamilyName = 'me';
+export type KeyFamilyName =
+  | 'me'
+  | 'group'
+  | 'invite'
+  | 'today'
+  | 'boards'
+  | 'days'
+  | 'memories'
+  | 'chat'
+  | 'sharing'
+  | 'notifications'
+  | 'blocks';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -26,11 +60,27 @@ type KeyFamily = {
 };
 
 /**
- * No family is persisted yet, so the saved cache (src/app-state/query-root.tsx) writes and restores
- * nothing; it is kept, bound to the session's owner, for the first family that may be kept.
+ * Today, the boards and the person's own days are kept (C-08 out of date: "Showing what this phone
+ * holds"), in the encrypted store, bound to the session's owner (src/app-state/query-root.tsx), and
+ * so is the group chat as far as its newest page (older pages and the poll's additions live in
+ * memory only; the coaches' words in it are screened when parsed, src/chat/schemas.ts). The
+ * person, their consent and their group are read afresh on every launch: the onboarding gate must
+ * never decide on a saved answer. What Auto knows is the person's alone and is never kept. The
+ * person's settings (sharing, notifications, blocks) are read afresh too: a switch must never
+ * show a saved state the server no longer holds.
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
+  group: { pattern: ['group'], persist: false },
+  invite: { pattern: ['invite'], persist: false },
+  today: { pattern: ['today'], persist: true },
+  boards: { pattern: ['boards'], persist: true },
+  days: { pattern: ['days'], persist: true },
+  memories: { pattern: ['memories'], persist: false },
+  chat: { pattern: ['chat'], persist: true },
+  sharing: { pattern: ['sharing'], persist: false },
+  notifications: { pattern: ['notifications'], persist: false },
+  blocks: { pattern: ['blocks'], persist: false },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];

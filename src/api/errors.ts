@@ -9,6 +9,9 @@
 // when the limit lifts, from its Retry-After (else that retry_after_seconds) read against the
 // client's clock (retry-after.ts), and its words say roughly when to try again. Statuses outside
 // the named ones (400, 402, 422, …) are 'server': the server refused and the app cannot fix it.
+// Fourteen's own server answers `{ "error": { "code", "message", "requestId" } }` (docs/api.md): its
+// code is read, and wins over any other; its message is for a log and is never kept, so it can
+// never reach a screen.
 
 import { z } from 'zod';
 
@@ -19,7 +22,7 @@ import {
 } from './config';
 import { parseJson } from './json';
 import { boundedRetryAfterSeconds, limitWaitMs, saneWaitMs } from './retry-after';
-import { API_ERROR_COPY, LIMIT_COPY } from './strings';
+import { API_ERROR_COPY, KNOWN_CODE_COPY, LIMIT_COPY } from './strings';
 
 const MS_PER_SECOND = 1_000;
 
@@ -85,6 +88,23 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
+/**
+ * The server's codes the whole app knows, whichever route answers them (docs/api.md). A
+ * feature's own codes stay in its refusals; these mean the same on every route.
+ */
+export const KNOWN_CODES = Object.freeze({
+  /**
+   * The person's delete-all has begun (on this phone or another): every route but DELETE /v1/me
+   * answers it, and the app shows "Deleting your data" (src/erase).
+   */
+  eraseInProgress: 'erase_in_progress',
+} as const);
+
+/** True when the server says the person's delete-all has begun: a 409 erase_in_progress. */
+export function isEraseInProgress(error: unknown): boolean {
+  return isApiError(error) && error.code === KNOWN_CODES.eraseInProgress;
+}
+
 const ABORT_ERROR_NAME = 'AbortError';
 
 /** The caller aborted: not a failure of the server or the network, so not an ApiError. */
@@ -113,7 +133,10 @@ export function kindForStatus(status: number): ApiErrorKind {
 const optionalString = z.string().optional().catch(undefined);
 /** A wait in seconds: a finite number, never negative; anything else is dropped. */
 const optionalSeconds = z.number().finite().nonnegative().optional().catch(undefined);
+/** Fourteen's server's envelope: only the code is read (docs/api.md: the message is never shown). */
+const EnvelopeSchema = z.object({ code: optionalString }).optional().catch(undefined);
 const ErrorBodySchema = z.object({
+  error: EnvelopeSchema,
   code: optionalString,
   retry_after_seconds: optionalSeconds,
   detail: z
@@ -145,13 +168,17 @@ function retryAfterOf(seconds: number | undefined): Pick<ApiErrorDetail, 'retryA
 type BodyDetail = Pick<ApiErrorDetail, 'code' | 'serverMessage' | 'retryAfterSeconds'>;
 
 /**
- * The code, words and wait a FastAPI error body carries, when it carries any (a non-JSON body:
- * none). The detail's own code and wait win over the ones beside it.
+ * The code, words and wait an error body carries, when it carries any (a non-JSON body: none).
+ * Fourteen's envelope gives its code alone. A FastAPI body: the detail's own code and wait win
+ * over the ones beside it.
  */
 export function detailOf(body: string): BodyDetail {
   const parsed = ErrorBodySchema.safeParse(parseJson(body)?.value);
   if (!parsed.success) return {};
-  const { code, detail, retry_after_seconds: retryAfter } = parsed.data;
+  const { error, detail, retry_after_seconds: retryAfter } = parsed.data;
+  // the server's own code first: an envelope carries no words to keep
+  if (error?.code) return { ...codeOf(error.code), ...retryAfterOf(retryAfter) };
+  const { code } = parsed.data;
   if (typeof detail === 'string') {
     return { ...codeOf(code), ...retryAfterOf(retryAfter), serverMessage: clip(detail) };
   }
@@ -254,6 +281,7 @@ function limitLeftMs(error: ApiError, now: number | undefined): number | null {
  */
 export function userMessage(error: unknown, now?: number): string {
   if (!isApiError(error)) return API_ERROR_COPY.server;
+  if (isEraseInProgress(error)) return KNOWN_CODE_COPY.eraseInProgress;
   if (error.kind === 'conflict' && error.serverMessage) return error.serverMessage;
   if (error.kind === 'limit') return limitWords(limitLeftMs(error, now));
   return API_ERROR_COPY[error.kind];

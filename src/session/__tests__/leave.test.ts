@@ -13,9 +13,11 @@ import {
   QUERY_CACHE_STORAGE_KEY,
 } from '../../api/query-client';
 import { queryKeys } from '../../api/query-keys';
+import { keepInvite, pendingInvite, takeInvite } from '../../navigation/pending-invite';
 import { memoryStorage, type ListableStorage } from '../../storage/encrypted-storage';
 import { STORAGE_KEY_ITEM } from '../../storage/secure-registry';
 import { THEME_CHOICE_STORAGE_KEY } from '../../styles/theme-choice';
+import { advanceGeneration, ALWAYS_LIVE, currentGeneration, liveNow } from '../generation';
 import {
   clearUserData,
   createLeave,
@@ -226,5 +228,90 @@ describe('createLeave', () => {
     await expect(own).rejects.toThrow('clerk offline');
     await ended;
     expect(signOut).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('an invite kept from a link goes with the person', () => {
+  it('Sign out forgets it', async () => {
+    const { deps } = await setup();
+    keepInvite('K7M2QX');
+    await createLeave(deps).signOut();
+    expect(pendingInvite()).toBeNull();
+  });
+
+  it('an ended session forgets it, even when the provider cannot sign out', async () => {
+    const { deps } = await setup({ signOutFails: true });
+    keepInvite('K7M2QX');
+    await createLeave(deps).endSession();
+    expect(pendingInvite()).toBeNull();
+  });
+
+  it('a Sign out the provider refuses keeps it: the person is still signed in', async () => {
+    const { deps } = await setup({ signOutFails: true });
+    keepInvite('K7M2QX');
+    await expect(createLeave(deps).signOut()).rejects.toThrow('clerk offline');
+    expect(pendingInvite()).toBe('K7M2QX');
+    takeInvite();
+  });
+});
+
+describe('what the phone scheduled goes with the person', () => {
+  it('Sign out and an ended session cancel the daily question before the store goes', async () => {
+    const { log, deps } = await setup();
+    const withSchedule: ClearUserDataDeps = {
+      ...deps,
+      cancelScheduled: async () => {
+        log.push('scheduled');
+      },
+    };
+    await clearUserData(withSchedule);
+    expect(log).toEqual(['cache', 'provider', 'scheduled', 'store', 'user-keys']);
+    const ended = await setup({ signOutFails: true });
+    await endUserSession({
+      ...ended.deps,
+      cancelScheduled: async () => void ended.log.push('scheduled'),
+    });
+    expect(ended.log).toContain('scheduled');
+  });
+
+  it('a notification that will not cancel never stops the clearing', async () => {
+    const { storage, deps } = await setup();
+    const failing: ClearUserDataDeps = {
+      ...deps,
+      cancelScheduled: async () => {
+        throw new Error('notifications');
+      },
+    };
+    await clearUserData(failing);
+    expect(storage.keys()).toEqual([THEME_CHOICE_STORAGE_KEY]);
+  });
+});
+
+describe('the session generation (review: work after a leave writes nothing)', () => {
+  it('Sign out and an ended session advance it before the store is cleared', async () => {
+    const { deps } = await setup();
+    const signingOut = liveNow();
+    await clearUserData(deps);
+    expect(signingOut()).toBe(false);
+    const ending = liveNow();
+    await endUserSession((await setup({ signOutFails: true })).deps);
+    expect(ending()).toBe(false);
+    expect(liveNow()()).toBe(true);
+  });
+
+  it('a Sign out the provider refuses leaves the session live', async () => {
+    const { deps } = await setup({ signOutFails: true });
+    const live = liveNow();
+    await expect(clearUserData(deps)).rejects.toThrow('clerk offline');
+    expect(live()).toBe(true);
+  });
+
+  it('counts each leave once, and a check made after a leave answers for its own start', () => {
+    const before = currentGeneration();
+    const old = liveNow();
+    advanceGeneration();
+    const now = liveNow();
+    expect(currentGeneration()).toBe(before + 1);
+    expect([old(), now(), ALWAYS_LIVE()]).toEqual([false, true, true]);
   });
 });

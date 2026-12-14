@@ -23,3 +23,8 @@ export const LIMIT_COPY = Object.freeze({
   inMinutes: (minutes: number) =>
     `You've reached a limit for now. Try again in about ${minutes} minutes.`,
 });
+
+/** The words for a code every route can answer (errors.ts KNOWN_CODES). */
+export const KNOWN_CODE_COPY = Object.freeze({
+  eraseInProgress: 'Deleting your data.',
+});

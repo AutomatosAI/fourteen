@@ -1,21 +1,27 @@
 // The Express app, built from its deps and never listening by itself (main.ts listens; the tests
 // inject requests). In order: a request id, one log line per request, the JSON body parser with
 // its limit, the limit on refused sign-ins in front of /v1, the open routes behind the per-address
-// limit, the signed-in routes behind the sign-in check and the per-person limit, a 404 for anything
-// else, and the error handler that answers every failure in the one envelope (http/failure.ts).
+// limit, the /v1 routes (routes/v1.ts) behind the sign-in check, the per-person limit, the guard
+// that refuses a person whose delete-all has begun (all but DELETE /v1/me) and, where a route says
+// so, the consent gate, a 404 for anything else, and the error handler that answers every
+// failure in the one envelope (http/failure.ts).
 
-import express from 'express';
+import express, { type RequestHandler } from 'express';
 
 import { BODY_LIMIT, tuningOf, type AppDeps } from './deps.js';
 import { addressLimit } from './http/address-limit.js';
 import { signedIn, tokenCheck } from './http/auth.js';
+import { consentGate } from './http/consent-gate.js';
+import { eraseGuard } from './http/erase-guard.js';
 import { errorHandler, unmatched } from './http/errors.js';
 import { personLimit } from './http/person-limit.js';
 import { refusalLimit } from './http/refusal-limit.js';
 import { requestId } from './http/request-id.js';
 import { requestLine } from './http/request-line.js';
+import { wrongCodeLimit } from './http/wrong-code-limit.js';
 import { healthz, readyz } from './routes/health.js';
-import { getMe } from './routes/me.js';
+import { invitePage } from './routes/invite-page.js';
+import { v1Routes, type V1Route } from './routes/v1.js';
 
 function limitsOf(deps: AppDeps) {
   const tuning = tuningOf(deps);
@@ -37,7 +43,35 @@ function limitsOf(deps: AppDeps) {
       log: deps.log,
       tokenVerifies: tokenCheck(deps),
     }),
+    wrongCodes: wrongCodeLimit({
+      perPerson: tuning.wrongCodesPerPerson,
+      perAddress: tuning.wrongCodesPerAddress,
+      windowMs: tuning.wrongCodeWindowMs,
+      trustRealIp: deps.trustRealIp,
+      now,
+      log: deps.log,
+    }),
   };
+}
+
+type Limits = ReturnType<typeof limitsOf>;
+
+/** What runs before a /v1 route's handler, in order. */
+function chainOf(deps: AppDeps, limits: Limits, route: V1Route): RequestHandler[] {
+  return [
+    signedIn(deps),
+    limits.person,
+    eraseGuard(deps, { whileErasing: route.whileErasing === true }),
+    ...(route.gated ? [consentGate(deps)] : []),
+    ...(route.takesCode === true ? [limits.wrongCodes] : []),
+    ...(route.before ?? []),
+    route.handler,
+  ];
+}
+
+function mount(app: express.Express, route: V1Route, handlers: RequestHandler[]): void {
+  const verb = route.method.toLowerCase() as Lowercase<V1Route['method']>;
+  app.route(route.path)[verb](...handlers);
 }
 
 export function createApp(deps: AppDeps): express.Express {
@@ -48,14 +82,14 @@ export function createApp(deps: AppDeps): express.Express {
   app.use(requestLine(deps.log, deps.now));
   app.use(express.json({ limit: BODY_LIMIT }));
 
-  const { open, person, refusals } = limitsOf(deps);
-  const signed = [signedIn(deps), person];
+  const limits = limitsOf(deps);
   // Refused sign-ins are limited per address in front of every /v1 route, unknown ones included.
-  app.use('/v1', refusals);
+  app.use('/v1', limits.refusals);
 
-  app.get('/healthz', open, healthz);
-  app.get('/readyz', open, readyz(deps));
-  app.get('/v1/me', signed, getMe(deps));
+  app.get('/healthz', limits.open, healthz);
+  app.get('/readyz', limits.open, readyz(deps));
+  app.get('/j/:code', limits.open, invitePage);
+  for (const route of v1Routes(deps)) mount(app, route, chainOf(deps, limits, route));
 
   app.use(unmatched);
   app.use(errorHandler(deps.log));

@@ -1,0 +1,116 @@
+// Who a push goes to, and with which words (docs/api.md, "What is pushed"). Pure: the listeners and
+// the group come in as arguments. send.ts reads them, claims each push against the day's cap and the
+// 15-minute rule, and sends.
+//
+// In order, for each listener the kind picks:
+// - nobody is pushed about their own act, and the one whose mention started a coach's reply gets no
+//   push for that reply;
+// - not to a person who has not agreed to the current wording, or whose delete-all has begun;
+// - not from a group the person muted (every kind);
+// - nothing about a person to someone who blocked them (a blocked person's mention included);
+// - not in the person's quiet hours, on the group's clock.
+// None of these counts towards the day's cap.
+
+import type { Coach } from '../chat/coaches.js';
+import type { GroupState } from '../groups/store.js';
+import type { PersonId } from '../people/ids.js';
+import type { CheckInType } from '../scoring/index.js';
+import type { Listener, Quiet } from './store.js';
+import { COACH_NAMES, PUSH_WORDS, type PushKind } from './words.js';
+
+export type PushEvent =
+  | Readonly<{ kind: 'post'; groupId: string; by: PersonId; mentioned: readonly PersonId[]; itemId: string }>
+  | Readonly<{ kind: 'coach_reply'; groupId: string; coach: Coach; askedBy: PersonId; itemId: string | null }>
+  | Readonly<{ kind: 'check_in'; groupId: string; by: PersonId; type: CheckInType; minutes: number; itemId: string }>
+  | Readonly<{ kind: 'pint'; groupId: string; by: PersonId; itemId: string }>
+  | Readonly<{ kind: 'round_up'; groupId: string }>
+  | Readonly<{ kind: 'trained_today'; groupId: string; trained: number; total: number; to: readonly PersonId[] }>;
+
+export type Planned = Readonly<{ personId: PersonId; kind: PushKind; body: string }>;
+
+/** The person a push is about, if any. */
+export function aboutOf(event: PushEvent): PersonId | null {
+  switch (event.kind) {
+    case 'post':
+    case 'check_in':
+    case 'pint':
+      return event.by;
+    default:
+      return null;
+  }
+}
+
+/** The timeline item a push opens, if any. */
+export function itemOf(event: PushEvent): string | null {
+  return 'itemId' in event ? event.itemId : null;
+}
+
+function nameOf(state: GroupState, personId: PersonId): string {
+  return state.members.find((member) => member.personId === personId)?.displayName ?? '';
+}
+
+function others(listeners: readonly Listener[], personId: PersonId): Listener[] {
+  return listeners.filter((listener) => listener.personId !== personId);
+}
+
+function checkInPlan(event: Extract<PushEvent, { kind: 'check_in' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
+  const by = state.members.find((member) => member.personId === event.by);
+  if (by === undefined || !by.sharing.checkIns || !by.sharing.tellOnCheckIn) return [];
+  const body = PUSH_WORDS.checkIn(by.displayName, event.type, event.minutes);
+  return others(listeners, event.by)
+    .filter((listener) => listener.settings.friendsCheckIns)
+    .map((listener) => ({ personId: listener.personId, kind: 'check_in', body }));
+}
+
+function postPlan(event: Extract<PushEvent, { kind: 'post' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
+  const name = nameOf(state, event.by);
+  return others(listeners, event.by).map((listener) =>
+    event.mentioned.includes(listener.personId)
+      ? { personId: listener.personId, kind: 'mention', body: PUSH_WORDS.mention(name) }
+      : { personId: listener.personId, kind: 'message', body: PUSH_WORDS.message(name) },
+  );
+}
+
+/** Each push the event makes, before the gates. */
+export function planOf(event: PushEvent, state: GroupState, listeners: readonly Listener[]): Planned[] {
+  switch (event.kind) {
+    case 'post':
+      return postPlan(event, state, listeners);
+    case 'coach_reply': {
+      const body = PUSH_WORDS.message(COACH_NAMES[event.coach]);
+      return others(listeners, event.askedBy).map((listener) => ({ personId: listener.personId, kind: 'message', body }));
+    }
+    case 'check_in':
+      return checkInPlan(event, state, listeners);
+    case 'pint': {
+      const body = PUSH_WORDS.pint(nameOf(state, event.by));
+      return others(listeners, event.by).map((listener) => ({ personId: listener.personId, kind: 'pint', body }));
+    }
+    case 'round_up':
+      return listeners.map((listener) => ({ personId: listener.personId, kind: 'round_up', body: PUSH_WORDS.roundUp }));
+    case 'trained_today': {
+      const body = PUSH_WORDS.trainedToday(event.trained, event.total, event.to.length);
+      return listeners
+        .filter((listener) => event.to.includes(listener.personId))
+        .map((listener) => ({ personId: listener.personId, kind: 'trained_today', body }));
+    }
+  }
+}
+
+/** True when `minutes` (of the group's day) falls in the quiet hours; a window may cross midnight. */
+export function inQuietHours(quiet: Quiet, minutes: number): boolean {
+  if (quiet === null) return false;
+  return quiet.from < quiet.to ? minutes >= quiet.from && minutes < quiet.to : minutes >= quiet.from || minutes < quiet.to;
+}
+
+/** Whether a listener may be pushed at all, before the cap: agreed, not erasing, not muted, not
+ * blocking the person it is about, not in their quiet hours. */
+export function passesGates(listener: Listener, minutes: number): boolean {
+  return (
+    listener.agreed &&
+    !listener.erasing &&
+    !listener.muted &&
+    !listener.blocksAbout &&
+    !inQuietHours(listener.settings.quiet, minutes)
+  );
+}

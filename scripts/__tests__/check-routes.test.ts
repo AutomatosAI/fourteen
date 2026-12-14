@@ -9,6 +9,8 @@ import {
   isRouteTableFile,
   normalisePath,
   routeManifestSchema,
+  SERVER_MANIFEST_PATH,
+  serverManifestSchema,
   type FoundRoute,
 } from '../check-routes/match';
 
@@ -22,6 +24,19 @@ const SERVER = routeManifestSchema.parse({
     { method: '', path: '/api/voice/retell/llm-websocket/{call_id}' },
   ],
 });
+
+/** A fixture of server/route-manifest.json: what Fourteen's server says it serves. */
+const OURS = serverManifestSchema.parse([
+  { method: 'GET', path: '/v1/me' },
+  { method: 'POST', path: '/v1/chat' },
+  { method: 'GET', path: '/v1/memories' },
+  { method: 'DELETE', path: '/v1/memories/{memoryId}' },
+  { method: 'GET', path: '/v1/invites/{code}' },
+]);
+
+/** Every route the server lists as served: for the tests about the other two rules. */
+const EVERYTHING = (routes: readonly FoundRoute[]) =>
+  serverManifestSchema.parse(routes.map(({ method, path }) => ({ method, path })));
 
 const route = (method: FoundRoute['method'], path: string) =>
   ({ method, path, file: 'src/x/routes.ts', name: `routes.${path}` }) as const;
@@ -61,7 +76,7 @@ describe('check-routes: path parameters', () => {
 });
 
 describe('check-routes: the app calls its own product server only (TEMPLATE.md, server shape)', () => {
-  it('passes a /v1/ route Automatos does not serve', () => {
+  it('passes a /v1/ route Automatos does not serve and the server lists', () => {
     const report = checkRoutes(
       [
         route('POST', '/v1/chat'),
@@ -69,19 +84,24 @@ describe('check-routes: the app calls its own product server only (TEMPLATE.md, 
         route('GET', '/v1/memories'),
       ],
       SERVER,
+      OURS,
     );
     expect(report.product).toHaveLength(3);
+    expect(report.unserved).toEqual([]);
     expect(formatReport(report)).toEqual({
-      lines: ['3 routes: 3 on the product server, 0 Automatos, 0 outside /v1/'],
+      lines: [
+        '3 routes: 3 on the product server, 0 Automatos, 0 outside /v1/, 0 the server does not list',
+      ],
       ok: true,
     });
   });
 
   it('fails an Automatos route, whatever its parameters are called, and names it', () => {
-    const report = checkRoutes(
-      [route('GET', '/api/chat/{id}/messages'), route('GET', '/api/workspaces/current')],
-      SERVER,
-    );
+    const routes = [
+      route('GET', '/api/chat/{id}/messages'),
+      route('GET', '/api/workspaces/current'),
+    ];
+    const report = checkRoutes(routes, SERVER, EVERYTHING(routes));
     expect(report.automatos).toHaveLength(2);
     const { lines, ok } = formatReport(report);
     expect(ok).toBe(false);
@@ -92,11 +112,56 @@ describe('check-routes: the app calls its own product server only (TEMPLATE.md, 
   });
 
   it('fails a route outside /v1/, even one Automatos does not serve', () => {
-    const report = checkRoutes([route('GET', '/.well-known/automatos.json')], SERVER);
+    const routes = [route('GET', '/.well-known/automatos.json')];
+    const report = checkRoutes(routes, SERVER, EVERYTHING(routes));
     expect(report.outside).toHaveLength(1);
     const { lines, ok } = formatReport(report);
     expect(ok).toBe(false);
     expect(lines[1]).toContain('not under /v1/: GET /.well-known/automatos.json');
+  });
+});
+
+describe('check-routes: every route is one the server serves (server/route-manifest.json)', () => {
+  it('fails a route the server does not list, and names it and the file', () => {
+    const report = checkRoutes(
+      [route('GET', '/v1/me'), route('POST', '/v1/groups'), route('PUT', '/v1/me')],
+      SERVER,
+      OURS,
+    );
+    expect(report.product).toHaveLength(3);
+    expect(report.unserved.map((r) => `${r.method} ${r.path}`)).toEqual([
+      'POST /v1/groups',
+      'PUT /v1/me',
+    ]);
+    const { lines, ok } = formatReport(report);
+    expect(ok).toBe(false);
+    expect(lines).toContain(
+      `not in ${SERVER_MANIFEST_PATH}: POST /v1/groups (src/x/routes.ts routes./v1/groups)`,
+    );
+  });
+
+  it('matches a parameter whatever either side calls it, and the method exactly', () => {
+    const report = checkRoutes(
+      [route('GET', '/v1/invites/{inviteCode}'), route('POST', '/v1/invites/{code}')],
+      SERVER,
+      OURS,
+    );
+    expect(report.unserved.map((r) => r.method)).toEqual(['POST']);
+  });
+
+  it('fails every route when the server lists none', () => {
+    const report = checkRoutes([route('GET', '/v1/me')], SERVER, []);
+    expect(report.unserved).toHaveLength(1);
+    expect(formatReport(report).ok).toBe(false);
+  });
+
+  it('reads the server manifest as an array of { method, path }, and refuses any other shape', () => {
+    expect(serverManifestSchema.safeParse([{ method: 'GET', path: '/v1/me' }]).success).toBe(true);
+    expect(serverManifestSchema.safeParse({ routes: [] }).success).toBe(false);
+    expect(serverManifestSchema.safeParse([{ method: 'FETCH', path: '/v1/me' }]).success).toBe(
+      false,
+    );
+    expect(serverManifestSchema.safeParse([{ method: 'GET', path: 'v1/me' }]).success).toBe(false);
   });
 });
 

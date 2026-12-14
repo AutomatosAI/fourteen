@@ -6,8 +6,13 @@ Each is a lean agent in the product's own Automatos workspace. Its public id goe
 
 > **Draft.** Written with the product's rules (PRD-001 sections 5.2, 6.5 to 6.7 and 6.14). Before the app
 > ships, each persona is tried against a set of test prompts that is kept out of this repository (PRD-001
-> US-002). The fields of the app context are named in the story that first sends them; until then a persona
-> says only how to treat app context.
+> US-002).
+
+**What reaches an agent.** The server sends app context with two kinds of turn only: a post in the group
+that mentions a coach, and the Sunday round-up. It is the group's banter level, the week so far and the
+group's last events, all in fixed words with no figure of any kind (`server/src/chat/words.ts` holds every
+word; a test holds each). A private turn and the pint button's turn carry no app context: the coach has the
+person's words and its memories of them. The personas say the same; change both together.
 
 For each agent: paste everything under "Persona" in its file into the agent's instructions, with `{{NAME}}`
 replaced by the app's name. Give the agent **no tools** and no skills.

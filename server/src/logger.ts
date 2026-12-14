@@ -23,14 +23,71 @@ export type LogEvent =
   | 'token.refused'
   | 'clerk.refused'
   | 'limit.reached'
-  | 'person.created';
+  | 'person.created'
+  | 'name.set'
+  | 'consent.recorded'
+  | 'automatos.failed'
+  | 'group.created'
+  | 'group.updated'
+  | 'group.joined'
+  | 'invite.created'
+  | 'invite.cancelled'
+  | 'invite.not_found'
+  | 'targets.set'
+  | 'dry_day.answered'
+  | 'check_in.recorded'
+  | 'check_in.deleted'
+  | 'coach.turn'
+  | 'coach.turn_failed'
+  | 'room.made'
+  | 'room.synced'
+  | 'room.posted'
+  | 'room.read_failed'
+  | 'room.sync_failed'
+  | 'memory.forgotten'
+  | 'memories.listed'
+  | 'memories.forgotten'
+  | 'pint.pressed'
+  | 'pint.acknowledged'
+  | 'round_up.written'
+  | 'round_up.posted'
+  | 'round_up.failed'
+  | 'crown.written'
+  | 'job.failed'
+  | 'later.failed'
+  | 'sharing.set'
+  | 'notifications.set'
+  | 'push_token.set'
+  | 'push_token.deleted'
+  | 'push.sent'
+  | 'push.failed'
+  | 'push.token_dropped'
+  | 'push.receipts'
+  | 'group.left'
+  | 'member.removed'
+  | 'group.gone'
+  | 'room.deleted'
+  | 'room.owed_failed'
+  | 'room.owed_overdue'
+  | 'erase.step'
+  | 'erase.done'
+  | 'erase.failed'
+  | 'block.set'
+  | 'block.removed'
+  | 'report.received'
+  | 'report.webhook_failed'
+  | 'reports.deleted';
 
 export type LogFields = Readonly<{
   requestId?: string;
   person?: PersonId;
+  /** A group's id (a UUID): never its name. */
+  group?: string;
   route?: string;
   method?: string;
   call?: string;
+  /** A coach's fixed name (auto, trainer, chef). */
+  coach?: string;
   status?: number;
   ms?: number;
   count?: number;

@@ -18,10 +18,18 @@
 // by the way its value begins. The message names the variable and what it looks like, never the
 // value or any part of it.
 //
+// One thing fails a store-signed build (production, and testflight, which reaches real people
+// through TestFlight) and warns in preview: an empty list of the AI companies the agents run on
+// (src/consent/ai-companies.json). The consent step names them (PRD-001 6.12); the agents' models
+// are set by the owner on Automatos, so the list is filled by hand before the first build anyone
+// agrees to.
+//
 // It also runs in the update job (.eas/workflows/testflight.yml publish_update), which exports a
 // bundle with no build and so no build hook. An update job sets no EAS_BUILD_PROFILE, so the
 // profile is taken from the first argument when one is given. Node's built-ins only: the hook
 // needs no install.
+
+const fs = require('node:fs');
 
 /** The names Expo writes into the bundle: everything under it is public by design. */
 const PUBLIC_PREFIX = 'EXPO_PUBLIC_';
@@ -104,7 +112,19 @@ const REQUIRED = [
     productionPrefix: 'pk_live_',
   },
   { name: 'EXPO_PUBLIC_SERVER_URL', why: "Fourteen's own server (server/)" },
+  { name: 'EXPO_PUBLIC_PRIVACY_URL', why: 'the privacy policy, linked from the first screen' },
+  { name: 'EXPO_PUBLIC_TERMS_URL', why: 'the Terms, linked from the first screen' },
 ];
+
+/** The pages a build links to (src/lib/env.ts isPageAddress holds them to the same form). */
+const PAGE_ADDRESSES = ['EXPO_PUBLIC_PRIVACY_URL', 'EXPO_PUBLIC_TERMS_URL'];
+/** What never belongs in a page's address: a user name, a backslash, a space. */
+const NEVER_IN_A_PAGE = /[@\\\s]/;
+
+/** The consent step's list of AI companies (src/consent/ai-companies.json). */
+const AI_COMPANIES_FILE = require.resolve('../src/consent/ai-companies.json');
+/** The profiles whose builds reach people who agree to the consent wording. */
+const CONSENT_PROFILES = new Set(['production', 'testflight']);
 
 /** The one address a build is given (src/lib/env.ts holds it to the same form at launch). */
 const SERVER_ADDRESSES = ['EXPO_PUBLIC_SERVER_URL'];
@@ -119,6 +139,11 @@ const DOTTED_QUAD = new RegExp(`^${OCTET}\\.${OCTET}\\.${OCTET}\\.${OCTET}$`);
 const IPV6_LITERAL = /^\[[0-9a-f:.]+\]$/;
 
 const STRICT_PROFILES = new Set(['production']);
+/**
+ * The profiles whose builds reach people (production, testflight): there the privacy policy and
+ * Terms addresses are required, missing or blank, as the AI companies are (checkConsentNames).
+ */
+const PAGES_REQUIRED_PROFILES = new Set(['production', 'testflight']);
 const CHECKED_PROFILES = new Set(['production', 'preview', 'testflight']);
 
 function requiredProblems(env, item, strict) {
@@ -167,6 +192,49 @@ function addressProblems(env) {
   });
 }
 
+/** A page's address as the app reads it (src/lib/env.ts isPageAddress). */
+function isPageAddress(value) {
+  if (NEVER_IN_A_PAGE.test(value)) return false;
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.hostname === '') return false;
+  const written = /^https:\/\/([^/?#:]+)/.exec(value);
+  return written !== null && written[1] === url.hostname && isPlainServerHost(url.hostname);
+}
+
+/** A page address that is set and is not one the app accepts: the name, never the value. */
+function pageProblems(env) {
+  return PAGE_ADDRESSES.flatMap((name) => {
+    const value = (env[name] ?? '').trim();
+    if (!value || isPageAddress(value)) return [];
+    return [
+      `${name} must be the https address of a page (no user name, space or backslash): ` +
+        'the app refuses it at launch.',
+    ];
+  });
+}
+
+/** The AI companies the consent step names, as the repository holds them; [] if unreadable. */
+function readAiCompanies(file = AI_COMPANIES_FILE) {
+  try {
+    const list = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Array.isArray(list)
+      ? list.filter((name) => typeof name === 'string' && name.trim())
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+const NO_AI_COMPANIES =
+  'src/consent/ai-companies.json is empty: the consent step must name the AI companies the ' +
+  "agents run on (PRD-001 6.12). Fill it from the agents' models on Automatos, with the " +
+  "consent wording's version (src/consent/strings.ts), before a build anyone agrees to.";
+
 /** The value as it ships: without the spaces or quotes pasted around it. */
 function bareValue(value) {
   return (value ?? '').trim().replace(/^["']+/, '');
@@ -203,18 +271,35 @@ function publicSecretProblems(env, publicTokenNames = PUBLIC_TOKEN_NAMES) {
  * Pure check over an env map — returns `{ errors, warnings }` as message lists. A secret in an
  * EXPO_PUBLIC_ value is an error in every profile, checked or not. For a profile that is not
  * strict (store-bound), `errors` holds besides only what the app itself would refuse at launch: a
- * server address that is not a bare https address. publicTokenNames is PUBLIC_TOKEN_NAMES; a
- * test may give another list.
+ * server or page address it cannot take. publicTokenNames is PUBLIC_TOKEN_NAMES; a test may give
+ * another list. The consent step's AI companies are checkConsentNames's, beside it.
  */
 function checkReleaseEnv(env, profile, publicTokenNames = PUBLIC_TOKEN_NAMES) {
   const leaked = publicSecretProblems(env, publicTokenNames);
   if (!CHECKED_PROFILES.has(profile)) return { errors: leaked, warnings: [] };
   const strict = STRICT_PROFILES.has(profile);
-  const problems = REQUIRED.flatMap((item) => requiredProblems(env, item, strict));
-  const refused = addressProblems(env);
-  return strict
-    ? { errors: [...leaked, ...problems, ...refused], warnings: [] }
-    : { errors: [...leaked, ...refused], warnings: problems };
+  const pagesRequired = PAGES_REQUIRED_PROFILES.has(profile);
+  const isPage = (item) => PAGE_ADDRESSES.includes(item.name);
+  const problemsOf = (items) => items.flatMap((item) => requiredProblems(env, item, strict));
+  const pages = problemsOf(REQUIRED.filter(isPage));
+  const others = problemsOf(REQUIRED.filter((item) => !isPage(item)));
+  const refused = [...addressProblems(env), ...pageProblems(env)];
+  if (strict) return { errors: [...leaked, ...others, ...pages, ...refused], warnings: [] };
+  return pagesRequired
+    ? { errors: [...leaked, ...pages, ...refused], warnings: others }
+    : { errors: [...leaked, ...refused], warnings: [...others, ...pages] };
+}
+
+/**
+ * The consent step's AI companies (src/consent/ai-companies.json): an empty list fails a build
+ * that reaches people who agree to the wording (production, testflight) and warns in preview;
+ * any other profile is not asked. `companies` is the repository's list unless a test gives one.
+ */
+function checkConsentNames(profile, companies = readAiCompanies()) {
+  if (companies.length > 0 || !CHECKED_PROFILES.has(profile)) return { errors: [], warnings: [] };
+  return CONSENT_PROFILES.has(profile)
+    ? { errors: [NO_AI_COMPANIES], warnings: [] }
+    : { errors: [], warnings: [NO_AI_COMPANIES] };
 }
 
 /** The profile to check: the first argument when one is given (an update job), else the build's. */
@@ -231,7 +316,10 @@ function say(stream, message) {
 
 function main() {
   const profile = profileFrom(process.argv, process.env);
-  const { errors, warnings } = checkReleaseEnv(process.env, profile);
+  const found = checkReleaseEnv(process.env, profile);
+  const consent = checkConsentNames(profile);
+  const errors = [...found.errors, ...consent.errors];
+  const warnings = [...found.warnings, ...consent.warnings];
   for (const message of warnings) say(process.stderr, `warning: ${message}`);
   if (errors.length === 0) {
     say(process.stdout, `ok for profile "${profile || 'none'}"`);
@@ -246,7 +334,7 @@ function main() {
         'published: rotate each one, whatever this run does.',
     );
   }
-  if (errors.length > leaked) {
+  if (found.errors.length > leaked) {
     say(
       process.stderr,
       `set the missing values with \`eas env:create --environment ${profile}\` ` +
@@ -256,6 +344,14 @@ function main() {
   process.exit(1);
 }
 
-module.exports = { checkReleaseEnv, isServerAddress, profileFrom, PUBLIC_TOKEN_NAMES };
+module.exports = {
+  checkConsentNames,
+  checkReleaseEnv,
+  isPageAddress,
+  isServerAddress,
+  profileFrom,
+  readAiCompanies,
+  PUBLIC_TOKEN_NAMES,
+};
 
 if (require.main === module) main();

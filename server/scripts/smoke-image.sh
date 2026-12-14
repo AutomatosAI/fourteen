@@ -6,17 +6,25 @@
 #   1. the first boot applies every migration; /healthz and /readyz answer 200;
 #   2. GET /v1/me with no token, a malformed header, and a token with a JWT's shape that is not a
 #      JWT: each 401 unauthorized in the envelope with a request id, and none of them asks Clerk;
-#   3. an unknown path is 404 in the envelope;
-#   4. SIGTERM stops the server with exit code 0 within a few seconds;
+#   3. an unknown path is 404 in the envelope; the invite page GET /j/{code} answers 200 with no
+#      sign-in, its Content-Security-Policy, no cookie and no script;
+#   4. SIGTERM stops the server with exit code 0 within a few seconds, and nothing called
+#      Automatos at start (no automatos.* line);
 #   5. a second boot applies no migration;
 #   6. a missing required setting, or a wrongly shaped one, stops the boot, names the setting and
-#      never prints its value;
-#   7. one Automatos setting without the other four stops the boot and names the missing ones;
+#      never prints its value (Automatos's address, key and retention and the invite link's base
+#      are required; CHAT_TURNS_PER_DAY when set must be 1 to 10000; EXPO_PUSH_URL and
+#      REPORTS_WEBHOOK_URL when set must be https; REPORTS_PER_HOUR and REPORT_RETENTION_DAYS when
+#      set must be whole numbers from 1);
+#   7. the three agents' ids are required: one without the other two stops the boot and names the
+#      missing ones;
 #   8. the saved logs hold no token, no key-shaped value and no database password.
 # A well-formed token would make the server fetch Clerk's signing keys with the secret key, and CI
-# has no real one: that case is the unit tests'. Automatos's address is a .invalid host and no step
-# reaches Clerk, so nothing leaves the runner. A setting given twice to docker run takes the last
-# value, which is how one is emptied or made wrong below.
+# has no real one: that case is the unit tests'. Automatos's address is a .invalid host and only a
+# signed-in person's routes and the jobs (which find no group, push, report or delete-all in an
+# empty database) call it or Expo, which no step reaches; no step reaches Clerk; so nothing leaves
+# the runner. A setting given twice to docker run takes the last value, which is how one is emptied
+# or made wrong below.
 set -euo pipefail
 
 IMAGE="${1:-fourteen-server:ci}"
@@ -31,15 +39,18 @@ CLERK_KEY="sk_test_$(printf 'c%.0s' $(seq 1 40))"
 WEBHOOK_SECRET="whsec_$(printf 'Y2k%.0s' $(seq 1 12))"
 NOT_A_JWT="eyJub3QiOiJqc29uIn0.bm90LWpzb24.c2ln"
 WRONG_MARKER="ci-marker-not-a-value"
+INVITE_CODE="K7M2QX"
 BASE_SETTINGS=(
   -e "DATABASE_URL=postgres://postgres:${DB_PASSWORD}@127.0.0.1:5432/fourteen"
   -e "CLERK_SECRET_KEY=$CLERK_KEY"
   -e "CLERK_WEBHOOK_SECRET=$WEBHOOK_SECRET"
-  -e "PORT=8080"
-)
-AUTOMATOS_SETTINGS=(
   -e "AUTOMATOS_API_URL=https://automatos.invalid"
   -e "AUTOMATOS_SERVER_KEY=$SERVER_KEY"
+  -e "AUTOMATOS_RETENTION_DAYS=365"
+  -e "INVITE_LINK_BASE_URL=https://fourteen.invalid"
+  -e "PORT=8080"
+)
+AGENT_SETTINGS=(
   -e "AUTOMATOS_AGENT_AUTO_ID=5b0c9a3e-1f2d-4c6b-9e8a-7d6c5b4a3f21"
   -e "AUTOMATOS_AGENT_TRAINER_ID=6c1d0b4f-2e3a-4d7c-8f9b-8e7d6c5b4a32"
   -e "AUTOMATOS_AGENT_CHEF_ID=7d2e1c5a-3f4b-4e8d-9a0c-9f8e7d6c5b43"
@@ -53,7 +64,7 @@ fail() {
 }
 
 boot() {
-  docker run -d --network host --name "$NAME" "${BASE_SETTINGS[@]}" "${AUTOMATOS_SETTINGS[@]}" "$IMAGE" >/dev/null
+  docker run -d --network host --name "$NAME" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" "$IMAGE" >/dev/null
   for _ in $(seq 1 60); do
     if curl -fsS "$BASE/healthz" >/dev/null 2>&1; then return 0; fi
     sleep 1
@@ -118,8 +129,14 @@ expect_envelope 401 unauthorized "$(call GET /v1/me)" "no token"
 expect_envelope 401 unauthorized "$(call GET /v1/me 'Bearer not-a-token')" "a malformed header"
 expect_envelope 401 unauthorized "$(call GET /v1/me "Bearer $NOT_A_JWT")" "a token that is not a JWT"
 
-echo "3. an unknown path is 404 in the envelope"
+echo "3. an unknown path is 404 in the envelope; the invite page answers with its policy"
 expect_envelope 404 not_found "$(call GET /no-such-path)" "an unknown path"
+page_status=$(curl -s -D "$OUT/page-headers" -o "$OUT/page" -w '%{http_code}' "$BASE/j/$INVITE_CODE")
+[ "$page_status" = "200" ] || fail "the invite page answered $page_status, not 200"
+grep -qi "^content-security-policy: default-src 'none'" "$OUT/page-headers" || fail "the invite page has no strict policy"
+if grep -qi '^set-cookie:' "$OUT/page-headers"; then fail "the invite page set a cookie"; fi
+if grep -qi '<script' "$OUT/page"; then fail "the invite page has a script"; fi
+grep -qF "fourteen://join/$INVITE_CODE" "$OUT/page" || fail "the invite page has no app link"
 
 echo "4. SIGTERM stops it with exit code 0"
 stop first
@@ -130,6 +147,7 @@ reached_clerk=$(grep '"event":"token.refused"' "$OUT/boot-first.log" |
   grep -v -e '"kind":"no-bearer"' -e '"kind":"token-unreadable"' || true)
 [ -z "$reached_clerk" ] || fail "a refusal reached Clerk's check"
 if grep -q '"event":"clerk.refused"' "$OUT/boot-first.log"; then fail "Clerk was asked"; fi
+if grep -q '"event":"automatos\.' "$OUT/boot-first.log"; then fail "Automatos was called"; fi
 
 echo "5. a second boot applies no migration"
 boot
@@ -137,17 +155,28 @@ stop second
 grep -q '"event":"migrate.done","count":0}' "$OUT/boot-second.log" || fail "the second boot applied a migration"
 
 echo "6. a missing or wrongly shaped setting stops the boot, named, never its value"
-refused_start "DATABASE_URL is not set" "$DB_PASSWORD" "${BASE_SETTINGS[@]}" -e DATABASE_URL=
-refused_start "CLERK_SECRET_KEY is not set" "" "${BASE_SETTINGS[@]}" -e CLERK_SECRET_KEY=
-refused_start "CLERK_SECRET_KEY must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" -e "CLERK_SECRET_KEY=$WRONG_MARKER"
-refused_start "DATABASE_URL must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" \
+refused_start "DATABASE_URL is not set" "$DB_PASSWORD" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e DATABASE_URL=
+refused_start "CLERK_SECRET_KEY is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e CLERK_SECRET_KEY=
+refused_start "CLERK_SECRET_KEY must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e "CLERK_SECRET_KEY=$WRONG_MARKER"
+refused_start "DATABASE_URL must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" \
   -e "DATABASE_URL=mysql://user:${WRONG_MARKER}@127.0.0.1/fourteen"
+refused_start "AUTOMATOS_SERVER_KEY is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e AUTOMATOS_SERVER_KEY=
+refused_start "AUTOMATOS_SERVER_KEY must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e "AUTOMATOS_SERVER_KEY=$WRONG_MARKER"
+refused_start "AUTOMATOS_API_URL is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e AUTOMATOS_API_URL=
+refused_start "AUTOMATOS_RETENTION_DAYS must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e AUTOMATOS_RETENTION_DAYS=0
+refused_start "INVITE_LINK_BASE_URL is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e INVITE_LINK_BASE_URL=
+refused_start "CHAT_TURNS_PER_DAY must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e CHAT_TURNS_PER_DAY=0
+refused_start "EXPO_PUSH_URL must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" \
+  -e "EXPO_PUSH_URL=http://push.invalid/$WRONG_MARKER"
+refused_start "REPORTS_WEBHOOK_URL must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" \
+  -e "REPORTS_WEBHOOK_URL=http://hooks.invalid/$WRONG_MARKER"
+refused_start "REPORTS_PER_HOUR must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e REPORTS_PER_HOUR=0
+refused_start "REPORT_RETENTION_DAYS must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e REPORT_RETENTION_DAYS=0
 
-echo "7. one Automatos setting without the other four stops the boot, naming them"
-refused_start "AUTOMATOS_SERVER_KEY is not set" "" "${BASE_SETTINGS[@]}" -e "AUTOMATOS_API_URL=https://automatos.invalid"
-for missing in AUTOMATOS_AGENT_AUTO_ID AUTOMATOS_AGENT_TRAINER_ID AUTOMATOS_AGENT_CHEF_ID; do
-  grep -qF "$missing is not set" <<<"$LAST_OUT" || fail "the refused start did not name $missing"
-done
+echo "7. the three agents' ids are required: one without the other two stops the boot, naming them"
+refused_start "AUTOMATOS_AGENT_TRAINER_ID is not set" "" "${BASE_SETTINGS[@]}" \
+  -e "AUTOMATOS_AGENT_AUTO_ID=5b0c9a3e-1f2d-4c6b-9e8a-7d6c5b4a3f21"
+grep -qF "AUTOMATOS_AGENT_CHEF_ID is not set" <<<"$LAST_OUT" || fail "the refused start did not name AUTOMATOS_AGENT_CHEF_ID"
 
 echo "8. the saved logs hold no token, key or database password"
 for secret in "$NOT_A_JWT" "$SERVER_KEY" "$CLERK_KEY" "$WEBHOOK_SECRET" "$DB_PASSWORD" "$WRONG_MARKER"; do

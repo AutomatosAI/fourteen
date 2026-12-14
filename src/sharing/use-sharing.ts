@@ -1,0 +1,46 @@
+// The sharing switches through TanStack Query (api.ts). A change shows at once, the server's
+// answer is kept, and a refused change goes back to what the server held and says why; Today and
+// the boards are read again, since the switches move the person on and off the boards.
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { userMessage } from '../api/errors';
+import { queryKeys } from '../api/query-keys';
+import { useApiClient } from '../app-state/session';
+import { logger } from '../lib/logger';
+import { useToast } from '../ui';
+import { readSharing, saveSharing } from './api';
+import type { Sharing } from './schemas';
+
+export function useSharing() {
+  const client = useApiClient();
+  return useQuery({ queryKey: queryKeys.sharing(), queryFn: () => readSharing(client) });
+}
+
+export function useSaveSharing() {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const key = queryKeys.sharing();
+  return useMutation({
+    mutationFn: (next: Sharing) => saveSharing(client, next),
+    onMutate: async (next: Sharing) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<Sharing>(key);
+      queryClient.setQueryData(key, next);
+      return { before };
+    },
+    onSuccess: async (kept) => {
+      queryClient.setQueryData(key, kept);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.boards() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.today() }),
+      ]);
+    },
+    onError: (error, _next, context) => {
+      logger.warn('[sharing] the switches were not saved', error);
+      if (context?.before !== undefined) queryClient.setQueryData(key, context.before);
+      toast.show(userMessage(error));
+    },
+  });
+}

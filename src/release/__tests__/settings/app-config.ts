@@ -6,10 +6,12 @@
 
 // ITMS-90683: App Store processing bounces a binary that references a privacy framework
 // without its usage string, even when the app never asks. docs/native-modules.md 'Symbols and
-// usage keys' maps each key to the modules that reference it. Fourteen asks for no permission, so
-// every key it carries is a notice.
-export const USED_KEYS: readonly string[] = Object.freeze([]);
+// usage keys' maps each key to the modules that reference it. Fourteen asks to read Apple Health
+// (workouts, and weight when it is on: US-105, US-109); every other key it carries is a notice,
+// writing to Apple Health among them (the HealthKit library references it; the app never asks).
+export const USED_KEYS: readonly string[] = Object.freeze(['NSHealthShareUsageDescription']);
 export const REFERENCED_ONLY_KEYS: readonly string[] = Object.freeze([
+  'NSHealthUpdateUsageDescription',
   'NSPhotoLibraryUsageDescription',
   'NSFaceIDUsageDescription',
   'NSMotionUsageDescription',
@@ -45,6 +47,13 @@ const permissions = (names: readonly string[]): readonly string[] =>
 export const ANDROID_PERMISSIONS: readonly string[] = permissions([
   'INTERNET',
   'ACCESS_NETWORK_STATE',
+  // Health Connect, read only (US-106): workouts, and weight when it is on (US-109)
+  'health.READ_EXERCISE',
+  'health.READ_WEIGHT',
+  // expo-notifications' own manifest declares both; listed here so the app's manifest says so:
+  // the daily dry question (US-108), kept through a restart
+  'POST_NOTIFICATIONS',
+  'RECEIVE_BOOT_COMPLETED',
 ]);
 
 export const ANDROID_BLOCKED: readonly string[] = permissions([
@@ -70,13 +79,24 @@ export const ANDROID_BLOCKED: readonly string[] = permissions([
   'VIBRATE',
 ]);
 
-// ITMS-91053: the privacy manifest. What Fourteen collects today is the sign-in account (Clerk):
-// the email address, the name and the user id, linked to the person, for the app to work.
+// ITMS-91053: the privacy manifest. What Fourteen collects is the sign-in account (Clerk: the
+// email address, the name and the user id) and the person's check-ins: a workout's type, length
+// and start (Fitness), read from Apple Health or Health Connect when the person allows it (Health),
+// and what the person writes to the coaches and the group (OtherUserContent: private turns, group
+// posts, the pint button's press), all linked to the person, for the app to work. Weight never
+// leaves the phone: not collected.
 /** The manifest's full names for the data types listed by their suffixes, frozen. */
 const dataTypes = (names: readonly string[]): readonly string[] =>
   Object.freeze(names.map((name) => `NSPrivacyCollectedDataType${name}`));
 
-export const LINKED_TYPES: readonly string[] = dataTypes(['EmailAddress', 'Name', 'UserID']);
+export const LINKED_TYPES: readonly string[] = dataTypes([
+  'EmailAddress',
+  'Name',
+  'UserID',
+  'Fitness',
+  'Health',
+  'OtherUserContent',
+]);
 export const NOT_LINKED_TYPES: readonly string[] = dataTypes([]);
 // No analytics, no performance tracing, no location and no crash reporting: the app collects none.
 export const NEVER_DECLARED: readonly string[] = dataTypes([

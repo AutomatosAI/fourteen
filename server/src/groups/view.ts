@@ -1,0 +1,73 @@
+// A group as one member sees it (docs/api.md, GET /v1/groups/current). Other members are named by
+// their memberId: a person's product id is never in it, theirs or anyone's. Every member sees the
+// open invite (null when none is open), so any of them can share it; only the owner makes or
+// cancels one (routes/invites.ts).
+
+import type { Banter } from '../chat/banter.js';
+import { inviteLinkOf } from '../invites/codes.js';
+import type { OpenInvite } from '../invites/store.js';
+import type { PersonId } from '../people/ids.js';
+import { seasonDays, targetsOf, type Targets } from './season.js';
+import type { GroupState, Role } from './store.js';
+
+export type InviteView = Readonly<{ code: string; link: string; expiresAt: string }>;
+
+export type MemberView = Readonly<{
+  memberId: string;
+  displayName: string;
+  role: Role;
+  joinedAt: string;
+  you: boolean;
+}>;
+
+export type GroupView = Readonly<{
+  id: string;
+  name: string;
+  timeZone: string;
+  role: Role;
+  banter: Banter;
+  season: Readonly<{ startsOn: string; endsOn: string; targets: Targets; forfeit: string | null }>;
+  members: readonly MemberView[];
+  invite: InviteView | null;
+  /** For the owner: the member who would become owner if they left now; null otherwise. */
+  nextOwner: string | null;
+}>;
+
+export function inviteViewOf(invite: OpenInvite, linkBase: string): InviteView {
+  return { code: invite.code, link: inviteLinkOf(linkBase, invite.code), expiresAt: invite.expiresAt.toISOString() };
+}
+
+/** The current member who would become owner if the owner left: the earliest joined, by memberId on a tie. */
+export function nextOwnerOf(state: GroupState, owner: PersonId): string | null {
+  const [next] = state.members
+    .filter((member) => member.personId !== owner)
+    .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || (a.memberId < b.memberId ? -1 : 1));
+  return next?.memberId ?? null;
+}
+
+export function groupViewOf(state: GroupState, viewer: PersonId, linkBase: string): GroupView {
+  const role: Role = state.members.find((member) => member.personId === viewer)?.role ?? 'member';
+  const days = seasonDays(state.season.startsOn, state.season.endsOn) ?? 0;
+  const targets = targetsOf(
+    { sessions: state.season.sessionsTarget, dryDays: state.season.dryDaysTarget },
+    state.members.length,
+    days,
+  );
+  return {
+    id: state.id,
+    name: state.name,
+    timeZone: state.timeZone,
+    role,
+    banter: state.banter,
+    season: { startsOn: state.season.startsOn, endsOn: state.season.endsOn, targets, forfeit: state.season.forfeit },
+    members: state.members.map((member) => ({
+      memberId: member.memberId,
+      displayName: member.displayName,
+      role: member.role,
+      joinedAt: member.joinedAt.toISOString(),
+      you: member.personId === viewer,
+    })),
+    invite: state.invite === null ? null : inviteViewOf(state.invite, linkBase),
+    nextOwner: role === 'owner' ? nextOwnerOf(state, viewer) : null,
+  };
+}

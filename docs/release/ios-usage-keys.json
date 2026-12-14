@@ -3,6 +3,20 @@
   "reviewed": "2026-12-13",
   "keys": [
     {
+      "key": "NSHealthShareUsageDescription",
+      "kind": "used",
+      "string": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. Your weight never leaves this phone.",
+      "needs": ["HealthKit: HKHealthStore"],
+      "proposed": null
+    },
+    {
+      "key": "NSHealthUpdateUsageDescription",
+      "kind": "notice",
+      "string": "Fourteen does not write to Apple Health; a bundled library references it, so Apple requires this notice; the app never asks for access.",
+      "needs": ["HealthKit: HKHealthStore"],
+      "proposed": null
+    },
+    {
       "key": "NSPhotoLibraryUsageDescription",
       "kind": "notice",
       "string": "Fourteen does not read your photo library; a bundled library references it, so Apple requires this notice; the app never asks for access.",
@@ -25,6 +39,14 @@
     }
   ],
   "differences": [
+    {
+      "key": "NSHealthShareUsageDescription",
+      "difference": "Fourteen has no privacy policy draft yet, so there is no proposed string to compare (the policy is owed before the first store submission, TEMPLATE.md)."
+    },
+    {
+      "key": "NSHealthUpdateUsageDescription",
+      "difference": "Fourteen has no privacy policy draft yet, so there is no proposed string to compare (the policy is owed before the first store submission, TEMPLATE.md)."
+    },
     {
       "key": "NSPhotoLibraryUsageDescription",
       "difference": "Fourteen has no privacy policy draft yet, so there is no proposed string to compare (the policy is owed before the first store submission, TEMPLATE.md)."

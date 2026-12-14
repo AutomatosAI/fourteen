@@ -7,8 +7,17 @@ It is a native Expo app for iPhone and Android, built from the Automatos Go temp
 (https://github.com/AutomatosAI/automatos-go); `TEMPLATE.md` says what was kept, removed and
 changed. The app talks only to Fourteen's own server, in `server/`.
 
-This is Wave 0, the foundation: sign-in, the five places (Today, Group, Boards, Coaches, Me) and
-Settings. The features come in later waves.
+Wave 0 laid the foundation: the five places (Today, Group, Boards, Coaches, Me) and Settings. Wave 1
+is under way. Built so far: the first run, sign-up and sign-in with an email code, consent, the
+person's name, starting a group and sharing its invite, joining by code or link, Group settings;
+targets, Today with the dry question and check-ins, the boards and the crown, Me's month and the
+season's end; workouts from Apple Health and Health Connect, weight kept on the phone, the daily dry
+reminder and the invite card; and the coaches (Auto, Trainer, Chef) in private threads, the group
+chat with mentions and the Sunday round-up, the pint button, What Auto knows, and the safety gate
+that screens what is sent and shown (`docs/safety.md`); pushes from the group (with the person's
+permission), choosing what the group sees, muting a group, leaving a group and removing a person,
+reporting a message or a coach's reply and blocking a person, and deleting all your data. The rest
+of the features come in later waves.
 
 ## Where things are
 
@@ -16,6 +25,7 @@ Settings. The features come in later waves.
 - `docs/design/`: the design's tokens and vectors, and how its step names map onto the app's.
 - `docs/persona/`: the personas of the three agents (Auto, Trainer, Chef), as they are given to
   Automatos.
+- `docs/safety.md`: the safety gate, and the help content with the page each number was checked on.
 - `server/`: Fourteen's server, its own package (`server/README.md`).
 - `TEMPLATE.md`: what came from the template, and where the app differs from the app standard.
 
@@ -33,6 +43,9 @@ Set in the EAS environment of each build profile (there is no `.env.example`):
 - `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`: the publishable key of Fourteen's Clerk application
   (`pk_live_` in production).
 - `EXPO_PUBLIC_SERVER_URL`: the https address of Fourteen's server.
+- `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL`: the https addresses of the privacy policy
+  and the Terms, linked from the first screen. A build without one shows no link for it; a
+  production or TestFlight build is refused without both.
 
 ## Checks
 

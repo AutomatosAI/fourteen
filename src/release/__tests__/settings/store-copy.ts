@@ -13,5 +13,13 @@ export type AllowedCopy = Readonly<{
   reason: string;
 }>;
 
-/** True negatives: the exact text, where it is, the rule it trips and why it keeps the rule. None. */
-export const ALLOWED: readonly AllowedCopy[] = frozen([]);
+/** True negatives: the exact text, where it is, the rule it trips and why it keeps the rule. */
+export const ALLOWED: readonly AllowedCopy[] = frozen([
+  {
+    file: 'src/weight/strings.ts',
+    text: 'Your weight never leaves this phone.',
+    rule: 'DATA_CLAIMS',
+    reason:
+      'The design frame’s own line (D11; C-07 Weight, US-109), about one value, not the app’s data: the weight is kept in the encrypted store only, and src/weight/__tests__/weight-privacy.test.ts and src/api/__tests__/request-bodies.test.ts prove no request body, query key, persisted cache entry or log line carries it.',
+  },
+]);

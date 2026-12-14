@@ -1,0 +1,139 @@
+// The timeline's items as the app reads them (docs/api.md, GET /v1/groups/current/chat): a room
+// message from Automatos, or one of the server's event lines. People are named by memberId and the
+// display name the server holds now; a member who left keeps the last one they had. A person's id,
+// an agent's id and the room's id never reach the app.
+
+import type { CoreMessage } from '../automatos/index.js';
+import type { PersonId } from '../people/ids.js';
+import type { AgentIds } from '../settings.js';
+import { coachOfAgent, type Coach } from './coaches.js';
+import type { EventLine } from './events-store.js';
+import type { RosterEntry } from './rooms-store.js';
+
+export type MemberRef = Readonly<{ memberId: string; displayName: string; you: boolean }>;
+
+export type Author =
+  | Readonly<{ type: 'member'; memberId: string; displayName: string; you: boolean }>
+  | Readonly<{ type: 'coach'; coach: Coach; ai: true }>;
+
+export type Mention = Readonly<{ type: 'coach'; coach: Coach }> | Readonly<{ type: 'member'; memberId: string }>;
+
+export type MessageItem = Readonly<{
+  kind: 'message';
+  id: string;
+  author: Author | null;
+  text: string | null;
+  removed: boolean;
+  failed: boolean;
+  mentions: readonly Mention[];
+  replyTo: string | null;
+  /** The quoted message is by someone the reader blocked (chat/visible.ts). */
+  replyHidden: boolean;
+  createdAt: string;
+}>;
+
+export type EventItem = Readonly<{
+  kind: 'event';
+  id: string;
+  type: EventLine['type'];
+  data: Readonly<Record<string, unknown>>;
+  createdAt: string;
+}>;
+
+export type Item = MessageItem | EventItem;
+
+/** The group's roster, as the items read it, for one viewer. */
+export type Roster = Readonly<{
+  member: (memberId: string | null) => MemberRef;
+  memberOfPerson: (personId: string) => RosterEntry | null;
+  agents: AgentIds;
+}>;
+
+const TURN_ERROR = 'turn_error';
+
+/** `viewer` is the person reading (their own items say `you`), or null for no one (the round-up). */
+export function rosterFor(entries: readonly RosterEntry[], viewer: PersonId | null, agents: AgentIds): Roster {
+  const byMember = new Map(entries.map((entry) => [entry.memberId, entry]));
+  // A person in the group twice (left and came back) is named by their current membership.
+  const byPerson = new Map(
+    [...entries].sort((a, b) => Number(a.current) - Number(b.current)).map((entry) => [entry.personId as string, entry]),
+  );
+  return {
+    member: (memberId) => {
+      const entry = memberId === null ? undefined : byMember.get(memberId);
+      return { memberId: memberId ?? '', displayName: entry?.displayName ?? '', you: viewer !== null && entry?.personId === viewer };
+    },
+    memberOfPerson: (personId) => byPerson.get(personId) ?? null,
+    agents,
+  };
+}
+
+function authorOf(message: CoreMessage, roster: Roster): Author | null {
+  if (message.author === null) return null;
+  if (message.author.type === 'agent') {
+    const coach = coachOfAgent(roster.agents, message.author.id);
+    return coach === null ? null : { type: 'coach', coach, ai: true };
+  }
+  const entry = roster.memberOfPerson(message.author.id);
+  return entry === null ? null : { type: 'member', ...roster.member(entry.memberId) };
+}
+
+function mentionsOf(message: CoreMessage, roster: Roster): Mention[] {
+  return message.mentions.flatMap((ref): Mention[] => {
+    if (ref.type === 'agent') {
+      const coach = coachOfAgent(roster.agents, ref.id);
+      return coach === null ? [] : [{ type: 'coach', coach }];
+    }
+    const entry = roster.memberOfPerson(ref.id);
+    return entry === null ? [] : [{ type: 'member', memberId: entry.memberId }];
+  });
+}
+
+/** A room message as an item, with its time already read as UTC. */
+export function messageItemOf(message: CoreMessage, createdAt: string, roster: Roster): MessageItem {
+  const removed = message.parts.some((part) => part.type === 'removed');
+  const failed = message.source?.origin === TURN_ERROR;
+  const text = message.parts.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('');
+  return {
+    kind: 'message',
+    id: message.id,
+    author: authorOf(message, roster),
+    text: removed || failed ? null : text,
+    removed,
+    failed,
+    mentions: mentionsOf(message, roster),
+    replyTo: message.replyTo,
+    replyHidden: false,
+    createdAt,
+  };
+}
+
+function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string, unknown>> {
+  switch (line.type) {
+    case 'check_in':
+      return { member: roster.member(line.memberId), ...line.data };
+    case 'pint':
+    case 'joined':
+    case 'left':
+      return { member: roster.member(line.memberId) };
+    case 'crown':
+      return { week: line.data.week, holders: line.data.holders.map((memberId) => roster.member(memberId)) };
+    case 'round_up': {
+      const { monday: _monday, ...week } = line.data.week;
+      const people = line.data.people.map(({ memberId, ...row }) => ({ member: roster.member(memberId), ...row }));
+      return { week, people, bars: line.data.bars };
+    }
+  }
+}
+
+export function eventItemOf(line: EventLine, roster: Roster): EventItem {
+  return { kind: 'event', id: line.id, type: line.type, data: eventDataView(line, roster), createdAt: line.createdAt.toISOString() };
+}
+
+/** Oldest first; on one instant, event lines before messages, then by id. */
+export function byTime(a: Item, b: Item): number {
+  if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
+  if (a.kind !== b.kind) return a.kind === 'event' ? -1 : 1;
+  if (a.id === b.id) return 0;
+  return a.id < b.id ? -1 : 1;
+}

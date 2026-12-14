@@ -2,9 +2,14 @@
 // hands the app goes through before expo-router sees it (app/+native-intent.tsx).
 //
 // What the app claims: one scheme (app.json "scheme"), the bundle id, which iOS registers as a
-// scheme too, and no web address (no universal links or App Links yet). What the app needs from a
-// link: nothing yet. So the table has one row: the app's root opens home. The template's table also
-// mapped Studio's web links and the pairing link, which went with those features.
+// scheme too, and no web address yet (no universal links or App Links: TEMPLATE.md, rule 5.2). The
+// table has two rows. The app's root opens home. An invite (US-104), `fourteen://join/{code}` (the
+// app's own schemes only) or the server's own page for it, `https://<the server's host>/j/{code}`
+// (docs/api.md; `:443` names the same host), opens
+// /invite/{CODE}, which keeps the code for Join (pending-invite.ts); a code that cannot be one
+// opens "That link goes nowhere". The https row is read only once the phone hands such a link over,
+// which it does when the app claims the server's address (owed, rule 5.2). The template's table
+// also mapped Studio's web links and the pairing link, which went with those features.
 //
 // Every other link opens Lost (app/+not-found.tsx), never the link as it came: left to the router, a
 // link from a web page, a message or another app could open any screen with any query.
@@ -15,6 +20,8 @@
 // app by addresses of its own. Nothing is decoded, nothing longer than LINK_MAX_LENGTH is read, and
 // nothing here throws: expo-router crashes the app when this does. Pure.
 
+import { isInviteCode, normaliseCode } from '../group/invite-code';
+import { env } from '../lib/env';
 import { routes } from './routes';
 
 /** A link longer than this is not one anyone built: never read. */
@@ -42,6 +49,58 @@ function namedBy(link: string): string {
   return end < 0 ? afterScheme : afterScheme.slice(0, end);
 }
 
+/** The server's host (docs/api.md: the invite link is its /j/{code}); empty with no server. */
+function hostOf(address: string): string {
+  try {
+    return address === '' ? '' : new URL(address).host;
+  } catch {
+    return '';
+  }
+}
+
+const SERVER_HOST = hostOf(env.serverUrl);
+const HTTPS_SCHEME = /^https:\/\//i;
+/**
+ * The app's own schemes (app.json "scheme", and the bundle id iOS registers as one; held to app.json
+ * by outside-links.test.ts). Only these, or no scheme at all, can carry an invite.
+ */
+export const APP_SCHEMES: readonly string[] = Object.freeze(['fourteen', 'com.automatos.fourteen']);
+/** The scheme a link starts with, if it has one. */
+const SCHEME_NAME = /^([a-z][a-z0-9+.-]*):/i;
+/** https's own port, which names the same host as none. */
+const DEFAULT_HTTPS_PORT = /:443$/;
+/** What the app's own scheme names for an invite: join/{code}, with at most one slash after. */
+const SCHEME_INVITE = /^join\/([^/]+)\/?$/i;
+/** What the server's invite page names: {host}/j/{code}. */
+const WEB_INVITE = /^([^/]+)\/j\/([^/]+)\/?$/;
+
+/** True for a link in one of the app's own schemes, or with none (a path in the app). */
+function isOwnLink(link: string): boolean {
+  const scheme = SCHEME_NAME.exec(link)?.[1]?.toLowerCase();
+  return scheme === undefined || APP_SCHEMES.includes(scheme);
+}
+
+/** The code the server's invite page carries; null for any other https link. */
+function webInviteIn(named: string, inviteHost: string): string | null {
+  const web = WEB_INVITE.exec(named);
+  if (!web || inviteHost === '') return null;
+  const host = (web[1] ?? '').toLowerCase().replace(DEFAULT_HTTPS_PORT, '');
+  return host === inviteHost ? (web[2] ?? '') : null;
+}
+
+/** The code an invite link carries, as written; null when the link is no invite. */
+function inviteIn(link: string, inviteHost: string): string | null {
+  const named = namedBy(link);
+  if (HTTPS_SCHEME.test(link)) return webInviteIn(named, inviteHost);
+  return isOwnLink(link) ? (SCHEME_INVITE.exec(named)?.[1] ?? null) : null;
+}
+
+/** Where an invite opens: its code, kept by /invite/{CODE}, or "That link goes nowhere". */
+function inviteRoute(code: string): string {
+  const normal = normaliseCode(code);
+  return isInviteCode(normal) ? `${routes.inviteLink}/${normal}` : routes.linkNowhere;
+}
+
 /** True for a link to the app's root and nothing else. */
 export function isRootLink(link: string): boolean {
   return namedBy(link.trim()) === '';
@@ -49,16 +108,21 @@ export function isRootLink(link: string): boolean {
 
 /**
  * Where a link the phone hands the app opens (expo-router's redirectSystemPath): home for the
- * app's root, with any query dropped; Lost for everything else. No link is ever passed on as it
- * came, except in a development build. Never throws.
+ * app's root, with any query dropped; /invite/{CODE} for an invite; Lost for everything else. No
+ * link is ever passed on as it came, except in a development build. `inviteHost` is the server's
+ * host unless a test gives another. Never throws.
  */
 export function appPathForOutsideLink(
   link: unknown,
   development: boolean = DEVELOPMENT_BUILD,
+  inviteHost: string = SERVER_HOST,
 ): string {
   // nothing was handed over: an ordinary launch
   if (typeof link !== 'string') return routes.home;
   if (link.length > LINK_MAX_LENGTH) return OUTSIDE_LINK_LOST;
-  if (isRootLink(link)) return routes.home;
+  const trimmed = link.trim();
+  if (isRootLink(trimmed)) return routes.home;
+  const invite = inviteIn(trimmed, inviteHost.toLowerCase());
+  if (invite !== null) return inviteRoute(invite);
   return development ? link : OUTSIDE_LINK_LOST;
 }

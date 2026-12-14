@@ -8,8 +8,22 @@ lists what was kept, removed and changed, and where the app differs from the app
 The source is public to be read; all rights reserved (`package.json` `"license": "UNLICENSED"`).
 No Apache wording: the template's licence does not apply here.
 
-This is Wave 0: the foundation. Five places (Today, Group, Boards, Coaches, Me), each "Nothing here
-yet."; sign-in; Settings with Sign out and About. Later waves only on the owner's word.
+Wave 0 was the foundation: five places (Today, Group, Boards, Coaches, Me) and Settings with Sign out
+and About. Wave 1 is being built. Its first slice: the first run (C-01, C-02), sign-up and sign-in by
+email code (US-101), consent (US-102), the person's name, start a group and its invite (US-103, the
+first box of US-111), join by code or link (US-104), the Group place and Group settings. Its second
+slice, part 1: your targets (C-07), Today with the dry question and a check-in by hand (C-08,
+C-13), the boards and the crown (C-12), Me's month (C-15) and the season's end (C-20). Part 2,
+the native batch: workouts read from Apple Health and Health Connect and checked in (US-105,
+US-106, C-06, C-13), weight kept on the phone (US-109), the daily dry question as a local
+notification (US-108, C-18), Copy code and the invite card (C-19). Slice C: the coaches and the
+private threads (C-14, US-113), the pint button (C-09, US-115), the group chat with mentions and the
+round-up (C-10, C-11, US-112, US-114), the banter level, What Auto knows (C-17, US-118) and the
+safety gate (US-121, `docs/safety.md`). Slice D: push (US-116, C-21: the token sent with the
+person's permission, the one ask shared with the daily question, a tap opening the chat at its
+item), what the group sees (C-16, US-117), mute and the notification settings (C-18), leaving a
+group and removing a person (US-119, US-120), report and block (C-10, US-120: Report this on every
+coach message, rule 9.2) and delete all my data (US-119). Later waves only on the owner's word.
 
 ## The rule
 
@@ -32,18 +46,18 @@ talks to Automatos. Read `server/README.md` before working there.
 
 ## Commands
 
-| Command                                         | What it does                                                                                        |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `npm ci --ignore-scripts`                       | install from the committed lockfile (lifecycle scripts off)                                         |
-| `npm run typecheck`                             | `tsc --noEmit`                                                                                      |
-| `npm run lint`                                  | `eslint .`: the guards in `eslint.config.js`, proved by `scripts/__tests__/eslint-rules*.test.ts`   |
-| `npx vitest run` / `npm run test:coverage`      | tests; coverage gate on `src/core/*.ts`, `src/api/**`, `src/auth/**` (`vitest.config.ts`)           |
-| `npm run check:core`                            | `src/core/web`, `src/core/frozen` and `src/core/route-manifest.json` match `core.lock.json`         |
-| `npm run check:routes`                          | every app route (`src/**/routes.ts`) sits under `/v1/` and none is an Automatos route               |
-| `npm run check:bundle` / `check:bundle:android` | `expo export` for iOS / Android: compiles the JS bundle, no native build                            |
-| `npx expo-doctor`                               | Expo's project checks                                                                               |
-| `node scripts/check-no-keys.mjs`                | no Automatos key, Clerk secret key or webhook signing secret in the repository (CI: `key-scan.yml`) |
-| `node scripts/generate-licences.mjs`            | rewrites `src/about/licences.json` after a dependency change                                        |
+| Command                                         | What it does                                                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci --ignore-scripts`                       | install from the committed lockfile (lifecycle scripts off)                                                                     |
+| `npm run typecheck`                             | `tsc --noEmit`                                                                                                                  |
+| `npm run lint`                                  | `eslint .`: the guards in `eslint.config.js`, proved by `scripts/__tests__/eslint-rules*.test.ts`                               |
+| `npx vitest run` / `npm run test:coverage`      | tests; coverage gate on `src/core/*.ts`, `src/api/**`, `src/auth/**` (`vitest.config.ts`)                                       |
+| `npm run check:core`                            | `src/core/web`, `src/core/frozen` and `src/core/route-manifest.json` match `core.lock.json`                                     |
+| `npm run check:routes`                          | every app route (`src/**/routes.ts`) sits under `/v1/`, none is an Automatos route, and each is in `server/route-manifest.json` |
+| `npm run check:bundle` / `check:bundle:android` | `expo export` for iOS / Android: compiles the JS bundle, no native build                                                        |
+| `npx expo-doctor`                               | Expo's project checks                                                                                                           |
+| `node scripts/check-no-keys.mjs`                | no Automatos key, Clerk secret key or webhook signing secret in the repository (CI: `key-scan.yml`)                             |
+| `node scripts/generate-licences.mjs`            | rewrites `src/about/licences.json` after a dependency change                                                                    |
 
 CI (`.github/workflows/ci.yml`): jobs `typecheck · lint · test` and `expo-doctor · iOS bundle`
 (names are read by branch protection: do not rename). `key-scan.yml` runs the key scan;
@@ -61,25 +75,55 @@ in all four. `src/lib/env.ts` parses them with zod (blank = "not configured").
   `pk_live_` in production. Never hardcoded; CI uses an obvious placeholder.
 - `EXPO_PUBLIC_SERVER_URL`: the https address of Fourteen's server, nothing more (http only in a
   development build).
+- `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL`: the https addresses of the privacy policy and
+  the Terms (`src/navigation/links-out.ts`). Blank in a build = no link drawn; the release check
+  refuses a production or TestFlight build without both.
+
+The release check also refuses a production or TestFlight build while `src/consent/ai-companies.json`
+(the AI companies the consent step names) is empty.
 
 No Automatos address, key, token or workspace id is ever in the app.
 
 ## Layout
 
 ```
-app/                  expo-router screens: (auth)/sign-in, (app)/(tabs)/{today,group,boards,coaches,me}, me/settings
+app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join,your-targets,health},
+                      (app)/(tabs)/{today,group,boards,coaches,me}, coaches/[coach], coaches/memories,
+                      group/settings, me/settings, invite/[code]
 src/api/              the one API client: the bearer, the error taxonomy, the one retry after a 401 (reauth.ts)
-src/auth/             AuthRoot (ClerkProvider), the sign-in screens and machine, providers/ (the seam, Clerk)
+src/auth/             AuthRoot (ClerkProvider), the sign-up/sign-in screens and machine, providers/ (the seam, Clerk)
+src/welcome/          the first run: Welcome and Who it's for (the alcohol line, the group rules)
+src/consent/          the consent step, its wording, version and AI-company list
+src/onboarding/       the onboarding gate over GET /v1/me, the name step, the flow frame
+src/group/            start, join (a taken name renamed in place), the invite, Group settings and the banter level
+src/chat/             the group chat (the Group place): the timeline and its merge, the poll, posts and mentions, the round-up card
+src/coaches/          the Coaches place, the private threads (kept per person and coach in the encrypted store), the one reply reducer
+src/pint/             the pint button on Today, its sheet and the next morning's follow-up
+src/memories/         What Auto knows: the person's memories, forget one or all
+src/safety/           the safety gate: checkBeforeSend, checkBeforeShow, the phrase lists and help content as data (docs/safety.md)
 src/app-state/        the signed-in gate, the session's client, the persisted cache
 src/session/          leaving (leave.ts: the one clearing), the reinstall check
 src/storage/          the encrypted key-value store and the one keychain registry
-src/places/           the five places and Me
+src/places/           the places' shared words
+src/today/            Today: the dry question and its offline outbox, the week, the group, check in by hand
+src/boards/           the boards, the crown and the season's end
+src/me/               Me: the month and the tiles
+src/targets/          Your targets (sessions a week, the dry days switch, the weight row)
+src/health/           Apple Health and Health Connect behind one port (native.ts, native.android.ts), the ask, workouts sent as check-ins
+src/weight/           weight, private: kept in the encrypted store only, the percent worked out on the phone
+src/reminders/        the daily dry question, a local notification (expo-notifications), its time in Settings
+src/push/             push: the token sent with permission (none until the EAS project is linked), a tap opening the chat, mute and the settings
+src/sharing/          what the group sees: the sharing switches, the preview and the "Who sees this" lines
+src/leaving/          leaving a group, removing a person, and the phone told it is no longer in one
+src/reports/          Report and Report this: the ReportSheet and its state machine
+src/blocks/           block and unblock: the BlockSheet and the Blocked people list
+src/erase/            delete all my data: the confirm, the deleting screen and the gate that clears the phone after
 src/settings/         the Settings screen; app/(app)/(tabs)/me/settings only mounts it
 src/about/            About and Licences (licences.json written by scripts/generate-licences.mjs)
 src/brand/            APP_NAME, POWERED_BY and the "Powered by Automatos AI" caption
 src/styles/, src/ui/  the fourteen palette, type and primitives (tokens only, no colour literals)
 src/shell/            the Tabs shell
-src/navigation/       every app route and outside link
+src/navigation/       every app route, outside link (in and out) and the invite kept from a link
 src/core/             vendored from Automatos at a pinned commit (check:core); never edited by hand
 src/config/           tests only: app.json, the icons and splash, eas.json, the workflows
 src/release/__tests__ the release audits; what differs by app lives in settings/ (rule 14.2)
@@ -141,7 +185,9 @@ colour literals; copy in one `strings.ts` per feature.
 - **The `preview` EAS environment holds only public `EXPO_PUBLIC_*` values.** A PR branch's config
   plugins run in it.
 - **No EAS link yet.** `app.json` has no `owner`, `extra.eas.projectId` or `updates.url`, and
-  `eas.json` no `ascAppId` (TEMPLATE.md, "Owed before a device build").
+  `eas.json` no `ascAppId` (TEMPLATE.md, "Owed before a device build"). An Expo push token is made
+  for the project's id (`src/push/project-id.ts`), so until then no phone registers for pushes; the
+  app says nothing and everything else works.
 - **expo-doctor and `@clerk/expo`.** Never add `expo-modules-core` as a direct dependency.
 - **Storage names.** The keychain and store keys keep the template's `automatos.*` names
   (`src/storage/secure-registry.ts`): they never leave the phone, and renaming them is a migration.

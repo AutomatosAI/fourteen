@@ -53,9 +53,14 @@ export type HeaderProps = {
   readonly collapsing?: CollapsingTitle;
   /** Where Back goes when nothing is behind this screen; home when omitted. */
   readonly backFallback?: string;
+  /**
+   * Back within one screen (a flow's earlier step drawn by the same route): drawn whatever is
+   * behind the route, and it calls this instead of leaving.
+   */
+  readonly onBack?: () => void;
 };
 
-export function Header({ title, root, actions, collapsing, backFallback }: HeaderProps) {
+export function Header({ title, root, actions, collapsing, backFallback, onBack }: HeaderProps) {
   const { spacing } = useTokens();
   const back = useBack(backFallback, root);
   return (
@@ -69,11 +74,11 @@ export function Header({ title, root, actions, collapsing, backFallback }: Heade
         },
       ]}
     >
-      {showsBack(back.move) ? (
+      {onBack !== undefined || showsBack(back.move) ? (
         <IconButton
           icon={ChevronLeft}
           accessibilityLabel={UI_COPY.back}
-          onPress={back.goBack}
+          onPress={onBack ?? back.goBack}
           size={HEADER_BUTTON_SIZE}
         />
       ) : null}

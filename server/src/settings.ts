@@ -2,13 +2,18 @@
 // spaces counts as missing. A problem is reported by the setting's name and a fixed reason, never
 // by zod's own message (some of those repeat the value they refused) and never with the value.
 //
-// Required now: DATABASE_URL and CLERK_SECRET_KEY, the two this wave uses.
-// Optional now, each checked when it is set:
+// Required: the database, the Clerk secret key, Automatos's address, the server key and the
+// retention days sent with each consent (POST /v1/consent records consent in Automatos, and every
+// other route waits on it), the invite link's base address, and the three coaches' agents (their
+// public ids in Automatos).
+// Optional, each checked when it is set:
 // - PORT (default 8080) and CLERK_AUTHORIZED_PARTIES (no azp check without it);
 // - CLERK_WEBHOOK_SECRET: for Clerk's user.deleted webhook, which arrives with its story;
-// - the Automatos group (AUTOMATOS_API_URL, AUTOMATOS_SERVER_KEY and the three agents' public
-//   ids). Nothing calls Automatos yet. The group is all or nothing: setting one and not the others
-//   is a mistake, named at start. The first route that calls Automatos makes the group required.
+// - CHAT_TURNS_PER_DAY: a person's coach turns in any 24 hours (default 60);
+// - EXPO_PUSH_URL (default Expo's own, https only) and EXPO_ACCESS_TOKEN (a secret, sent as the
+//   bearer to Expo when set);
+// - REPORTS_WEBHOOK_URL (a secret, https only): where a new report is announced; REPORTS_PER_HOUR
+//   (default 10) and REPORT_RETENTION_DAYS (default 90).
 
 import { z } from 'zod';
 
@@ -18,33 +23,63 @@ import {
   DEFAULT_PORT,
   MAX_AUTHORIZED_PARTIES,
   MAX_PORT,
+  MAX_RETENTION_DAYS,
   SERVER_KEY_PREFIX,
   VISIBLE_ASCII,
   WEBHOOK_SECRET_SHAPE,
   WHOLE_NUMBER,
 } from './setting-shapes.js';
-import { httpsAddress, originList, postgresAddress } from './setting-addresses.js';
+import { httpsAddress, httpsSecretAddress, originList, postgresAddress } from './setting-addresses.js';
 
 export { DEFAULT_PORT, MAX_AUTHORIZED_PARTIES } from './setting-shapes.js';
 
-export const REQUIRED_SETTINGS = ['DATABASE_URL', 'CLERK_SECRET_KEY'] as const;
-export const AUTOMATOS_SETTINGS = [
+export const REQUIRED_SETTINGS = [
+  'DATABASE_URL',
+  'CLERK_SECRET_KEY',
   'AUTOMATOS_API_URL',
   'AUTOMATOS_SERVER_KEY',
-  'AUTOMATOS_AGENT_AUTO_ID',
-  'AUTOMATOS_AGENT_TRAINER_ID',
-  'AUTOMATOS_AGENT_CHEF_ID',
+  'AUTOMATOS_RETENTION_DAYS',
+  'INVITE_LINK_BASE_URL',
 ] as const;
-export const OPTIONAL_SETTINGS = ['PORT', 'CLERK_AUTHORIZED_PARTIES', 'CLERK_WEBHOOK_SECRET'] as const;
+export const AGENT_SETTINGS = ['AUTOMATOS_AGENT_AUTO_ID', 'AUTOMATOS_AGENT_TRAINER_ID', 'AUTOMATOS_AGENT_CHEF_ID'] as const;
+export const OPTIONAL_SETTINGS = [
+  'PORT',
+  'CLERK_AUTHORIZED_PARTIES',
+  'CLERK_WEBHOOK_SECRET',
+  'CHAT_TURNS_PER_DAY',
+  'EXPO_PUSH_URL',
+  'EXPO_ACCESS_TOKEN',
+  'REPORTS_WEBHOOK_URL',
+  'REPORTS_PER_HOUR',
+  'REPORT_RETENTION_DAYS',
+] as const;
+/** Expo's push service, when EXPO_PUSH_URL is not set: its send and receipt routes hang off it. */
+export const DEFAULT_EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push';
+/** A person's reports in any hour when REPORTS_PER_HOUR is not set. */
+export const DEFAULT_REPORTS_PER_HOUR = 10;
+/** Days a report is kept when REPORT_RETENTION_DAYS is not set. */
+export const DEFAULT_REPORT_RETENTION_DAYS = 90;
+const MAX_REPORTS_PER_HOUR = 1000;
+const MAX_REPORT_RETENTION_DAYS = 3650;
+/** An Expo access token: visible characters, far shorter than this. */
+const EXPO_TOKEN_MAX_CHARS = 512;
+/** A person's coach turns in any 24 hours when CHAT_TURNS_PER_DAY is not set (FR-17). */
+export const DEFAULT_CHAT_TURNS_PER_DAY = 60;
+const MAX_CHAT_TURNS_PER_DAY = 10_000;
 export type SettingName =
   | (typeof REQUIRED_SETTINGS)[number]
-  | (typeof AUTOMATOS_SETTINGS)[number]
+  | (typeof AGENT_SETTINGS)[number]
   | (typeof OPTIONAL_SETTINGS)[number];
+
+export type AgentIds = Readonly<{ auto: string; trainer: string; chef: string }>;
 
 export type AutomatosSettings = Readonly<{
   apiUrl: string;
   serverKey: string;
-  agents: Readonly<{ auto: string; trainer: string; chef: string }>;
+  /** Sent as retention_days with each consent record. */
+  retentionDays: number;
+  /** The three coaches' agents. */
+  agents: AgentIds;
 }>;
 
 export type Settings = Readonly<{
@@ -54,9 +89,28 @@ export type Settings = Readonly<{
   clerkAuthorizedParties: readonly string[];
   /** Null until the webhook's story sets it. */
   clerkWebhookSecret: string | null;
-  /** Null until the first story that calls Automatos. */
-  automatos: AutomatosSettings | null;
+  automatos: AutomatosSettings;
+  /** The https address an invite link starts with, no trailing slash: the link is `<base>/j/<code>`. */
+  inviteLinkBase: string;
   port: number;
+  /** A person's coach turns in any 24 hours. */
+  chatTurnsPerDay: number;
+  push: PushSettings;
+  reports: ReportSettings;
+}>;
+
+export type PushSettings = Readonly<{
+  /** Expo's push service, no trailing slash. */
+  url: string;
+  /** Sent as the bearer to Expo when set. A secret: never logged. */
+  accessToken: string | null;
+}>;
+
+export type ReportSettings = Readonly<{
+  /** Where a new report is announced; null: only logged. A secret: never logged. */
+  webhookUrl: string | null;
+  perHour: number;
+  retentionDays: number;
 }>;
 
 type Rule = Readonly<{ schema: z.ZodType<unknown>; reason: string }>;
@@ -68,6 +122,20 @@ const agentId: Rule = {
     .transform((value) => value.toLowerCase()),
   reason: "must be the agent's public id from Studio (a UUID), never its internal number",
 };
+
+const withoutTrailingSlash = (value: string): string => value.replace(/\/+$/, '');
+
+/** A whole number from 1 to `max`. */
+function wholeUpTo(max: number, what: string): Rule {
+  return {
+    schema: z
+      .string()
+      .regex(WHOLE_NUMBER)
+      .transform(Number)
+      .refine((value) => value <= max),
+    reason: `must be a whole number of ${what} from 1 to ${max}`,
+  };
+}
 
 const RULES: Readonly<Record<SettingName, Rule>> = {
   DATABASE_URL: { schema: postgresAddress, reason: 'must be a postgres:// address' },
@@ -99,6 +167,40 @@ const RULES: Readonly<Record<SettingName, Rule>> = {
     schema: z.string().regex(VISIBLE_ASCII).startsWith(SERVER_KEY_PREFIX),
     reason: `must be an Automatos server key (${SERVER_KEY_PREFIX}...)`,
   },
+  AUTOMATOS_RETENTION_DAYS: {
+    schema: z
+      .string()
+      .regex(WHOLE_NUMBER)
+      .transform(Number)
+      .refine((value) => value <= MAX_RETENTION_DAYS),
+    reason: `must be a whole number of days from 1 to ${MAX_RETENTION_DAYS}`,
+  },
+  INVITE_LINK_BASE_URL: {
+    schema: httpsAddress.transform(withoutTrailingSlash),
+    reason: 'must be the https address invite links start with, with no sign-in, query or fragment',
+  },
+  CHAT_TURNS_PER_DAY: {
+    schema: z
+      .string()
+      .regex(WHOLE_NUMBER)
+      .transform(Number)
+      .refine((value) => value <= MAX_CHAT_TURNS_PER_DAY),
+    reason: `must be a whole number of turns from 1 to ${MAX_CHAT_TURNS_PER_DAY}`,
+  },
+  EXPO_PUSH_URL: {
+    schema: httpsAddress.transform(withoutTrailingSlash),
+    reason: "must be the push service's https address, with no sign-in, query or fragment",
+  },
+  EXPO_ACCESS_TOKEN: {
+    schema: z.string().regex(VISIBLE_ASCII).max(EXPO_TOKEN_MAX_CHARS),
+    reason: 'must be an Expo access token: visible characters with no spaces',
+  },
+  REPORTS_WEBHOOK_URL: {
+    schema: httpsSecretAddress,
+    reason: 'must be an https address with no sign-in or fragment',
+  },
+  REPORTS_PER_HOUR: wholeUpTo(MAX_REPORTS_PER_HOUR, 'reports'),
+  REPORT_RETENTION_DAYS: wholeUpTo(MAX_REPORT_RETENTION_DAYS, 'days'),
   AUTOMATOS_AGENT_AUTO_ID: agentId,
   AUTOMATOS_AGENT_TRAINER_ID: agentId,
   AUTOMATOS_AGENT_CHEF_ID: agentId,
@@ -116,11 +218,6 @@ function present(env: Env, name: SettingName): string | undefined {
   return value === undefined || value === '' ? undefined : value;
 }
 
-/** True when at least one Automatos setting is set: then all of them must be. */
-function automatosWanted(env: Env): boolean {
-  return AUTOMATOS_SETTINGS.some((name) => present(env, name) !== undefined);
-}
-
 type Check = Readonly<{ problem: string | null; value?: unknown }>;
 
 function checkOne(env: Env, name: SettingName, required: boolean): Check {
@@ -132,10 +229,9 @@ function checkOne(env: Env, name: SettingName, required: boolean): Check {
 
 /** Every setting checked; the values when all are good, else one line per problem. */
 export function readSettings(env: Env): Loaded<Values> {
-  const wantAutomatos = automatosWanted(env);
   const names: ReadonlyArray<readonly [SettingName, boolean]> = [
     ...REQUIRED_SETTINGS.map((name) => [name, true] as const),
-    ...AUTOMATOS_SETTINGS.map((name) => [name, wantAutomatos] as const),
+    ...AGENT_SETTINGS.map((name) => [name, true] as const),
     ...OPTIONAL_SETTINGS.map((name) => [name, false] as const),
   ];
   const checks = names.map(([name, required]) => [name, checkOne(env, name, required)] as const);
@@ -147,26 +243,47 @@ export function readSettings(env: Env): Loaded<Values> {
   return { ok: true, value: values };
 }
 
-/** A checked value as text. Every rule above yields a string except PORT and the parties. */
+/** A checked value as text. Every rule above yields a string except the numbers and the parties. */
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function automatosOf(v: Values): AutomatosSettings | null {
-  if (v.AUTOMATOS_API_URL === undefined) return null;
+function agentsOf(v: Values): AgentIds {
+  return Object.freeze({
+    auto: text(v.AUTOMATOS_AGENT_AUTO_ID),
+    trainer: text(v.AUTOMATOS_AGENT_TRAINER_ID),
+    chef: text(v.AUTOMATOS_AGENT_CHEF_ID),
+  });
+}
+
+function automatosOf(v: Values): AutomatosSettings {
   return Object.freeze({
     apiUrl: text(v.AUTOMATOS_API_URL),
     serverKey: text(v.AUTOMATOS_SERVER_KEY),
-    agents: Object.freeze({
-      auto: text(v.AUTOMATOS_AGENT_AUTO_ID),
-      trainer: text(v.AUTOMATOS_AGENT_TRAINER_ID),
-      chef: text(v.AUTOMATOS_AGENT_CHEF_ID),
-    }),
+    retentionDays: Number(v.AUTOMATOS_RETENTION_DAYS),
+    agents: agentsOf(v),
   });
 }
 
 function partiesOf(value: unknown): readonly string[] {
   return Object.freeze(Array.isArray(value) ? value.map(String) : []);
+}
+
+const numberOr = (value: unknown, fallback: number): number => (typeof value === 'number' ? value : fallback);
+
+function pushOf(v: Values): PushSettings {
+  return Object.freeze({
+    url: v.EXPO_PUSH_URL === undefined ? DEFAULT_EXPO_PUSH_URL : text(v.EXPO_PUSH_URL),
+    accessToken: v.EXPO_ACCESS_TOKEN === undefined ? null : text(v.EXPO_ACCESS_TOKEN),
+  });
+}
+
+function reportsOf(v: Values): ReportSettings {
+  return Object.freeze({
+    webhookUrl: v.REPORTS_WEBHOOK_URL === undefined ? null : text(v.REPORTS_WEBHOOK_URL),
+    perHour: numberOr(v.REPORTS_PER_HOUR, DEFAULT_REPORTS_PER_HOUR),
+    retentionDays: numberOr(v.REPORT_RETENTION_DAYS, DEFAULT_REPORT_RETENTION_DAYS),
+  });
 }
 
 /** DATABASE_URL alone, for `npm run migrate`, which needs nothing else. */
@@ -188,7 +305,11 @@ export function loadSettings(env: Env): Loaded<Settings> {
       clerkAuthorizedParties: partiesOf(v.CLERK_AUTHORIZED_PARTIES),
       clerkWebhookSecret: v.CLERK_WEBHOOK_SECRET === undefined ? null : text(v.CLERK_WEBHOOK_SECRET),
       automatos: automatosOf(v),
+      inviteLinkBase: text(v.INVITE_LINK_BASE_URL),
       port: typeof v.PORT === 'number' ? v.PORT : DEFAULT_PORT,
+      chatTurnsPerDay: typeof v.CHAT_TURNS_PER_DAY === 'number' ? v.CHAT_TURNS_PER_DAY : DEFAULT_CHAT_TURNS_PER_DAY,
+      push: pushOf(v),
+      reports: reportsOf(v),
     }),
   };
 }

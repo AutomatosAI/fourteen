@@ -1,10 +1,9 @@
 // R15 as a test that keeps running in CI: every way to talk to an AI carries the AI label. The
 // whole product tree, comments removed, is scanned for code that sends a person's text or speech
-// to an AI; each file found must be in settings/surfaces.ts's list with exactly its markers. Fourteen
-// has none yet, so the list is empty and the scan proves the tree has none either: the first
-// composer added fails here until it is listed with the path its render takes to the label. The
-// template's label paths, its Report this mounts and its consent sheet were Automatos Go's threads
-// and went with them; they return with the first AI reply (TEMPLATE.md, product rule 10).
+// to an AI; each file found must be in settings/surfaces.ts's list with exactly its markers: a
+// composer added later fails here until it is listed with the path its render takes to the label.
+// The template's Report this mounts and its consent sheet were Automatos Go's threads and went with
+// them (TEMPLATE.md, product rule 10); Fourteen's own Report this is slice D's (settings/surfaces.ts).
 
 import { describe, expect, it } from 'vitest';
 
@@ -23,7 +22,7 @@ const listed = new Map(SEND_SURFACES.map((entry) => [entry.file, entry.sends]));
 describe('every way to talk to an AI is in the explicit list', () => {
   it('scans the whole product tree', () => {
     expect(products.length).toBeGreaterThan(100);
-    expect(products).toContain('src/auth/screens/SignInScreen.tsx');
+    expect(products).toContain('src/auth/screens/SignUpScreen.tsx');
   });
 
   it('finds no product file the list does not name, or with a marker it is not given', () => {

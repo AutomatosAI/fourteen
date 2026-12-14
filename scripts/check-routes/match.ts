@@ -1,7 +1,9 @@
 // The route check's engine (K4, US-004c, turned round: the app calls its own server, server/): find the route tables,
 // collect their {method, path} routes from a loaded module, and hold that the app calls its own
-// product server only. Every route is under PRODUCT_PREFIX (/v1/), and none is a route Automatos
-// serves (its manifest at the pin), so an Automatos path can never be put in a table. Pure:
+// product server only. Every route is under PRODUCT_PREFIX (/v1/), none is a route Automatos
+// serves (its manifest at the pin), so an Automatos path can never be put in a table, and every
+// one is a route the server says it serves (server/route-manifest.json, written by the server's
+// own build), so the app never calls a route the server does not have. Pure:
 // scripts/check-routes.ts does the reading, the loading, the printing and the exit code.
 import path from 'node:path';
 
@@ -21,6 +23,19 @@ export const routeManifestSchema = z
   });
 
 export type RouteManifest = z.infer<typeof routeManifestSchema>;
+
+/** The routes Fourteen's server serves, written by the server's build (docs/api.md). */
+export const SERVER_MANIFEST_PATH = 'server/route-manifest.json';
+
+/** An array of { method, path }, `{name}` for a parameter: `GET /v1/invites/{code}`. */
+export const serverManifestSchema = z.array(
+  z.object({
+    method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
+    path: z.string().startsWith('/'),
+  }),
+);
+
+export type ServerManifest = z.infer<typeof serverManifestSchema>;
 
 /** Every product server route sits under this prefix (server/: every route it serves is under /v1/). */
 export const PRODUCT_PREFIX = '/v1/';
@@ -108,7 +123,7 @@ export function normalisePath(routePath: string): string {
 const routeKey = (method: string, routePath: string) =>
   `${method.toUpperCase()} ${normalisePath(routePath)}`;
 
-export type RouteReport = {
+export type RouteBuckets = {
   /** under /v1/ and not an Automatos route: the product server's */
   readonly product: FoundRoute[];
   /** a route Automatos serves at the pin: the app must never call it */
@@ -117,21 +132,34 @@ export type RouteReport = {
   readonly outside: FoundRoute[];
 };
 
-function bucketOf(route: FoundRoute, servedByAutomatos: boolean): keyof RouteReport {
+export type RouteReport = RouteBuckets & {
+  /** any route above that the server does not list in server/route-manifest.json */
+  readonly unserved: FoundRoute[];
+};
+
+function bucketOf(route: FoundRoute, servedByAutomatos: boolean): keyof RouteBuckets {
   if (servedByAutomatos) return 'automatos';
   return route.path.startsWith(PRODUCT_PREFIX) ? 'product' : 'outside';
 }
 
+/**
+ * Each route in its bucket, and every route the server does not list. `server` is the server's
+ * manifest (server/route-manifest.json); parameters match whatever they are called.
+ */
 export function checkRoutes(
   routes: readonly FoundRoute[],
   manifest: Pick<RouteManifest, 'routes'>,
+  server: ServerManifest,
 ): RouteReport {
-  const served = new Set(manifest.routes.map((route) => routeKey(route.method, route.path)));
-  const empty: RouteReport = { product: [], automatos: [], outside: [] };
-  return routes.reduce<RouteReport>((report, route) => {
-    const bucket = bucketOf(route, served.has(routeKey(route.method, route.path)));
+  const automatos = new Set(manifest.routes.map((route) => routeKey(route.method, route.path)));
+  const ours = new Set(server.map((route) => routeKey(route.method, route.path)));
+  const empty: RouteBuckets = { product: [], automatos: [], outside: [] };
+  const buckets = routes.reduce<RouteBuckets>((report, route) => {
+    const bucket = bucketOf(route, automatos.has(routeKey(route.method, route.path)));
     return { ...report, [bucket]: [...report[bucket], route] };
   }, empty);
+  const unserved = routes.filter((route) => !ours.has(routeKey(route.method, route.path)));
+  return { ...buckets, unserved };
 }
 
 const describeRoute = (route: FoundRoute) =>
@@ -142,14 +170,17 @@ export function formatReport(report: RouteReport): {
   readonly lines: string[];
   readonly ok: boolean;
 } {
-  const total = Object.values(report).reduce((sum, routes) => sum + routes.length, 0);
+  const total = report.product.length + report.automatos.length + report.outside.length;
   const lines = [
     `${total} routes: ${report.product.length} on the product server, ` +
-      `${report.automatos.length} Automatos, ${report.outside.length} outside ${PRODUCT_PREFIX}`,
+      `${report.automatos.length} Automatos, ${report.outside.length} outside ${PRODUCT_PREFIX}, ` +
+      `${report.unserved.length} the server does not list`,
     ...report.automatos.map(
       (r) => `an Automatos route, never called by the app: ${describeRoute(r)}`,
     ),
     ...report.outside.map((r) => `not under ${PRODUCT_PREFIX}: ${describeRoute(r)}`),
+    ...report.unserved.map((r) => `not in ${SERVER_MANIFEST_PATH}: ${describeRoute(r)}`),
   ];
-  return { lines, ok: report.automatos.length === 0 && report.outside.length === 0 };
+  const ok = [report.automatos, report.outside, report.unserved].every((list) => list.length === 0);
+  return { lines, ok };
 }

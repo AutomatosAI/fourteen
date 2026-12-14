@@ -1,0 +1,59 @@
+// Who the group's facts sent to Automatos may name (docs/api.md, "What a mentioned coach is given"
+// and "What the group sees"). Every read of the group's facts for Automatos goes through here: the
+// context of a turn a member starts in the room, and the Sunday round-up.
+//
+// - A member is named only while they are a current member who has agreed to the current wording.
+// - Their check-in lines only while they share check-ins.
+// - The week's table (and a crown's holders) only those on the score board: sharing both check-ins
+//   and dry days.
+
+import type { AppDeps } from '../deps.js';
+import type { GroupState } from '../groups/store.js';
+import type { EventLine } from './events-store.js';
+
+export type Audience = Readonly<{
+  /** Current members who have agreed to the current wording. */
+  agreed: ReadonlySet<string>;
+  /** Of those, the ones who share check-ins. */
+  checkIns: ReadonlySet<string>;
+  /** Of those, the ones on the score board: sharing both. */
+  scored: ReadonlySet<string>;
+}>;
+
+/** The group's audience now, by memberId. */
+export async function audienceOf(deps: Pick<AppDeps, 'chat'>, state: GroupState): Promise<Audience> {
+  const consented = await deps.chat.roundUps.agreedIn(state.id);
+  const agreed = state.members.filter((member) => consented.has(member.personId));
+  const ids = (pick: (member: GroupState['members'][number]) => boolean): ReadonlySet<string> =>
+    new Set(agreed.filter(pick).map((member) => member.memberId));
+  return {
+    agreed: ids(() => true),
+    checkIns: ids((member) => member.sharing.checkIns),
+    scored: ids((member) => member.sharing.checkIns && member.sharing.dryDays),
+  };
+}
+
+/** One line as Automatos may see it: unchanged, a crown cut to the holders it may name, or null. */
+function lineFor(line: EventLine, audience: Audience): EventLine | null {
+  if (line.type === 'round_up') return line;
+  if (line.type === 'crown') {
+    const holders = line.data.holders.filter((holder) => audience.scored.has(holder));
+    return holders.length === 0 ? null : { ...line, data: { ...line.data, holders } };
+  }
+  const named = line.type === 'check_in' ? audience.checkIns : audience.agreed;
+  return named.has(line.memberId ?? '') ? line : null;
+}
+
+/** The lines Automatos may be given, in the order they came. */
+export function linesForAutomatos(lines: readonly EventLine[], audience: Audience): EventLine[] {
+  return lines.flatMap((line) => {
+    const kept = lineFor(line, audience);
+    return kept === null ? [] : [kept];
+  });
+}
+
+/** Whether the week's table sent to Automatos may hold a member. */
+export const inTableFor =
+  (audience: Audience) =>
+  (memberId: string): boolean =>
+    audience.scored.has(memberId);

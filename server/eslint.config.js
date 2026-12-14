@@ -1,7 +1,8 @@
 // The server's lint, for a Node server:
 // - no console anywhere: the logger (src/logger.ts) writes to stdout itself, and nothing else logs;
-// - no fetch: nothing calls Automatos yet. The first story that does adds src/automatos/, the one
-//   module allowed to call it, and lifts the rule there only;
+// - no fetch outside src/automatos/: that module is the one caller of Automatos, and the rule is
+//   lifted there, and for the two other calls out: Expo's push service (src/push/expo.ts) and the
+//   reports webhook (src/safety/webhook.ts);
 // - @clerk/backend only in src/clerk/: the one module that calls Clerk;
 // - the size limits: files warn over 400 lines and fail over 800, functions 50 lines (tests
 //   exempt), depth 4, complexity 10;
@@ -10,7 +11,7 @@ import js from '@eslint/js';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import tseslint from 'typescript-eslint';
 
-const ONE_WAY_OUT = 'Only src/automatos/ calls Automatos, once a story adds it: nothing else uses fetch.';
+const ONE_WAY_OUT = 'Only src/automatos/ calls Automatos: nothing else uses fetch (but push/expo.ts and safety/webhook.ts).';
 const ONE_WAY_TO_CLERK = {
   patterns: [{ group: ['@clerk/*'], message: 'Only src/clerk/ calls Clerk: use the Clerk in AppDeps.' }],
 };
@@ -54,6 +55,10 @@ export default tseslint.config(
   {
     files: ['src/clerk/**'],
     rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    files: ['src/automatos/**', 'src/push/expo.ts', 'src/safety/webhook.ts'],
+    rules: { 'no-restricted-globals': 'off', 'no-restricted-properties': 'off' },
   },
   {
     files: TEST_FILES,

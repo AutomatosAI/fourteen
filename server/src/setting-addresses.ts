@@ -29,6 +29,13 @@ export const httpsAddress = addressWith(['https:']).refine((value) => {
   return url !== null && !url.username && !url.password && !url.search && !url.hash;
 });
 
+/** An https address with no sign-in or fragment; a query is allowed (a webhook's address may carry
+ * its own secret in one). */
+export const httpsSecretAddress = addressWith(['https:']).refine((value) => {
+  const url = urlOf(value);
+  return url !== null && !url.username && !url.password && !url.hash;
+});
+
 /** An origin exactly as a browser sends it: http(s), a host, maybe a port, and nothing more. */
 const origin = z.string().refine((value) => {
   const url = urlOf(value);

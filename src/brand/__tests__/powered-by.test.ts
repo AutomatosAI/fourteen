@@ -1,6 +1,6 @@
 // "Powered by Automatos AI" (product rule 10): one constant, beside the app's name, drawn by one
-// caption, and that caption rendered on the first screen a signed-out person sees (the sign-in
-// screen, or in a build with no Clerk key or server address the not-configured screen in its place)
+// caption, and that caption rendered on the first screen a signed-out person sees (the first-run
+// screen, C-01, or in a build with no Clerk key or server address the not-configured screen in its place)
 // and in Settings → About, under the version. The tests read the files' syntax trees, as the
 // release audits do: vitest runs in node, with no React Native renderer.
 
@@ -12,7 +12,7 @@ import { rendersFrom } from '../../release/__tests__/support/jsx';
 import { APP_NAME, POWERED_BY } from '../strings';
 
 const CAPTION = 'src/brand/PoweredBy.tsx';
-const SIGN_IN = 'src/auth/screens/SignInScreen.tsx';
+const WELCOME = 'src/welcome/WelcomeScreen.tsx';
 const ABOUT = 'src/about/AboutSection.tsx';
 const AUTH_ROOT = 'src/auth/AuthRoot.tsx';
 
@@ -37,15 +37,16 @@ describe('the Powered by line', () => {
     expect(code).not.toMatch(/Powered by/);
   });
 
-  it.each([SIGN_IN, ABOUT, AUTH_ROOT])('%s renders the caption', (file) => {
+  it.each([WELCOME, ABOUT, AUTH_ROOT])('%s renders the caption', (file) => {
     expect(rendersFrom(file, CAPTION)).toBe(true);
   });
 
-  it('sits at the foot of sign-in, after the form', () => {
-    const code = codeOf(SIGN_IN);
-    const form = code.indexOf('<Step snapshot');
-    expect(form).toBeGreaterThan(-1);
-    expect(code.lastIndexOf('<PoweredBy')).toBeGreaterThan(form);
+  it('sits at the foot of the first-run screen, after Get started and the legal line', () => {
+    const code = codeOf(WELCOME);
+    const start = code.indexOf('WELCOME_COPY.getStarted');
+    expect(start).toBeGreaterThan(-1);
+    expect(code.indexOf('<LegalLine')).toBeGreaterThan(start);
+    expect(code.lastIndexOf('<PoweredBy')).toBeGreaterThan(code.indexOf('<LegalLine'));
   });
 
   it('sits on the not-configured screen, under its message', () => {
@@ -63,7 +64,7 @@ describe('the Powered by line', () => {
   });
 
   it('is written nowhere else: no other product file spells the words', () => {
-    expect(codeOf(SIGN_IN)).not.toContain(POWERED_BY);
+    expect(codeOf(WELCOME)).not.toContain(POWERED_BY);
     expect(codeOf(ABOUT)).not.toContain(POWERED_BY);
     expect(codeOf(AUTH_ROOT)).not.toContain(POWERED_BY);
   });

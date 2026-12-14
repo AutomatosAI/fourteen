@@ -7,6 +7,7 @@ import { testDb, type TestDb } from '../../__tests__/support/pglite-db.js';
 import type { ClerkUserId } from '../../clerk/index.js';
 import type { Db } from '../db.js';
 import { isPersonId, newPersonId, PERSON_ID_PATTERN, type PersonId } from '../ids.js';
+import { AccountErased, clerkHashOf } from '../erased.js';
 import { createStore, PersonNotFound } from '../store.js';
 
 let db: TestDb;
@@ -25,12 +26,13 @@ function withStepAfterFirstSelect(step: () => Promise<unknown>): Db {
   return {
     query: async (text, params) => {
       const result = await db.query(text, params);
-      if (!stepped && text.startsWith('SELECT id FROM people')) {
+      if (!stepped && text.startsWith('SELECT id, display_name FROM people')) {
         stepped = true;
         await step();
       }
       return result;
     },
+    transaction: (work) => work(db),
     close: () => Promise.resolve(),
   };
 }
@@ -64,7 +66,7 @@ describe('createStore', () => {
       db.query('INSERT INTO people (id, clerk_user_id) VALUES ($1, $2)', [winnerId, USER]),
     );
     const found = await createStore(racing).findOrCreatePerson(USER);
-    expect(found).toEqual({ person: { id: winnerId }, created: false });
+    expect(found).toEqual({ person: { id: winnerId, displayName: null }, created: false });
     expect((await db.query('SELECT id FROM people')).rows).toHaveLength(1);
   });
 
@@ -72,13 +74,26 @@ describe('createStore', () => {
     const vanishing: Db = {
       query: (text, params) =>
         text.startsWith('INSERT') ? Promise.resolve({ rows: [] }) : db.query(text, params),
+      transaction: (work) => work(db),
       close: () => Promise.resolve(),
     };
     await expect(createStore(vanishing).findOrCreatePerson(USER)).rejects.toBeInstanceOf(PersonNotFound);
   });
 
+  it('makes no person for an account whose data was deleted, even one racing past the look-up', async () => {
+    await db.query("INSERT INTO erased_accounts (clerk_hash, kept_until) VALUES ($1, now() + interval '1 hour')", [clerkHashOf(USER)]);
+    await expect(createStore(db).findOrCreatePerson(USER)).rejects.toBeInstanceOf(AccountErased);
+    expect((await db.query('SELECT id FROM people')).rows).toEqual([]);
+    expect(clerkHashOf(USER)).toMatch(/^[0-9a-f]{64}$/);
+    expect(clerkHashOf(USER)).not.toContain(USER);
+  });
+
   it('refuses a row that is not a person', async () => {
-    const odd: Db = { query: () => Promise.resolve({ rows: [{ id: 'someone-else' }] }), close: () => Promise.resolve() };
+    const odd: Db = {
+      query: () => Promise.resolve({ rows: [{ id: 'someone-else', display_name: null }] }),
+      transaction: (work) => work(db),
+      close: () => Promise.resolve(),
+    };
     await expect(createStore(odd).personForClerkUser(USER)).rejects.toThrow();
   });
 
@@ -86,6 +101,13 @@ describe('createStore', () => {
     const fixed = 'fourteen:AAAAAAAAAAAAAAAAAAAAAAAA' as PersonId;
     const made = await createStore(db, { makeId: () => fixed }).findOrCreatePerson(USER);
     expect(made.person.id).toBe(fixed);
+  });
+
+  it('sets a display name, and reads it back', async () => {
+    const store = createStore(db);
+    const made = await store.findOrCreatePerson(USER);
+    await store.setDisplayName(made.person.id, 'Sam');
+    expect(await store.personForClerkUser(USER)).toEqual({ id: made.person.id, displayName: 'Sam' });
   });
 
   it('answers a ping', async () => {
@@ -103,5 +125,14 @@ describe('the migration', () => {
     await expect(db.query('INSERT INTO people (id, clerk_user_id) VALUES ($1, $2)', [newPersonId(), USER])).rejects.toThrow();
     const [row] = (await db.query('SELECT created_at FROM people')).rows;
     expect(row?.created_at).toBeInstanceOf(Date);
+  });
+
+  it('refuses a display name the server would never write', async () => {
+    const id = newPersonId();
+    await db.query('INSERT INTO people (id, clerk_user_id) VALUES ($1, $2)', [id, USER]);
+    for (const bad of ['', ' Sam', 'Sam ', 'x'.repeat(41), 'Sam\nBob']) {
+      await expect(db.query('UPDATE people SET display_name = $2 WHERE id = $1', [id, bad])).rejects.toThrow();
+    }
+    await db.query('UPDATE people SET display_name = $2 WHERE id = $1', [id, 'Ünal']);
   });
 });

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createClerk, verifyFailureOf, type VerifyToken } from '../backend.js';
 import { keyIds } from '../key-ids.js';
-import { readableToken } from '../token-shape.js';
+import { readableToken, TOKEN_LIFETIME_MAX_S } from '../token-shape.js';
 import { clerkUserIdOf } from '../types.js';
 import { APP, CALLER, clerkKeys, part, refusalOf, SECRET, theirs, tokenOf, USER } from './support/signed-tokens.js';
 
@@ -94,6 +94,18 @@ describe('only a session token signs in', () => {
         reason: 'sid',
       });
     }
+  });
+
+  it('refuses a token that lives longer than an hour, or expires with no issue time, as lifetime', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    for (const claims of [{ iat: now - 10, exp: now + TOKEN_LIFETIME_MAX_S }, { iat: undefined }]) {
+      expect(await refusalOf(clerkWith().userOfToken(tokenOf({ sub: USER, ...claims }), CALLER))).toMatchObject({
+        kind: 'invalid_token',
+        reason: 'lifetime',
+      });
+    }
+    const longest = tokenOf({ sub: USER, iat: now - 10, exp: now - 10 + TOKEN_LIFETIME_MAX_S });
+    expect(await clerkWith().userOfToken(longest, CALLER)).toBe(USER);
   });
 
   it('refuses a pending session as signed out, and takes an active one', async () => {

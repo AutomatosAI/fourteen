@@ -84,4 +84,19 @@ describe('windowsOf', () => {
     windows.record('a', 0);
     expect(windows.waitSeconds('a', 59_999)).toBe(1);
   });
+
+  it('takes back a count only from the window it was counted in', () => {
+    const windows = windowsOf({ perWindow: 1, windowMs: 60_000, maxTracked: 10 });
+    windows.record('a', 0);
+    windows.refund('a', 0);
+    expect(windows.full('a', 1)).toBe(false);
+    windows.refund('a', 0);
+    windows.record('a', 1);
+    expect(windows.full('a', 1)).toBe(true);
+    windows.record('a', 60_001);
+    windows.refund('a', 1);
+    expect(windows.full('a', 60_002)).toBe(true);
+    windows.refund('unseen', 0);
+    expect(windows.full('unseen', 0)).toBe(false);
+  });
 });

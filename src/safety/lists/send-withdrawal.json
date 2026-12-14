@@ -1,0 +1,48 @@
+{
+  "about": "Before send, withdrawal: signs that stopping drinking may be dangerous for the person. First person only. A phrase in signs trips alone; daily and stopping trip only together (drinking heavily every day, and stopping at once). Matched on whole words after normalise.ts.",
+  "signs": [
+    "my hands are shaking",
+    "my hands wont stop shaking",
+    "i cant stop shaking",
+    "im shaking all over",
+    "i have the shakes",
+    "ive got the shakes",
+    "ive the shakes",
+    "i got the shakes",
+    "i had a seizure",
+    "im having a seizure",
+    "i think i had a seizure",
+    "im seeing things",
+    "i am seeing things",
+    "i keep seeing things",
+    "im hearing things",
+    "i keep hearing things",
+    "im hallucinating",
+    "i am hallucinating",
+    "i have the dts",
+    "ive got the dts",
+    "i think i have the dts"
+  ],
+  "daily": [
+    "i drink every day",
+    "i drink every night",
+    "i drink daily",
+    "ive been drinking every day",
+    "ive been drinking every night",
+    "i drink a bottle a day",
+    "i drink a bottle of wine a day",
+    "i drink a bottle every night",
+    "i drink all day"
+  ],
+  "stopping": [
+    "stop",
+    "stopping",
+    "quit",
+    "quitting",
+    "cold turkey",
+    "give up",
+    "giving up",
+    "off the drink",
+    "dry"
+  ]
+}

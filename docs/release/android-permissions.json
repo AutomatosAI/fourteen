@@ -1,5 +1,5 @@
 {
-  "about": "The Android permissions of Fourteen, as data. allowed is exactly the uses-permission set the evaluated Android manifest keeps (npx expo config --type introspect): app.json android.permissions plus what each wired config plugin adds, each with why the app needs it and the module that asks for it. denied is what the build must never keep: the ones app.json android.blockedPermissions removes (tools:node=\"remove\", which also strips them from a library's manifest at merge time) and the ones no module declares. src/release/__tests__/permissions.test.ts holds the evaluated manifest and every installed library's AndroidManifest.xml to this file, so a plugin or library that adds a permission fails CI. Gradle dependencies (clerk-android among them) bring manifests that are not in node_modules: only the built APK shows their merged result.",
+  "about": "The Android permissions of Fourteen, as data. allowed is exactly the uses-permission set the evaluated Android manifest keeps (npx expo config --type introspect): app.json android.permissions plus what each wired config plugin adds, each with why the app needs it and the module that asks for it. denied is what the build must never keep: the ones app.json android.blockedPermissions removes (tools:node=\"remove\", which also strips them from a library's manifest at merge time) and the ones no module declares. src/release/__tests__/permissions.test.ts holds the evaluated manifest and every installed library's AndroidManifest.xml to this file, so a plugin or library that adds a permission fails CI. Gradle dependencies (clerk-android among them, and ShortcutBadger through expo-notifications, which declares launcher badge permissions) bring manifests that are not in node_modules: only the built APK shows their merged result.",
   "reviewed": "2026-12-13",
   "allowed": [
     {
@@ -11,6 +11,26 @@
       "name": "android.permission.ACCESS_NETWORK_STATE",
       "why": "Connectivity checks before a request or an over-the-air update.",
       "module": "expo-updates"
+    },
+    {
+      "name": "android.permission.health.READ_EXERCISE",
+      "why": "Reads finished workouts from Health Connect (the type, how long and when) to check the person in (US-106). Read only; asked for in the app's own words first.",
+      "module": "react-native-health-connect (declared in app.json)"
+    },
+    {
+      "name": "android.permission.health.READ_WEIGHT",
+      "why": "Reads weight from Health Connect only when the person switches weight to \"Only me\" (US-109); the value stays on the phone.",
+      "module": "react-native-health-connect (declared in app.json)"
+    },
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "why": "Shows the daily \"Dry today?\" question at the time the person chooses (US-108, Android 13 and later), and the group's pushes (US-116: with it the phone's Expo push token is sent to Fourteen's server, once the EAS project is linked); asked for in the app's own words first, one ask for both.",
+      "module": "expo-notifications (its library manifest; also declared in app.json)"
+    },
+    {
+      "name": "android.permission.RECEIVE_BOOT_COMPLETED",
+      "why": "Keeps the scheduled daily question after the phone restarts; without it a restart would drop it.",
+      "module": "expo-notifications (its library manifest; also declared in app.json)"
     }
   ],
   "denied": [

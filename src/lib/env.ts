@@ -10,6 +10,10 @@
 // password, path, query or fragment. http is accepted in a development build only, for a server
 // on the same network or this machine. The template also read a Studio address and a Sentry DSN;
 // Fourteen links to no Studio and has no crash reporting.
+//
+// Two pages are opened in the phone's browser, never in the app: the privacy policy and the Terms
+// (src/navigation/links-out.ts). Each is an https address with a plain host and no user name; a
+// build without one shows no link to it.
 
 import { z } from 'zod';
 
@@ -65,7 +69,36 @@ export function isServerAddress(value: string, development: boolean): boolean {
   return url.origin === withoutLastSlash(value) && isPlainHost(url.hostname);
 }
 
+/** Why a page's address was refused. It follows the variable's name; the value is never repeated. */
+export const PAGE_ADDRESS_FAULT =
+  'must be the https address of a page: no user name or password, no space and no backslash';
+
+/** What never belongs in a page's address: a user name, a backslash, a space. */
+const NEVER_IN_A_PAGE = /[@\\\s]/;
+
+/** The host of a page's address as it is written: after https:// and before a port or path. */
+const WRITTEN_HOST = /^https:\/\/([^/?#:]+)/;
+
+/**
+ * Whether a value is the address of a page the phone's browser may open: https, a host written
+ * plainly (host-text.ts isPlainHost) and as the parser reads it, any path, and nothing that hides
+ * a user name.
+ */
+export function isPageAddress(value: string): boolean {
+  if (NEVER_IN_A_PAGE.test(value)) return false;
+  const url = parsedUrl(value);
+  if (url === null || url.protocol !== HTTPS || url.hostname === '') return false;
+  const written = WRITTEN_HOST.exec(value)?.[1];
+  return written === url.hostname && isPlainHost(url.hostname);
+}
+
 const blank = z.literal('');
+
+const pageOrBlank = z
+  .string()
+  .trim()
+  .pipe(z.union([blank, z.string().refine(isPageAddress, PAGE_ADDRESS_FAULT)]))
+  .default('');
 
 const clerkKeyOrBlank = z
   .string()
@@ -91,6 +124,10 @@ function envSchema(development: boolean) {
     clerkPublishableKey: clerkKeyOrBlank,
     /** Fourteen's server (server/): the one address the app calls */
     serverUrl: serverAddressOrBlank,
+    /** The privacy policy, opened in the phone's browser; empty: no link is shown */
+    privacyUrl: pageOrBlank,
+    /** The Terms, opened in the phone's browser; empty: no link is shown */
+    termsUrl: pageOrBlank,
   });
 }
 
@@ -101,6 +138,8 @@ export type RawEnv = Partial<Record<keyof Env, string | undefined>>;
 export const ENV_NAMES: Readonly<Record<keyof Env, string>> = Object.freeze({
   clerkPublishableKey: 'EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY',
   serverUrl: 'EXPO_PUBLIC_SERVER_URL',
+  privacyUrl: 'EXPO_PUBLIC_PRIVACY_URL',
+  termsUrl: 'EXPO_PUBLIC_TERMS_URL',
 });
 
 /**
@@ -122,4 +161,6 @@ export function parseEnv(raw: RawEnv, development: boolean = IS_DEVELOPMENT): En
 export const env: Env = parseEnv({
   clerkPublishableKey: process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY,
   serverUrl: process.env.EXPO_PUBLIC_SERVER_URL,
+  privacyUrl: process.env.EXPO_PUBLIC_PRIVACY_URL,
+  termsUrl: process.env.EXPO_PUBLIC_TERMS_URL,
 });

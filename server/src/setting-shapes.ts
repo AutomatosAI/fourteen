@@ -14,5 +14,8 @@ export const WEBHOOK_SECRET_SHAPE = /^whsec_[A-Za-z0-9+/]{16,}={0,2}$/;
 /** An agent's public id as Studio shows it: a UUID. */
 export const AGENT_PUBLIC_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Automatos keeps an end user's memories at most this many days (core's RETENTION_MAX_DAYS). */
+export const MAX_RETENTION_DAYS = 3650;
+
 export const VISIBLE_ASCII = /^[\x21-\x7E]+$/;
 export const WHOLE_NUMBER = /^[1-9][0-9]{0,5}$/;

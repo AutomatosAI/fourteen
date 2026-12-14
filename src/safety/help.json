@@ -1,0 +1,100 @@
+{
+  "about": "Where the safety card sends a person who is not safe (US-121). Each number and address was checked against its own official page on 14 December 2026: docs/safety.md lists the page for each. A number that could not be confirmed is left out. The zones map a phone's time zone to a region only where the zone's name belongs to exactly one of these regions; a zone shared by several countries is left out, and the phone's language setting is read instead.",
+  "emergency": {
+    "eu": ["112"],
+    "GB": ["999", "112"],
+    "US": ["911"],
+    "CA": ["911"]
+  },
+  "euRegions": [
+    "AT",
+    "BE",
+    "BG",
+    "HR",
+    "CY",
+    "CZ",
+    "DK",
+    "EE",
+    "FI",
+    "FR",
+    "DE",
+    "GR",
+    "HU",
+    "IE",
+    "IT",
+    "LV",
+    "LT",
+    "LU",
+    "MT",
+    "NL",
+    "PL",
+    "PT",
+    "RO",
+    "SK",
+    "SI",
+    "ES",
+    "SE"
+  ],
+  "zones": {
+    "Europe/Dublin": "IE",
+    "Europe/London": "GB",
+    "Europe/Lisbon": "PT",
+    "Atlantic/Madeira": "PT",
+    "Atlantic/Azores": "PT",
+    "America/New_York": "US",
+    "America/Detroit": "US",
+    "America/Kentucky/Louisville": "US",
+    "America/Kentucky/Monticello": "US",
+    "America/Indiana/Indianapolis": "US",
+    "America/Indiana/Vincennes": "US",
+    "America/Indiana/Winamac": "US",
+    "America/Indiana/Marengo": "US",
+    "America/Indiana/Petersburg": "US",
+    "America/Indiana/Vevay": "US",
+    "America/Indiana/Tell_City": "US",
+    "America/Indiana/Knox": "US",
+    "America/Chicago": "US",
+    "America/Menominee": "US",
+    "America/North_Dakota/Center": "US",
+    "America/North_Dakota/New_Salem": "US",
+    "America/North_Dakota/Beulah": "US",
+    "America/Denver": "US",
+    "America/Boise": "US",
+    "America/Phoenix": "US",
+    "America/Los_Angeles": "US",
+    "America/Anchorage": "US",
+    "America/Juneau": "US",
+    "America/Sitka": "US",
+    "America/Metlakatla": "US",
+    "America/Yakutat": "US",
+    "America/Nome": "US",
+    "America/Adak": "US",
+    "Pacific/Honolulu": "US"
+  },
+  "helpLines": {
+    "IE": {
+      "name": "Samaritans",
+      "number": "116 123",
+      "about": "Free, day or night."
+    },
+    "GB": {
+      "name": "Samaritans",
+      "number": "116 123",
+      "about": "Free, day or night."
+    },
+    "PT": {
+      "name": "SNS 24, option 4",
+      "number": "808 24 24 24",
+      "about": "Talk to a psychologist, day or night."
+    },
+    "US": {
+      "name": "988 Suicide & Crisis Lifeline",
+      "number": "988",
+      "about": "Call or text, free and confidential."
+    }
+  },
+  "directory": {
+    "name": "Find A Helpline",
+    "address": "https://findahelpline.com"
+  }
+}

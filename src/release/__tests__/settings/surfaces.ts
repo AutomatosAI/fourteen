@@ -3,10 +3,13 @@
 // render reaches the AiLabel through, or the surfaces it is used only inside. Each entry carries its
 // reason; one that is gone fails the audit.
 //
-// Fourteen has no way to talk to an AI yet, so the list is empty and the audit's scan proves it: a
-// composer or a hold-to-talk added later fails until it is listed here with its label path. The
-// AI label (one muted caption, product rule 10) arrives with the first AI reply, and Report this
-// with it; the template's ReportSheet and its list went with Automatos Go's threads.
+// Fourteen's two (slice C): a private thread with a coach and the group chat, where a mention sends
+// the post to a coach. Fourteen's AI label is the one muted caption under every coach message,
+// "Written by AI · {time}" (product rule 10), drawn by CoachBubble in src/coaches/Bubbles.tsx and
+// on nothing else; each surface reaches it through the file listed. Report this (rule 9.2, slice D)
+// is Fourteen's own src/reports/ReportSheet.tsx, opened from every coach message: in the group
+// chat (src/chat/MessageActions.tsx) and in a private thread (src/coaches/ThreadScreen.tsx). The
+// template's ReportSheet and its list went with Automatos Go's threads.
 
 import { frozen } from './types';
 
@@ -26,5 +29,19 @@ export type SendSurface = Readonly<{
     | Readonly<{ inside: readonly string[]; labels?: never }>
   );
 
-/** Every product file that shows a send marker, and exactly its markers. None yet. */
-export const SEND_SURFACES: readonly SendSurface[] = frozen([]);
+/** Every product file that shows a send marker, and exactly its markers. */
+export const SEND_SURFACES: readonly SendSurface[] = frozen([
+  {
+    file: 'src/coaches/ThreadScreen.tsx',
+    sends: ['composer'],
+    labels: [['src/coaches/Bubbles.tsx']],
+    reason: 'a private thread: the message box sends to the coach, whose replies carry the caption',
+  },
+  {
+    file: 'src/chat/ChatScreen.tsx',
+    sends: ['composer'],
+    labels: [['src/chat/ChatRow.tsx', 'src/coaches/Bubbles.tsx']],
+    reason:
+      'the group chat: a post that mentions a coach is sent to it, and its reply carries the caption',
+  },
+]);

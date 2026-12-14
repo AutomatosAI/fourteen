@@ -1,0 +1,294 @@
+// The erase test: delete all leaves no trace (docs/api.md, "Delete all my data"). A person with
+// something in every table the server has deletes all their data; then every table in the database,
+// read from the database itself (a table this test does not know fails it), holds no person id,
+// Clerk id or memberId of theirs. A report keeps the words it was made about, with no id of theirs.
+// The steps run in order (mark, Automatos, Clerk, the server's rows), a failure at each one leaves
+// every later one undone, and the same call (or the server's job) carries on from where it stopped.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { json } from '../automatos/__tests__/support/fake-core.js';
+import type { ClerkUserId } from '../clerk/index.js';
+import { CURRENT_CONSENT_VERSION } from '../consent/store.js';
+import { clerkHashOf, ERASED_KEPT_MS } from '../people/erased.js';
+import { bearer, errorOf, harness, type Harness } from './support/harness.js';
+import { block, deleteAll, memberIdOf, postMessage, putToken, report, timeline, tokenFor } from './support/actions.js';
+import type { Someone } from './support/people.js';
+import { testDb, type TestDb } from './support/pglite-db.js';
+import { answerDry, checkIn, joinsNow, seasonGroup, setClock, setTargets } from './support/season.js';
+
+let db: TestDb;
+
+beforeAll(async () => {
+  db = await testDb();
+});
+afterAll(() => db.close());
+
+/** Every table the migrations make. A new one fails the erase test until it is added here and checked. */
+const KNOWN_TABLES = [
+  'blocks',
+  'check_ins',
+  'chat_events',
+  'coach_threads',
+  'coach_turns',
+  'consents',
+  'dry_days',
+  'erased_accounts',
+  'group_bans',
+  'group_rooms',
+  'groups',
+  'invites',
+  'member_targets',
+  'members',
+  'people',
+  'pint_presses',
+  'push_days',
+  'push_tickets',
+  'push_tokens',
+  'pushes',
+  'reports',
+  'request_marks',
+  'room_posts',
+  'rooms_owed',
+  'round_up_asks',
+  'seasons',
+  'turn_leases',
+];
+
+const ANA_WORDS = 'MARK-ANA-WORDS see you all at the track';
+
+async function tablesInDatabase(): Promise<string[]> {
+  const result = await db.query(
+    "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name",
+  );
+  return result.rows.map((row) => (row as { table_name: string }).table_name);
+}
+
+/** Every row of every table as text, by table. */
+async function everyRow(): Promise<Map<string, string[]>> {
+  const tables = await tablesInDatabase();
+  expect(tables.filter((table) => !KNOWN_TABLES.includes(table))).toEqual([]);
+  const rows = new Map<string, string[]>();
+  for (const table of tables) {
+    const result = await db.query(`SELECT row_to_json(t)::text AS row FROM "${table}" t`);
+    rows.set(table, result.rows.map((row) => (row as { row: string }).row));
+  }
+  return rows;
+}
+
+type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: string }>;
+
+/** Sam, Bob and Ana, with Ana in every table: targets, a dry answer, check-ins, a pint, a token, a
+ * message, a coach thread, blocks both ways, a report made and one about her, pushes, a round-up
+ * and a shared crown. */
+async function aWeekOfAna(h: Harness): Promise<World> {
+  setClock(h, '2027-01-04T06:00:00Z');
+  const { sam } = await seasonGroup(h);
+  const bob = await joinsNow(h, sam, 'Bob');
+  const ana = await joinsNow(h, sam, 'Ana');
+  const anaMember = await memberIdOf(h, ana);
+  const bobMember = await memberIdOf(h, bob);
+  for (const [who, name] of [[sam, 'sam'], [bob, 'bob'], [ana, 'ana']] as const) expect((await putToken(h, who, tokenFor(name))).statusCode).toBe(204);
+  await setTargets(h, ana, { sessionsAWeek: 3, dry: true });
+  setClock(h, '2027-01-04T20:00:00Z');
+  await answerDry(h, ana, '2027-01-04');
+  for (const who of [sam, ana]) await checkIn(h, who, { startedAt: '2027-01-04T18:00:00Z', minutes: 30, type: 'yoga', source: 'manual' });
+  await h.request({ method: 'POST', url: '/v1/pint', headers: ana.headers, payload: { tell: 'group' } });
+  await h.request({ method: 'POST', url: '/v1/coaches/trainer/turns', headers: ana.headers, payload: { text: 'Knees?' } });
+  const anaPost = (await postMessage(h, ana, { text: ANA_WORDS })).json<{ item: { id: string } }>().item;
+  const samPost = (await postMessage(h, sam, { text: 'Good effort all.', replyTo: anaPost.id })).json<{ item: { id: string } }>().item;
+  expect((await block(h, ana, bobMember)).statusCode).toBe(204);
+  expect((await block(h, sam, anaMember)).statusCode).toBe(204);
+  expect((await report(h, bob, { itemId: anaPost.id, reason: 'offensive' })).statusCode).toBe(201);
+  expect((await report(h, ana, { itemId: samPost.id, reason: 'other', note: 'MARK-ANA-NOTE' })).statusCode).toBe(201);
+  setClock(h, '2027-01-05T20:00:00Z');
+  for (const who of [sam, bob, ana]) await checkIn(h, who, { startedAt: '2027-01-05T07:00:00Z', minutes: 45, type: 'run', source: 'health' });
+  setClock(h, '2027-01-10T19:00:00Z');
+  await h.roundUps();
+  setClock(h, '2027-01-11T12:00:00Z');
+  await h.roundUps();
+  await h.idle();
+  return { sam, bob, ana, anaMember };
+}
+
+const ofAna = (world: World): string[] => [world.ana.id, world.ana.clerkUserId, world.anaMember];
+
+describe('the erase test: delete all leaves no trace', () => {
+  it("knows every table in the database, and Ana is in every one a person's week reaches before she deletes", async () => {
+    const h = await harness(db, { tuning: { personBurst: 100 } });
+    const world = await aWeekOfAna(h);
+    const rows = await everyRow();
+    const holding = [...rows].filter(([, table]) => table.some((row) => ofAna(world).some((id) => row.includes(id)))).map(([name]) => name);
+    const neverHers = ['erased_accounts', 'group_bans', 'groups', 'invites', 'push_days', 'request_marks', 'rooms_owed', 'round_up_asks', 'seasons', 'turn_leases'];
+    expect(holding.sort()).toEqual(KNOWN_TABLES.filter((table) => !neverHers.includes(table)).sort());
+  });
+
+  it("leaves no person id, Clerk id or memberId of hers in any table, and a report's words without her", async () => {
+    const h = await harness(db, { tuning: { personBurst: 100 } });
+    const world = await aWeekOfAna(h);
+    const answer = await deleteAll(h, world.ana);
+    expect(answer.statusCode).toBe(204);
+    await h.idle();
+    const rows = await everyRow();
+    for (const [table, held] of rows) {
+      for (const row of held) for (const id of ofAna(world)) expect(`${table}: ${row}`).not.toContain(id);
+      if (table !== 'reports') for (const row of held) expect(`${table}: ${row}`).not.toContain('MARK-ANA');
+    }
+    const reports = rows.get('reports') ?? [];
+    expect(reports.filter((row) => row.includes(ANA_WORDS))).toHaveLength(1);
+    expect(reports.filter((row) => row.includes('MARK-ANA-NOTE'))).toHaveLength(1);
+    expect(h.core.world.erased).toEqual([world.ana.id]);
+    expect(h.clerkUsers.deleted).toEqual([world.ana.clerkUserId]);
+    const kept = (rows.get('erased_accounts') ?? []).map((row) => JSON.parse(row) as { clerk_hash: string });
+    expect(kept.map((row) => row.clerk_hash)).toEqual([clerkHashOf(world.ana.clerkUserId as ClerkUserId)]);
+    const lines = await timeline(h, world.sam);
+    expect(JSON.stringify(lines)).not.toContain(world.anaMember);
+    expect(JSON.stringify(lines)).not.toContain(ANA_WORDS);
+  });
+
+  it('runs the steps in order: the mark, Automatos, Clerk, then the rows', async () => {
+    const h = await harness(db, { tuning: { personBurst: 100 } });
+    const world = await aWeekOfAna(h);
+    const before = h.logs.length;
+    expect((await deleteAll(h, world.ana)).statusCode).toBe(204);
+    const steps = h.logs
+      .slice(before)
+      .map((line) => JSON.parse(line) as { event: string; call?: string })
+      .filter((line) => line.event.startsWith('erase.'))
+      .map((line) => line.call ?? line.event);
+    expect(steps).toEqual(['begun', 'automatos', 'clerk', 'erase.done']);
+  });
+});
+
+const personRow = async (who: Someone) =>
+  (
+    await db.query('SELECT erasing_at, automatos_erased_at, clerk_deleted_at FROM people WHERE id = $1', [who.id])
+  ).rows[0] as { erasing_at: Date | null; automatos_erased_at: Date | null; clerk_deleted_at: Date | null } | undefined;
+
+const stillAMember = async (who: Someone): Promise<boolean> =>
+  (await db.query('SELECT 1 FROM members WHERE person_id = $1 AND left_at IS NULL', [who.id])).rows.length > 0;
+
+async function failing(trigger: string, when: string): Promise<void> {
+  await db.query(`CREATE FUNCTION ${trigger}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'MARK-FAIL'; END $$`);
+  await db.query(`CREATE TRIGGER ${trigger} ${when} ON people FOR EACH ROW EXECUTE FUNCTION ${trigger}()`);
+}
+
+async function mended(trigger: string): Promise<void> {
+  await db.query(`DROP TRIGGER ${trigger} ON people`);
+  await db.query(`DROP FUNCTION ${trigger}()`);
+}
+
+describe('a delete all that stops', () => {
+  it('does nothing after the mark when the mark fails', async () => {
+    const h = await harness(db, { tuning: { personBurst: 100 } });
+    const world = await aWeekOfAna(h);
+    await failing('fail_mark', 'BEFORE UPDATE OF erasing_at');
+    try {
+      expect((await deleteAll(h, world.ana)).statusCode).toBe(500);
+    } finally {
+      await mended('fail_mark');
+    }
+    expect(h.core.world.erased).toEqual([]);
+    expect(h.clerkUsers.deleted).toEqual([]);
+    expect((await personRow(world.ana))?.erasing_at).toBeNull();
+    expect(await stillAMember(world.ana)).toBe(true);
+  });
+
+  it('stops at each failing step with nothing after it run, and carries on from there', async () => {
+    const h = await harness(db, { tuning: { personBurst: 100 } });
+    const world = await aWeekOfAna(h);
+    h.core.answerWith(() => Promise.resolve(json(500, { detail: 'MARK-CORE' })));
+    expect(errorOf(await deleteAll(h, world.ana)).code).toBe('automatos_unavailable');
+    expect(h.clerkUsers.deleted).toEqual([]);
+    expect(await stillAMember(world.ana)).toBe(true);
+    expect(errorOf(await h.request({ method: 'GET', url: '/v1/today', headers: world.ana.headers })).code).toBe('erase_in_progress');
+    h.core.answerAsCore();
+    h.clerkUsers.failing = true;
+    expect(errorOf(await deleteAll(h, world.ana)).code).toBe('server_error');
+    expect(h.core.world.erased).toEqual([world.ana.id]);
+    expect(await stillAMember(world.ana)).toBe(true);
+    expect((await personRow(world.ana))?.clerk_deleted_at).toBeNull();
+    h.clerkUsers.failing = false;
+    await failing('fail_rows', 'BEFORE DELETE');
+    try {
+      expect((await deleteAll(h, world.ana)).statusCode).toBe(500);
+    } finally {
+      await mended('fail_rows');
+    }
+    expect(h.clerkUsers.deleted).toEqual([world.ana.clerkUserId]);
+    expect(await personRow(world.ana)).toBeDefined();
+    await h.jobs();
+    expect(await personRow(world.ana)).toBeUndefined();
+    expect(h.core.world.erased).toEqual([world.ana.id]);
+    expect(h.clerkUsers.deleted).toEqual([world.ana.clerkUserId]);
+  });
+
+  it('is finished by the server ten minutes after it began, and refuses a second call while one runs', async () => {
+    const h = await harness(db, { tuning: { personBurst: 100 } });
+    const world = await aWeekOfAna(h);
+    h.core.answerWith(() => Promise.resolve(json(500, {})));
+    expect(errorOf(await deleteAll(h, world.ana)).code).toBe('automatos_unavailable');
+    h.core.answerAsCore();
+    await h.jobs();
+    expect(await personRow(world.ana)).toBeDefined();
+    await db.query('UPDATE people SET erase_claimed_at = $2 WHERE id = $1', [world.ana.id, h.clock.now]);
+    expect(errorOf(await deleteAll(h, world.ana)).code).toBe('erase_in_progress');
+    setClock(h, new Date(h.clock.now.getTime() + 10 * 60_000 + 1000).toISOString());
+    await h.jobs();
+    expect(await personRow(world.ana)).toBeUndefined();
+    expect(h.clerkUsers.deleted).toEqual([world.ana.clerkUserId]);
+  });
+
+  it('deletes only the Clerk account of a Clerk user the server never saw, and counts a Clerk 404 as done', async () => {
+    const h = await harness(db);
+    const stranger = h.clerk.signUp();
+    expect((await h.request({ method: 'DELETE', url: '/v1/me', headers: bearer(stranger.token) })).statusCode).toBe(204);
+    expect(h.clerkUsers.deleted).toEqual([stranger.clerkUserId]);
+    const other = h.clerk.signUp();
+    h.clerkUsers.gone.add(other.clerkUserId);
+    expect((await h.request({ method: 'DELETE', url: '/v1/me', headers: bearer(other.token) })).statusCode).toBe(204);
+    h.clerkUsers.failing = true;
+    const third = h.clerk.signUp();
+    expect(errorOf(await h.request({ method: 'DELETE', url: '/v1/me', headers: bearer(third.token) })).code).toBe('server_error');
+  });
+});
+
+describe('a token from before delete all', () => {
+  const people = async (who: Someone): Promise<number> =>
+    (await db.query('SELECT 1 FROM people WHERE clerk_user_id = $1', [who.clerkUserId])).rows.length;
+
+  it('is refused 401 on every route and makes no person, until the hash goes; a new account is unaffected', async () => {
+    const h = await harness(db, { tuning: { personBurst: 100 } });
+    const world = await aWeekOfAna(h);
+    expect((await deleteAll(h, world.ana)).statusCode).toBe(204);
+    for (const answer of [
+      await h.request({ method: 'GET', url: '/v1/me', headers: world.ana.headers }),
+      await putToken(h, world.ana, tokenFor('after')),
+      await h.request({ method: 'POST', url: '/v1/consent', headers: world.ana.headers, payload: { version: CURRENT_CONSENT_VERSION } }),
+      await deleteAll(h, world.ana),
+      await h.request({ method: 'GET', url: '/v1/today', headers: world.ana.headers }),
+    ]) {
+      expect([answer.statusCode, errorOf(answer).code]).toEqual([401, 'unauthorized']);
+    }
+    expect(await people(world.ana)).toBe(0);
+    expect((await db.query('SELECT 1 FROM push_tokens WHERE token = $1', [tokenFor('after')])).rows).toEqual([]);
+    expect(h.clerkUsers.deleted).toEqual([world.ana.clerkUserId]);
+    setClock(h, new Date(h.clock.now.getTime() + ERASED_KEPT_MS - 1000).toISOString());
+    await h.jobs();
+    expect((await db.query('SELECT 1 FROM erased_accounts')).rows).toHaveLength(1);
+    setClock(h, new Date(h.clock.now.getTime() + 1000).toISOString());
+    await h.jobs();
+    expect((await db.query('SELECT 1 FROM erased_accounts')).rows).toEqual([]);
+    const fresh = h.clerk.signUp();
+    expect((await h.request({ method: 'GET', url: '/v1/me', headers: bearer(fresh.token) })).statusCode).toBe(200);
+  });
+
+  it('is refused after a Clerk-only delete too', async () => {
+    const h = await harness(db);
+    const stranger = h.clerk.signUp();
+    expect((await h.request({ method: 'DELETE', url: '/v1/me', headers: bearer(stranger.token) })).statusCode).toBe(204);
+    const again = await h.request({ method: 'GET', url: '/v1/me', headers: bearer(stranger.token) });
+    expect(again.statusCode).toBe(401);
+    expect((await db.query('SELECT 1 FROM people')).rows).toEqual([]);
+  });
+});

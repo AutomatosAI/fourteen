@@ -125,8 +125,9 @@ describe('app.json plugins: every native module wired in the first build (US-002
     expect(new Set(names).size).toBe(names.length);
   });
 
-  // The template's camera, picker, speech, call, video, notification, crash-report and language
-  // modules left with their features; what is wired is what Fourteen's code and fonts use.
+  // The template's camera, picker, speech, call, video, crash-report and language modules left
+  // with their features; what is wired is what Fourteen's code and fonts use. Wave 1's native
+  // batch adds Apple Health, Health Connect and the local notification (docs/native-modules.md).
   it('wires every module that ships a config plugin, and nothing else', () => {
     expect(pluginNames(plugins)).toEqual([
       'expo-router',
@@ -135,8 +136,22 @@ describe('app.json plugins: every native module wired in the first build (US-002
       'expo-splash-screen',
       'expo-font',
       'expo-build-properties',
+      '@kingstinct/react-native-healthkit',
+      'react-native-health-connect',
+      'expo-notifications',
       './plugins/with-gradle-memory',
     ]);
+  });
+
+  // Read only, in the foreground: no background delivery entitlement. Both usage strings live in
+  // app.json's infoPlist with the others (the plugin keeps a string already there), where the
+  // release audit reads them.
+  it('wires HealthKit read only, with no background delivery', () => {
+    expect(options('@kingstinct/react-native-healthkit')).toEqual({ background: false });
+  });
+
+  it('wires expo-notifications with its defaults: no icon, sound or push setting of its own', () => {
+    expect(plugins).toContain('expo-notifications');
   });
 
   it('never wires Sign in with Apple or a WebView (D-SIGNIN, D-NO-WEBVIEW)', () => {
@@ -144,8 +159,9 @@ describe('app.json plugins: every native module wired in the first build (US-002
     expect(pluginNames(plugins)).not.toContain('react-native-webview');
   });
 
-  it('leaves Android minSdkVersion at the React Native default: no module needs more', () => {
-    expect(options('expo-build-properties')).not.toHaveProperty('android.minSdkVersion');
+  // Health Connect's client library needs API 26 (Android 8.0); React Native's default is 24.
+  it('raises Android minSdkVersion to 26 for Health Connect, and no further', () => {
+    expect(options('expo-build-properties')).toMatchObject({ android: { minSdkVersion: 26 } });
   });
 });
 
@@ -281,6 +297,28 @@ describe('the evaluated native config (expo config --type introspect)', () => {
 
   it('the entitlements carry no associated domain', () => {
     expect(ios.entitlements).not.toHaveProperty('com.apple.developer.associated-domains');
+  });
+
+  // HealthKit (read, no background delivery) and expo-notifications' push environment, which its
+  // plugin adds though the app registers no push token yet (TEMPLATE.md, owed: the capabilities).
+  it('the entitlements are exactly HealthKit and the push environment', () => {
+    expect(ios.entitlements).toEqual({
+      'aps-environment': 'development',
+      'com.apple.developer.healthkit': true,
+    });
+  });
+
+  it('the Android main activity shows Health Connect’s rationale, and the alias its usage', () => {
+    const application = android.manifest.manifest.application[0] as unknown as {
+      activity: { 'intent-filter'?: { action?: { $: Record<string, string> }[] }[] }[];
+      'activity-alias'?: { $: Record<string, string> }[];
+    };
+    const actions = application.activity[0]['intent-filter']?.flatMap((filter) =>
+      (filter.action ?? []).map((action) => action.$['android:name']),
+    );
+    expect(actions).toContain('androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE');
+    const aliases = (application['activity-alias'] ?? []).map((alias) => alias.$['android:name']);
+    expect(aliases).toEqual(['ViewPermissionUsageActivity']);
   });
 
   it('the Android manifest has no auto-verified filter: only the fourteen scheme opens the app', () => {
