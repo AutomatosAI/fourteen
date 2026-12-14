@@ -1,8 +1,10 @@
 // The group chat as rows to draw (C-10, C-11, Components 2): the timeline's items in time order with
 // a day line wherever the phone's local date changes, then what this phone is doing that the
 // timeline does not hold yet: the person's posts still sending or not sent, and the coaches'
-// replies streaming in their own bubbles (gone once the timeline holds the reply's item), and the
-// safety card for the writer only. Coach words are the screened ones (schemas.ts, reply.ts). Pure.
+// replies streaming in their own bubbles (gone once the timeline holds the reply's item, or once a
+// reply that ended with no item has been followed by a poll that began after it ended: the timeline
+// is the truth, and the server may still have saved it), and the safety card for the writer only.
+// Coach words are the screened ones (schemas.ts, reply.ts). Pure.
 
 import { clockTime } from '../lib/calendar';
 import { localDateOf } from '../lib/local-day';
@@ -43,7 +45,12 @@ export type Pending = Readonly<{
 }>;
 
 /** A coach's reply this phone is streaming; dropped once the timeline holds `itemId`. */
-export type LiveTurn = CoachTurn & Readonly<{ key: string }>;
+export type LiveTurn = CoachTurn &
+  Readonly<{
+    key: string;
+    /** When the reply stopped streaming (ms since the epoch); null while it streams. */
+    endedAt: number | null;
+  }>;
 
 export type ChatViewInput = Readonly<{
   items: readonly ChatItem[];
@@ -52,6 +59,8 @@ export type ChatViewInput = Readonly<{
   safety: SendTopic | null;
   stopped: boolean;
   now: Date;
+  /** When the latest poll applied to the timeline began (ms since the epoch); null before any. */
+  polledFrom: number | null;
 }>;
 
 type MessageItem = Extract<ChatItem, { kind: 'message' }>;
@@ -110,6 +119,21 @@ function liveRow(turn: LiveTurn, now: Date): ChatRow {
   };
 }
 
+/**
+ * Whether a coach's live bubble still shows: not once the timeline holds its item, and not once it
+ * ended with no item and a poll that began after it ended has been applied (the timeline then
+ * holds the reply if the server kept it). While it streams, it shows.
+ */
+export function showsLiveTurn(
+  turn: LiveTurn,
+  held: ReadonlySet<string>,
+  polledFrom: number | null,
+): boolean {
+  if (turn.itemId !== null) return !held.has(turn.itemId);
+  if (turn.reply.state === 'streaming' || turn.endedAt === null) return true;
+  return polledFrom === null || polledFrom <= turn.endedAt;
+}
+
 export function chatRows(input: ChatViewInput): readonly ChatRow[] {
   const held = new Set(input.items.map((item) => item.id));
   const pending: readonly ChatRow[] = input.pending.map((post) => ({
@@ -120,7 +144,7 @@ export function chatRows(input: ChatViewInput): readonly ChatRow[] {
     failed: post.failed,
   }));
   const live = input.live
-    .filter((turn) => turn.itemId === null || !held.has(turn.itemId))
+    .filter((turn) => showsLiveTurn(turn, held, input.polledFrom))
     .map((turn) => liveRow(turn, input.now));
   const safety: readonly ChatRow[] =
     input.safety === null ? [] : [{ kind: 'safety', key: 'safety', topic: input.safety }];

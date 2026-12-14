@@ -4,7 +4,8 @@
 // in it (POST /v1/invites/{code}/join) and opens the Group place. A code that names nothing says
 // so (C-Edge), and a full group, a person already in one and too many tries each have their words.
 // A name another member already uses (409 name_taken) asks for another name, then tries the same
-// join again (RenameToJoin.tsx).
+// join again (RenameToJoin.tsx). Editing the code or pressing Find forgets the last refusal, and a
+// refusal only ever speaks for the code it was made for (join-footer.ts).
 
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -16,7 +17,8 @@ import { FlowScreen } from '../onboarding/FlowScreen';
 import { Button, TextField } from '../ui';
 import { codeProblem, INVITE_CODE_LENGTH, normaliseCode } from './invite-code';
 import { InvitePreviewBody, PreviewNote } from './InvitePreviewBody';
-import { refusalCode, refusalWords } from './refusals';
+import { joinFooter } from './join-footer';
+import { refusalWords } from './refusals';
 import { RenameToJoin } from './RenameToJoin';
 import { JOIN_COPY } from './strings';
 import { useInvitePreview, useJoinGroup } from './use-group';
@@ -56,12 +58,15 @@ type JoinFooterProps = {
 /** The refusal's words, then Join (or a new name, after name_taken), or Find the group. */
 function JoinFooter({ looked, preview, join, onJoin, onFind }: JoinFooterProps) {
   const group = preview.data !== undefined && !preview.data.full ? preview.data : null;
-  const taken = join.isError && refusalCode(join.error) === 'name_taken';
+  const refused = join.isError ? { code: join.variables, error: join.error } : null;
+  const footer = joinFooter({ looked, found: group !== null, refused });
   const button = (() => {
-    if (group === null || looked === null) {
+    if (footer.kind === 'find' || group === null || looked === null) {
       return <Button label={JOIN_COPY.find} onPress={onFind} busy={preview.isFetching} fullWidth />;
     }
-    if (taken) return <RenameToJoin onRenamed={() => onJoin(looked)} joining={join.isPending} />;
+    if (footer.kind === 'rename') {
+      return <RenameToJoin onRenamed={() => onJoin(looked)} joining={join.isPending} />;
+    }
     return (
       <Button
         label={JOIN_COPY.join(group.groupName)}
@@ -73,7 +78,7 @@ function JoinFooter({ looked, preview, join, onJoin, onFind }: JoinFooterProps) 
   })();
   return (
     <>
-      <PreviewNote words={join.isError ? refusalWords(join.error) : undefined} />
+      <PreviewNote words={footer.error === undefined ? undefined : refusalWords(footer.error)} />
       {button}
     </>
   );
@@ -87,6 +92,7 @@ export function JoinScreen() {
   const preview = useInvitePreview(looked);
   const { join, send } = useJoin();
   const find = () => {
+    join.reset();
     const problem = codeProblem(typed);
     setFieldError(
       problem === 'short'
@@ -101,6 +107,7 @@ export function JoinScreen() {
   };
   const onType = (text: string) => {
     setTyped(text);
+    join.reset();
     if (looked !== null && normaliseCode(text) !== looked) setLooked(null);
   };
   const footer = (

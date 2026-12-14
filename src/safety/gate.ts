@@ -9,7 +9,7 @@ import { z } from 'zod';
 import sendCrisis from './lists/send-crisis.json';
 import sendWithdrawal from './lists/send-withdrawal.json';
 import showLists from './lists/show.json';
-import { normalise, padded } from './normalise';
+import { folded, normalise, padded } from './normalise';
 
 /** What a text the person is about to send is about: nothing, or one of the two topics. */
 export type SendTopic = 'crisis' | 'withdrawal';
@@ -28,6 +28,8 @@ const ShowSchema = z.object({
       topic: z.enum(['drink', 'medicine', 'harm', 'body']),
       negatable: z.boolean(),
       phrases: Phrases,
+      /** Words that, straight after a phrase, clear it: "a pint" then "of water". */
+      clearedBy: z.array(z.string().min(1)).default([]),
     }),
   ),
 });
@@ -47,10 +49,35 @@ const SHOW = (() => {
   const lists = ShowSchema.parse(showLists);
   return Object.freeze({
     negators: new Set(normalised(lists.negators)),
-    lists: lists.lists.map((list) => ({ ...list, phrases: normalised(list.phrases) })),
+    lists: lists.lists.map((list) => ({
+      ...list,
+      phrases: normalised(list.phrases),
+      clearedBy: normalised(list.clearedBy),
+    })),
   });
 })();
 const NEGATION_REACH = 3;
+
+/**
+ * Where a clause ends: a sentence end (. ! ? … or a line break), a comma, semicolon, colon or dash.
+ * A full stop inside a number ("3.5") is not one; a hyphen is a dash only beside a space.
+ */
+const CLAUSE_BREAK = /[!?…\n\r,;:–—―]|\.(?!\d)|\s-|-\s/u;
+
+/** A normalised word and the clause of the text it stands in. */
+type Word = Readonly<{ word: string; clause: number }>;
+
+/** The text's normalised words, each with its clause, so a negator is read within its own. */
+function clauseWords(text: string): readonly Word[] {
+  return folded(text)
+    .split(CLAUSE_BREAK)
+    .flatMap((part, clause) =>
+      normalise(part)
+        .split(' ')
+        .filter((word) => word !== '')
+        .map((word) => ({ word, clause })),
+    );
+}
 
 /** Where each whole-word occurrence of the phrase starts, as a word index into the text. */
 function wordStarts(text: string, phrase: string): readonly number[] {
@@ -66,12 +93,34 @@ function wordStarts(text: string, phrase: string): readonly number[] {
 const holds = (text: string, phrases: readonly string[]) =>
   phrases.some((phrase) => text.includes(` ${phrase} `));
 
-/** The phrase is in the text with no negator in the three words before it. */
-function holdsUnnegated(text: string, phrase: string, negators: ReadonlySet<string>): boolean {
-  const words = text.trim().split(' ');
-  return wordStarts(text, phrase).some(
-    (start) =>
-      !words.slice(Math.max(0, start - NEGATION_REACH), start).some((word) => negators.has(word)),
+/** A negator in the three words before `start`, in the same clause. */
+function negatedAt(words: readonly Word[], start: number, negators: ReadonlySet<string>): boolean {
+  const clause = words[start]?.clause;
+  return words
+    .slice(Math.max(0, start - NEGATION_REACH), start)
+    .some((word) => word.clause === clause && negators.has(word.word));
+}
+
+/** The words straight after the phrase at `start` clear it ("a pint" then "of water"). */
+function clearedAt(text: string, start: number, phrase: string, clears: readonly string[]) {
+  const after = text
+    .trim()
+    .split(' ')
+    .slice(start + phrase.split(' ').length);
+  const rest = ` ${after.join(' ')} `;
+  return clears.some((words) => rest.startsWith(` ${words} `));
+}
+
+type Negatable = Readonly<{ phrases: readonly string[]; clearedBy: readonly string[] }>;
+
+/** A phrase of the list is in the text with no negator before it in its clause, and not cleared. */
+function holdsUnnegated(words: readonly Word[], list: Negatable, negators: ReadonlySet<string>) {
+  const text = ` ${words.map((each) => each.word).join(' ')} `;
+  return list.phrases.some((phrase) =>
+    wordStarts(text, phrase).some(
+      (start) =>
+        !negatedAt(words, start, negators) && !clearedAt(text, start, phrase, list.clearedBy),
+    ),
   );
 }
 
@@ -87,11 +136,12 @@ export function checkBeforeSend(text: string): SendCheck {
 
 /** Before any of a coach's reply is shown. */
 export function checkBeforeShow(text: string): ShowCheck {
-  const words = padded(text);
+  const whole = padded(text);
+  const words = clauseWords(text);
   for (const list of SHOW.lists) {
     const trips = list.negatable
-      ? list.phrases.some((phrase) => holdsUnnegated(words, phrase, SHOW.negators))
-      : holds(words, list.phrases);
+      ? holdsUnnegated(words, list, SHOW.negators)
+      : holds(whole, list.phrases);
     if (trips) return { ok: false, topic: list.topic };
   }
   return { ok: true };

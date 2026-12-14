@@ -11,7 +11,7 @@ import { logger } from '../lib/logger';
 import { useTokens } from '../styles/theme';
 import { Button, Card, Text, useAnnounce } from '../ui';
 import type { SendTopic } from './gate';
-import { helpFor, phoneLocale, regionOf, type Help } from './help';
+import { helpFor, phoneLocale, phoneRegion, phoneZone, type Help } from './help';
 import { SAFETY_COPY } from './strings';
 
 const LINE_LEVEL = 4;
@@ -72,7 +72,7 @@ function Withdrawal() {
 
 export function SafetyCard({ topic, sent }: SafetyCardProps) {
   const { spacing } = useTokens();
-  const help = helpFor(regionOf(phoneLocale()));
+  const help = helpFor(phoneRegion(phoneZone(), phoneLocale()));
   useAnnounce(topic === 'crisis' ? SAFETY_COPY.crisisTitle : SAFETY_COPY.withdrawalTitle);
   return (
     <Card>

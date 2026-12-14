@@ -17,7 +17,8 @@ const TRAINER: readonly Mention[] = [{ type: 'coach', coach: 'trainer' }];
 
 function setup() {
   let n = 0;
-  const posts = createPosts({ newId: () => `p-${(n += 1)}` });
+  let clock = 1_000;
+  const posts = createPosts({ newId: () => `p-${(n += 1)}`, now: () => (clock += 100) });
   const sent: NewPost[] = [];
   const send =
     (answer: () => Promise<PostAnswer>) =>
@@ -97,6 +98,33 @@ describe('a group post', () => {
       expect.objectContaining({ key: 'p-1:0', coach: 'trainer', itemId: null }),
     ]);
     expect(state.live[0]?.reply.screened.shown).toBe('Long run.');
+  });
+
+  it('stamps a coach’s turn when it stops streaming, and keeps that stamp', async () => {
+    const { posts, send } = setup();
+    const saved = `d:{"type":"saved","data":{"item":${JSON.stringify(message('m-1', 1))}}}\n`;
+    await posts.post({
+      text: '@Trainer Saturday?',
+      mentions: TRAINER,
+      send: send(
+        stream([
+          saved,
+          'd:{"type":"turn","data":{"coach":"trainer"}}\n',
+          '0:"Long run."\n',
+          'd:{"type":"turn-end","data":{"coach":"trainer","itemId":null}}\n',
+          'd:{"type":"turn","data":{"coach":"chef"}}\n',
+          '0:"Soup."\n',
+          PENDING,
+        ]),
+      ),
+      live: ALWAYS_LIVE,
+    });
+    await flush();
+    const [trainer, chef] = posts.state().live;
+    expect(trainer).toMatchObject({ itemId: null, reply: { state: 'done' } });
+    // one stamp per frame read: saved, turn, text, turn-end (1 400), turn, text; kept after
+    expect(trainer?.endedAt).toBe(1_400);
+    expect(chef).toMatchObject({ endedAt: null, reply: { state: 'streaming' } });
   });
 
   it('marks a post whose stream stopped before saved "Not sent"', async () => {

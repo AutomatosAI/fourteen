@@ -4,7 +4,8 @@
 // an answer given meanwhile waits on the phone (use-dry-answer.ts). Below the group: the asks for
 // the evening reminder and for Health, and a workout found in Health (TodayAsks.tsx). The pint
 // button sits at the foot, outside the scroll, so it is in reach without scrolling (src/pint), and
-// the next morning's follow-up comes first when it is waiting.
+// the next morning's follow-up comes first when it is waiting; both only for a person doing dry
+// days (pint-shown.ts).
 
 import { useRouter } from 'expo-router';
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
@@ -25,6 +26,7 @@ import { DayStates } from './DayStates';
 import { dryCardOf, readOnSameDay } from './dry-card';
 import { DryCard } from './DryCard';
 import { GroupTodayCard } from './GroupTodayCard';
+import { showsFollowUp, showsPintButton } from './pint-shown';
 import { TodayAsks } from './TodayAsks';
 import type { Today } from './schemas';
 import { DAY_STATE_COPY, OUT_OF_DATE_COPY, SEASON_TODAY_COPY, WEEK_COPY } from './strings';
@@ -125,7 +127,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
     });
   return (
     <View style={{ gap: spacing.space3 }}>
-      <FollowUpCard waiting={today.pint.followUp !== null} />
+      <FollowUpCard waiting={showsFollowUp(today)} />
       <SeasonNote today={today} />
       <DryCard card={card} today={today} answering={answering} onChange={setChanging} />
       {today.week === null ? null : (
@@ -200,7 +202,7 @@ export function TodayScreen() {
           </View>
         )}
       </ScrollView>
-      {today === undefined ? null : <PintBar />}
+      {today !== undefined && showsPintButton(today) ? <PintBar /> : null}
     </Screen>
   );
 }

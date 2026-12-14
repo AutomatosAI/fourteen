@@ -48,6 +48,25 @@ describe('mentions', () => {
     expect(mentionsOf('nobody now', held)).toEqual([]);
   });
 
+  it('a held name does not survive a longer name', () => {
+    const sam = mentionOptions([{ memberId: 'm-sam2', displayName: 'Sam', you: false }]).find(
+      (each) => each.label === 'Sam',
+    )!;
+    expect(liveMentions('@Samantha are you in?', [sam])).toEqual([]);
+    expect(liveMentions('@Automatic for the people', [option('Auto')])).toEqual([]);
+    expect(mentionsOf('@Automatic', [option('Auto')])).toEqual([]);
+  });
+
+  it('keeps a name at the end of the text, or before a comma, a space or a mark', () => {
+    expect(liveMentions('see you @Bob', [option('Bob')])).toEqual([option('Bob')]);
+    expect(liveMentions('@Auto, what now?', [option('Auto')])).toEqual([option('Auto')]);
+    expect(liveMentions('@Auto?', [option('Auto')])).toEqual([option('Auto')]);
+    expect(liveMentions("@Bob2 and @Bob'x and @Bob'sy", [option('Bob')])).toEqual([]);
+    expect(liveMentions("it's @Bob's turn", [option('Bob')])).toEqual([option('Bob')]);
+    expect(liveMentions('that is @Bob’s', [option('Bob')])).toEqual([option('Bob')]);
+    expect(liveMentions('@Bobby then @Bob.', [option('Bob')])).toEqual([option('Bob')]);
+  });
+
   it('knows a post that names a coach', () => {
     expect(namesCoach([{ type: 'member', memberId: 'm-bob' }])).toBe(false);
     expect(namesCoach([{ type: 'coach', coach: 'chef' }])).toBe(true);

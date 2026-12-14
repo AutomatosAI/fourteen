@@ -71,11 +71,33 @@ const sameTarget = (a: Mention, b: Mention) =>
     ? b.type === 'coach' && a.coach === b.coach
     : b.type === 'member' && a.memberId === b.memberId;
 
-/** The held mentions whose "@Name" is still in the text, each once. */
+/** A character that would carry a name on: "@Sam" in "@Samantha" or "@Sam'x" is not "@Sam". */
+const NAME_GOES_ON = /^[\p{L}\p{N}'’]$/u;
+const APOSTROPHE = /^['’]$/;
+
+/** The name ends at `at`: the end of the text, a character no name holds, or a possessive ("'s"). */
+function nameEndsAt(text: string, at: number): boolean {
+  const next = text.charAt(at);
+  if (next === '' || !NAME_GOES_ON.test(next)) return true;
+  if (!APOSTROPHE.test(next) || text.charAt(at + 1).toLowerCase() !== 's') return false;
+  const after = text.charAt(at + 2);
+  return after === '' || !NAME_GOES_ON.test(after);
+}
+
+/** "@Label" stands in the text with the name ending there ("@Bob", "@Bob," and "@Bob's" do). */
+export function writes(text: string, label: string): boolean {
+  const written = `${MARK}${label}`;
+  for (let at = text.indexOf(written); at !== -1; at = text.indexOf(written, at + 1)) {
+    if (nameEndsAt(text, at + written.length)) return true;
+  }
+  return false;
+}
+
+/** The held mentions whose "@Name" is still in the text as a whole name, each once. */
 export function liveMentions(text: string, held: readonly Held[]): readonly Held[] {
   return held.filter(
     (option, index) =>
-      text.includes(`${MARK}${option.label}`) &&
+      writes(text, option.label) &&
       held.findIndex((other) => sameTarget(other.target, option.target)) === index,
   );
 }

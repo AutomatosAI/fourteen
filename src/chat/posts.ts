@@ -13,7 +13,7 @@ import { checkBeforeSend, type SendTopic } from '../safety/gate';
 import type { Live } from '../session/generation';
 import { readCoachStream } from '../coaches/stream';
 import type { NewPost, PostAnswer } from './api';
-import { applyPostFrame, POSTING, type PostState } from './post-stream';
+import { applyPostFrame, POSTING, type CoachTurn, type PostState } from './post-stream';
 import type { Mention, Message } from './schemas';
 import type { LiveTurn, Pending } from './view';
 
@@ -47,7 +47,11 @@ export type PostResult =
 
 export type Send = (post: NewPost) => Promise<PostAnswer>;
 
-export type PostsDeps = Readonly<{ newId: () => string }>;
+export type PostsDeps = Readonly<{
+  newId: () => string;
+  /** The clock a coach's turn is stamped with when it stops streaming (ms); Date.now by default. */
+  now?: () => number;
+}>;
 
 /** The post is the server's now: out of pending, into saved. */
 export function settled(state: PostsState, localId: string, saved: Message): PostsState {
@@ -68,14 +72,31 @@ export function notSent(state: PostsState, localId: string): PostsState {
   };
 }
 
-/** A post's coach turns as they stand, each keyed by the post and its place. */
-export function withTurns(state: PostsState, localId: string, post: PostState): PostsState {
+/** When a turn stopped streaming: the time it was first seen stopped, kept from then on. */
+function endedAt(turn: CoachTurn, before: LiveTurn | undefined, now: number): number | null {
+  if (turn.reply.state === 'streaming') return null;
+  return before?.endedAt ?? now;
+}
+
+/**
+ * A post's coach turns as they stand, each keyed by the post and its place; a turn that stopped
+ * streaming is stamped with `now` the first time it is seen stopped.
+ */
+export function withTurns(
+  state: PostsState,
+  localId: string,
+  post: PostState,
+  now: number,
+): PostsState {
+  const mine = (turn: LiveTurn) => turn.key.startsWith(`${localId}:`);
+  const before = new Map(state.live.filter(mine).map((turn) => [turn.key, turn]));
+  const turns = post.turns.map((turn, index) => {
+    const key = `${localId}:${index}`;
+    return { ...turn, key, endedAt: endedAt(turn, before.get(key), now) };
+  });
   return {
     ...state,
-    live: [
-      ...state.live.filter((turn) => !turn.key.startsWith(`${localId}:`)),
-      ...post.turns.map((turn, index) => ({ ...turn, key: `${localId}:${index}` })),
-    ],
+    live: [...state.live.filter((turn) => !mine(turn)), ...turns],
     stopped: state.stopped || post.stopped !== null,
   };
 }
@@ -105,6 +126,7 @@ async function readAnswer(
   localId: string,
   answer: PostAnswer,
   live: Live,
+  now: () => number,
 ): Promise<void> {
   if (answer.kind === 'posted') {
     store.update((state) => settled(state, localId, answer.item));
@@ -120,7 +142,7 @@ async function readAnswer(
       kept = true;
       store.update((state) => settled(state, localId, saved));
     }
-    store.update((state) => withTurns(state, localId, post));
+    store.update((state) => withTurns(state, localId, post, now()));
   });
   if (live() && !kept) store.update((state) => notSent(state, localId));
 }
@@ -138,7 +160,7 @@ export function createPosts(deps: PostsDeps) {
       return { kind: 'notSent', error };
     }
     if (!live()) return { kind: 'left' };
-    void readAnswer(store, entry.localId, answer, live);
+    void readAnswer(store, entry.localId, answer, live, deps.now ?? Date.now);
     return { kind: 'posted' };
   }
 

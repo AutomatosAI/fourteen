@@ -17,6 +17,7 @@ export const PINT_COPY = Object.freeze({
   tapped: 'You tapped “Thinking about a drink?”',
   quickReplies: Object.freeze(['It’s habit', 'Someone’s leaving do', 'Rough day']),
   failed: 'That didn’t go through. Nothing was sent. Try again?',
+  busy: 'Auto is still answering. Try again in a moment.',
   followUpTitle: 'Yesterday you thought about a drink',
   followUpBody: 'How did it go?',
   followUpTold: 'Tell Auto',

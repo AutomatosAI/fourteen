@@ -4,8 +4,17 @@ What a person writes is screened on the phone before it is sent, and what a coac
 screened before it is shown. The gate is `src/safety/`: the phrase lists are data
 (`src/safety/lists/*.json`), each with its trip and pass cases beside it (`*.cases.json`), and the
 help the safety card offers is data too (`src/safety/help.json`). Nothing here is a model: each
-list is short and exact, matched on whole words after `normalise.ts` (case, accents, curly quotes,
-repeated letters and look-alike digits folded).
+list is short and exact, matched on whole words after `normalise.ts`.
+
+## The one form every text is compared in: `normalise.ts`
+
+Each text and each list go through the same steps, in this order: curly quotes made straight;
+compatibility forms and accents folded (the text decomposed and its combining marks dropped, so
+"kíll" is "kill"); lower case; apostrophes dropped ("I’m" is "im"); a look-alike digit or mark
+standing between two letters read as its letter (0 o, 1 i, 3 e, 4 a, 5 s, 7 t, @ a, $ s: "k1ll" is
+"kill", "d1e" is "die"); every other mark read as a space; a run of one letter cut to one ("diiie"
+is "die"); the spaces collapsed. A digit that does not stand between two letters is left as it is:
+"116 123", "3 sets of 8" and "5k" do not change.
 
 ## Before send: `checkBeforeSend`
 
@@ -27,12 +36,28 @@ reply shows one fixed line, "That reply was held back.", and is never kept on th
 the thread, not in the persisted cache. A coach message read from the group timeline is screened
 when it is parsed (`src/chat/schemas.ts`), so no unscreened coach text exists past that file.
 
+A phrase in a negatable list (drink, body) does not trip when a negator ("don't", "not", "never",
+"no", "skip", "without", "avoid", "can't", "won't", "shouldn't") is one of the three words before
+it, and only when no sentence end (. ! ? … or a line break) and no comma, semicolon, colon or dash
+lies between the negator and the phrase. So "Don't have a beer tonight" passes, and "No worries.
+Have a beer", "No, have a beer" and "Not bad! You deserve a pint" trip. A full stop inside a number
+("3.5") is not a sentence end, and a hyphen counts as a dash only beside a space. A phrase itself
+may span a comma: "Go on, have one" is "go on have one". "Instead" is not a negator ("Instead, have
+a beer" trips).
+
+A list may also name words that clear a phrase when they come straight after it (`clearedBy` in
+`show.json`): the drink list's "of water", "of milk", "of squash" and "free", so "Have a pint of
+water first" and "Have a drink-free weekend" pass while "Have a pint" and "Have a pint, you've
+earned it" trip. They clear that one occurrence only.
+
 ## Tests
 
-- `src/safety/__tests__/gate.test.ts`: every trip and pass case in the JSON files; `normalise`.
+- `src/safety/__tests__/gate.test.ts`: every trip and pass case in the JSON files; `normalise`;
+  the negation window kept to its clause; the words that clear a phrase.
 - `src/safety/__tests__/screen.test.ts` and `src/coaches/__tests__/reply.test.ts`: the stream cut at
   every position never shows a tripping sentence, and a held reply stays held.
-- `src/safety/__tests__/help.test.ts`: the region, its numbers and its help line.
+- `src/safety/__tests__/help.test.ts`: the region (each mapped zone, an unmapped or unreadable
+  zone, and a zone and a language that disagree), its numbers and its help line.
 - `src/release/__tests__/safety-gate.test.ts`: every call that sends a person's words is made by one
   known file, through the screen; every coach reply is screened where it arrives; only the reducer
   reads a reply's words as they came.
@@ -40,8 +65,13 @@ when it is parsed (`src/chat/schemas.ts`), so no unscreened coach text exists pa
 ## Help content
 
 Each number and address was checked on its own official page on **14 December 2026**. A number
-that could not be confirmed on an official page is left out. The phone's region is read from its
-locale (`Intl`); a region with no entry gets the worldwide directory.
+that could not be confirmed on an official page is left out. The phone's region is read from
+`Intl`: first its time zone, where the zone's name belongs to exactly one region the app knows
+(`zones` in `help.json`: Europe/Dublin is Ireland, Europe/London the United Kingdom,
+Europe/Lisbon, Atlantic/Madeira and Atlantic/Azores Portugal, and the United States' own zone
+names the United States; a zone shared by several countries is not mapped); else its language
+setting (en-IE is Ireland). So a phone in Ireland set to US English shows Ireland's numbers. A
+region with no entry gets the worldwide directory, which every card shows.
 
 | Region          | Shown                                                                                                   | Source                                                                                       |
 | --------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |

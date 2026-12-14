@@ -25,7 +25,7 @@ import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
 import { Button, ErrorState, Header, LoadingState, OutOfDateNote, Text, useAnnounce } from '../ui';
 import { ChatRow } from './ChatRow';
-import { mergeItems } from './merge';
+import { withSaved } from './merge';
 import { MentionList } from './MentionList';
 import {
   mentionOptions,
@@ -116,10 +116,16 @@ function Timeline({ chat, stale }: { readonly chat: Chat; readonly stale: boolea
   const [now, setNow] = useState(() => new Date());
   useEffect(() => setNow(new Date()), [chat.timeline, chat.posts]);
   const items = useMemo(
-    () => mergeItems(chat.timeline.items, chat.posts.saved),
-    [chat.timeline.items, chat.posts.saved],
+    () => withSaved(chat.timeline, chat.posts.saved),
+    [chat.timeline, chat.posts.saved],
   );
-  const rows = chatRows({ ...chat.posts, items, now, stopped: chat.posts.stopped });
+  const rows = chatRows({
+    ...chat.posts,
+    items,
+    now,
+    stopped: chat.posts.stopped,
+    polledFrom: chat.timeline.polledFrom,
+  });
   return (
     <ScrollView
       ref={scroll}

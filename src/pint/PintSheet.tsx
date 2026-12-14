@@ -1,7 +1,8 @@
 // The pint sheet (C-09; US-115): who to tell ("Just Auto", or "Tell the group" with what the group
 // will see), or "Never mind". Either choice posts the press and opens Auto's private thread, where
-// the fixed line and Auto's reply stream. A press that fails says so plainly and the sheet stays,
-// so it can be tried again: it never looks like it worked.
+// the fixed line and Auto's reply stream. A press that did not go (refused, or Auto still answering)
+// says so plainly and the sheet stays, so it can be tried again: it never looks like it worked
+// (outcome.ts).
 
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -12,6 +13,7 @@ import { useMe } from '../onboarding/use-me';
 import { useTokens } from '../styles/theme';
 import { Button, ListRow, Sheet, Text, useAnnounce } from '../ui';
 import type { Tell } from './api';
+import { pintOutcome } from './outcome';
 import { PINT_COPY } from './strings';
 import { usePressPint } from './use-pint';
 
@@ -33,7 +35,8 @@ function Body({ onClose }: Pick<PintSheetProps, 'onClose'>) {
     setFailed(null);
     void press(tell).then((result) => {
       setBusy(null);
-      if (result.kind === 'refused') return setFailed(PINT_COPY.failed);
+      const outcome = pintOutcome(result);
+      if (outcome.kind === 'stay') return setFailed(outcome.words);
       onClose();
       router.navigate(threadPath('auto'));
       return undefined;

@@ -2,7 +2,8 @@
 // query (persisted: queryKeys.chat, screened when parsed), read on open and again when the app
 // comes back to the front (TanStack's focus, src/api/app-focus.ts). On it the timeline is held in
 // memory: older pages as the person scrolls up, and a poll with `after` every few seconds while
-// the chat is on screen and the app is in front, never otherwise. Every page goes through the one
+// the chat is on screen and the app is in front, never otherwise: one poll at a time, timed from
+// the end of the last, backing off after failed reads (poll.ts). Every page goes through the one
 // merge (merge.ts). The person's posts in flight live in one store for the session (posts.ts),
 // made again after a leave so nothing reaches the next person.
 
@@ -16,13 +17,9 @@ import { logger } from '../lib/logger';
 import { currentGeneration, liveNow, type Live } from '../session/generation';
 import { postChatMessage, readChat } from './api';
 import { EMPTY_TIMELINE, fromNewest, withOlder, withPoll, type Timeline } from './merge';
+import { catchUp, nextPollWait, POLL_MS, type PollResult } from './poll';
 import { createPosts, type PostResult, type Posts, type PostsState } from './posts';
 import type { Mention, Page } from './schemas';
-
-/** How often the open chat asks for what is new. */
-export const POLL_MS = 5_000;
-/** A poll that says `more` asks again at once, this many times at most before the next tick. */
-const MORE_MOST = 5;
 
 let made: Readonly<{ generation: number; posts: Posts }> | null = null;
 let counter = 0;
@@ -60,32 +57,36 @@ function useOnScreen(): boolean {
 
 type ReadPage = (at: Readonly<{ before: string }> | Readonly<{ after: string }>) => Promise<Page>;
 
-/** Polls from the timeline's cursor while `on`; `more` asks again at once. */
-function usePoll(on: boolean, timeline: Timeline, read: ReadPage, apply: (page: Page) => void) {
+type ApplyPoll = (page: Page, startedAt: number) => void;
+
+/**
+ * Polls from the timeline's cursor while `on` (the chat on screen, the app in front), one poll at
+ * a time: the next is timed from the end of the last, on the schedule in poll.ts.
+ */
+function usePoll(on: boolean, timeline: Timeline, read: ReadPage, apply: ApplyPoll) {
   const cursor = useRef<string | null>(null);
   cursor.current = timeline.after;
   useEffect(() => {
     if (!on) return undefined;
     const live = liveNow();
     let stopped = false;
-    const tick = async () => {
-      for (let round = 0; round < MORE_MOST; round += 1) {
-        const after = cursor.current;
-        if (after === null || stopped || !live()) return;
-        const page = await read({ after });
-        if (stopped || !live()) return;
-        apply(page);
-        if (!page.more) return;
-      }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const alive = () => !stopped && live();
+    const poll = async (wait: number) => {
+      const result = await catchUp({ from: cursor.current, read, apply, alive, now: Date.now })
+        .then((): PollResult => 'ok')
+        .catch((error: unknown): PollResult => {
+          logger.warn('[chat] a poll failed', error instanceof Error ? error.name : 'unknown');
+          return 'failed';
+        });
+      if (!alive()) return;
+      const next = nextPollWait(wait, result);
+      timer = setTimeout(() => void poll(next), next);
     };
-    const timer = setInterval(() => {
-      tick().catch((error: unknown) => {
-        logger.warn('[chat] a poll failed', error instanceof Error ? error.name : 'unknown');
-      });
-    }, POLL_MS);
+    timer = setTimeout(() => void poll(POLL_MS), POLL_MS);
     return () => {
       stopped = true;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [on, read, apply]);
 }
@@ -132,13 +133,14 @@ export function useChat(): Chat {
   const [timeline, setTimeline] = useState<Timeline>(EMPTY_TIMELINE);
   const [missing, setMissing] = useState(false);
   useEffect(() => {
-    if (query.data === undefined) return;
-    setTimeline(fromNewest(query.data));
-    setMissing(query.data.messages === 'missing');
+    const data = query.data;
+    if (data === undefined) return;
+    setTimeline((current) => fromNewest(data, current));
+    setMissing(data.messages === 'missing');
   }, [query.data]);
   const read = useCallback<ReadPage>((at) => readChat(client, at), [client]);
-  const applyPoll = useCallback((page: Page) => {
-    setTimeline((current) => withPoll(current, page));
+  const applyPoll = useCallback((page: Page, startedAt: number) => {
+    setTimeline((current) => withPoll(current, page, startedAt));
     setMissing(page.messages === 'missing');
   }, []);
   const applyOlder = useCallback((page: Page) => {
