@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { applyFrame, STARTING } from '../reply';
 import { THREAD_COPY } from '../strings';
-import { dayLabel, threadRows } from '../thread-view';
+import { dayLabel, replyReportOf, threadRows } from '../thread-view';
 
 const ZONE = process.env.TZ;
 beforeEach(() => {
@@ -52,5 +52,61 @@ describe('the thread as rows', () => {
   it('labels another day by its long date', () => {
     expect(dayLabel(new Date('2027-01-15T18:00:00.000Z'), NOW)).not.toBe(THREAD_COPY.today);
     expect(dayLabel(new Date('2027-01-17T00:30:00.000Z'), NOW)).toBe(THREAD_COPY.today);
+  });
+});
+
+describe('Report this on a coach’s reply', () => {
+  const coachEntry = (replyId: string | null, end: 'done' | 'failed' | 'cut' = 'done') =>
+    ({
+      kind: 'coach',
+      text: 'Swim instead.',
+      at: '2027-01-17T09:00:00.000Z',
+      end,
+      replyId,
+    }) as const;
+  const rowsFor = (replyId: string | null, end?: 'done' | 'failed' | 'cut') =>
+    threadRows({
+      entries: [coachEntry(replyId, end)],
+      passing: [],
+      reply: null,
+      quickReplies: false,
+      now: NOW,
+    }).filter((row) => row.kind === 'coach');
+
+  it('keeps the reply’s id from the end frame, and offers a report of it', () => {
+    const [row] = rowsFor('r-1');
+    expect(row).toMatchObject({ kind: 'coach', replyId: 'r-1' });
+    expect(row === undefined ? null : replyReportOf(row, 'trainer')).toEqual({
+      kind: 'reply',
+      coach: 'trainer',
+      replyId: 'r-1',
+    });
+  });
+
+  it('offers none for a reply with no id: cut off, failed, or still streaming', () => {
+    const [cut] = rowsFor(null, 'cut');
+    expect(cut === undefined ? 'x' : replyReportOf(cut, 'auto')).toBeNull();
+    const [failed] = rowsFor(null, 'failed');
+    expect(failed === undefined ? 'x' : replyReportOf(failed, 'auto')).toBeNull();
+    const streaming = applyFrame(STARTING, { kind: 'text', text: 'Swim. ' });
+    const live = threadRows({
+      entries: [],
+      passing: [],
+      reply: streaming,
+      quickReplies: false,
+      now: NOW,
+    });
+    expect(live.map((row) => replyReportOf(row, 'chef'))).toEqual([null]);
+  });
+
+  it('offers none on anything but a coach’s reply', () => {
+    const rows = threadRows({
+      entries: [{ kind: 'person', text: 'Swim?', at: '2027-01-17T09:00:00.000Z' }],
+      passing: [{ kind: 'held', at: '2027-01-17T09:01:00.000Z' }],
+      reply: null,
+      quickReplies: false,
+      now: NOW,
+    });
+    expect(rows.map((row) => replyReportOf(row, 'auto'))).toEqual([null, null, null]);
   });
 });

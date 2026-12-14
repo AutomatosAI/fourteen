@@ -7,16 +7,18 @@
 // merge (merge.ts). The person's posts in flight live in one store for the session (posts.ts),
 // made again after a leave so nothing reaches the next person.
 
-import { focusManager, useQuery } from '@tanstack/react-query';
+import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { queryKeys } from '../api/query-keys';
 import { useApiClient } from '../app-state/session';
+import type { ClearStep } from '../leaving/on-phone';
 import { logger } from '../lib/logger';
 import { currentGeneration, liveNow, type Live } from '../session/generation';
 import { postChatMessage, readChat } from './api';
 import { EMPTY_TIMELINE, fromNewest, withOlder, withPoll, type Timeline } from './merge';
+import { chatClearSteps } from './on-phone';
 import { catchUp, nextPollWait, POLL_MS, type PollResult } from './poll';
 import { createPosts, type PostResult, type Posts, type PostsState } from './posts';
 import type { Mention, Page } from './schemas';
@@ -34,6 +36,17 @@ export function sessionPosts(): Posts {
     };
   }
   return made.posts;
+}
+
+/** The person is no longer in the group: this session's posts in flight go (on-phone.ts). */
+export function forgetSessionPosts(): void {
+  made = null;
+}
+
+/** The chat's "clear this" steps for leaving the group (src/leaving/on-phone.ts). */
+export function useChatClearing(): readonly ClearStep[] {
+  const queryClient = useQueryClient();
+  return useMemo(() => chatClearSteps(queryClient, forgetSessionPosts), [queryClient]);
 }
 
 function usePostsState(): PostsState {
@@ -61,13 +74,17 @@ type ApplyPoll = (page: Page, startedAt: number) => void;
 
 /**
  * Polls from the timeline's cursor while `on` (the chat on screen, the app in front), one poll at
- * a time: the next is timed from the end of the last, on the schedule in poll.ts.
+ * a time: the next is timed from the end of the last, on the schedule in poll.ts. A new `nudge` (a
+ * push for this group arrived, or a tap on one opened the chat) polls at once.
  */
-function usePoll(on: boolean, timeline: Timeline, read: ReadPage, apply: ApplyPoll) {
+function usePoll(on: boolean, timeline: Timeline, read: ReadPage, apply: ApplyPoll, nudge: number) {
   const cursor = useRef<string | null>(null);
+  const nudged = useRef(nudge);
   cursor.current = timeline.after;
   useEffect(() => {
     if (!on) return undefined;
+    const first = nudged.current === nudge ? POLL_MS : 0;
+    nudged.current = nudge;
     const live = liveNow();
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,12 +100,12 @@ function usePoll(on: boolean, timeline: Timeline, read: ReadPage, apply: ApplyPo
       const next = nextPollWait(wait, result);
       timer = setTimeout(() => void poll(next), next);
     };
-    timer = setTimeout(() => void poll(POLL_MS), POLL_MS);
+    timer = setTimeout(() => void poll(POLL_MS), first);
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [on, read, apply]);
+  }, [on, read, apply, nudge]);
 }
 
 export type Chat = Readonly<{
@@ -101,6 +118,12 @@ export type Chat = Readonly<{
   older: Readonly<{ more: boolean; loading: boolean; load: () => void }>;
   post: (text: string, mentions: readonly Mention[]) => Promise<PostResult>;
   retry: (localId: string) => void;
+  /** The chat is on screen and the app in front. */
+  onScreen: boolean;
+  /** Asks for what is new at once (a push for this group arrived). */
+  readNow: () => void;
+  /** Reads the newest page again and starts the timeline from it (after a block). */
+  readNewest: () => Promise<void>;
 }>;
 
 function useNewestPage() {
@@ -146,8 +169,17 @@ export function useChat(): Chat {
   const applyOlder = useCallback((page: Page) => {
     setTimeline((current) => withOlder(current, page));
   }, []);
-  usePoll(useOnScreen(), timeline, read, applyPoll);
+  const onScreen = useOnScreen();
+  const [nudge, setNudge] = useState(0);
+  const readNow = useCallback(() => setNudge((count) => count + 1), []);
+  usePoll(onScreen, timeline, read, applyPoll, nudge);
   const older = useOlder(timeline, read, applyOlder);
+  const { refetch } = query;
+  const readNewest = useCallback(async () => {
+    const answer = await refetch();
+    const data = answer.data;
+    if (data !== undefined) setTimeline((current) => fromNewest(data, current));
+  }, [refetch]);
   const send = useCallback(
     (post: Parameters<typeof postChatMessage>[1]) => postChatMessage(client, post),
     [client],
@@ -164,5 +196,6 @@ export function useChat(): Chat {
     },
     [send],
   );
-  return { query, timeline, posts: usePostsState(), missing, older, post, retry };
+  const posts = usePostsState();
+  return { query, timeline, posts, missing, older, post, retry, onScreen, readNow, readNewest };
 }

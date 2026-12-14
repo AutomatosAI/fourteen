@@ -1,7 +1,8 @@
 // The timeline pieces the private threads and the group chat share (Components 2, C-10, C-14): a
 // day line; the person's own message (no name); a friend's (initial, name); a coach's, with
 // "Written by AI · {time}" under it and on nothing else; and a fixed line with no bubble and no AI
-// mark (an event line, the pint button's tap, a reply held back). A coach bubble draws only the
+// mark (an event line, the pint button's tap, a reply held back). A group message that quotes
+// another shows the quote's line over its words. A coach bubble draws only the
 // screened words it is handed; a failed or cut-off reply says so in the app's one fixed sentence.
 
 import { StyleSheet, View } from 'react-native';
@@ -48,14 +49,26 @@ export function FixedLine({ text, time }: { readonly text: string; readonly time
   );
 }
 
+/** A quoted message's line over a bubble's words (the group chat's `replyTo`). */
+function QuoteLine({ quote }: { readonly quote: string | undefined }) {
+  if (quote === undefined) return null;
+  return (
+    <Text level={META_LEVEL} tone="muted" numberOfLines={2}>
+      {quote}
+    </Text>
+  );
+}
+
 export type OwnBubbleProps = {
   readonly text: string;
   readonly time: string;
   /** Under the time: "Not sent" and the like. */
   readonly note?: string;
+  /** The message it quotes, in words ("Hidden message" for one the reader may not see). */
+  readonly quote?: string;
 };
 
-export function OwnBubble({ text, time, note }: OwnBubbleProps) {
+export function OwnBubble({ text, time, note, quote }: OwnBubbleProps) {
   const { radii, spacing, thread } = useTokens();
   const paint = {
     backgroundColor: thread.userFill,
@@ -65,7 +78,8 @@ export function OwnBubble({ text, time, note }: OwnBubbleProps) {
   };
   return (
     <View style={[styles.own, { gap: spacing.space1 }]}>
-      <View style={[styles.bubble, paint]}>
+      <View style={[styles.bubble, paint, { gap: spacing.space1 }]}>
+        <QuoteLine quote={quote} />
         <Text level={LINE_LEVEL}>{text}</Text>
       </View>
       <Text level={META_LEVEL} tone="subtle">
@@ -79,9 +93,10 @@ export type FriendBubbleProps = {
   readonly name: string;
   readonly text: string;
   readonly time: string;
+  readonly quote?: string;
 };
 
-export function FriendBubble({ name, text, time }: FriendBubbleProps) {
+export function FriendBubble({ name, text, time, quote }: FriendBubbleProps) {
   const { colours, radii, spacing } = useTokens();
   const disc = { backgroundColor: colours.secondary, borderRadius: radii.full };
   const paint = {
@@ -101,6 +116,7 @@ export function FriendBubble({ name, text, time }: FriendBubbleProps) {
         <Text level={META_LEVEL} weight={600}>
           {name}
         </Text>
+        <QuoteLine quote={quote} />
         <Text level={LINE_LEVEL}>{text}</Text>
         <Text level={META_LEVEL} tone="subtle">
           {time}

@@ -4,6 +4,9 @@
 // replies streaming in their own bubbles (gone once the timeline holds the reply's item, or once a
 // reply that ended with no item has been followed by a poll that began after it ended: the timeline
 // is the truth, and the server may still have saved it), and the safety card for the writer only.
+// A message that quotes another shows the quote, or "Hidden message" when the server marks it
+// `replyHidden` (its writer is someone the reader blocked). A friend's and a coach's rows carry
+// the item's id (and the friend's memberId) for the long press's Report and Block (actions.ts).
 // Coach words are the screened ones (schemas.ts, reply.ts). Pure.
 
 import { clockTime } from '../lib/calendar';
@@ -13,19 +16,34 @@ import type { Coach } from '../coaches/coaches';
 import type { ReplyState } from '../coaches/reply';
 import type { SendTopic } from '../safety/gate';
 import type { CoachTurn } from './post-stream';
+import { COACH_NAME } from '../coaches/strings';
 import type { ChatItem, RoundUp } from './schemas';
+import { CHAT_COPY } from './strings';
 import { eventWords } from './words';
 
 export type ChatRow =
   | Readonly<{ kind: 'day'; key: string; label: string }>
   | Readonly<{ kind: 'event'; key: string; text: string; time: string }>
   | Readonly<{ kind: 'roundUp'; key: string; roundUp: RoundUp }>
-  | Readonly<{ kind: 'own'; key: string; text: string; time: string }>
+  | Readonly<{ kind: 'own'; key: string; text: string; time: string; quote: Quote | null }>
   /** name: null when the writer was erased, or is none of the three coaches. */
-  | Readonly<{ kind: 'friend'; key: string; name: string | null; text: string; time: string }>
+  | Readonly<{
+      kind: 'friend';
+      key: string;
+      /** The timeline item's id (a report names it). */
+      itemId: string;
+      /** The writer's memberId in this group (a block names it); null when there is none. */
+      memberId: string | null;
+      name: string | null;
+      text: string;
+      time: string;
+      quote: Quote | null;
+    }>
   | Readonly<{
       kind: 'coach';
       key: string;
+      /** The timeline item's id; null while the reply streams and the timeline does not hold it. */
+      itemId: string | null;
       coach: Coach | null;
       text: string;
       time: string;
@@ -65,37 +83,77 @@ export type ChatViewInput = Readonly<{
 
 type MessageItem = Extract<ChatItem, { kind: 'message' }>;
 
+/**
+ * A quoted message (`replyTo`): hidden when the server marks it (its writer is someone the reader
+ * blocked: no text, no name); else who wrote it and its words, while the timeline holds it with
+ * words; nothing otherwise.
+ */
+export type Quote = Readonly<{ kind: 'hidden' }> | Readonly<{ kind: 'shown'; text: string }>;
+
+const HIDDEN: Quote = Object.freeze({ kind: 'hidden' });
+
+function authorName(item: MessageItem): string {
+  if (item.author === null) return CHAT_COPY.someone;
+  return item.author.type === 'coach' ? COACH_NAME[item.author.coach] : item.author.displayName;
+}
+
+/** The quote a message shows, from the messages the timeline holds by id. */
+export function quoteOf(item: MessageItem, byId: ReadonlyMap<string, MessageItem>): Quote | null {
+  if (item.replyTo === null || item.replyTo === undefined) return null;
+  if (item.replyHidden === true) return HIDDEN;
+  const quoted = byId.get(item.replyTo);
+  if (quoted === undefined || quoted.removed || quoted.held || quoted.text === null) return null;
+  return { kind: 'shown', text: CHAT_COPY.quote(authorName(quoted), quoted.text) };
+}
+
 function coachRow(item: MessageItem, coach: Coach, time: string): ChatRow {
   if (item.held) return { kind: 'held', key: item.id, time };
   const end = item.failed ? 'failed' : 'done';
-  return { kind: 'coach', key: item.id, coach, text: item.text ?? '', time, end };
+  return { kind: 'coach', key: item.id, itemId: item.id, coach, text: item.text ?? '', time, end };
 }
 
-function personRow(item: MessageItem, text: string, time: string): ChatRow {
+function personRow(item: MessageItem, text: string, time: string, quote: Quote | null): ChatRow {
   const author = item.author?.type === 'member' ? item.author : null;
-  if (author?.you === true) return { kind: 'own', key: item.id, text, time };
-  return { kind: 'friend', key: item.id, name: author?.displayName ?? null, text, time };
+  if (author?.you === true) return { kind: 'own', key: item.id, text, time, quote };
+  return {
+    kind: 'friend',
+    key: item.id,
+    itemId: item.id,
+    memberId: author?.memberId ?? null,
+    name: author?.displayName ?? null,
+    text,
+    time,
+    quote,
+  };
 }
 
-function messageRow(item: MessageItem, time: string): ChatRow {
+type ById = ReadonlyMap<string, MessageItem>;
+
+function messageRow(item: MessageItem, time: string, byId: ById): ChatRow {
   if (item.removed) return { kind: 'removed', key: item.id, time };
   if (item.author?.type === 'coach') return coachRow(item, item.author.coach, time);
   if (item.text === null) return { kind: 'removed', key: item.id, time };
-  return personRow(item, item.text, time);
+  return personRow(item, item.text, time, quoteOf(item, byId));
 }
 
-function itemRow(item: ChatItem): ChatRow | null {
+function itemRow(item: ChatItem, byId: ById): ChatRow | null {
   const time = clockTime(new Date(item.createdAt));
-  if (item.kind === 'message') return messageRow(item, time);
+  if (item.kind === 'message') return messageRow(item, time, byId);
   if (item.type === 'round_up') return { kind: 'roundUp', key: item.id, roundUp: item.data };
   const text = eventWords(item);
   return text === null ? null : { kind: 'event', key: item.id, text, time };
 }
 
+function messagesById(items: readonly ChatItem[]): ById {
+  const messages = items.filter((item): item is MessageItem => item.kind === 'message');
+  return new Map(messages.map((item) => [item.id, item]));
+}
+
 function withDays(items: readonly ChatItem[], now: Date): readonly ChatRow[] {
+  const byId = messagesById(items);
   let lastDay = '';
   return items.flatMap((item) => {
-    const row = itemRow(item);
+    const row = itemRow(item, byId);
     if (row === null) return [];
     const at = new Date(item.createdAt);
     const day = localDateOf(at);
@@ -112,6 +170,7 @@ function liveRow(turn: LiveTurn, now: Date): ChatRow {
   return {
     kind: 'coach',
     key: turn.key,
+    itemId: null,
     coach: turn.coach,
     text: screened.shown,
     time,
@@ -150,4 +209,13 @@ export function chatRows(input: ChatViewInput): readonly ChatRow[] {
     input.safety === null ? [] : [{ kind: 'safety', key: 'safety', topic: input.safety }];
   const stopped: readonly ChatRow[] = input.stopped ? [{ kind: 'stopped', key: 'stopped' }] : [];
   return [...withDays(input.items, input.now), ...pending, ...safety, ...live, ...stopped];
+}
+
+/**
+ * The row a tap on a push asked for (its item's id), while the rows hold it; null when they do not
+ * (the item is gone, or older than what is held): the chat then shows its newest.
+ */
+export function focusRow(rows: readonly ChatRow[], itemId: string | null): string | null {
+  if (itemId === null) return null;
+  return rows.some((row) => row.key === itemId) ? itemId : null;
 }

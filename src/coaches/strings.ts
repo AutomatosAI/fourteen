@@ -39,5 +39,7 @@ export const THREAD_COPY = Object.freeze({
   writing: (name: string) => `${name} is writing…`,
   empty: (name: string) => `Ask ${name} anything. It starts fresh on a new phone.`,
   tryAgain: 'Try again',
+  /** What VoiceOver reads for a reply that can be reported: "Trainer, Swim instead., 07:42". */
+  replyLabel: (name: string, text: string, time: string) => `${name}, ${text}, ${time}`,
   stillAnswering: (name: string) => `${name} is still answering. Send it when that reply is done.`,
 });

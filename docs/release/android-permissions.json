@@ -24,7 +24,7 @@
     },
     {
       "name": "android.permission.POST_NOTIFICATIONS",
-      "why": "Shows the daily \"Dry today?\" question at the time the person chooses (US-108, Android 13 and later); asked for in the app's own words first.",
+      "why": "Shows the daily \"Dry today?\" question at the time the person chooses (US-108, Android 13 and later), and the group's pushes (US-116: with it the phone's Expo push token is sent to Fourteen's server, once the EAS project is linked); asked for in the app's own words first, one ask for both.",
       "module": "expo-notifications (its library manifest; also declared in app.json)"
     },
     {

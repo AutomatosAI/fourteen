@@ -1,6 +1,6 @@
 // Push on the phone, through expo-notifications: the app's EAS project id from its config (never a
 // literal, project-id.ts), the Expo push token for it, the phone telling the app its token changed,
-// and a tap on a push. The permission is the daily question's (src/reminders/native.ts): one ask
+// a push that arrives while the app is open, and a tap on a push. The permission is the daily question's (src/reminders/native.ts): one ask
 // for the whole app. A push that arrives while the app is open shows as the reminders' handler says
 // (showWhileOpen), with the server's words as they came. No test imports this file: registration.ts
 // and tap.ts hold the rules.
@@ -40,6 +40,14 @@ function tapOf(response: Notifications.NotificationResponse | null): Tap | null 
 /** The tap that opened the app, if one did. */
 export function lastTap(): Tap | null {
   return tapOf(Notifications.getLastNotificationResponse());
+}
+
+/** Every notification that arrives while the app is open: its `data`. */
+export function onArrive(listener: (data: unknown) => void): () => void {
+  const subscription = Notifications.addNotificationReceivedListener((notification) =>
+    listener(notification.request.content.data),
+  );
+  return () => subscription.remove();
 }
 
 /** Every tap while the app runs. */

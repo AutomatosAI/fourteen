@@ -1,9 +1,10 @@
 // The daily dry question on the phone (US-108), through expo-notifications: the permission, the
 // system's prompt, and the one scheduled notification (by its own identifier, so a change replaces
-// it and Sign out removes it). Local only: no push token is asked for or registered here; push is a
-// later slice and will use this module. Android shows it in its own channel, made before the
-// system's prompt (Android 13 shows the prompt only once a channel exists). A notification that
-// comes while the app is open shows as a banner. schedule.ts holds the rules, and the screens pass
+// it and Sign out removes it). Local only: no push token is asked for or registered here (that is
+// src/push, which shares this module's permission). Android shows it in its own channel, made
+// before the system's prompt (Android 13 shows the prompt only once a channel exists). A
+// notification that comes while the app is open shows as a banner, but for a push about the group
+// whose chat is on screen (src/push/on-screen.ts). schedule.ts holds the rules, and the screens pass
 // its plan here; __tests__/native.test.ts holds the scheduling over a fake of the library. A plan
 // applied after the person left (src/session/generation.ts) schedules nothing.
 
@@ -11,6 +12,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { logger } from '../lib/logger';
+import { chatOnScreen, showsBanner } from '../push/on-screen';
 import { ALWAYS_LIVE, type Live } from '../session/generation';
 import type { Permission, ReminderPlan } from './schedule';
 import { REMINDER_COPY } from './strings';
@@ -27,17 +29,27 @@ const PERMISSION_OF: Readonly<Record<string, Permission>> = Object.freeze({
 
 let handled = false;
 
-/** A notification that arrives while the app is open shows as a banner, with no sound or badge. */
+/**
+ * A notification that arrives while the app is open shows as a banner, with no sound or badge;
+ * a push about the group whose chat is on screen shows none (src/push/on-screen.ts): the chat
+ * reads it in at once.
+ */
 export function showWhileOpen(): void {
   if (handled) return;
   handled = true;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: false,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (notification) => {
+      const banner = showsBanner(
+        notification.request.content.data,
+        chatOnScreen()?.groupId ?? null,
+      );
+      return {
+        shouldShowBanner: banner,
+        shouldShowList: banner,
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+      };
+    },
   });
 }
 

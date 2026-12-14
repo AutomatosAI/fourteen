@@ -192,6 +192,12 @@ export const GROUP_SETTINGS_COPY = Object.freeze({
   banterLabel: 'Banter level',
   banterNote: 'How hard Auto goes in the round-up. Never about bodies or slips.',
   banterLevels: Object.freeze({ gentle: 'Gentle', banter: 'Banter', merciless: 'Merciless' }),
+  /** C-GS "For you": the person's own choices about this group. */
+  forYou: 'For you',
+  mute: 'Mute this group',
+  muteDetail: (group: string) => `No pushes from ${group}. Everything still shows here.`,
+  /** The owner's member row, read by VoiceOver: what a tap on it does. */
+  removeHint: (name: string) => `Opens Remove ${name}`,
 });
 
 /** The owner's edits (sheets over Group settings). */

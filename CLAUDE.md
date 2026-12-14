@@ -19,7 +19,11 @@ US-106, C-06, C-13), weight kept on the phone (US-109), the daily dry question a
 notification (US-108, C-18), Copy code and the invite card (C-19). Slice C: the coaches and the
 private threads (C-14, US-113), the pint button (C-09, US-115), the group chat with mentions and the
 round-up (C-10, C-11, US-112, US-114), the banter level, What Auto knows (C-17, US-118) and the
-safety gate (US-121, `docs/safety.md`). Later waves only on the owner's word.
+safety gate (US-121, `docs/safety.md`). Slice D: push (US-116, C-21: the token sent with the
+person's permission, the one ask shared with the daily question, a tap opening the chat at its
+item), what the group sees (C-16, US-117), mute and the notification settings (C-18), leaving a
+group and removing a person (US-119, US-120), report and block (C-10, US-120: Report this on every
+coach message, rule 9.2) and delete all my data (US-119). Later waves only on the owner's word.
 
 ## The rule
 
@@ -108,6 +112,12 @@ src/targets/          Your targets (sessions a week, the dry days switch, the we
 src/health/           Apple Health and Health Connect behind one port (native.ts, native.android.ts), the ask, workouts sent as check-ins
 src/weight/           weight, private: kept in the encrypted store only, the percent worked out on the phone
 src/reminders/        the daily dry question, a local notification (expo-notifications), its time in Settings
+src/push/             push: the token sent with permission (none until the EAS project is linked), a tap opening the chat, mute and the settings
+src/sharing/          what the group sees: the sharing switches, the preview and the "Who sees this" lines
+src/leaving/          leaving a group, removing a person, and the phone told it is no longer in one
+src/reports/          Report and Report this: the ReportSheet and its state machine
+src/blocks/           block and unblock: the BlockSheet and the Blocked people list
+src/erase/            delete all my data: the confirm, the deleting screen and the gate that clears the phone after
 src/settings/         the Settings screen; app/(app)/(tabs)/me/settings only mounts it
 src/about/            About and Licences (licences.json written by scripts/generate-licences.mjs)
 src/brand/            APP_NAME, POWERED_BY and the "Powered by Automatos AI" caption
@@ -175,7 +185,9 @@ colour literals; copy in one `strings.ts` per feature.
 - **The `preview` EAS environment holds only public `EXPO_PUBLIC_*` values.** A PR branch's config
   plugins run in it.
 - **No EAS link yet.** `app.json` has no `owner`, `extra.eas.projectId` or `updates.url`, and
-  `eas.json` no `ascAppId` (TEMPLATE.md, "Owed before a device build").
+  `eas.json` no `ascAppId` (TEMPLATE.md, "Owed before a device build"). An Expo push token is made
+  for the project's id (`src/push/project-id.ts`), so until then no phone registers for pushes; the
+  app says nothing and everything else works.
 - **expo-doctor and `@clerk/expo`.** Never add `expo-modules-core` as a direct dependency.
 - **Storage names.** The keychain and store keys keep the template's `automatos.*` names
   (`src/storage/secure-registry.ts`): they never leave the phone, and renaming them is a migration.

@@ -1,6 +1,8 @@
 // Who sees a number (US-117's labels, drawn on every card that holds one: C-07, C-08, C-12, C-15):
-// "The group sees this" beside the people icon, or "Only you" beside the lock. The words are read;
-// the icon is drawing only.
+// "The group sees this" beside the people icon, or "Only you" beside the lock, with what it is about
+// when a card holds figures seen by different people ("Dry: Only you"). Which one is never written
+// by hand: the screens ask src/sharing/use-who-sees.ts. The words are read; the icon is drawing
+// only.
 
 import Lock from 'lucide-react-native/icons/lock';
 import Users from 'lucide-react-native/icons/users';
@@ -16,16 +18,17 @@ const LABEL_LEVEL = 5;
 
 export type Seen = 'group' | 'you';
 
-export function WhoSees({ seen }: { readonly seen: Seen }) {
+export function WhoSees({ seen, what }: { readonly seen: Seen; readonly what?: string }) {
   const { colours, spacing } = useTokens();
   const Icon = seen === 'group' ? Users : Lock;
+  const words = seen === 'group' ? WHO_SEES_COPY.group : WHO_SEES_COPY.you;
   return (
     <View style={[styles.row, { gap: spacing.space1 }]}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Icon size={ICON_SIZE} color={colours.mutedForeground} strokeWidth={ICON_STROKE} />
       </View>
       <Text level={LABEL_LEVEL} tone="muted" weight={500}>
-        {seen === 'group' ? WHO_SEES_COPY.group : WHO_SEES_COPY.you}
+        {what === undefined ? words : WHO_SEES_COPY.of(what, words)}
       </Text>
     </View>
   );

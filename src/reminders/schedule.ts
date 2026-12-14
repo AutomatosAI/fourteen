@@ -104,6 +104,25 @@ export function offerNotificationAsk(
   );
 }
 
+export type ChatAskInput = Readonly<{
+  /** The person has posted in the group chat in this launch. */
+  posted: boolean;
+  permission: Permission;
+  /** The one ask memory (the reminder settings' `ask`), shared with Today's. */
+  ask: ReminderSettings['ask'];
+  now: number;
+}>;
+
+/**
+ * Whether the group chat offers the app's one ask for notifications (the same card as Today's, the
+ * same memory, so never a second prompt): once the person has posted in this launch, while the
+ * phone has never been asked, as the ask policy allows. Before the season Today never offers it
+ * (no dry question, no check-in), and a group already chatting would otherwise hear nothing.
+ */
+export function offerChatAsk(input: ChatAskInput): boolean {
+  return input.posted && input.permission === 'undetermined' && offerAsk(input.ask, input.now);
+}
+
 export function canEarlier(settings: ReminderSettings): boolean {
   return settings.minute - STEP_MINUTES >= EARLIEST_MINUTE;
 }

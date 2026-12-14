@@ -3,10 +3,12 @@
 // lines, the reply streaming now, the pint button's quick replies under its first reply, and the
 // message box. Every send goes through the turns (turns.ts), which screen it first
 // (checkBeforeSend): a hit shows the safety card and keeps the text in the box. A refusal says why
-// and keeps the text too; only a turn that started clears the box.
+// and keeps the text too; only a turn that started clears the box. A coach's reply that the
+// stream's `end` named offers "Report this" (a long press, or its accessibility action), which
+// opens the report sheet for that reply (src/reports); a reply with no id offers nothing.
 
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ChatFrame } from './ChatFrame';
 
@@ -19,14 +21,47 @@ import type { Coach } from './coaches';
 import { Composer } from './Composer';
 import { refusalOf, type Refusal } from './refusals';
 import { COACH_NAME, THREAD_COPY } from './strings';
-import { threadRows, type ThreadRow } from './thread-view';
+import { replyReportOf, threadRows, type ThreadRow } from './thread-view';
 import type { SendResult } from './turns';
 import { useCoachThread } from './use-thread';
 import { PINT_COPY } from '../pint/strings';
+import { ReportSheet } from '../reports/ReportSheet';
+import type { ReportTarget } from '../reports/schemas';
+import { REPORT_COPY } from '../reports/strings';
 
 const LINE_LEVEL = 5;
+const NO_REPORT: ReportTarget = Object.freeze({ kind: 'item', itemId: '' });
 
-function Row({ row, name, onQuick }: RowProps) {
+const REPORT_ACTION = 'report';
+const REPORT_ACTIONS = Object.freeze([{ name: REPORT_ACTION, label: REPORT_COPY.title }]);
+
+/** A coach's reply; with an id, "Report this" on a long press and as its accessibility action. */
+function CoachReply({ row, name, coach, onReport }: CoachReplyProps) {
+  const bubble = <CoachBubble name={name} text={row.text} time={row.time} end={row.end} />;
+  const target = replyReportOf(row, coach);
+  if (target === null) return bubble;
+  return (
+    <Pressable
+      onLongPress={() => onReport(target)}
+      accessibilityLabel={THREAD_COPY.replyLabel(name, row.text, row.time)}
+      accessibilityActions={REPORT_ACTIONS}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === REPORT_ACTION) onReport(target);
+      }}
+    >
+      {bubble}
+    </Pressable>
+  );
+}
+
+type CoachReplyProps = {
+  readonly row: Extract<ThreadRow, { kind: 'coach' }>;
+  readonly name: string;
+  readonly coach: Coach;
+  readonly onReport: (target: ReportTarget) => void;
+};
+
+function Row({ row, name, coach, onQuick, onReport }: RowProps) {
   const { spacing } = useTokens();
   switch (row.kind) {
     case 'day':
@@ -34,7 +69,7 @@ function Row({ row, name, onQuick }: RowProps) {
     case 'person':
       return <OwnBubble text={row.text} time={row.time} />;
     case 'coach':
-      return <CoachBubble name={name} text={row.text} time={row.time} end={row.end} />;
+      return <CoachReply row={row} name={name} coach={coach} onReport={onReport} />;
     case 'tapped':
       return <FixedLine text={PINT_COPY.tapped} time={row.time} />;
     case 'held':
@@ -55,7 +90,9 @@ function Row({ row, name, onQuick }: RowProps) {
 type RowProps = {
   readonly row: ThreadRow;
   readonly name: string;
+  readonly coach: Coach;
   readonly onQuick: (text: string) => void;
+  readonly onReport: (target: ReportTarget) => void;
 };
 
 function useSend(coach: Coach) {
@@ -83,6 +120,7 @@ export function ThreadScreen({ coach }: { readonly coach: Coach }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => setNow(new Date()), [thread.entries, thread.turn]);
   const rows = threadRows({ ...thread.turn, entries: thread.entries, now });
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   useAnnounce(refusal?.words, refusal !== null);
   const busy = thread.turn.reply !== null || !thread.ready;
   return (
@@ -105,9 +143,21 @@ export function ThreadScreen({ coach }: { readonly coach: Coach }) {
       >
         {rows.length === 0 ? <FixedLine text={THREAD_COPY.empty(name)} /> : null}
         {rows.map((row) => (
-          <Row key={row.key} row={row} name={name} onQuick={send} />
+          <Row
+            key={row.key}
+            row={row}
+            name={name}
+            coach={coach}
+            onQuick={send}
+            onReport={setReporting}
+          />
         ))}
       </ScrollView>
+      <ReportSheet
+        visible={reporting !== null}
+        target={reporting ?? NO_REPORT}
+        onClose={() => setReporting(null)}
+      />
       <Composer
         placeholder={THREAD_COPY.messageTo(name)}
         value={text}

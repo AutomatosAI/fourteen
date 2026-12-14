@@ -57,6 +57,8 @@ const RawMessageSchema = z.object({
     .max(PEOPLE_MOST + 3)
     .catch([]),
   replyTo: Id.nullable().optional().catch(null),
+  /** The quoted message is by someone the reader blocked: the quote shows as hidden (Block). */
+  replyHidden: z.boolean().optional().catch(false),
   createdAt: Stamp,
 });
 
@@ -107,6 +109,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   ),
   Event('pint', z.object({ member: MemberRefSchema })),
   Event('joined', z.object({ member: MemberRefSchema })),
+  Event('left', z.object({ member: MemberRefSchema })),
   Event(
     'crown',
     z.object({ week: z.number().int().min(1), holders: z.array(MemberRefSchema).max(PEOPLE_MOST) }),

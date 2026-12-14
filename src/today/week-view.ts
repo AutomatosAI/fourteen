@@ -6,6 +6,7 @@
 import { weekOf, weekdayName } from '../lib/calendar';
 import { CALENDAR_COPY } from '../lib/strings';
 import type { Bar, DayDry, Trained, Week } from './schemas';
+import type { Seen } from './WhoSees';
 import { WEEK_COPY } from './strings';
 
 /** A target bar is drawn as this many segments (C-08's bars). */
@@ -63,7 +64,32 @@ export function litSegments(bar: Bar, segments: number = BAR_SEGMENTS): number {
 /**
  * The people with a tick in the server's list, for "Trained today 3 of 5". The contract gives the
  * list and not its count, so the count is the list's ticks, never worked out from anything else.
+ * A friend who is not sharing (`trained` null) is no tick.
  */
 export function trainedCount(trained: readonly Trained[]): number {
-  return trained.filter((person) => person.trained).length;
+  return trained.filter((person) => person.trained === true).length;
+}
+
+/** How a person in the group's trained list is drawn: ticked, dashed, or neither (not sharing). */
+export type TrainedMark = 'trained' | 'notYet' | 'notSharing';
+
+export function trainedMark(person: Trained): TrainedMark {
+  if (person.trained === null) return 'notSharing';
+  return person.trained ? 'trained' : 'notYet';
+}
+
+/** One "who sees it" label: about the whole grid, or about one of its rows (`what`). */
+export type GridLabel = Readonly<{ seen: Seen; what?: string }>;
+
+/**
+ * Who sees the week by day: the dry row is the person's alone, the session row the group's while
+ * they share check-ins. One label when both say the same (or only the session row is drawn, for
+ * a person not doing dry days); else one for each row, named as the grid names it.
+ */
+export function gridLabels(doing: boolean, dry: Seen, session: Seen): readonly GridLabel[] {
+  if (!doing || dry === session) return [{ seen: session }];
+  return [
+    { seen: dry, what: WEEK_COPY.rowDry },
+    { seen: session, what: WEEK_COPY.rowSession },
+  ];
 }

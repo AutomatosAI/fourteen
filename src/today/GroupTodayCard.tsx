@@ -1,5 +1,7 @@
 // The group on Today (C-08 The group; US-111): the season's two target bars with the forfeit line
-// under them, and who has trained today, ticked or dashed, each with words. A group of one (C-08
+// under them, and who has trained today, ticked or dashed, each with words; a friend who does not
+// share check-ins (`trained` null) is neither, with "Not sharing". Who sees the bars and the
+// person's own tick is the label's (src/sharing/use-who-sees.ts). A group of one (C-08
 // new group) says the targets and the table start when a friend joins, with the code and the way
 // to share it (the group's open invite, GET /v1/groups/current).
 
@@ -11,13 +13,14 @@ import { useGroup } from '../group/use-group';
 import { shareInvite } from '../group/share-invite';
 import { INVITE_COPY, INVITE_NOTES } from '../group/strings';
 import { initialOf } from '../lib/words';
+import { useWhoSees } from '../sharing/use-who-sees';
 import { useTokens } from '../styles/theme';
 import { ICON_STROKE } from '../ui/paint';
 import { Button, Card, Text, useToast } from '../ui';
 import type { Today, Trained } from './schemas';
 import { GROUP_TODAY_COPY } from './strings';
 import { TargetBar } from './TargetBar';
-import { trainedCount } from './week-view';
+import { trainedCount, trainedMark, type TrainedMark } from './week-view';
 import { WhoSees } from './WhoSees';
 
 const DISC = 32;
@@ -26,18 +29,27 @@ const TICK = 16;
 const TICK_ICON = 10;
 const LINE_LEVEL = 5;
 
+const LABELS: Readonly<Record<TrainedMark, (name: string) => string>> = Object.freeze({
+  trained: GROUP_TODAY_COPY.trained,
+  notYet: GROUP_TODAY_COPY.notYet,
+  notSharing: GROUP_TODAY_COPY.notSharingLabel,
+});
+
 function Person({ person }: { readonly person: Trained }) {
   const { colours, spacing } = useTokens();
   const name = person.you ? GROUP_TODAY_COPY.you : person.displayName;
-  const ring = person.trained
-    ? { borderColor: colours.accent, borderStyle: 'solid' as const }
-    : { borderColor: colours.mutedForeground, borderStyle: 'dashed' as const };
+  const mark = trainedMark(person);
+  // not sharing: neither ticked nor dashed, the ring drawn in the card's own colour
+  const ring =
+    mark === 'trained'
+      ? { borderColor: colours.accent, borderStyle: 'solid' as const }
+      : mark === 'notYet'
+        ? { borderColor: colours.mutedForeground, borderStyle: 'dashed' as const }
+        : { borderColor: colours.card, borderStyle: 'solid' as const };
   return (
     <View
       accessible
-      accessibilityLabel={
-        person.trained ? GROUP_TODAY_COPY.trained(name) : GROUP_TODAY_COPY.notYet(name)
-      }
+      accessibilityLabel={LABELS[mark](name)}
       style={[styles.person, { gap: spacing.space1 }]}
     >
       <View style={[styles.ring, ring]}>
@@ -46,7 +58,7 @@ function Person({ person }: { readonly person: Trained }) {
             {initialOf(person.displayName)}
           </Text>
         </View>
-        {person.trained ? (
+        {mark === 'trained' ? (
           <View
             style={[styles.tick, { backgroundColor: colours.accent, borderColor: colours.card }]}
           >
@@ -57,12 +69,18 @@ function Person({ person }: { readonly person: Trained }) {
       <Text level={LINE_LEVEL} weight={600} numberOfLines={1}>
         {name}
       </Text>
+      {mark === 'notSharing' ? (
+        <Text level={LINE_LEVEL} tone="muted" numberOfLines={1}>
+          {GROUP_TODAY_COPY.notSharing}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 function TrainedToday({ today }: { readonly today: Today }) {
   const { spacing } = useTokens();
+  const seen = useWhoSees();
   const people = today.group.trainedToday;
   return (
     <View style={{ gap: spacing.space3 }}>
@@ -88,6 +106,7 @@ function TrainedToday({ today }: { readonly today: Today }) {
           {GROUP_TODAY_COPY.legendNotYet}
         </Text>
       </View>
+      <WhoSees seen={seen('today.group.trainedToday.you')} what={GROUP_TODAY_COPY.yourTick} />
     </View>
   );
 }
@@ -119,6 +138,7 @@ function JustYou() {
 
 export function GroupTodayCard({ today }: { readonly today: Today }) {
   const { spacing } = useTokens();
+  const seen = useWhoSees();
   const alone = today.group.people === 1;
   const forfeit = today.group.forfeit;
   return (
@@ -128,7 +148,7 @@ export function GroupTodayCard({ today }: { readonly today: Today }) {
           <Text variant="title" level={4} accessibilityRole="header">
             {GROUP_TODAY_COPY.title}
           </Text>
-          <WhoSees seen="group" />
+          <WhoSees seen={seen('today.group.totals')} />
         </View>
         {alone ? null : (
           <>

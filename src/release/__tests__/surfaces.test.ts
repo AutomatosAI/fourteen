@@ -3,7 +3,7 @@
 // to an AI; each file found must be in settings/surfaces.ts's list with exactly its markers: a
 // composer added later fails here until it is listed with the path its render takes to the label.
 // The template's Report this mounts and its consent sheet were Automatos Go's threads and went with
-// them (TEMPLATE.md, product rule 10); Report this returns in slice D.
+// them (TEMPLATE.md, product rule 10); Fourteen's own Report this is slice D's (settings/surfaces.ts).
 
 import { describe, expect, it } from 'vitest';
 

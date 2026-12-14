@@ -6,8 +6,9 @@ rule 14.7). The scripts are `scripts/release/`; their tests are `scripts/__tests
 
 Fourteen is not yet linked to an EAS project and has no App Store Connect app: `app.json` has no
 `owner` and no `extra.eas.projectId`, and `eas.json` has no `ascAppId`. Until they exist (TEMPLATE.md,
-"Owed before a device build"), the state check says FAIL or "not checked" on every line, and the
-first release starts at "A new app" below.
+"Owed before a device build"), the state check says FAIL or "not checked" on every line, the
+first release starts at "A new app" below, and no phone registers a push token (an Expo push token
+is made for the project's id: `src/push/project-id.ts`).
 
 Before the first submit of every native build, download its IPA and run
 `node scripts/release/scan-ipa.mjs <ipa>`: it must say PASS (ITMS-90683; the symbols it looks for are

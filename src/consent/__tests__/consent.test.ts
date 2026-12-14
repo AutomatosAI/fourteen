@@ -40,6 +40,13 @@ describe('agree', () => {
     });
   });
 
+  it('another agreeing call still recording it (503 automatos_busy) offers Try again too', async () => {
+    expect(agreeRefusal(await refusalOf(503, 'automatos_busy'))).toEqual({
+      words: CONSENT_NOTES.notFinished,
+      readAgain: false,
+    });
+  });
+
   it('anything else is the taxonomy’s words', async () => {
     expect(agreeRefusal(await refusalOf(500, 'server_error')).words).toBe(API_ERROR_COPY.server);
   });

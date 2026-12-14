@@ -6,7 +6,9 @@
 // Fourteen's two (slice C): a private thread with a coach and the group chat, where a mention sends
 // the post to a coach. Fourteen's AI label is the one muted caption under every coach message,
 // "Written by AI · {time}" (product rule 10), drawn by CoachBubble in src/coaches/Bubbles.tsx and
-// on nothing else; each surface reaches it through the file listed. Report this is slice D; the
+// on nothing else; each surface reaches it through the file listed. Report this (rule 9.2, slice D)
+// is Fourteen's own src/reports/ReportSheet.tsx, opened from every coach message: in the group
+// chat (src/chat/MessageActions.tsx) and in a private thread (src/coaches/ThreadScreen.tsx). The
 // template's ReportSheet and its list went with Automatos Go's threads.
 
 import { frozen } from './types';

@@ -1,5 +1,7 @@
-// The blocks through TanStack Query (api.ts). Blocking or unblocking reads the list again; the
-// boards are not filtered (the contract), so nothing else is read.
+// The blocks through TanStack Query (api.ts). Blocking or unblocking reads the list again, and the
+// group chat's newest page (docs/api.md: a block or an unblock changes what the pages show; the
+// open chat starts again from it); the boards are not filtered (the contract), so nothing else is
+// read.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -18,7 +20,12 @@ function useBlockChange(change: (client: ApiClient, memberId: string) => Promise
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (memberId: string) => change(client, memberId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.blocks() }),
+    onSuccess: () =>
+      Promise.all(
+        [queryKeys.blocks(), queryKeys.chat()].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   });
 }
 

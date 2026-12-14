@@ -2,17 +2,19 @@
 // legend, the week by day, then the dry streak in words (only for a person doing dry days) and the
 // way to check in by hand, or to take today's check-in back. Which shows comes from Today's
 // checkInDays only (check-in.ts checkInActions): Check in while a day takes a check-in and has none,
-// Take back while today takes one.
+// Take back while today takes one. The score, the week by day and the streak each say who sees
+// them, from the person's switches (src/sharing/use-who-sees.ts).
 
 import { StyleSheet, View } from 'react-native';
 
+import { useWhoSees } from '../sharing/use-who-sees';
 import { useTokens } from '../styles/theme';
 import { Button, Card, Divider, Text } from '../ui';
 import { checkInActions } from './check-in';
 import { DotNumber } from './DotNumber';
 import type { Today, Week } from './schemas';
 import { STREAK_COPY, WEEK_COPY } from './strings';
-import { weekColumns } from './week-view';
+import { gridLabels, weekColumns } from './week-view';
 import { WeekGrid, WeekLegend } from './WeekGrid';
 import { WhoSees } from './WhoSees';
 import { streakWords } from './words';
@@ -54,6 +56,7 @@ function Score({ week, doing }: { readonly week: Week; readonly doing: boolean }
 
 function Streak({ today }: { readonly today: Today }) {
   const { spacing } = useTokens();
+  const seen = useWhoSees();
   return (
     <View style={[styles.row, styles.between, { gap: spacing.space3 }]}>
       <Text level={LINE_LEVEL} style={styles.grow}>
@@ -62,7 +65,7 @@ function Streak({ today }: { readonly today: Today }) {
           {streakWords(today.dry.streak)}
         </Text>
       </Text>
-      <WhoSees seen="you" />
+      <WhoSees seen={seen('today.dry.streak')} />
     </View>
   );
 }
@@ -99,6 +102,8 @@ export function WeekCard(props: WeekCardProps) {
   const { spacing } = useTokens();
   const { today, week } = props;
   const doing = today.dry.doing;
+  const seen = useWhoSees();
+  const labels = gridLabels(doing, seen('today.week.days.dry'), seen('today.week.days.session'));
   return (
     <Card>
       <View style={{ gap: spacing.space3 }}>
@@ -106,10 +111,15 @@ export function WeekCard(props: WeekCardProps) {
           <Text variant="title" level={4} accessibilityRole="header">
             {WEEK_COPY.title}
           </Text>
-          <WhoSees seen="group" />
+          <WhoSees seen={seen('today.week.score')} />
         </View>
         <Score week={week} doing={doing} />
         <WeekGrid columns={weekColumns(week)} doing={doing} />
+        <View style={{ gap: spacing.space1 }}>
+          {labels.map((label) => (
+            <WhoSees key={label.what ?? 'all'} seen={label.seen} what={label.what} />
+          ))}
+        </View>
         {doing ? (
           <>
             <Divider />

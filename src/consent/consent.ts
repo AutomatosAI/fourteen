@@ -1,7 +1,8 @@
 // Agreeing (docs/api.md POST /v1/consent): the wording's version, recorded on the server and then
 // in Automatos. What a refusal means for the screen: the wording changed (409
-// consent_version_stale), the answer kept but not finished (502 automatos_unavailable: the same
-// call finishes it), or anything else in the taxonomy's words. Pure over an ApiClient.
+// consent_version_stale), the answer kept but not finished (502 automatos_unavailable, or 503
+// automatos_busy while another of the person's agreeing calls is still recording it: the same call
+// finishes it), or anything else in the taxonomy's words. Pure over an ApiClient.
 
 import { z } from 'zod';
 
@@ -30,7 +31,7 @@ export type AgreeRefusal = Readonly<{
 export function agreeRefusal(error: unknown, now?: number): AgreeRefusal {
   const code = isApiError(error) ? error.code : undefined;
   if (code === 'consent_version_stale') return { words: CONSENT_NOTES.changed, readAgain: true };
-  if (code === 'automatos_unavailable')
+  if (code === 'automatos_unavailable' || code === 'automatos_busy')
     return { words: CONSENT_NOTES.notFinished, readAgain: false };
   return { words: userMessage(error, now), readAgain: false };
 }

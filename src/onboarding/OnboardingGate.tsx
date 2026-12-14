@@ -5,7 +5,9 @@
 // never mounted, so before the person agrees nothing but the consent screen can send anything.
 // While the person is read for the first time: loading; if the server cannot be reached: the
 // offline state with Try again; any other failure: its kind's words with Try again. Once read, a
-// later failed refresh keeps the last answer.
+// later failed refresh keeps the last answer. It also watches the person's group
+// (src/leaving/use-no-longer-in.ts): a group the phone saw that the server no longer answers is
+// cleared from the phone, and start or join says "You're no longer in {group}.".
 
 import { Redirect, usePathname } from 'expo-router';
 import CloudOff from 'lucide-react-native/icons/cloud-off';
@@ -14,6 +16,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { isApiError } from '../api/errors';
 import { GateLoading } from '../app-state/GateStates';
+import { useWatchGroup } from '../leaving/use-no-longer-in';
 import { pendingInvite } from '../navigation/pending-invite';
 import { EmptyState, ErrorState, Screen, UI_COPY } from '../ui';
 import { gateView } from './gate';
@@ -43,6 +46,7 @@ function GateFailed({ error, onRetry }: { readonly error: unknown; readonly onRe
 export function OnboardingGate({ children }: { readonly children: ReactNode }) {
   const me = useMe();
   const path = usePathname();
+  useWatchGroup(me.data);
   const view = gateView({ me: me.data, failed: me.isError, path, pendingInvite: pendingInvite() });
   switch (view.kind) {
     case 'show':

@@ -2,11 +2,14 @@
 // keeps (thread.ts) and what this launch shows and does not keep (turns.ts: a reply held back, the
 // safety card), in time order, with a day line wherever the phone's local date changes ("Today",
 // else "Friday 15 January"), then the reply streaming now, then the pint button's quick replies
-// under its first reply. Every coach row carries only screened words. Pure.
+// under its first reply. Every coach row carries only screened words, and the reply's id when the
+// stream's `end` named one (a reply cut off, failed or held back has none, so offers no report).
+// Pure.
 
 import { clockTime, longDate } from '../lib/calendar';
 import { localDateOf } from '../lib/local-day';
 import type { SendTopic } from '../safety/gate';
+import type { Coach } from './coaches';
 import type { ReplyState, Reply } from './reply';
 import { THREAD_COPY } from './strings';
 import type { ThreadEntry } from './thread';
@@ -15,7 +18,15 @@ import type { Passing } from './turns';
 export type ThreadRow =
   | Readonly<{ kind: 'day'; key: string; label: string }>
   | Readonly<{ kind: 'person'; key: string; text: string; time: string }>
-  | Readonly<{ kind: 'coach'; key: string; text: string; time: string; end: ReplyState }>
+  | Readonly<{
+      kind: 'coach';
+      key: string;
+      text: string;
+      time: string;
+      end: ReplyState;
+      /** The reply's id from the stream's `end`, for "Report this"; null offers no report. */
+      replyId: string | null;
+    }>
   | Readonly<{ kind: 'tapped'; key: string; time: string }>
   | Readonly<{ kind: 'held'; key: string; time: string }>
   | Readonly<{ kind: 'safety'; key: string; topic: SendTopic }>
@@ -35,7 +46,14 @@ function timedEntry(entry: ThreadEntry): Timed {
     default:
       return {
         at: entry.at,
-        row: (key, time) => ({ kind: 'coach', key, text: entry.text, time, end: entry.end }),
+        row: (key, time) => ({
+          kind: 'coach',
+          key,
+          text: entry.text,
+          time,
+          end: entry.end,
+          replyId: entry.replyId,
+        }),
       };
   }
 }
@@ -77,7 +95,14 @@ export type ThreadViewInput = Readonly<{
 export function liveRow(reply: Reply, now: Date): ThreadRow {
   if (reply.screened.held) return { kind: 'held', key: 'live', time: clockTime(now) };
   const time = clockTime(now);
-  return { kind: 'coach', key: 'live', text: reply.screened.shown, time, end: 'streaming' };
+  return {
+    kind: 'coach',
+    key: 'live',
+    text: reply.screened.shown,
+    time,
+    end: 'streaming',
+    replyId: null,
+  };
 }
 
 export function threadRows(input: ThreadViewInput): readonly ThreadRow[] {
@@ -87,4 +112,13 @@ export function threadRows(input: ThreadViewInput): readonly ThreadRow[] {
   const live: readonly ThreadRow[] = input.reply === null ? [] : [liveRow(input.reply, input.now)];
   const quick: readonly ThreadRow[] = input.quickReplies ? [{ kind: 'quick', key: 'quick' }] : [];
   return [...rows, ...live, ...quick];
+}
+
+/** The report a coach row offers: its reply by id, or none (no id: cut off, failed, streaming). */
+export function replyReportOf(
+  row: ThreadRow,
+  coach: Coach,
+): Readonly<{ kind: 'reply'; coach: Coach; replyId: string }> | null {
+  if (row.kind !== 'coach' || row.replyId === null) return null;
+  return { kind: 'reply', coach, replyId: row.replyId };
 }

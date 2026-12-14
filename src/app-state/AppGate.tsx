@@ -9,8 +9,10 @@
 // onboarding gate shows the consent step. The client is watched for a delete-all begun
 // elsewhere (a 409 erase_in_progress from any route, src/erase/watch-client.ts), and while one
 // is under way the session's screens give way to "Deleting your data"
-// (src/erase/EraseGate.tsx). The phone's push token is registered here, once per session's
-// client (src/push/use-push.ts).
+// (src/erase/EraseGate.tsx). A 404 no_group from any route (the person was removed) reads the
+// person again (src/leaving/watch-no-group.ts). The phone's push token is registered here, once
+// per session's client, and a push that arrives while the group chat is on screen makes it read
+// again (src/push/use-push.ts).
 // Signed out, the phone forgets the session's cached data (session-cache.ts). The template went on
 // to discovery, the workspace bootstrap, the live events and the consent step here (TEMPLATE.md).
 
@@ -25,8 +27,9 @@ import { useAuthSession } from '../auth/AuthRoot';
 import { appEraseStore } from '../erase/erase-store';
 import { EraseGate } from '../erase/EraseGate';
 import { watchErasing } from '../erase/watch-client';
+import { watchNoGroup } from '../leaving/watch-no-group';
 import { logger } from '../lib/logger';
-import { usePushRegistration } from '../push/use-push';
+import { usePushArrivals, usePushRegistration } from '../push/use-push';
 import { routes } from '../navigation/routes';
 import { accessView } from './gate';
 import { GateLoading } from './GateStates';
@@ -52,17 +55,20 @@ function SignedIn({ server, sessionId, children }: SignedInProps) {
   const { currentSession } = auth;
   const client = useMemo(
     () =>
-      watchErasing(
-        createApiClient({
-          server,
-          getToken,
-          getFreshToken,
-          onAuthExpired,
-          onConsentRequired: rereadPerson,
-          isCurrent: () => currentSession() === sessionId,
-          transport: expoTransport,
-        }),
-        () => appEraseStore.dispatch(sessionId, { type: 'erasingSeen' }),
+      watchNoGroup(
+        watchErasing(
+          createApiClient({
+            server,
+            getToken,
+            getFreshToken,
+            onAuthExpired,
+            onConsentRequired: rereadPerson,
+            isCurrent: () => currentSession() === sessionId,
+            transport: expoTransport,
+          }),
+          () => appEraseStore.dispatch(sessionId, { type: 'erasingSeen' }),
+        ),
+        rereadPerson,
       ),
     [server, getToken, getFreshToken, onAuthExpired, currentSession, sessionId],
   );
@@ -76,15 +82,20 @@ function SignedIn({ server, sessionId, children }: SignedInProps) {
 
 /**
  * A 403 consent_required from any call: the person is read again, and the onboarding gate
- * (src/onboarding/gate.ts) shows the consent step for the wording the server asks for now.
+ * (src/onboarding/gate.ts) shows the consent step for the wording the server asks for now. A 404
+ * no_group does the same (src/leaving/watch-no-group.ts): the gate shows start or join.
  */
 function rereadPerson(): void {
   void appQueryClient.invalidateQueries({ queryKey: queryKeys.me() });
 }
 
-/** The phone's push token, sent with the session's client (src/push/use-push.ts). */
+/**
+ * The phone's push token, sent with the session's client, and a push that arrives while the group
+ * chat is on screen read in at once (src/push/use-push.ts).
+ */
 function PushRegistration() {
   usePushRegistration();
+  usePushArrivals();
   return null;
 }
 

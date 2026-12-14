@@ -1,7 +1,8 @@
 // The dry card at the top of Today (C-08): the question for today or yesterday with Yes and "I had a
 // drink"; "Dry today", counted at the time, with Change it; or, after a slip, the fixed words and
 // the season's dry days in their own card. Which one shows is dry-card.ts's; the words are
-// words.ts's; every number is the server's.
+// words.ts's; every number is the server's. Each answer and count says who sees it
+// (src/sharing/use-who-sees.ts).
 
 import Check from 'lucide-react-native/icons/check';
 import Droplet from 'lucide-react-native/icons/droplet';
@@ -14,6 +15,7 @@ import type { DryCard as DryCardModel } from './dry-card';
 import type { Today } from './schemas';
 import { DRY_COPY } from './strings';
 import type { DryAnswering } from './use-dry-answer';
+import { useWhoSees } from '../sharing/use-who-sees';
 import { WhoSees } from './WhoSees';
 import { answeredTime, seasonDaysTitle, slipLine, slipTitle } from './words';
 
@@ -105,12 +107,14 @@ function ChangeIt({
 
 function Answered({ card, onChange }: DryCardProps) {
   const { spacing } = useTokens();
+  const seen = useWhoSees();
   if (card.kind !== 'answered') return null;
   const line = when(card.at, card.waiting);
   return (
     <Card>
       <View style={{ gap: spacing.space2 }}>
         <Title words={DRY_COPY.answered} />
+        <WhoSees seen={seen('today.dry.answers')} />
         {line === null ? null : (
           <Text level={NOTE_LEVEL} tone="muted">
             {line}
@@ -124,6 +128,7 @@ function Answered({ card, onChange }: DryCardProps) {
 
 function Slip({ card, today, onChange }: DryCardProps) {
   const { spacing } = useTokens();
+  const seen = useWhoSees();
   if (card.kind !== 'slip') return null;
   const line = card.waiting ? when(card.at, true) : null;
   return (
@@ -131,6 +136,7 @@ function Slip({ card, today, onChange }: DryCardProps) {
       <Card>
         <View style={{ gap: spacing.space2 }}>
           <Title words={slipTitle(card.date, card.day)} />
+          <WhoSees seen={seen('today.dry.answers')} />
           <Text level={NOTE_LEVEL}>{slipLine(today.dry.seasonDays, today.season)}</Text>
           {line === null ? null : (
             <Text level={NOTE_LEVEL} tone="muted">
@@ -146,7 +152,7 @@ function Slip({ card, today, onChange }: DryCardProps) {
             <Text level={NOTE_LEVEL} weight={600}>
               {seasonDaysTitle(today.season)}
             </Text>
-            <WhoSees seen="group" />
+            <WhoSees seen={seen('today.dry.seasonDays')} />
           </View>
           <Text variant="title" level={1}>
             {String(today.dry.seasonDays)}

@@ -14,8 +14,10 @@ targets, Today with the dry question and check-ins, the boards and the crown, Me
 season's end; workouts from Apple Health and Health Connect, weight kept on the phone, the daily dry
 reminder and the invite card; and the coaches (Auto, Trainer, Chef) in private threads, the group
 chat with mentions and the Sunday round-up, the pint button, What Auto knows, and the safety gate
-that screens what is sent and shown (`docs/safety.md`). The rest of the features come in later
-waves.
+that screens what is sent and shown (`docs/safety.md`); pushes from the group (with the person's
+permission), choosing what the group sees, muting a group, leaving a group and removing a person,
+reporting a message or a coach's reply and blocking a person, and deleting all your data. The rest
+of the features come in later waves.
 
 ## Where things are
 

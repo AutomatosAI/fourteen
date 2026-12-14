@@ -1,7 +1,7 @@
 // Group settings' cards (C-GS): the group (its name, season and who started it), the targets for
 // the season, the forfeit and the members. The owner's rows open the edit sheet; a member's are
-// read-only. The banter level is the owner's alone (BanterCard.tsx). Rows for what is not built yet
-// (mute, leave, remove) are not drawn.
+// read-only. The banter level is the owner's alone (BanterCard.tsx). The owner's rows for the other
+// members open the confirm to remove them (ForYouCard.tsx, which also holds mute and leave).
 
 import { View } from 'react-native';
 
@@ -109,11 +109,27 @@ function roleWords(member: Member): string | undefined {
   return member.role === 'owner' ? GROUP_SETTINGS_COPY.owner : undefined;
 }
 
-export function MembersCard({ group }: { readonly group: Group }) {
+export function MembersCard({
+  group,
+  onRemove,
+}: {
+  readonly group: Group;
+  /** The owner's tap on another member: the confirm to remove them. */
+  readonly onRemove: (memberId: string) => void;
+}) {
+  const owner = group.role === 'owner';
   return (
     <Card header={{ label: GROUP_SETTINGS_COPY.members(group.members.length) }} padding="space2">
       {membersInOrder(group.members).map((member) => (
-        <ListRow key={member.memberId} title={member.displayName} summary={roleWords(member)} />
+        <ListRow
+          key={member.memberId}
+          title={member.displayName}
+          summary={roleWords(member)}
+          accessibilityHint={
+            owner && !member.you ? GROUP_SETTINGS_COPY.removeHint(member.displayName) : undefined
+          }
+          onPress={owner && !member.you ? () => onRemove(member.memberId) : undefined}
+        />
       ))}
     </Card>
   );

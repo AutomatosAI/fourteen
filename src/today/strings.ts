@@ -20,6 +20,8 @@ export const DAY_STATE_COPY = Object.freeze({
 export const WHO_SEES_COPY = Object.freeze({
   group: 'The group sees this',
   you: 'Only you',
+  /** A label for one figure of several on a card: "Dry: Only you". */
+  of: (what: string, words: string) => `${what}: ${words}`,
 });
 
 const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
@@ -110,6 +112,11 @@ export const GROUP_TODAY_COPY = Object.freeze({
   you: 'You',
   trained: (name: string) => `${name}: trained`,
   notYet: (name: string) => `${name}: not yet`,
+  /** A friend who does not share check-ins: neither ticked nor dashed. */
+  notSharing: 'Not sharing',
+  notSharingLabel: (name: string) => `${name}: not sharing`,
+  /** The person's own entry in the list, by who sees it. */
+  yourTick: 'Your tick',
   legendTrained: 'Ticked: trained',
   legendNotYet: 'Dashed: not yet',
   justYou: 'Just you so far',

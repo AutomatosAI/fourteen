@@ -2,15 +2,19 @@
 // src/app-state/AppGate.tsx) sends the phone's token with the session's client when the shell
 // mounts, each time the app comes back to the front (the person may have allowed notifications in
 // the phone's settings, or through the app's one ask) and when the phone says its token changed.
-// usePushTaps hands each tap's destination (tap.ts) to the screen that opens the group chat: the
-// tap that opened the app once, then every tap while it runs.
+// usePushArrivals (mounted beside it) hands each push that arrives while the app is open to the
+// group chat on screen, which reads again at once when it is about its group (on-screen.ts).
+// usePushTaps hands each tap's destination (tap.ts) to the screen that opens the group chat
+// (PushTaps.tsx, in the tabs layout): the tap that opened the app once, then every tap while it
+// runs.
 
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { useApiClient } from '../app-state/session';
 import { showWhileOpen } from '../reminders/native';
-import { appPushRegistration, lastTap, onTap, onTokenChange, type Tap } from './native';
+import { appPushRegistration, lastTap, onArrive, onTap, onTokenChange, type Tap } from './native';
+import { pushArrived } from './on-screen';
 import { tapTarget, type TapTarget } from './tap';
 
 export function usePushRegistration(): void {
@@ -26,6 +30,11 @@ export function usePushRegistration(): void {
       stopTokens();
     };
   }, [client]);
+}
+
+/** A push that arrives while the app is open makes the chat on screen read again, when it is its. */
+export function usePushArrivals(): void {
+  useEffect(() => onArrive((data) => void pushArrived(data)), []);
 }
 
 /**

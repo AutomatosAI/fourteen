@@ -1,5 +1,7 @@
 // What Today asks for and shows besides the day itself: the daily question kept scheduled
-// (src/reminders), the app's own ask for that reminder once a dry answer is given, the ask for
+// (src/reminders), the app's one ask for notifications (offerNotificationAsk: for a person doing
+// the dry days on a day with the question, once a dry answer is given; for anyone else, once they
+// have checked in today; the same card either way, in the words for which it is), the ask for
 // Health when the ask policy offers it again, and a workout found in Health and counted (C-13).
 // One ask at a time: the reminder's first. Each ask is the app's own words before any system
 // prompt (app standard 7.3).
@@ -19,10 +21,11 @@ import {
 } from '../health/use-health';
 import { routes } from '../navigation/routes';
 import { ReminderAskCard } from '../reminders/ReminderAskCard';
-import { dryQuestionToday, offerReminderAsk } from '../reminders/schedule';
+import { dryQuestionToday, offerNotificationAsk } from '../reminders/schedule';
 import { usePermission, useReminderSchedule, useReminderSettings } from '../reminders/use-reminder';
 import { useTokens } from '../styles/theme';
 import { Button, Card, Text } from '../ui';
+import { checkInActions } from './check-in';
 import type { Today } from './schemas';
 
 function HealthCard({ store }: { readonly store: string }) {
@@ -71,21 +74,27 @@ export function TodayAsks({ today, now, fresh, freshAt }: TodayAsksProps) {
   const questionToday = dryQuestionToday(today);
   useReminderSchedule(doingDry, questionToday, permission);
   const answeredToday = today.dry.today?.answer != null;
+  const checkedInToday =
+    today.week !== null &&
+    checkInActions(today.date, today.checkInDays, today.week.days).checkedInToday;
   const reminder =
     permission !== null &&
-    offerReminderAsk({
+    offerNotificationAsk({
       settings,
       doingDry,
       dryQuestionToday: questionToday,
       permission,
       answeredToday,
+      checkedInToday,
       now,
     });
   const health =
     !reminder && found === 'available' && !isReading(memory) && offerHealthAsk(memory, now);
   return (
     <>
-      {reminder ? <ReminderAskCard onTurnOn={() => void ask()} /> : null}
+      {reminder ? (
+        <ReminderAskCard onTurnOn={() => void ask()} doingDry={doingDry && questionToday} />
+      ) : null}
       {health ? <HealthCard store={STORE_NAME[port.source]} /> : null}
       <FoundSheet
         counted={sync.counted}

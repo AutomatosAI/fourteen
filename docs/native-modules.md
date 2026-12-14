@@ -3,8 +3,9 @@
 Every native module Fourteen's first build carries, why it is there, and what each one makes the
 binary need from Apple and Google. Fourteen was copied from Automatos Go
 (https://github.com/AutomatosAI/automatos-go) at the commit TEMPLATE.md names, and kept only the
-modules its kept features use: voice, camera, the pickers, video, push, local authentication, crash
-reporting and the other styles' modules were removed with those features (TEMPLATE.md).
+modules its kept features use: voice, camera, the pickers, video, the template's push module, local
+authentication, crash reporting and the other styles' modules were removed with those features
+(TEMPLATE.md). Fourteen's own pushes use `expo-notifications`, below.
 
 A native change (a native dependency, a config plugin, `app.json`) moves the fingerprint and costs a
 native build, so modules are added in batches, each with its row here.
@@ -68,11 +69,15 @@ phone, the local evening question, Copy code and the invite card.
   adds a `<queries>` entry for the Health Connect app. Its client library needs `minSdkVersion` 26.
   `app.json` declares the two read permissions, and nothing to write.
 - **`expo-notifications` 0.32.17** (the SDK 54 version): the daily question is scheduled on the phone
-  (a daily trigger, one identifier, cancelled on Sign out); no push token is asked for or sent yet.
-  Its plugin adds `aps-environment` (`development`) to the entitlements even so, which needs the
-  Push Notifications capability on the App ID (TEMPLATE.md, owed). Its library manifest declares
-  `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`; through Gradle it brings ShortcutBadger, whose
-  launcher badge permissions only the built APK shows.
+  (a daily trigger, one identifier, cancelled on Sign out). Pushes (US-116, `src/push/`): with the
+  person's notification permission, the one ask the daily question makes, the phone's Expo push
+  token is asked for and sent to Fourteen's server (`PUT /v1/me/push-token`), and taken back on
+  leaving. The token is made for the EAS project's id, so nothing registers until the project is
+  linked (TEMPLATE.md, owed). Its plugin adds `aps-environment` (`development`) to the
+  entitlements, which needs the Push Notifications capability on the App ID (TEMPLATE.md, owed).
+  Pushes add no entitlement, usage key or permission: they use the ones listed here. Its library
+  manifest declares `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`; through Gradle it brings
+  ShortcutBadger, whose launcher badge permissions only the built APK shows.
 - **`expo-clipboard` 8.0.8**: Copy code. No plugin; its manifest adds a file provider.
 - **The invite card: `react-native-view-shot` 4.0.3 and `expo-sharing` 14.0.8**, the smallest pair
   that shares a picture on both phones: view-shot draws the card's view into a PNG in the app's

@@ -69,6 +69,11 @@ export const GroupSchema = z.object({
   members: z.array(MemberSchema).max(GROUP_MOST),
   /** The owner's only: null when none is open, absent for a member. */
   invite: InviteSchema.nullable().optional(),
+  /**
+   * For the owner, the memberId of who becomes owner if they leave now; null when they are the only
+   * member, and null for everyone else (docs/api.md, Leaving a group).
+   */
+  nextOwner: z.string().min(1).nullable().optional(),
 });
 export type Group = z.infer<typeof GroupSchema>;
 

@@ -52,7 +52,8 @@ export const TrainedSchema = z.object({
   memberId: z.string().min(1),
   displayName: z.string().min(1),
   you: z.boolean(),
-  trained: z.boolean(),
+  /** null: another member who does not share check-ins (docs/api.md, What the group sees). */
+  trained: z.boolean().nullable(),
 });
 export type Trained = z.infer<typeof TrainedSchema>;
 

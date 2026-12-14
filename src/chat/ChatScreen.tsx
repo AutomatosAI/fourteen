@@ -1,14 +1,18 @@
-// The group chat (C-10, C-11; US-112, US-114): the Group place's root. The header: the group's
-// name, the members' initials, "{n} friends · Auto, Trainer, Chef" and Group settings. The
-// timeline (use-chat.ts, view.ts): "Show earlier" at its top while there is more, the out-of-date
-// line after a failed refresh, the line for messages that could not be read. The message box:
-// typing `@` opens "Mention someone"; a post clears the box at once and shows as sending, so its
-// text is never lost (a failure keeps it as "Not sent" with Try again), and a refusal says why.
+// The group chat (C-10, C-11; US-112, US-114, US-116, US-120): the Group place's root. The header:
+// the group's name, the members' initials, "{n} friends · Auto, Trainer, Chef", the "Muted" chip
+// while the person has muted the group, and Group settings. The timeline (ChatTimeline.tsx). A long
+// press on a friend's or a coach's message opens its actions (MessageActions.tsx: Report, Block);
+// after a block the timeline starts again from its newest page. While it is on screen a push
+// about this group shows no banner and makes it read again at once (src/push/on-screen.ts); a tap
+// on a push opens it at the item named (`tap`). Once the person has posted, the app's one ask for
+// notifications may show (ChatAsk.tsx). The message box: typing `@` opens "Mention someone"; a
+// post clears the box at once and shows as sending, so its text is never lost (a failure keeps it
+// as "Not sent" with Try again), and a refusal says why.
 
 import { useRouter } from 'expo-router';
 import Settings from 'lucide-react-native/icons/settings';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { ChatFrame } from '../coaches/ChatFrame';
 import { Composer } from '../coaches/Composer';
@@ -17,16 +21,19 @@ import { COACH_NAME } from '../coaches/strings';
 import { GroupStates } from '../group/GroupStates';
 import { Initials } from '../group/Initials';
 import type { Group } from '../group/schemas';
-import { GROUP_PLACE_COPY } from '../group/strings';
 import { useGroup } from '../group/use-group';
 import { routes } from '../navigation/routes';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
-import { Button, ErrorState, Header, LoadingState, OutOfDateNote, Text, useAnnounce } from '../ui';
-import { ChatRow } from './ChatRow';
-import { withSaved } from './merge';
+import { showChat } from '../push/on-screen';
+import { useMuted } from '../push/use-notifications';
+import { Chip, Header, Text, useAnnounce } from '../ui';
+import { NO_SHEET, type ActionSheet } from './actions';
+import { ChatAsk } from './ChatAsk';
+import { ChatTimeline, type GroupRead } from './ChatTimeline';
 import { MentionList } from './MentionList';
+import { MessageActions } from './MessageActions';
 import {
   mentionOptions,
   mentionQuery,
@@ -36,22 +43,27 @@ import {
   type Held,
   type MentionOption,
 } from './mentions';
+import type { ChatTap } from './params';
+import { hasPosted, markPosted } from './posted';
 import type { Mention } from './schemas';
 import { CHAT_COPY } from './strings';
 import { useChat, type Chat } from './use-chat';
-import { chatRows } from './view';
 
 const LINE_LEVEL = 5;
 
 function ChatHead({ group }: { readonly group: Group }) {
   const { spacing } = useTokens();
+  const { muted } = useMuted();
   const friends = group.members.filter((member) => !member.you).length;
   return (
     <View style={{ paddingHorizontal: spacing.space4, gap: spacing.space2 }}>
       <Initials names={group.members.map((member) => member.displayName)} />
-      <Text level={LINE_LEVEL} tone="muted">
-        {CHAT_COPY.friends(friends)}
-      </Text>
+      <View style={[styles.row, { gap: spacing.space2 }]}>
+        <Text level={LINE_LEVEL} tone="muted">
+          {CHAT_COPY.friends(friends)}
+        </Text>
+        {muted === true ? <Chip label={CHAT_COPY.muted} tone="muted" /> : null}
+      </View>
     </View>
   );
 }
@@ -67,6 +79,7 @@ function useBox(chat: Chat, group: Group) {
   const [cursor, setCursor] = useState(0);
   const [held, setHeld] = useState<readonly Held[]>([]);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [posted, setPosted] = useState(hasPosted);
   const options = useMemo(() => mentionOptions(group.members), [group.members]);
   const query = mentionQuery(text, cursor);
   const shown = query === null ? [] : optionsFor(options, query);
@@ -84,95 +97,68 @@ function useBox(chat: Chat, group: Group) {
     setCursor(0);
     void chat.post(text, mentions).then((result) => {
       if (result.kind === 'notSent') setRefusal(refusalOf(result.error, coachNamed(mentions)));
+      if (result.kind === 'posted') {
+        markPosted();
+        setPosted(true);
+      }
     });
   };
-  return { text, setText, setCursor, shown, onPick, send, refusal };
+  return { text, setText, setCursor, shown, onPick, send, refusal, posted };
 }
 
-/** Before the first page: loading, or why it failed with Try again; an empty chat's words. */
-function PageState({ chat, empty }: { readonly chat: Chat; readonly empty: boolean }) {
-  const { spacing } = useTokens();
-  const { query } = chat;
-  if (query.data === undefined && query.isError) {
-    return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
-  }
-  if (query.data === undefined) return <LoadingState label={CHAT_COPY.loading} inline />;
-  if (!empty) return null;
-  return (
-    <View style={{ gap: spacing.space1 }}>
-      <Text level={3} weight={600}>
-        {CHAT_COPY.empty}
-      </Text>
-      <Text level={LINE_LEVEL} tone="muted">
-        {CHAT_COPY.emptyNote}
-      </Text>
-    </View>
+/** Tells the push handling this group's chat is on screen (no banner, read again at once). */
+function useShownToPushes(groupId: string, chat: Chat): void {
+  const { onScreen, readNow } = chat;
+  useEffect(
+    () => (onScreen ? showChat({ groupId, readNow }) : undefined),
+    [onScreen, groupId, readNow],
   );
 }
 
-function Timeline({ chat, stale }: { readonly chat: Chat; readonly stale: boolean }) {
-  const { spacing } = useTokens();
-  const scroll = useRef<ScrollView>(null);
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => setNow(new Date()), [chat.timeline, chat.posts]);
-  const items = useMemo(
-    () => withSaved(chat.timeline, chat.posts.saved),
-    [chat.timeline, chat.posts.saved],
-  );
-  const rows = chatRows({
-    ...chat.posts,
-    items,
-    now,
-    stopped: chat.posts.stopped,
-    polledFrom: chat.timeline.polledFrom,
-  });
-  return (
-    <ScrollView
-      ref={scroll}
-      style={styles.grow}
-      contentContainerStyle={{ padding: spacing.space4, gap: spacing.space3 }}
-      onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
-      keyboardShouldPersistTaps="handled"
-    >
-      {chat.older.more ? (
-        <Button
-          label={CHAT_COPY.older}
-          variant="ghost"
-          size="sm"
-          onPress={chat.older.load}
-          disabled={chat.older.loading}
-        />
-      ) : null}
-      {stale || chat.query.isRefetchError ? (
-        <OutOfDateNote words={GROUP_PLACE_COPY.outOfDate} />
-      ) : null}
-      {chat.missing ? (
-        <Text level={LINE_LEVEL} tone="muted">
-          {CHAT_COPY.missing}
-        </Text>
-      ) : null}
-      <PageState chat={chat} empty={rows.length === 0} />
-      {rows.map((row) => (
-        <ChatRow key={row.key} row={row} onRetry={chat.retry} />
-      ))}
-    </ScrollView>
-  );
+/** A tap on a push: read again at once, and aim at the item it names until it is in view. */
+function useTapFocus(tap: ChatTap | null, readNow: () => void) {
+  const [focus, setFocus] = useState<string | null>(null);
+  const at = tap?.at ?? null;
+  const itemId = tap?.itemId ?? null;
+  useEffect(() => {
+    if (at === null) return;
+    setFocus(itemId);
+    readNow();
+  }, [at, itemId, readNow]);
+  return { focus, clear: () => setFocus(null) };
 }
 
-function GroupChat({ group, stale }: { readonly group: Group; readonly stale: boolean }) {
+type GroupChatProps = Readonly<{ group: Group; groupRead: GroupRead; tap: ChatTap | null }>;
+
+function GroupChat({ group, groupRead, tap }: GroupChatProps) {
   const chat = useChat();
   const box = useBox(chat, group);
+  const [sheet, setSheet] = useState<ActionSheet>(NO_SHEET);
+  const focus = useTapFocus(tap, chat.readNow);
+  useShownToPushes(group.id, chat);
   useAnnounce(box.refusal?.words, box.refusal !== null);
+  const send = () => {
+    focus.clear();
+    box.send();
+  };
   return (
     <>
       <ChatHead group={group} />
-      <Timeline chat={chat} stale={stale} />
+      <ChatTimeline
+        chat={chat}
+        groupRead={groupRead}
+        focus={focus.focus}
+        onFocused={focus.clear}
+        onActions={setSheet}
+      />
+      <ChatAsk posted={box.posted} />
+      <MessageActions sheet={sheet} onSheet={setSheet} onBlocked={() => void chat.readNewest()} />
       <Composer
         placeholder={CHAT_COPY.messageTo(group.name)}
         value={box.text}
         onChangeText={box.setText}
         onSelectionChange={(event) => box.setCursor(event.nativeEvent.selection.end)}
-        onSend={box.send}
+        onSend={send}
       >
         <MentionList options={box.shown} onPick={box.onPick} />
         {box.refusal === null ? null : (
@@ -185,7 +171,7 @@ function GroupChat({ group, stale }: { readonly group: Group; readonly stale: bo
   );
 }
 
-export function ChatScreen() {
+export function ChatScreen({ tap = null }: { readonly tap?: ChatTap | null }) {
   const router = useRouter();
   const query = useGroup();
   const group = query.data;
@@ -204,12 +190,12 @@ export function ChatScreen() {
       {group === undefined ? (
         <GroupStates query={query} />
       ) : (
-        <GroupChat group={group} stale={query.isRefetchError} />
+        <GroupChat group={group} groupRead={query} tap={tap} />
       )}
     </ChatFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  grow: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
 });

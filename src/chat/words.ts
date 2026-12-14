@@ -1,6 +1,7 @@
 // An event line's words (C-10, Components 2; docs/api.md: the app owns every event line's words,
 // the server sends data only): a check-in ("Bob checked in: gym, 52 min.", and " Self-reported."
-// for one typed by hand), the pint button's line, a join, a crown. The round-up is a card
+// for one typed by hand), the pint button's line, a join, a member no longer in the group (left or
+// removed: the same line, naming nobody who removed anyone), a crown. The round-up is a card
 // (RoundUpCard.tsx), not a line. Pure.
 
 import { listInWords } from '../lib/words';
@@ -32,6 +33,8 @@ export function eventWords(event: ChatEvent): string | null {
       return EVENT_COPY.pint(event.data.member.displayName);
     case 'joined':
       return EVENT_COPY.joined(event.data.member.displayName);
+    case 'left':
+      return EVENT_COPY.left(event.data.member.displayName);
     case 'crown': {
       const { holders, week } = event.data;
       if (holders.length === 0) return EVENT_COPY.crownNone(week);

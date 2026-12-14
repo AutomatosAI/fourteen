@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { NEVER_ASKED, withAsked, withDecline } from '../../lib/ask-policy';
-import { offerNotificationAsk, offerReminderAsk, REMINDER_FIRST } from '../schedule';
+import { offerChatAsk, offerNotificationAsk, offerReminderAsk, REMINDER_FIRST } from '../schedule';
 import { REMINDER_COPY } from '../strings';
 
 const NOW = new Date(2027, 0, 17, 20, 0).getTime();
@@ -67,5 +67,26 @@ describe('the one ask', () => {
   it('says the system asks next, for the reminder and the group alike', () => {
     expect(REMINDER_COPY.askBody('21:30')).toContain('when your group posts or checks in');
     expect(REMINDER_COPY.askGroupBody).toContain('Your phone asks next');
+  });
+});
+
+describe('the one ask, in the group chat', () => {
+  const CHAT = { posted: true, permission: 'undetermined', ask: NEVER_ASKED, now: NOW } as const;
+
+  it('comes once the person has posted, while the phone has never been asked', () => {
+    expect(offerChatAsk(CHAT)).toBe(true);
+    expect(offerChatAsk({ ...CHAT, posted: false })).toBe(false);
+    expect(offerChatAsk({ ...CHAT, permission: 'granted' })).toBe(false);
+    expect(offerChatAsk({ ...CHAT, permission: 'denied' })).toBe(false);
+  });
+
+  it('shares Today’s memory: once asked anywhere, or held back by “Not now”, it does not come', () => {
+    expect(offerChatAsk({ ...CHAT, ask: withAsked(NEVER_ASKED) })).toBe(false);
+    expect(offerChatAsk({ ...CHAT, ask: withDecline(NEVER_ASKED, NOW) })).toBe(false);
+    const twice = withDecline(withDecline(NEVER_ASKED, 0), 0);
+    expect(offerChatAsk({ ...CHAT, ask: twice, now: NOW })).toBe(false);
+    // a week after one "Not now" it may come again
+    const once = withDecline(NEVER_ASKED, 0);
+    expect(offerChatAsk({ ...CHAT, ask: once, now: NOW })).toBe(true);
   });
 });

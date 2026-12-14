@@ -7,6 +7,8 @@ export const CHAT_COPY = Object.freeze({
   friends: (count: number) =>
     `${count} ${count === 1 ? 'friend' : 'friends'} · Auto, Trainer, Chef`,
   settings: 'Group settings',
+  /** C-10 Group muted: the chip in the header while the person has muted the group. */
+  muted: 'Muted',
   messageTo: (group: string) => `Message ${group}`,
   removed: 'This message was removed.',
   /** A writer who was erased, or an agent that is none of the three coaches. */
@@ -22,6 +24,14 @@ export const CHAT_COPY = Object.freeze({
   missing: 'Some messages couldn’t be read just now. They’ll show when they can.',
   stopped: 'The room was busy, so not every coach answered. Try again in a moment.',
   mentionTitle: 'Mention someone',
+  /** A quoted message by someone the reader blocked: no text, no name. */
+  hiddenQuote: 'Hidden message',
+  /** A quoted message: "Bob: Who's in for Saturday?". */
+  quote: (name: string, text: string) => `${name}: ${text}`,
+  /** C-10 Group long-press: a friend's message. */
+  report: 'Report',
+  /** What VoiceOver reads for a message that has actions: "Bob, Who's in for Saturday?, 07:42". */
+  messageLabel: (name: string, text: string, time: string) => `${name}, ${text}, ${time}`,
   mentionNote: Object.freeze({ auto: 'Coach · AI', trainer: 'Training · AI', chef: 'Food · AI' }),
 });
 
@@ -31,6 +41,7 @@ export const EVENT_COPY = Object.freeze({
   selfReported: ' Self-reported.',
   pint: (name: string) => `${name} is thinking about a pint. Talk them out of it.`,
   joined: (name: string) => `${name} joined the group.`,
+  left: (name: string) => `${name} is no longer in the group.`,
   crownOne: (name: string, week: number) => `${name} takes the crown for week ${week}.`,
   crownShared: (names: string, week: number) => `${names} share the crown for week ${week}.`,
   crownNone: (week: number) => `Nobody took the crown for week ${week}.`,

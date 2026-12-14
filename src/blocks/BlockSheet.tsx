@@ -1,7 +1,8 @@
 // The block action with its confirm (US-120): "Block {Name}?", "Blocking hides {Name}'s messages
 // from you; they aren't told.", then Block or Cancel. It blocks on Block (PUT /v1/blocks/{memberId})
-// and closes once the server has answered; a refusal keeps it open and says why. It takes the
-// person as props: the long press on a group message opens it (wired there).
+// and closes once the server has answered (and tells onBlocked); a refusal keeps it open and says
+// why. It takes the person as props: the long press on a group message opens it
+// (src/chat/MessageActions.tsx).
 
 import { View } from 'react-native';
 
@@ -16,9 +17,11 @@ export type BlockSheetProps = Readonly<{
   memberId: string;
   name: string;
   onClose: () => void;
+  /** The server took the block (the group chat then reads its newest page again). */
+  onBlocked?: () => void;
 }>;
 
-function Body({ memberId, name, onClose }: Omit<BlockSheetProps, 'visible'>) {
+function Body({ memberId, name, onClose, onBlocked }: Omit<BlockSheetProps, 'visible'>) {
   const { spacing } = useTokens();
   const blocking = useBlock();
   const problem = blocking.isError ? blockRefusal(blocking.error) : null;
@@ -36,7 +39,14 @@ function Body({ memberId, name, onClose }: Omit<BlockSheetProps, 'visible'>) {
       )}
       <Button
         label={BLOCK_COPY.confirm}
-        onPress={() => blocking.mutate(memberId, { onSuccess: onClose })}
+        onPress={() =>
+          blocking.mutate(memberId, {
+            onSuccess: () => {
+              onClose();
+              onBlocked?.();
+            },
+          })
+        }
         busy={blocking.isPending}
         fullWidth
       />
@@ -45,10 +55,12 @@ function Body({ memberId, name, onClose }: Omit<BlockSheetProps, 'visible'>) {
   );
 }
 
-export function BlockSheet({ visible, memberId, name, onClose }: BlockSheetProps) {
+export function BlockSheet({ visible, memberId, name, onClose, onBlocked }: BlockSheetProps) {
   return (
     <Sheet visible={visible} onClose={onClose}>
-      {visible ? <Body memberId={memberId} name={name} onClose={onClose} /> : null}
+      {visible ? (
+        <Body memberId={memberId} name={name} onClose={onClose} onBlocked={onBlocked} />
+      ) : null}
     </Sheet>
   );
 }
