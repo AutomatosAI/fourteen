@@ -18,6 +18,7 @@ export const appPushRegistration = createPushRegistration({
   projectId: () => projectIdOf(Constants.expoConfig),
   permission,
   expoToken: async (projectId) => (await Notifications.getExpoPushTokenAsync({ projectId })).data,
+  dropDeviceToken: () => Notifications.unregisterForNotificationsAsync(),
   platform: Platform.OS === 'android' ? 'android' : 'ios',
 });
 

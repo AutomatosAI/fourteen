@@ -44,6 +44,12 @@ describe('the one ask', () => {
     ).toBe(true);
   });
 
+  it('for a person doing the dry days on a day with no dry question, comes once they have checked in', () => {
+    const noQuestion = { ...ASK, dryQuestionToday: false, answeredToday: false };
+    expect(offerNotificationAsk(noQuestion)).toBe(false);
+    expect(offerNotificationAsk({ ...noQuestion, checkedInToday: true })).toBe(true);
+  });
+
   it('never comes twice: not once the phone was asked, not after the policy holds it back', () => {
     const other = { ...ASK, doingDry: false, checkedInToday: true };
     expect(offerNotificationAsk({ ...other, permission: 'granted' })).toBe(false);

@@ -88,15 +88,16 @@ export function offerReminderAsk(
 
 /**
  * Whether Today offers the app's one ask for notifications now: for a person doing the dry days,
- * as offerReminderAsk says (the reminder and the group's pushes together); for anyone else, once
- * they have checked in today (the group's pushes alone). The one ask memory either way.
+ * on a day the dry question is asked, as offerReminderAsk says (the reminder and the group's
+ * pushes together); for anyone else, and on a day with no dry question, once they have checked
+ * in today (the group's pushes alone). The one ask memory either way.
  */
 export function offerNotificationAsk(
   input: PlanInput & Readonly<{ answeredToday: boolean; checkedInToday: boolean; now: number }>,
 ): boolean {
-  if (input.doingDry === true) return offerReminderAsk(input);
+  if (input.doingDry === true && input.dryQuestionToday) return offerReminderAsk(input);
   return (
-    input.doingDry === false &&
+    input.doingDry !== undefined &&
     input.permission === 'undetermined' &&
     input.checkedInToday &&
     offerAsk(input.settings.ask, input.now)

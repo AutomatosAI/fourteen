@@ -5,8 +5,11 @@
 // asked of the phone and nothing is sent; nothing is said to the person either way. On the one
 // leave path (src/session/leave.ts) the token is taken back (DELETE /v1/me/push-token) before the
 // phone is cleared: best effort, bounded in time, a failure logged by its class only, and never a
-// reason to stop leaving. After a delete-all the server has already dropped every token, so the
-// registration is only forgotten (forget).
+// reason to stop leaving. When the server could not be told (offline, a session already refused,
+// or nothing was registered this launch while an earlier launch's token may still stand), the
+// phone gives up its own token instead (dropDeviceToken), so nothing sent to the old one arrives
+// on a phone nobody is signed in on; the next sign-in registers afresh. After a delete-all the
+// server has already dropped every token, so the registration is only forgotten (forget).
 
 import type { ApiClient } from '../api/client';
 import { logger } from '../lib/logger';
@@ -24,13 +27,15 @@ export type PushPorts = Readonly<{
   permission: () => Promise<Permission>;
   /** The phone's Expo push token for that project; never shows a prompt. */
   expoToken: (projectId: string) => Promise<string>;
+  /** The phone gives up its push token: nothing sent to it arrives until it registers again. */
+  dropDeviceToken: () => Promise<void>;
   platform: PushPlatform;
 }>;
 
 export type PushRegistration = Readonly<{
   /** Sends the phone's token when there is one to send and it was not sent for this client. */
   register: (client: ApiClient) => Promise<void>;
-  /** Leaving: the token taken back on the server, best effort, then forgotten. */
+  /** Leaving: the token taken back on the server, or given up by the phone, then forgotten. */
   unregister: () => Promise<void>;
   /** Forgets the token without a call (the server dropped it: delete-all). */
   forget: () => void;
@@ -64,6 +69,35 @@ async function bounded(call: (signal: AbortSignal) => Promise<void>, ms: number)
   }
 }
 
+/** The server takes the token back; false when it could not be told in time. */
+async function takenBack(leaving: Sent, timeoutMs: number): Promise<boolean> {
+  try {
+    await bounded(
+      (signal) => unregisterPushToken(leaving.client, leaving.token, signal),
+      timeoutMs,
+    );
+    return true;
+  } catch (error) {
+    logger.warn('[push] could not take the push token back', classOf(error));
+    return false;
+  }
+}
+
+/** The phone gives up its token, within the same time; a failure is logged and nothing more. */
+async function dropOnPhone(ports: PushPorts, timeoutMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const gaveUp = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, timeoutMs);
+  });
+  try {
+    await Promise.race([ports.dropDeviceToken(), gaveUp]);
+  } catch (error) {
+    logger.warn('[push] the phone could not give up its push token', classOf(error));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createPushRegistration(
   ports: PushPorts,
   timeoutMs = UNREGISTER_TIMEOUT_MS,
@@ -83,15 +117,8 @@ export function createPushRegistration(
   const unregister = async () => {
     const leaving = sent;
     sent = null;
-    if (leaving === null) return;
-    try {
-      await bounded(
-        (signal) => unregisterPushToken(leaving.client, leaving.token, signal),
-        timeoutMs,
-      );
-    } catch (error) {
-      logger.warn('[push] could not take the push token back', classOf(error));
-    }
+    if (leaving !== null && (await takenBack(leaving, timeoutMs))) return;
+    await dropOnPhone(ports, timeoutMs);
   };
   const forget = () => {
     sent = null;

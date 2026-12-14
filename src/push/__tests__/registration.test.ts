@@ -24,6 +24,7 @@ function ports(overrides: Partial<PushPorts> & { token?: () => string } = {}): P
     projectId: () => 'from-the-config',
     permission: async (): Promise<Permission> => 'granted',
     expoToken: async () => token(),
+    dropDeviceToken: async () => undefined,
     platform: 'ios',
     ...rest,
   };
@@ -148,6 +149,68 @@ describe('taking the token back', () => {
     await registration.register(client);
     await expect(registration.unregister()).resolves.toBeUndefined();
     expect(transport.calls.map((call) => call.method)).toEqual(['PUT', 'DELETE']);
+  });
+});
+
+describe('the phone gives up its token when the server could not be told', () => {
+  function counting() {
+    let dropped = 0;
+    return {
+      dropped: () => dropped,
+      dropDeviceToken: async () => {
+        dropped += 1;
+      },
+    };
+  }
+
+  it('not when the server took the token back', async () => {
+    const server = fakeServer({ [PUT]: OK, [DELETE]: OK });
+    const phone = counting();
+    const registration = createPushRegistration(ports(phone));
+    await registration.register(server.client);
+    await registration.unregister();
+    expect(phone.dropped()).toBe(0);
+  });
+
+  it('when the server refused, and when it never answered', async () => {
+    const server = fakeServer({ [PUT]: OK, [DELETE]: refused(401, 'unauthorized') });
+    const refusedPhone = counting();
+    const first = createPushRegistration(ports(refusedPhone));
+    await first.register(server.client);
+    await first.unregister();
+    expect(refusedPhone.dropped()).toBe(1);
+
+    const transport = fakeTransport((request) =>
+      request.method === 'PUT' ? reply(204) : hangUntilAborted(request),
+    );
+    const client = createApiClient({ server: SERVER, getToken: async () => 't', transport });
+    const hungPhone = counting();
+    const second = createPushRegistration(ports(hungPhone), 20);
+    await second.register(client);
+    await second.unregister();
+    expect(hungPhone.dropped()).toBe(1);
+  });
+
+  it('when nothing was registered this launch: an earlier launch’s token may still stand', async () => {
+    const phone = counting();
+    await createPushRegistration(ports(phone)).unregister();
+    expect(phone.dropped()).toBe(1);
+  });
+
+  it('a phone that cannot, or never answers, never stops the leaving', async () => {
+    const throwing = createPushRegistration(
+      ports({
+        dropDeviceToken: async () => {
+          throw new Error('no network');
+        },
+      }),
+    );
+    await expect(throwing.unregister()).resolves.toBeUndefined();
+    const hanging = createPushRegistration(
+      ports({ dropDeviceToken: () => new Promise<void>(() => undefined) }),
+      20,
+    );
+    await expect(hanging.unregister()).resolves.toBeUndefined();
   });
 });
 
