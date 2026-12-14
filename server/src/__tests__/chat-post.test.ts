@@ -145,10 +145,10 @@ describe('a post that mentions a coach', () => {
     const body = roomPosts(h).at(-1)?.body as { appContext: string; mentions: unknown };
     expect(body.mentions).toEqual([{ type: 'agent', id: TEST_AGENTS.auto }]);
     const context = body.appContext;
-    expect(context).toContain('Bob checked in: a swim (self-reported).');
-    expect(context).toContain('Sam checked in: a run.');
+    expect(context).toContain('"Bob" checked in: a swim (self-reported).');
+    expect(context).toContain('"Sam" checked in: a run.');
     expect(context).toContain('Banter level: banter.');
-    expect(context).toContain('Bob and Sam share the lead.');
+    expect(context).toContain('"Bob" and "Sam" share the lead.');
     expect(context).not.toContain('MARK-PRIVATE');
     expect(context.replaceAll('Sam', '').replaceAll('Bob', '')).not.toMatch(/\d/);
   });

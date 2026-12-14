@@ -55,6 +55,9 @@ export interface EraseStore {
   clerkDone(personId: PersonId, at: Date): Promise<void>;
   /** People whose erase the server finishes itself: the Clerk step done, or begun `staleMs` ago. */
   unfinished(at: Date, staleMs: number): Promise<PersonId[]>;
+  /** When the last of the person's leases and request marks held at `at` (a turn, a forget-all, a
+   * consent call, a group post) runs out, or null when none is held. */
+  leaseHeldUntil(personId: PersonId, at: Date): Promise<Date | null>;
   /** The person's current membership, if any. */
   currentMemberOf(personId: PersonId): Promise<string | null>;
   /** The last step: the tombstones, the scrubs and the person's row. */
@@ -72,6 +75,7 @@ const LineRow = z.object({ id: z.string(), type: z.string(), data: z.unknown() }
 const PersonRow = z.object({ id: z.string().refine(isPersonId) });
 const StandingRow = z.object({ erased: z.boolean(), erasing: z.boolean() });
 const ClerkRow = z.object({ clerk_user_id: z.string() });
+const HeldRow = z.object({ until: z.date().nullable() });
 
 const KEEP_HASH = `INSERT INTO erased_accounts (clerk_hash, kept_until) VALUES ($1, $2)
   ON CONFLICT (clerk_hash) DO UPDATE SET kept_until = greatest(erased_accounts.kept_until, EXCLUDED.kept_until)`;
@@ -170,6 +174,17 @@ async function standingOf(db: Db, clerkUserId: ClerkUserId, at: Date): Promise<S
   return row.erasing ? 'erasing' : 'none';
 }
 
+async function leaseHeldUntil(db: Db, personId: PersonId, at: Date): Promise<Date | null> {
+  const result = await db.query(
+    `SELECT max(expires_at) AS until FROM (
+       SELECT expires_at FROM turn_leases WHERE person_id = $1 AND expires_at > $2
+       UNION ALL
+       SELECT expires_at FROM request_marks WHERE person_id = $1 AND expires_at > $2) AS held`,
+    [personId, at],
+  );
+  return HeldRow.parse(result.rows[0]).until;
+}
+
 export function createEraseStore(db: Db): EraseStore {
   const run = async (text: string, params: readonly unknown[]): Promise<void> => {
     await db.query(text, params);
@@ -211,6 +226,7 @@ export function createEraseStore(db: Db): EraseStore {
       );
       return result.rows.map((row) => PersonRow.parse(row).id);
     },
+    leaseHeldUntil: (personId: PersonId, at: Date) => leaseHeldUntil(db, personId, at),
     currentMemberOf: async (personId: PersonId): Promise<string | null> => {
       const result = await db.query('SELECT id FROM members WHERE person_id = $1 AND left_at IS NULL', [personId]);
       const [row] = result.rows;

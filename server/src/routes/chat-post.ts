@@ -10,6 +10,10 @@
 //
 // The room is brought up to date first (chat/room-sync.ts), and made if the group has none. A post
 // refused because the room is gone or out of step is retried once after the room is put right.
+//
+// Delete all never erases the person in Automatos while a post of theirs is in flight: a post with a
+// coach holds the turn lease, one with none a mark of the request (many may run at once). Neither
+// is taken once delete all has begun: 409 erase_in_progress (chat/turn-guard.ts).
 
 import type { Request, Response } from 'express';
 
@@ -30,7 +34,7 @@ import { relayRoom } from '../chat/relays.js';
 import { madeRoomFor, recoverRoom, wantedOf } from '../chat/room-sync.js';
 import { postBody, type MentionBody, type PostBody } from '../chat/schemas.js';
 import { streamOut } from '../chat/stream-out.js';
-import { failureOfAutomatos, leaseOrRefuse, refuseOverLimit } from '../chat/turn-guard.js';
+import { failureOfAutomatos, leaseOrRefuse, markOrRefuse, refuseOverLimit } from '../chat/turn-guard.js';
 import { quotedFor } from '../chat/visible.js';
 import type { PersonId } from '../people/ids.js';
 import { pushLater } from '../push/send.js';
@@ -157,6 +161,20 @@ async function answer(deps: ChatDeps, group: InGroup, sent: Answer, res: Respons
   out.end({ itemId: posted.messageId });
 }
 
+type Plain = Readonly<{ post: RoomPost; body: PostBody; mentioned: readonly PersonId[]; at: Date }>;
+
+/** A post with no coach, holding a mark of the request (not one at a time) that delete all waits for. */
+async function plainPost(deps: ChatDeps, group: InGroup, plain: Plain, res: Response): Promise<void> {
+  const personId = group.reader.personId;
+  const token = await markOrRefuse(deps, personId, plain.at);
+  try {
+    const posted = await sendOrRefuse(deps, group, plain.post, res);
+    await answer(deps, group, { posted, body: plain.body, mentioned: plain.mentioned, at: plain.at }, res);
+  } finally {
+    await deps.chat.coaches.unmarkRequest(personId, token);
+  }
+}
+
 function coachesIn(body: PostBody): Coach[] {
   return (body.mentions ?? []).flatMap((mention) => (mention.type === 'coach' ? [mention.coach] : []));
 }
@@ -172,7 +190,7 @@ export function postChatMessage(deps: ChatDeps) {
     const post = { personId: person.id, content: body.text, mentions, replyTo: body.replyTo ?? null, appContext: null };
     const mentioned = mentions.flatMap((mention) => (mention.type === 'end_user' ? [mention.id as PersonId] : []));
     if (!withCoach) {
-      await answer(deps, group, { posted: await sendOrRefuse(deps, group, post, res), body, mentioned, at }, res);
+      await plainPost(deps, group, { post, body, mentioned, at }, res);
       return;
     }
     const token = await leaseOrRefuse(deps, person.id, 'turn', at);

@@ -37,8 +37,8 @@ describe('what Automatos is given', () => {
     await db.query("UPDATE consents SET version = '2026-01' WHERE person_id = $1", [dana.id]);
     expect((await postMessage(h, sam, { text: 'Auto, how are we doing?', mentions: [{ type: 'coach', coach: 'auto' }] })).statusCode).toBe(200);
     const context = (roomPosts(h).at(-1)?.body as { appContext: string }).appContext;
-    expect(context).toContain('Bob checked in: a swim (self-reported).');
-    expect(context).toContain('Bob joined');
+    expect(context).toContain('"Bob" checked in: a swim (self-reported).');
+    expect(context).toContain('"Bob" joined');
     for (const name of ['Dana', 'Cal']) expect(context).not.toContain(name);
   });
 });

@@ -81,9 +81,9 @@ describe('the facts in words', () => {
     const table = weekTableOf(groupOf(at('2027-01-12', '20:00'), people), everyone);
     const words = tableWords(table);
     expect(words).toEqual([
-      'Cat leads the week.',
-      'Ann holds the crown.',
-      'Cat rose most on last week.',
+      '"Cat" leads the week.',
+      '"Ann" holds the crown.',
+      '"Cat" rose most on last week.',
       'Nobody has met their session target yet this week.',
       "The group's training total is behind.",
       "The group's dry days total is behind.",
@@ -94,10 +94,10 @@ describe('the facts in words', () => {
       { displayName: 'B', rank: 1, score: 3, holdsCrown: true, mostImproved: null, metTarget: true },
     ], bars: { sessions: { onCourse: true }, dryDays: { onCourse: true } } };
     expect(tableWords(tied)).toEqual([
-      'A and B share the lead.',
-      'A and B share the crown.',
-      'A rose most on last week.',
-      'A and B have met their session targets this week.',
+      '"A" and "B" share the lead.',
+      '"A" and "B" share the crown.',
+      '"A" rose most on last week.',
+      '"A" and "B" have met their session targets this week.',
       "The group's training total is on course.",
       "The group's dry days total is on course.",
     ]);

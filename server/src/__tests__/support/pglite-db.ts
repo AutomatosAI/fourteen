@@ -30,7 +30,7 @@ export function migrationFiles(): string[] {
 
 export type TestDb = Db & Readonly<{ pglite: PGlite; reset: () => Promise<void> }>;
 
-const EVERY_TABLE = 'TRUNCATE people, groups, erased_accounts CASCADE';
+const EVERY_TABLE = 'TRUNCATE people, groups, erased_accounts, rooms_owed CASCADE';
 
 function queryableOf(target: PGlite | Transaction): Queryable {
   return {

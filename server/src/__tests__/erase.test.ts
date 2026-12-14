@@ -47,7 +47,9 @@ const KNOWN_TABLES = [
   'push_tokens',
   'pushes',
   'reports',
+  'request_marks',
   'room_posts',
+  'rooms_owed',
   'round_up_asks',
   'seasons',
   'turn_leases',
@@ -117,7 +119,7 @@ describe('the erase test: delete all leaves no trace', () => {
     const world = await aWeekOfAna(h);
     const rows = await everyRow();
     const holding = [...rows].filter(([, table]) => table.some((row) => ofAna(world).some((id) => row.includes(id)))).map(([name]) => name);
-    const neverHers = ['erased_accounts', 'group_bans', 'groups', 'invites', 'push_days', 'round_up_asks', 'seasons', 'turn_leases'];
+    const neverHers = ['erased_accounts', 'group_bans', 'groups', 'invites', 'push_days', 'request_marks', 'rooms_owed', 'round_up_asks', 'seasons', 'turn_leases'];
     expect(holding.sort()).toEqual(KNOWN_TABLES.filter((table) => !neverHers.includes(table)).sort());
   });
 

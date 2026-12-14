@@ -9,7 +9,10 @@
 //    run, a week has one round-up. The ask to Auto is opened with it.
 // Then every ask that is due is claimed (one statement: the try counted, the next one 30 minutes
 // on) and sent: Auto posts in the room, with the facts in words and no figure, under a key made of
-// the group and the week, so Automatos posts it once. A failed ask is tried once more; a week that
+// the group and the week, so Automatos posts it once. On every send, the first and the second, the
+// table is cut to the people the group's audience allows now (the rule the line was built with):
+// a member who has stopped sharing, has left or has not agreed since is not named, and the rest
+// are ranked again among themselves. A failed ask is tried once more; a week that
 // is final by then gets no words. One group's failure never stops the others. Once Auto's words
 // are posted, the group's members are pushed (push/send.ts, kind round_up).
 
@@ -58,11 +61,20 @@ async function writeLines(deps: RoundUpDeps, groupId: string, now: Date): Promis
   await writeRoundUp(deps, state, input, localNowOf(now, state.timeZone), now);
 }
 
-/** The round-up line's table, with each member's name now, as the facts read it. */
-async function factTableOf(deps: RoundUpDeps, groupId: string, data: RoundUpData): Promise<FactTable> {
-  const roster = rosterFor(await deps.chat.rooms.rosterOf(groupId), null, deps.coaches);
+/** The round-up line's rows the audience allows now, ranked among themselves as the table was
+ * (equal scores share a rank; the next rank skips). */
+export function rowsAllowed(rows: RoundUpData['people'], allowed: (memberId: string) => boolean): RoundUpData['people'] {
+  const kept = rows.filter((row) => allowed(row.memberId));
+  return kept.map((row) => ({ ...row, rank: 1 + kept.filter((other) => other.score > row.score).length }));
+}
+
+/** The round-up line's table, cut to the people the group's audience allows now, with each one's
+ * name now, as the facts read it. */
+async function factTableOf(deps: RoundUpDeps, state: GroupState, data: RoundUpData): Promise<FactTable> {
+  const roster = rosterFor(await deps.chat.rooms.rosterOf(state.id), null, deps.coaches);
+  const allowed = inTableFor(await audienceOf(deps, state));
   return {
-    people: data.people.map((row) => ({ ...row, displayName: roster.member(row.memberId).displayName })),
+    people: rowsAllowed(data.people, allowed).map((row) => ({ ...row, displayName: roster.member(row.memberId).displayName })),
     bars: data.bars,
   };
 }
@@ -86,7 +98,7 @@ async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
     roomId,
     agentId: deps.coaches.auto,
     instruction: ROUND_UP_INSTRUCTION,
-    appContext: roundUpContextOf(state.banter, await factTableOf(deps, ask.groupId, data)),
+    appContext: roundUpContextOf(state.banter, await factTableOf(deps, state, data)),
     key: `round-up-${ask.groupId}-${ask.weekMonday}`,
   });
   await deps.chat.roundUps.askDone(ask.groupId, ask.weekMonday, message.id, now);

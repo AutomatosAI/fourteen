@@ -1,5 +1,6 @@
 // The app context the server sends with a group turn: the group's facts in fixed words (words.ts),
-// with no figure of any kind (R6, FR-13). Names are the only text not written by the server.
+// with no figure of any kind (R6, FR-13). Names are the only text not written by the server, and
+// every one goes in as quoted data (words.ts nameAsData), never bare.
 //
 // - For a turn a member starts by mentioning a coach: the week's board as the group sees it, the last
 //   event lines (who and what: never minutes or counts), and the banter level.
@@ -9,7 +10,7 @@
 
 import type { Banter } from './banter.js';
 import type { EventLine } from './events-store.js';
-import { BANTER_WORDS, EVENT_WORDS, FACT_WORDS, ROOM_CONTEXT_HEADING, namesInWords } from './words.js';
+import { BANTER_WORDS, EVENT_WORDS, FACT_WORDS, ROOM_CONTEXT_HEADING, nameAsData, namesInWords } from './words.js';
 
 /** A row of the week's table as the facts read it. */
 export type FactRow = Readonly<{
@@ -29,7 +30,7 @@ export type FactTable = Readonly<{
 /** The last event lines a coach in the group is given. */
 export const CONTEXT_EVENT_LINES = 10;
 
-const namesOf = (rows: readonly FactRow[]): string[] => rows.map((row) => row.displayName);
+const namesOf = (rows: readonly FactRow[]): string[] => rows.map((row) => nameAsData(row.displayName));
 
 function leadWords(table: FactTable): string {
   const leaders = table.people.filter((row) => row.rank === 1 && row.score > 0);
@@ -65,7 +66,8 @@ export function tableWords(table: FactTable | null): string[] {
 }
 
 /** One event line in words: who and what, never minutes or counts. */
-export function eventWords(line: EventLine, nameOf: (memberId: string | null) => string): string {
+export function eventWords(line: EventLine, displayNameOf: (memberId: string | null) => string): string {
+  const nameOf = (memberId: string | null): string => nameAsData(displayNameOf(memberId));
   switch (line.type) {
     case 'check_in':
       return EVENT_WORDS.checkIn(nameOf(line.memberId), line.data.type, line.data.source === 'manual');

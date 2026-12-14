@@ -4,6 +4,7 @@ import type { Db } from '../people/db.js';
 import { createCoachStore, type CoachStore } from './coach-store.js';
 import { createEventStore, type EventStore } from './events-store.js';
 import { createPintStore, type PintStore } from './pint-store.js';
+import { createRoomsOwedStore, type RoomsOwedStore } from './rooms-owed-store.js';
 import { createRoomStore, type RoomStore } from './rooms-store.js';
 import { createRoundUpStore, type RoundUpStore } from './round-up-store.js';
 
@@ -12,6 +13,7 @@ export type ChatStores = Readonly<{
   events: EventStore;
   pints: PintStore;
   rooms: RoomStore;
+  owed: RoomsOwedStore;
   roundUps: RoundUpStore;
 }>;
 
@@ -21,6 +23,7 @@ export function createChatStores(db: Db): ChatStores {
     events: createEventStore(db),
     pints: createPintStore(db),
     rooms: createRoomStore(db),
+    owed: createRoomsOwedStore(db),
     roundUps: createRoundUpStore(db),
   });
 }

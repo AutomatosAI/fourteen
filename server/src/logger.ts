@@ -67,6 +67,8 @@ export type LogEvent =
   | 'member.removed'
   | 'group.gone'
   | 'room.deleted'
+  | 'room.owed_failed'
+  | 'room.owed_overdue'
   | 'erase.step'
   | 'erase.done'
   | 'erase.failed'

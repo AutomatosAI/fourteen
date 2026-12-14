@@ -6,7 +6,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { json } from '../automatos/__tests__/support/fake-core.js';
+import { rowsAllowed } from '../chat/round-up.js';
 import { ROUND_UP_INSTRUCTION } from '../chat/words.js';
+import { leave, putSharing } from './support/actions.js';
 import { harness, TEST_AGENTS, type Harness } from './support/harness.js';
 import type { Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
@@ -101,7 +103,7 @@ describe('the Sunday round-up', () => {
     expect(shown?.data?.people.map((row) => row.member.displayName)).toEqual(['Sam', 'Ana']);
     expect(shown?.data?.week).toEqual({ number: 2, startsOn: '2027-01-04', endsOn: '2027-01-10' });
     const context = (agentPosts(h)[0]?.body as { appContext: string }).appContext;
-    expect(context).toContain('Sam leads the week.');
+    expect(context).toContain('"Sam" leads the week.');
     expect(context).not.toContain('Bob');
     expect(context.replaceAll('Sam', '').replaceAll('Ana', '')).not.toMatch(/\d/);
   });
@@ -123,6 +125,47 @@ describe('the Sunday round-up', () => {
     setClock(h, '2027-01-10T20:30:00Z');
     await h.roundUps();
     expect(agentPosts(h)).toHaveLength(1);
+  });
+
+  it('names on the second try only the people the group still allows: not one who stopped sharing, nor one who left', async () => {
+    const h = await harness(db, { tuning: { personBurst: 100 } });
+    const { bob, ana } = await week(h);
+    h.core.answerWith(() => Promise.resolve(json(503, {})));
+    setClock(h, '2027-01-10T19:00:00Z');
+    await h.roundUps();
+    h.core.answerAsCore();
+    const [first] = await lines('round_up');
+    expect((first?.data as { people: unknown[] }).people).toHaveLength(3);
+    expect((await putSharing(h, bob, { checkIns: false, dryDays: true, tellOnCheckIn: true })).statusCode).toBe(200);
+    expect((await leave(h, ana)).statusCode).toBe(204);
+    await h.idle();
+    setClock(h, '2027-01-10T19:31:00Z');
+    await h.roundUps();
+    expect(agentPosts(h)).toHaveLength(1);
+    const context = (agentPosts(h)[0]?.body as { appContext: string }).appContext;
+    expect(context).toContain('"Sam" leads the week.');
+    expect(context).not.toContain('Bob');
+    expect(context).not.toContain('Ana');
+  });
+
+  it('ranks the people kept among themselves again', () => {
+    const row = (memberId: string, score: number, rank: number) => ({
+      memberId,
+      rank,
+      score,
+      outOf: 14,
+      sessions: 1,
+      dryDays: 0,
+      holdsCrown: false,
+      mostImproved: null,
+      metTarget: false,
+    });
+    const rows = [row('a', 9, 1), row('b', 5, 2), row('c', 5, 2), row('d', 1, 4)];
+    expect(rowsAllowed(rows, (id) => id !== 'a').map((one) => [one.memberId, one.rank])).toEqual([
+      ['b', 1],
+      ['c', 1],
+      ['d', 3],
+    ]);
   });
 
   it('gives the week no words when both tries fail', async () => {

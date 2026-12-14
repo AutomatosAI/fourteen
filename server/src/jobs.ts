@@ -1,13 +1,15 @@
 // The server's jobs, run together every minute from main.ts's one timer, with the clock as an
 // argument so a test runs them at any instant. Each is safe on two servers at once, by a claim in
 // the database: the round-up's line (chat/round-up.ts), a receipt's claim and the day's trained_today
-// row (push/jobs.ts), an erase's claim (people/erase.ts); deleting old reports, or the hashes of
+// row (push/jobs.ts), an erase's claim (people/erase.ts), an owed room call's claim
+// (groups/room-work.ts); deleting old reports, or the hashes of
 // erased accounts past their time (people/erased.ts), twice deletes nothing more. One job's failure
 // never stops the others.
 
 import { runRoundUps } from './chat/round-up.js';
 import type { AppDeps } from './deps.js';
 import { errorKindOf } from './logger.js';
+import { payOwedRooms } from './groups/room-work.js';
 import { finishErases } from './people/erase.js';
 import { pushTrainedToday, readReceipts } from './push/jobs.js';
 
@@ -28,6 +30,7 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['receipts', () => readReceipts(deps, now)],
     ['reports', () => deleteOldReports(deps, now)],
     ['erases', () => finishErases(deps, now)],
+    ['rooms-owed', () => payOwedRooms(deps, now)],
     ['erased-accounts', () => deps.erasing.forgetErased(now).then(() => undefined)],
   ];
   for (const [call, job] of jobs) {

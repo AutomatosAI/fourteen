@@ -4,12 +4,16 @@
 // on the real schema. The write finds the membership ended: 404 no_group, and no row or live line
 // is left on it. PGlite has one connection, so the two are interleaved at that point, in order;
 // the lock order that keeps two connections apart is groups/current-member.ts's.
+//
+// The owner removing a member, with the owner's own leave committed between the route's read of
+// their role and the removal: the role is read again under the removal's lock, so the removal is
+// refused and the member stays.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { AppDeps } from '../deps.js';
 import { errorOf, harness, type Harness } from './support/harness.js';
-import { leave, memberIdOf } from './support/actions.js';
+import { groupOf, leave, memberIdOf, removeMember } from './support/actions.js';
 import type { Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { answerDry, checkIn, joinsNow, seasonGroup, setClock, setTargets } from './support/season.js';
@@ -119,5 +123,30 @@ describe('a write in flight when the membership ends', () => {
     expect(hook.step).toBeNull();
     expect([answer.statusCode, errorOf(answer as Parameters<typeof errorOf>[0]).code]).toEqual([404, 'no_group']);
     expect(await leftOn(anaMember)).toEqual(NOTHING);
+  });
+});
+
+describe('a removal in flight when the owner stops being the owner', () => {
+  it('is refused 404 no_group, and the member stays, unbanned', async () => {
+    const hook: Hook = { step: null };
+    const h = await harness(db, {
+      around: (deps) => ({ ...deps, groups: { ...deps.groups, leave: stepBefore(deps.groups.leave, hook) } }),
+      tuning: { personBurst: 100 },
+    });
+    setClock(h, '2027-01-12T10:00:00Z');
+    const { sam } = await seasonGroup(h);
+    const bob = await joinsNow(h, sam, 'Bob');
+    const ana = await joinsNow(h, sam, 'Ana');
+    const anaMember = await memberIdOf(h, ana);
+    hook.step = async () => {
+      expect((await leave(h, sam)).statusCode).toBe(204);
+    };
+    const answer = await removeMember(h, sam, anaMember);
+    expect(hook.step).toBeNull();
+    expect(answer.statusCode).toBe(404);
+    expect(errorOf(answer).code).toBe('no_group');
+    expect((await groupOf(h, ana)).members.map((member) => member.memberId)).toContain(anaMember);
+    expect([(await groupOf(h, bob)).role, (await groupOf(h, ana)).role].sort()).toEqual(['member', 'owner']);
+    expect((await db.query('SELECT 1 FROM group_bans')).rows).toEqual([]);
   });
 });

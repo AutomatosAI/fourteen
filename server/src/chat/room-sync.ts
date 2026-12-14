@@ -9,6 +9,9 @@
 //
 // A room is made only when the group needs one to post into (`make`); a read of a group without
 // one reads no messages. Starting a group, joining and renaming never call this.
+//
+// A member whose delete all has begun is not wanted in the room: no sync adds or renames them
+// again, whoever's request runs it (Automatos erases their words by author, in the room or not).
 
 import { AutomatosError, refusedWith, type RoomMember } from '../automatos/index.js';
 import type { CoreRoom } from '../automatos/index.js';
@@ -21,15 +24,20 @@ import { agentIdsOf } from './coaches.js';
 import type { Synced } from './rooms-store.js';
 import { ROOM_TITLE } from './words.js';
 
+/** A group's member as a sync reads them. */
+export type WantedMember = Pick<Member, 'personId' | 'displayName' | 'erasing'>;
+
 export type SyncDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log' | 'now'>;
 
 /** The wait a request is told to take while another makes the group's room. */
 export const ROOM_BEING_MADE_SECONDS = 2;
 const MAX_TRIES = 2;
 
-export function wantedOf(members: readonly Pick<Member, 'personId' | 'displayName'>[], deps: Pick<AppDeps, 'coaches'>): Synced {
+export function wantedOf(members: readonly WantedMember[], deps: Pick<AppDeps, 'coaches'>): Synced {
   return {
-    members: Object.fromEntries(members.map((member) => [member.personId, nameForAutomatos(member.displayName)])),
+    members: Object.fromEntries(
+      members.filter((member) => !member.erasing).map((member) => [member.personId, nameForAutomatos(member.displayName)]),
+    ),
     agents: agentIdsOf(deps.coaches),
   };
 }
@@ -147,7 +155,7 @@ async function syncRoom(deps: SyncDeps, groupId: string, roomId: string, held: S
   return roomId;
 }
 
-export type RoomAsk = Readonly<{ groupId: string; members: readonly Pick<Member, 'personId' | 'displayName'>[]; make: boolean }>;
+export type RoomAsk = Readonly<{ groupId: string; members: readonly WantedMember[]; make: boolean }>;
 
 async function syncedRoomOf(deps: SyncDeps, ask: RoomAsk, roomId: string, held: Synced, tries: number): Promise<string | null> {
   const wanted = wantedOf(ask.members, deps);

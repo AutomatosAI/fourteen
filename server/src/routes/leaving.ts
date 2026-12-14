@@ -26,11 +26,12 @@ import {
   eraseUnavailable,
   invalidRequest,
   memberNotFound,
+  noGroup,
   ownerOnly,
 } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import { logAutomatosFailure } from '../chat/private-turn.js';
-import { runErase, type EraseDeps } from '../people/erase.js';
+import { LeaseHeld, runErase, type EraseDeps } from '../people/erase.js';
 import { mineOrRefuse } from './groups.js';
 
 type Deps = EraseDeps & Pick<AppDeps, 'store'>;
@@ -56,8 +57,11 @@ export function deleteMember(deps: Deps) {
     if (me.role !== 'owner') throw ownerOnly();
     if (memberId.data === me.memberId) throw invalidRequest();
     if (!state.members.some((member) => member.memberId === memberId.data)) throw memberNotFound();
-    const left = await endMembership(deps, { memberId: memberId.data, at: deps.now(), banned: true });
+    // The role read above is checked again under the removal's own lock (groups/leaving.ts `by`).
+    const left = await endMembership(deps, { memberId: memberId.data, at: deps.now(), banned: true, by: me.memberId });
     if (left.kind === 'not_a_member') throw memberNotFound();
+    if (left.kind === 'remover_gone') throw noGroup();
+    if (left.kind === 'not_owner') throw ownerOnly();
     deps.log.info('member.removed', { person: person.id, group: state.id, requestId: requestIdOf(res) });
     res.status(204).end();
   };
@@ -65,6 +69,7 @@ export function deleteMember(deps: Deps) {
 
 /** A step's failure as the app is told it; anything else is thrown on. */
 function eraseFailureOf(deps: Deps, error: unknown, requestId: string): unknown {
+  if (error instanceof LeaseHeld) return automatosBusy(error.retryAfterSeconds);
   if (error instanceof AutomatosError) {
     logAutomatosFailure(deps, 'erase', error, requestId);
     return isBusy(error) ? automatosBusy(error.retryAfterSeconds ?? 1) : eraseUnavailable();

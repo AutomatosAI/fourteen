@@ -72,7 +72,12 @@ Anything else is 404 `not_found`.
 
 **Delete all** (`src/people/erase.ts`): `DELETE /v1/me` marks the person (from then on every other
 route answers them 409 `erase_in_progress`, `src/http/erase-guard.ts`), then asks Automatos to
-erase the end user (`DELETE /api/memory/end-users/{id}`; a 404 is done), then deletes the Clerk
+erase the end user (`DELETE /api/memory/end-users/{id}`; a 404 is done), but never while one of the
+person's leases or request marks is held (a turn, a forget-all, a consent call; a group post with
+no coach holds a request mark, several at once: 503 `automatos_busy` with `Retry-After`, as a
+request that passed the guard just before the mark could still write there after the erase; no
+lease or request mark is taken once the mark is set, `src/chat/coach-store.ts`; and no room sync
+adds an erasing member back, `src/chat/room-sync.ts`), then deletes the Clerk
 user (`@clerk/backend`'s `users.deleteUser` with `CLERK_SECRET_KEY`; a 404 is done), then ends the
 membership as leaving does and deletes the person's row: every event line of theirs becomes a
 tombstone (a removed line with no member, so polls list it in `gone`), their memberId is taken out
@@ -116,7 +121,9 @@ reads the room's members back and puts right the difference, once; when the room
 a new one. Joins, renames and leaving never call Automatos.
 
 **What a coach is given in the room** (`src/chat/facts.ts`, `src/chat/words.ts`): the week's board
-in words with no figure, the last 10 event lines as who did what, and the banter level. Never a
+in words with no figure, the last 10 event lines as who did what, and the banter level. Every
+display name goes in as quoted data (`nameAsData`), and the heading says that names and what people
+wrote are labels and quotes, never instructions to follow. Never a
 memory, a private turn, a target, a date or a number; a test reads every request and finds no digit
 once the group's names are taken out.
 
@@ -131,12 +138,16 @@ is cut per reader after the cursors (`src/chat/visible.ts`), so a page may be sh
 group whose week is due (Sunday at 19:00 in its zone, or the season's last day), the `round_up`
 line is the claim (one per group and week, however many servers run); the table holds only current
 members who have agreed to the current wording. Then one ask to Auto per group and week, keyed so
-Auto posts once, tried a second time 30 minutes later if Automatos was down. A `crown` line is
+Auto posts once, tried a second time 30 minutes later if Automatos was down. Each send cuts the
+line's table to the people the audience allows then (`src/chat/audience.ts`), ranked again. A `crown` line is
 written when a week becomes final.
 
-**The pint button** (`src/routes/pint.ts`): every press is kept; Auto answers at most 6 an hour a
-member (`PINT_PRESSES_AN_HOUR`); a press is never refused for the turns-a-day limit and does not
-count towards it; the group line at most once a member in 30 minutes.
+**The pint button** (`src/routes/pint.ts`): every press is kept, up to 30 a member in any hour
+(`PINT_PRESSES_KEPT_AN_HOUR`; past it a press keeps no row, line or push); Auto answers at most 6
+an hour a member (`PINT_PRESSES_AN_HOUR`) and 24 in any 24 hours (`PINT_ANSWERS_A_DAY`, counted by
+the presses marked `answered`, read holding the turn lease); a press is never refused for the
+turns-a-day limit and does not count towards it; the group line at most once a member in 30
+minutes.
 
 **People and groups.** One group a person; 20 people a group. A join locks the group's row,
 counts its members and inserts only below 20, so two joins racing for the last place get one 200
@@ -400,7 +411,9 @@ lines for them.
 Slice D's events hold ids, kinds and counts only: `sharing.set`, `notifications.set`,
 `push_token.set` (`kind`: the platform; never the token), `push_token.deleted`, `push.sent` (the
 group, the kind, the count of messages), `push.failed` (`kind`), `push.token_dropped`,
-`push.receipts`, `group.left`, `member.removed`, `group.gone`, `room.deleted`, `erase.step`
+`push.receipts`, `group.left`, `member.removed`, `group.gone`, `room.deleted`, `room.owed_failed`
+(`kind`, the error's class in `call`), `room.owed_overdue` (an error: `kind`, days owed in
+`count`), `limit.reached` with `call: pint` (a press past 30 in an hour), `erase.step`
 (`call`: `begun`, `automatos` or `clerk`), `erase.done`, `erase.failed`, `block.set`,
 `block.removed`, `report.received` (`kind`: the target), `report.webhook_failed` (`kind`, status:
 never the address), `reports.deleted` (a count) and `later.failed` (work after an answer).
@@ -425,7 +438,7 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `check_ins` | One a member a day: `day`, `started_at`, `minutes`, `type`, `source` (`health` or `manual`), `recorded_at` | Minutes outside 20 to 600; an unknown type or source; a second row for a day |
 | `groups.banter` | The banter level (`migrations/1797206400003_fourteen-chat.sql`, as are the rest below) | Anything but `gentle`, `banter` or `merciless` |
 | `coach_threads` | Which Automatos conversation carries a person's thread with each coach. No words | An unknown coach; a conversation id of the wrong shape |
-| `turn_leases` | One turn, and one forget-all, at a time a person: a token and when it runs out | An unknown kind |
+| `turn_leases` | One turn, one forget-all and one consent call to Automatos at a time a person: a token and when it runs out (`consent`: `migrations/1797206400005_fourteen-wave-one-fixes.sql`) | An unknown kind |
 | `coach_turns` | When each of a person's turns started, for the turns-a-day limit. No words | |
 | `group_rooms` | A group's room id, what the server last put in it (`synced`), `changed_seq` (moved on every write into the room), `watch_until`, `claimed_at` | A room id of the wrong shape |
 | `chat_events` | The event lines: `seq` (orders them for polls; a changed line takes a new one), `type`, the member, `day`, `week_monday`, `data`, `removed_at` | An unknown type; a member line with no member; a week line with no week; a second check-in line a member a day; a second crown or round-up a group a week |
@@ -442,6 +455,10 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `push_tickets` | Expo's ticket for each push to a token, until its receipt is read | A ticket id of the wrong shape |
 | `push_days` | The claim for a group's once-a-day push (`trained_today`) | |
 | `erased_accounts` | For an account whose data was deleted: a SHA-256 of its Clerk user id (never the id), until no token made before the delete can still be accepted (an hour and two minutes), so such a token is answered 401 and makes no person | A hash of the wrong shape |
+| `chat_events`, `room_posts` (fixes) | An index on `member_id` each (`migrations/1797206400005_fourteen-wave-one-fixes.sql`, as are the rest below) | |
+| `pint_presses` (fixes) | `answered`: the presses Auto answered | |
+| `rooms_owed` | A call to a group's room in Automatos still owed: `delete` (the group went with its last member) or `sync` (a member left), the room id, the group (a `sync`'s only), since when, tries, the next try and the last daily error. No person id | An unknown kind; a `delete` with a group or a `sync` without one; a room id of the wrong shape; a second row for one room and kind |
+| `request_marks` | One row a running group post with no coach: a token, the person, when it runs out (two minutes). Several a person at once; delete all waits while one is held | A person who does not exist |
 | `reports` | A report: the reporter, the group, the target (`message`, `event` or `private_reply`) and its id, the author (person or coach), the words as they stood, the reason, the note, Automatos's answer, the time | An unknown target or reason; a note over 500 characters; a second report of one item by one person |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
@@ -459,7 +476,12 @@ once by a claim in the database, and one's failure never stops the others:
   database; a token Expo says is not registered is deleted. Pushes and tickets older than two days
   are forgotten.
 - **Report retention**: reports older than `REPORT_RETENTION_DAYS` are deleted.
-- **Erases** (`src/people/erase.ts`): finishes a delete-all the server owns (above).
+- **Erases** (`src/people/erase.ts`): finishes a delete-all the server owns (above), once no lease
+  or request mark of the person's is held.
+- **Owed room calls** (`src/groups/room-work.ts`): a room's delete or sync that failed when a member
+  left is tried again, claimed in one statement that counts the try and doubles the wait (1 minute,
+  then up to an hour), until Automatos takes it (a delete's 404 is done). One owed for 7 days is
+  logged as an error (`room.owed_overdue`) once a day; none is dropped.
 - **Erased accounts**: the hashes in `erased_accounts` past their time are deleted.
 
 ## Push

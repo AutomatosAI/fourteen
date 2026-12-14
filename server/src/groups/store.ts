@@ -36,6 +36,8 @@ export type Member = Readonly<{
   joinedAt: Date;
   sharing: Sharing;
   muted: boolean;
+  /** Their delete all has begun: the room in Automatos never holds them again (chat/room-sync.ts). */
+  erasing: boolean;
 }>;
 
 export type Season = Readonly<{
@@ -95,12 +97,14 @@ const MemberRow = z.object({
   shares_dry_days: z.boolean(),
   tell_on_check_in: z.boolean(),
   muted: z.boolean(),
+  erasing: z.boolean(),
 });
 const InviteRow = z.object({ code: z.string(), expires_at: z.date() });
 
 /** A member as memberOf reads it; takes `m` as the members table's alias and `p` as people's. */
 export const MEMBER_COLUMNS =
-  'm.id, m.person_id, p.display_name, m.role, m.joined_at, m.shares_check_ins, m.shares_dry_days, m.tell_on_check_in, m.muted';
+  'm.id, m.person_id, p.display_name, m.role, m.joined_at, m.shares_check_ins, m.shares_dry_days, m.tell_on_check_in, m.muted, ' +
+  '(p.erasing_at IS NOT NULL) AS erasing';
 
 export class GroupNotFound extends Error {
   constructor() {
@@ -131,6 +135,7 @@ function memberOf(row: Row): Member {
     joinedAt: parsed.joined_at,
     sharing: { checkIns: parsed.shares_check_ins, dryDays: parsed.shares_dry_days, tellOnCheckIn: parsed.tell_on_check_in },
     muted: parsed.muted,
+    erasing: parsed.erasing,
   };
 }
 
