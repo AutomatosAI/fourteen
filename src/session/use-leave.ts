@@ -1,6 +1,7 @@
 // The leaving (leave.ts) wired to the app: its one query cache and persister, the session's provider
-// (Clerk, src/auth/AuthRoot.tsx), the keychain's key registry, the encrypted store and the daily
-// question the phone has scheduled (src/reminders/native.ts). Settings'
+// (Clerk, src/auth/AuthRoot.tsx), the keychain's key registry, the encrypted store, the daily
+// question the phone has scheduled (src/reminders/native.ts) and the phone's push token
+// (src/push/native.ts). Settings'
 // Sign out calls signOut(); the gate calls endSession() when the session is no longer accepted.
 // Every caller of one provider shares one Leave, so its single-flight (a second endSession joins the
 // one running) holds across the screens that ask for it.
@@ -9,6 +10,7 @@ import { appPersister, appQueryClient } from '../app-state/query-root';
 import { useAuthSession } from '../auth/AuthRoot';
 import type { AuthProvider } from '../auth/providers/types';
 import { secureKeys } from '../lib/secure-store';
+import { appPushRegistration } from '../push/native';
 import { cancelReminder } from '../reminders/native';
 import { appStorage, isStoragePersistent } from '../storage/mmkv';
 import { createLeave, type Leave } from './leave';
@@ -27,6 +29,7 @@ export function leaveFor(provider: AuthProvider): Leave {
     storage: appStorage,
     storagePersistent: isStoragePersistent,
     cancelScheduled: cancelReminder,
+    unregisterPush: appPushRegistration.unregister,
   });
   LEAVES.set(provider, made);
   return made;

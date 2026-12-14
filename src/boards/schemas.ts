@@ -1,7 +1,8 @@
 // What GET /v1/boards answers (docs/api.md, The week score, the boards and the crown), parsed with
 // zod at the boundary. Every rank, score, crown and total on the Boards place is the server's: the
 // app orders nothing and counts nothing (R6). Another member is named by the memberId made for
-// this group, never a person's product id.
+// this group, never a person's product id. A person who does not share a figure (docs/api.md, What
+// the group sees) has null for it and, with either switch off, `onScoreBoard` false.
 
 import { z } from 'zod';
 
@@ -9,6 +10,8 @@ import { GROUP_MOST } from '../group/schemas';
 import { DaySchema, SeasonStateSchema } from '../today/schemas';
 
 const CountSchema = z.number().int().nonnegative();
+/** A figure the person may not share: null when they do not. */
+const SharedCountSchema = CountSchema.nullable();
 const MemberIdSchema = z.string().min(1);
 
 export const RankedSchema = z.object({
@@ -33,13 +36,19 @@ export const BoardPersonSchema = z.object({
   heldCrownLastWeek: z.boolean(),
   crowns: z.object({ won: CountSchema, shared: CountSchema }),
   mostImproved: z.object({ up: z.number().int().positive() }).nullable(),
+  /** false while either of the person's sharing switches is off: no rank, no crown. */
+  onScoreBoard: z.boolean(),
   week: z.object({
-    score: CountSchema,
-    outOf: CountSchema,
-    sessions: CountSchema,
-    dryDays: CountSchema,
+    score: SharedCountSchema,
+    outOf: SharedCountSchema,
+    sessions: SharedCountSchema,
+    dryDays: SharedCountSchema,
   }),
-  season: z.object({ score: CountSchema, sessions: CountSchema, dryDays: CountSchema }),
+  season: z.object({
+    score: SharedCountSchema,
+    sessions: SharedCountSchema,
+    dryDays: SharedCountSchema,
+  }),
 });
 export type BoardPerson = z.infer<typeof BoardPersonSchema>;
 

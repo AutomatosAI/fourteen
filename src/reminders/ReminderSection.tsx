@@ -1,8 +1,9 @@
 // Settings' Notifications (C-18): "Dry today? question · 21:30", which opens a sheet to switch it
-// off or on and move its time in quarter hours. A phone whose settings refuse Fourteen's
-// notifications is told so, with the way to the phone's settings; one never asked is asked here
-// (this place stays open whatever the ask policy says). Only for a person doing the dry days.
-// Friends' check-ins and quiet hours are push, a later slice: not drawn.
+// off or on and move its time in quarter hours (only for a person doing the dry days), then the
+// group's pushes: "Friends' check-ins" and "Quiet hours" (src/push/NotificationRows.tsx). A phone
+// whose settings refuse Fourteen's notifications is told so, with the way to the phone's settings;
+// one never asked is asked here, the app's one ask for the reminder and the pushes alike (this
+// place stays open whatever the ask policy says).
 
 import Bell from 'lucide-react-native/icons/bell';
 import Minus from 'lucide-react-native/icons/minus';
@@ -11,6 +12,7 @@ import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import { useMe } from '../onboarding/use-me';
+import { NotificationRows } from '../push/NotificationRows';
 import { useTokens } from '../styles/theme';
 import { Button, IconButton, ListRow, Section, Sheet, SwitchRow, Text } from '../ui';
 import * as schedule from './schedule';
@@ -86,6 +88,34 @@ function SheetBody({ onClose }: { readonly onClose: () => void }) {
   );
 }
 
+/** The app's one ask, for a phone never asked; the way to the phone's settings for one refused. */
+function PermissionRow() {
+  const { permission, ask } = usePermission();
+  if (permission === 'undetermined') {
+    return (
+      <>
+        <Text level={LINE_LEVEL} tone="muted">
+          {REMINDER_COPY.allowAllDetail}
+        </Text>
+        <Button label={REMINDER_COPY.allowAll} variant="outline" onPress={() => void ask()} />
+      </>
+    );
+  }
+  if (permission !== 'denied') return null;
+  return (
+    <>
+      <Text level={LINE_LEVEL} tone="muted">
+        {REMINDER_COPY.blocked}
+      </Text>
+      <Button
+        label={REMINDER_COPY.openSettings}
+        variant="outline"
+        onPress={() => void Linking.openSettings()}
+      />
+    </>
+  );
+}
+
 export function ReminderSection() {
   const settings = useReminderSettings();
   const doingDry = useMe().data?.targets?.dry ?? false;
@@ -108,6 +138,8 @@ export function ReminderSection() {
           {REMINDER_COPY.notDoingDry}
         </Text>
       )}
+      <NotificationRows />
+      <PermissionRow />
       <Sheet visible={open} onClose={() => setOpen(false)}>
         {open ? <SheetBody onClose={() => setOpen(false)} /> : null}
       </Sheet>

@@ -222,6 +222,8 @@ Family decisions that already stand: always Clerk, on the product's own applicat
 | Messages in a private session                     | The product server, then Automatos                                     | When sent                                                        |
 | The one-line body summary                         | With a private turn, as app context: used for that reply, never stored | Only with its switch on                                          |
 | Heart rate, sleep and every other raw sample      | Nowhere. They stay on the phone                                        | Never                                                            |
+| The phone's notification address (push token)     | The product server and Expo, then Apple or Google                      | When the person allows notifications                             |
+| A report: the item, the reason and the note       | The product server; a report on a coach's private reply also Automatos | When the person reports something                                |
 
 The consent step says exactly this and no more, and names the AI companies the product's agents run on.
 

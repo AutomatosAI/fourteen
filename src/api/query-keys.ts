@@ -3,7 +3,8 @@
 // is never written to the phone. The template's families (workspace, discovery, board, chat and
 // the rest) went with the features that read them. Fourteen's: the person (me), their group, what
 // an invite code names, Today, the boards, the person's own days (Me's month), what Auto knows
-// (the person's memories) and the group chat's newest page.
+// (the person's memories), the group chat's newest page, and their settings: what the group
+// sees, their notifications and the people they blocked.
 
 import type { QueryKey } from '@tanstack/react-query';
 
@@ -24,12 +25,28 @@ export const queryKeys = Object.freeze({
   memories: () => ['memories'] as const,
   /** GET /v1/groups/current/chat: the timeline as far as its newest page (src/chat/routes.ts). */
   chat: () => ['chat', 'newest'] as const,
+  /** GET /v1/me/sharing: the person's switches for what the group sees (src/sharing). */
+  sharing: () => ['sharing'] as const,
+  /** GET /v1/me/notifications: friends' check-ins, quiet hours and the mute (src/push). */
+  notifications: () => ['notifications'] as const,
+  /** GET /v1/blocks: the people the person blocked who are in their group now (src/blocks). */
+  blocks: () => ['blocks'] as const,
 });
 
 type Segment = string;
 
 export type KeyFamilyName =
-  'me' | 'group' | 'invite' | 'today' | 'boards' | 'days' | 'memories' | 'chat';
+  | 'me'
+  | 'group'
+  | 'invite'
+  | 'today'
+  | 'boards'
+  | 'days'
+  | 'memories'
+  | 'chat'
+  | 'sharing'
+  | 'notifications'
+  | 'blocks';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -48,7 +65,9 @@ type KeyFamily = {
  * so is the group chat as far as its newest page (older pages and the poll's additions live in
  * memory only; the coaches' words in it are screened when parsed, src/chat/schemas.ts). The
  * person, their consent and their group are read afresh on every launch: the onboarding gate must
- * never decide on a saved answer. What Auto knows is the person's alone and is never kept.
+ * never decide on a saved answer. What Auto knows is the person's alone and is never kept. The
+ * person's settings (sharing, notifications, blocks) are read afresh too: a switch must never
+ * show a saved state the server no longer holds.
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -59,6 +78,9 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   days: { pattern: ['days'], persist: true },
   memories: { pattern: ['memories'], persist: false },
   chat: { pattern: ['chat'], persist: true },
+  sharing: { pattern: ['sharing'], persist: false },
+  notifications: { pattern: ['notifications'], persist: false },
+  blocks: { pattern: ['blocks'], persist: false },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];

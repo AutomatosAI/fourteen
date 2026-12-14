@@ -19,6 +19,9 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   days: queryKeys.days('2027-01-01', '2027-01-31'),
   memories: queryKeys.memories(),
   chat: queryKeys.chat(),
+  sharing: queryKeys.sharing(),
+  notifications: queryKeys.notifications(),
+  blocks: queryKeys.blocks(),
 };
 
 describe('query keys', () => {
@@ -46,6 +49,12 @@ describe('query keys', () => {
 
   it('never persists what the gate decides on: the person, the group, an invite', () => {
     for (const key of [SAMPLES.me, SAMPLES.group, SAMPLES.invite]) {
+      expect(isPersistableKey(key)).toBe(false);
+    }
+  });
+
+  it('never persists the person’s settings: what the group sees, notifications, blocks', () => {
+    for (const key of [SAMPLES.sharing, SAMPLES.notifications, SAMPLES.blocks]) {
       expect(isPersistableKey(key)).toBe(false);
     }
   });

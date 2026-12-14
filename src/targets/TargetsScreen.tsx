@@ -1,5 +1,6 @@
-// Your targets (C-07; PUT /v1/me/targets): sessions a week, 1 to 7, and the dry days switch, each
-// marked "The group sees this". The onboarding gate's step once the person has a group and no
+// Your targets (C-07; PUT /v1/me/targets): sessions a week, 1 to 7 ("Only you": the contract's
+// table, src/sharing/who-sees.ts), and the dry days switch ("The group sees this" while Dry days
+// is shared, else "Only you"). The onboarding gate's step once the person has a group and no
 // targets (no Back: it is a step), and Me's row later (with Back). Done saves; the gate then moves
 // on (to the Health ask when the ask policy offers it, else Today), or Back returns to Me. The
 // Weight row (US-109) is kept on this phone only: it takes effect at once and is never sent.
@@ -25,6 +26,8 @@ import { useMe, useRefreshPerson } from '../onboarding/use-me';
 import { useTokens } from '../styles/theme';
 import { Button, Card, IconButton, SwitchRow, Text, useAnnounce, useToast } from '../ui';
 import { WhoSees } from '../today/WhoSees';
+import { useWhoSees } from '../sharing/use-who-sees';
+import { whoSees } from '../sharing/who-sees';
 import { useRefreshDays } from '../today/use-today';
 import { WeightChoice } from '../weight/WeightChoice';
 import { TARGETS_COPY } from './strings';
@@ -87,7 +90,7 @@ function Sessions({ targets, onChange }: StepProps) {
           size="lg"
         />
       </View>
-      <WhoSees seen="group" />
+      <WhoSees seen={whoSees('me.targets.sessionsAWeek', undefined)} />
     </View>
   );
 }
@@ -102,6 +105,7 @@ export function TargetsScreen() {
   const me = useMe().data;
   const season = useGroup().data?.season ?? null;
   const { spacing } = useTokens();
+  const seen = useWhoSees();
   const once = useOneAtATime();
   const [step] = useState(() => me?.targets === null);
   const [targets, setTargets] = useState(() => rules.startingTargets(me?.targets));
@@ -130,7 +134,7 @@ export function TargetsScreen() {
             value={targets.dry}
             onChange={(dry) => setTargets({ ...targets, dry })}
           />
-          <WhoSees seen="group" />
+          <WhoSees seen={seen('me.targets.dry')} />
         </View>
       </Card>
       <WeightChoice />

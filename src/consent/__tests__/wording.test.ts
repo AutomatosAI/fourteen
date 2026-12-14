@@ -14,11 +14,13 @@ import { CONSENT_COPY, CONSENT_VERSION } from '../strings';
 import { coachesLine, consentSections, listInWords, policyLine, wordingText } from '../wording';
 
 /**
- * Every version of the wording, by its digest. Append only. '2027-01' was recorded again once,
- * before anyone had agreed to it, when the policy line joined the wording.
+ * Every version of the wording, by its digest. Append only. '2027-01' was recorded again twice,
+ * before anyone had agreed to it (nothing is released): when the policy line joined the wording,
+ * and when "Our servers keep" gained the phone's notification address and a report (PRD-001 6.12).
+ * After the first release any change of words is a new version, never a new digest for an old one.
  */
 const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
-  '2027-01': '120d901b0da018cf6d8db955815a40b3ddf8bf9d8d29328410c26362d37aad6c',
+  '2027-01': 'ce4bed711304d10b4c5c581d2d489a6a31f3d89711d12676423f3f0624da12b4',
 });
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -92,6 +94,14 @@ describe('the wording, as the person reads it (PRD-001 6.12, frame C-04)', () =>
     expect(listInWords([])).toBe('');
     expect(listInWords(['A'])).toBe('A');
     expect(listInWords(['A', 'B'])).toBe('A and B');
+  });
+
+  it('names the notification address and a report among what the servers keep', () => {
+    const keep = consentSections([])[1]?.lines.join('\n') ?? '';
+    expect(keep).toContain('notification address');
+    expect(keep).toContain('Expo, then to Apple or Google');
+    expect(keep).toContain('A report you make');
+    expect(keep).toContain('private reply also goes to Automatos AI');
   });
 
   it('says weight and raw workouts stay on the phone, and that the coaches are AI', () => {

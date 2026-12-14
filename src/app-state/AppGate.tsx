@@ -6,7 +6,11 @@
 // fresh token does not cure, or Clerk refusing the session, ends it through the one clearing
 // (use-sign-out.ts, src/session/leave.ts); a call from an earlier session ends nothing
 // (src/api/reauth.ts). A 403 consent_required from any call reads the person again, so the
-// onboarding gate shows the consent step.
+// onboarding gate shows the consent step. The client is watched for a delete-all begun
+// elsewhere (a 409 erase_in_progress from any route, src/erase/watch-client.ts), and while one
+// is under way the session's screens give way to "Deleting your data"
+// (src/erase/EraseGate.tsx). The phone's push token is registered here, once per session's
+// client (src/push/use-push.ts).
 // Signed out, the phone forgets the session's cached data (session-cache.ts). The template went on
 // to discovery, the workspace bootstrap, the live events and the consent step here (TEMPLATE.md).
 
@@ -18,7 +22,11 @@ import { expoTransport } from '../api/transport';
 import { createApiClient } from '../api/client';
 import { queryKeys } from '../api/query-keys';
 import { useAuthSession } from '../auth/AuthRoot';
+import { appEraseStore } from '../erase/erase-store';
+import { EraseGate } from '../erase/EraseGate';
+import { watchErasing } from '../erase/watch-client';
 import { logger } from '../lib/logger';
+import { usePushRegistration } from '../push/use-push';
 import { routes } from '../navigation/routes';
 import { accessView } from './gate';
 import { GateLoading } from './GateStates';
@@ -44,20 +52,24 @@ function SignedIn({ server, sessionId, children }: SignedInProps) {
   const { currentSession } = auth;
   const client = useMemo(
     () =>
-      createApiClient({
-        server,
-        getToken,
-        getFreshToken,
-        onAuthExpired,
-        onConsentRequired: rereadPerson,
-        isCurrent: () => currentSession() === sessionId,
-        transport: expoTransport,
-      }),
+      watchErasing(
+        createApiClient({
+          server,
+          getToken,
+          getFreshToken,
+          onAuthExpired,
+          onConsentRequired: rereadPerson,
+          isCurrent: () => currentSession() === sessionId,
+          transport: expoTransport,
+        }),
+        () => appEraseStore.dispatch(sessionId, { type: 'erasingSeen' }),
+      ),
     [server, getToken, getFreshToken, onAuthExpired, currentSession, sessionId],
   );
   return (
     <AppSessionProvider server={server} client={client}>
-      {children}
+      <PushRegistration />
+      <EraseGate sessionId={sessionId}>{children}</EraseGate>
     </AppSessionProvider>
   );
 }
@@ -68,6 +80,12 @@ function SignedIn({ server, sessionId, children }: SignedInProps) {
  */
 function rereadPerson(): void {
   void appQueryClient.invalidateQueries({ queryKey: queryKeys.me() });
+}
+
+/** The phone's push token, sent with the session's client (src/push/use-push.ts). */
+function PushRegistration() {
+  usePushRegistration();
+  return null;
 }
 
 /** Whatever ended the session (Sign out, a 401, another device), the next person starts clean. */

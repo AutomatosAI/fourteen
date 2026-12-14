@@ -1,7 +1,8 @@
 // Boards (C-12; US-110): Week or Season by Score, Sessions or Dry days, all from one GET /v1/boards.
 // Each board in the server's order and ranks, the crown with its words, most improved on the Week
 // board, and the person's own row pinned at the foot while it is off screen on a long board. Once
-// the season has ended and its last week is final, the place is the season's end (C-20). After a
+// the season has ended and its last week is final, the place is the season's end (C-20). People
+// who do not share a board's figure sit under its ranked rows with "Not sharing" (US-117). After a
 // failed refresh it keeps what the phone holds under the out-of-date line.
 
 import { useRef, useState } from 'react';
@@ -14,16 +15,18 @@ import { Header, OutOfDateNote, Screen, SegmentedControl, Text } from '../ui';
 import { DayStates } from '../today/DayStates';
 import { DAY_STATE_COPY } from '../today/strings';
 import { WhoSees } from '../today/WhoSees';
+import { useWhoSees } from '../sharing/use-who-sees';
 import { useBoards } from './api';
 import {
   boardLine,
   boardNote,
   MEASURE_WORDS,
+  notSharingRows,
   pinnedRow,
   rowsOf,
   type BoardRow,
 } from './board-view';
-import { BoardRowView } from './BoardRowView';
+import { BoardRowView, NotSharingRowView } from './BoardRowView';
 import type { Boards, Measure, Period } from './schemas';
 import { SeasonEnd } from './SeasonEnd';
 import { BOARDS_COPY } from './strings';
@@ -46,6 +49,7 @@ function BoardHead(props: {
   readonly outOfDate: boolean;
 }) {
   const { spacing } = useTokens();
+  const label = useWhoSees();
   const { boards, choice, onChoice } = props;
   const note = boardNote(boards, rowsOf(boards, choice.period, choice.measure), choice.measure);
   return (
@@ -67,7 +71,7 @@ function BoardHead(props: {
         <Text variant="eyebrow" tone="muted">
           {boardLine(boards, choice.period, choice.measure)}
         </Text>
-        <WhoSees seen="group" />
+        <WhoSees seen={label('boards')} />
       </View>
       {note === null ? null : (
         <Text level={4} tone="muted">
@@ -86,6 +90,7 @@ function Board({ boards, outOfDate }: { readonly boards: Boards; readonly outOfD
     setOnScreen(new Set(viewableItems.map((token) => token.item.memberId))),
   );
   const rows = rowsOf(boards, choice.period, choice.measure);
+  const unshared = notSharingRows(boards, choice.period, choice.measure);
   const pinned = pinnedRow(rows, onScreen);
   return (
     <View style={{ flex: 1 }}>
@@ -96,6 +101,15 @@ function Board({ boards, outOfDate }: { readonly boards: Boards; readonly outOfD
         onViewableItemsChanged={seen.current}
         ListHeaderComponent={
           <BoardHead boards={boards} choice={choice} onChoice={setChoice} outOfDate={outOfDate} />
+        }
+        ListFooterComponent={
+          unshared.length === 0 ? null : (
+            <View style={{ paddingTop: spacing.space2 }}>
+              {unshared.map((row) => (
+                <NotSharingRowView key={row.memberId} row={row} />
+              ))}
+            </View>
+          )
         }
         contentContainerStyle={{ paddingHorizontal: spacing.space4, paddingBottom: spacing.space6 }}
       />

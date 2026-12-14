@@ -1,13 +1,20 @@
 // One row of a board (C-12, C-20): the server's rank, the initial, the name with its notes (the
 // crown with its words, "You", the season's crowns, most improved and by how much), and the value.
-// One element to VoiceOver and TalkBack, read by board-view.ts's rowLabel.
+// One element to VoiceOver and TalkBack, read by board-view.ts's rowLabel. Under the ranked rows, a
+// person who does not share the board's figure: no rank, and "Not sharing" where the value would be.
 
 import { StyleSheet, View } from 'react-native';
 
 import { initialOf } from '../lib/words';
 import { useTokens } from '../styles/theme';
 import { Chip, Text } from '../ui';
-import { CROWN_WORDS, rowLabel, type BoardRow } from './board-view';
+import {
+  CROWN_WORDS,
+  notSharingLabel,
+  rowLabel,
+  type BoardRow,
+  type NotSharingRow,
+} from './board-view';
 import { CrownMark } from './CrownMark';
 import { BOARDS_COPY } from './strings';
 
@@ -82,6 +89,34 @@ export function BoardRowView({
       </View>
       <Text variant="title" level={4}>
         {String(row.value)}
+      </Text>
+    </View>
+  );
+}
+
+/** Someone off this board because they do not share its figure: no rank, "Not sharing". */
+export function NotSharingRowView({ row }: { readonly row: NotSharingRow }) {
+  const { colours, spacing } = useTokens();
+  return (
+    <View
+      accessible
+      accessibilityLabel={notSharingLabel(row)}
+      style={[styles.row, { gap: spacing.space3, paddingVertical: spacing.space2 }]}
+    >
+      <View style={styles.rank} />
+      <View style={[styles.disc, { backgroundColor: colours.secondary }]}>
+        <Text level={NOTE_LEVEL} weight={700}>
+          {initialOf(row.name)}
+        </Text>
+      </View>
+      <View style={[styles.grow, { gap: spacing.space1 }]}>
+        <Text level={3} weight={600} numberOfLines={1}>
+          {row.name}
+        </Text>
+        {row.you ? <Chip label={BOARDS_COPY.you} /> : null}
+      </View>
+      <Text level={NOTE_LEVEL} tone="muted">
+        {BOARDS_COPY.notSharing}
       </Text>
     </View>
   );

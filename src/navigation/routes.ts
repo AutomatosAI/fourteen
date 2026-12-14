@@ -56,6 +56,12 @@ export const routes = Object.freeze({
   settings: '/me/settings',
   /** Settings → About → Licences, what the app is built from. */
   licences: '/me/settings/licences',
+  /** Settings → What the group sees (US-117): the three sharing switches. */
+  sharing: '/me/settings/sharing',
+  /** Settings → Blocked people (US-120): each with Unblock. */
+  blocked: '/me/settings/blocked',
+  /** Settings → Delete all my data (US-119): what goes, what stays, the one confirm. */
+  deleteAll: '/me/settings/delete-all',
 });
 
 export type AppRoute = (typeof routes)[keyof typeof routes];

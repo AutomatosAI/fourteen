@@ -1,0 +1,102 @@
+// Who sees each figure about the person (US-117): "Only you" or "The group sees this", from the
+// contract's table (docs/api.md, What the group sees: "Who sees each figure about the caller") and
+// the person's switches, never from a field of an answer. One case for each row of the table:
+// __tests__/who-sees.test.ts walks every row. Until the switches are read, a figure the switches
+// could hide is labelled as the group seeing it: the label never claims a figure is private when it
+// may not be. A weight is never sent, so it is never here (src/weight labels it "Only you"). Pure.
+
+import type { Seen } from '../today/WhoSees';
+import type { Sharing } from './schemas';
+
+/** Every figure about the person the table names, by the answer it comes in. */
+export const FIGURES = [
+  /** GET /v1/today `dry.today`, `dry.yesterday`: the answers. */
+  'today.dry.answers',
+  /** GET /v1/today `dry.streak`. */
+  'today.dry.streak',
+  /** GET /v1/today `week.days[].dry`. */
+  'today.week.days.dry',
+  /** GET /v1/today `dry.seasonDays`. */
+  'today.dry.seasonDays',
+  /** GET /v1/today `week.score`. */
+  'today.week.score',
+  /** GET /v1/today `week.outOf`. */
+  'today.week.outOf',
+  /** GET /v1/today `week.sessions.done`. */
+  'today.week.sessions.done',
+  /** GET /v1/today `week.days[].session`. */
+  'today.week.days.session',
+  /** GET /v1/today `week.sessions.target`. */
+  'today.week.sessions.target',
+  /** GET /v1/today `week.sessions.met`. */
+  'today.week.sessions.met',
+  /** GET /v1/today the person's own entry in `group.trainedToday`. */
+  'today.group.trainedToday.you',
+  /** GET /v1/today `group.*` totals. */
+  'today.group.totals',
+  /** GET /v1/today `group.forfeit`. */
+  'today.group.forfeit',
+  /** GET /v1/today `pint`. */
+  'today.pint',
+  /** GET /v1/me/days `session` (type and minutes). */
+  'days.session',
+  /** GET /v1/me/days `dry`. */
+  'days.dry',
+  /** GET /v1/me `targets.sessionsAWeek`. */
+  'me.targets.sessionsAWeek',
+  /** GET /v1/me `targets.dry`: whether the person does dry days. */
+  'me.targets.dry',
+  /** GET /v1/boards: everything in it. */
+  'boards',
+] as const;
+export type Figure = (typeof FIGURES)[number];
+
+/** Who sees a figure, given the switches: the same for every reading of the table. */
+type Rule = 'you' | 'group' | 'checkIns' | 'dryDays' | 'both';
+
+const RULES: Readonly<Record<Figure, Rule>> = Object.freeze({
+  'today.dry.answers': 'you',
+  'today.dry.streak': 'you',
+  'today.week.days.dry': 'you',
+  'today.dry.seasonDays': 'dryDays',
+  'today.week.score': 'both',
+  'today.week.outOf': 'both',
+  'today.week.sessions.done': 'checkIns',
+  'today.week.days.session': 'checkIns',
+  'today.week.sessions.target': 'you',
+  'today.week.sessions.met': 'both',
+  'today.group.trainedToday.you': 'checkIns',
+  'today.group.totals': 'group',
+  'today.group.forfeit': 'group',
+  'today.pint': 'you',
+  'days.session': 'checkIns',
+  'days.dry': 'you',
+  'me.targets.sessionsAWeek': 'you',
+  'me.targets.dry': 'dryDays',
+  boards: 'group',
+});
+
+function seenBy(rule: Rule, sharing: Sharing): Seen {
+  switch (rule) {
+    case 'you':
+      return 'you';
+    case 'group':
+      return 'group';
+    case 'checkIns':
+      return sharing.checkIns ? 'group' : 'you';
+    case 'dryDays':
+      return sharing.dryDays ? 'group' : 'you';
+    case 'both':
+      return sharing.checkIns && sharing.dryDays ? 'group' : 'you';
+  }
+}
+
+/**
+ * The label for a figure: 'group' ("The group sees this") or 'you' ("Only you"). `sharing` is the
+ * person's switches, or undefined while they are not read yet.
+ */
+export function whoSees(figure: Figure, sharing: Sharing | undefined): Seen {
+  const rule = RULES[figure];
+  if (rule === 'you' || rule === 'group') return rule;
+  return sharing === undefined ? 'group' : seenBy(rule, sharing);
+}

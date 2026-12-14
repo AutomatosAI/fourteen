@@ -1,7 +1,9 @@
 // What a board shows (C-12; US-110), from the server's boards: each row in the server's order with
 // its rank as the server ranks it (equal values share one: 1, 1, 3), the person's name, the crown in
 // words, most improved on the Week board, and the person's own row, pinned to the foot when the
-// board is long and that row is off screen. The app orders nothing and counts nothing (R6). Pure.
+// board is long and that row is off screen. Under the ranked rows, the people who do not share
+// that board's figure (off the score board, its figure null): "Not sharing", in the order the
+// server lists people. The app orders nothing and counts nothing (R6). Pure.
 
 import { isWholeMonth, longDate, monthName } from '../lib/calendar';
 import type { BoardPerson, Boards, Measure, Period } from './schemas';
@@ -72,6 +74,34 @@ export function rowsOf(boards: Boards, period: Period, measure: Measure): readon
   });
 }
 
+/** Someone who does not share a board's figure, drawn under its ranked rows. */
+export type NotSharingRow = Readonly<{ memberId: string; name: string; you: boolean }>;
+
+function figureOf(person: BoardPerson, period: Period, measure: Measure): number | null {
+  return person[period][measure];
+}
+
+/**
+ * The people off this board because they do not share its figure: off the score board, with the
+ * figure null, and not ranked on it; in the server's order of people.
+ */
+export function notSharingRows(
+  boards: Boards,
+  period: Period,
+  measure: Measure,
+): readonly NotSharingRow[] {
+  const ranked = new Set(boards.boards[period][measure].map((entry) => entry.memberId));
+  return boards.people
+    .filter((person) => person.onScoreBoard === false && !ranked.has(person.memberId))
+    .filter((person) => figureOf(person, period, measure) === null)
+    .map((person) => ({ memberId: person.memberId, name: person.displayName, you: person.you }));
+}
+
+/** What VoiceOver and TalkBack hear for a person who does not share: "Bob, Not sharing". */
+export function notSharingLabel(row: NotSharingRow): string {
+  return [row.name, ...(row.you ? [BOARDS_COPY.you] : []), BOARDS_COPY.notSharing].join(', ');
+}
+
 /** The out-of number when everyone on the Week board has the same one, else null. */
 function sharedOutOf(boards: Boards, rows: readonly BoardRow[]): number | null {
   const outOfs = new Set(
@@ -105,8 +135,13 @@ export function boardNote(
   if (boards.week === null && boards.season.state === 'before') {
     return BOARDS_COPY.beforeSeason(longDate(boards.season.startsOn));
   }
-  if (rows.length === 0) return BOARDS_COPY.empty;
   if (rows.some((row) => row.you)) return null;
+  // a figure the person does not share is null for the week and the season alike
+  const you = boards.people.find((person) => person.you);
+  if (you?.onScoreBoard === false && figureOf(you, 'week', measure) === null) {
+    return BOARDS_COPY.youNotSharing;
+  }
+  if (rows.length === 0) return BOARDS_COPY.empty;
   return measure === 'dryDays' ? BOARDS_COPY.notDoingDry : BOARDS_COPY.notOnBoard;
 }
 

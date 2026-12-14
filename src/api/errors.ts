@@ -22,7 +22,7 @@ import {
 } from './config';
 import { parseJson } from './json';
 import { boundedRetryAfterSeconds, limitWaitMs, saneWaitMs } from './retry-after';
-import { API_ERROR_COPY, LIMIT_COPY } from './strings';
+import { API_ERROR_COPY, KNOWN_CODE_COPY, LIMIT_COPY } from './strings';
 
 const MS_PER_SECOND = 1_000;
 
@@ -86,6 +86,23 @@ export class ApiError extends Error {
 
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
+}
+
+/**
+ * The server's codes the whole app knows, whichever route answers them (docs/api.md). A
+ * feature's own codes stay in its refusals; these mean the same on every route.
+ */
+export const KNOWN_CODES = Object.freeze({
+  /**
+   * The person's delete-all has begun (on this phone or another): every route but DELETE /v1/me
+   * answers it, and the app shows "Deleting your data" (src/erase).
+   */
+  eraseInProgress: 'erase_in_progress',
+} as const);
+
+/** True when the server says the person's delete-all has begun: a 409 erase_in_progress. */
+export function isEraseInProgress(error: unknown): boolean {
+  return isApiError(error) && error.code === KNOWN_CODES.eraseInProgress;
 }
 
 const ABORT_ERROR_NAME = 'AbortError';
@@ -264,6 +281,7 @@ function limitLeftMs(error: ApiError, now: number | undefined): number | null {
  */
 export function userMessage(error: unknown, now?: number): string {
   if (!isApiError(error)) return API_ERROR_COPY.server;
+  if (isEraseInProgress(error)) return KNOWN_CODE_COPY.eraseInProgress;
   if (error.kind === 'conflict' && error.serverMessage) return error.serverMessage;
   if (error.kind === 'limit') return limitWords(limitLeftMs(error, now));
   return API_ERROR_COPY[error.kind];

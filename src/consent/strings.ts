@@ -41,6 +41,8 @@ export const CONSENT_COPY = Object.freeze({
     lines: Object.freeze([
       'Your email, your group and those numbers, so the table is the same on every phone',
       'Sign-in is handled by Clerk, with your email',
+      'Your phone’s notification address, when you allow notifications: it goes to us and to Expo, then to Apple or Google, to deliver them',
+      'A report you make. A report on a coach’s private reply also goes to Automatos AI',
     ]),
   }),
   coachesHeading: 'The coaches read',

@@ -2,10 +2,13 @@
 // unless the person moves it, every day, only for a person doing the dry days, only while today is
 // a day with a dry question (the season running and Today's dry.today set), only once the
 // phone allows notifications, and never while the person has it switched off. Scheduled on the
-// phone; nothing is registered with a server (push is a later slice, on the same module). The time
-// moves in quarter hours between 18:00 (when Today starts asking, dry-card.ts) and 23:45. The app's
-// own ask comes first (src/lib/ask-policy.ts), on Today, once a dry answer has been given: the
-// moment a reminder is first useful. Pure.
+// phone; the question itself is never sent to a server. The time moves in quarter hours between
+// 18:00 (when Today starts asking, dry-card.ts) and 23:45. The app's own ask comes first
+// (src/lib/ask-policy.ts), on Today, once a dry answer has been given: the moment a reminder is
+// first useful. It is the app's one ask for notifications (US-116): the same permission lets the
+// group's pushes through (src/push), so a person is asked once, in the app's words, then by the
+// system. A person not doing the dry days is asked once they have checked in
+// (offerNotificationAsk). Pure.
 
 import { z } from 'zod';
 
@@ -79,6 +82,23 @@ export function offerReminderAsk(
     input.settings.on &&
     input.permission === 'undetermined' &&
     input.answeredToday &&
+    offerAsk(input.settings.ask, input.now)
+  );
+}
+
+/**
+ * Whether Today offers the app's one ask for notifications now: for a person doing the dry days,
+ * as offerReminderAsk says (the reminder and the group's pushes together); for anyone else, once
+ * they have checked in today (the group's pushes alone). The one ask memory either way.
+ */
+export function offerNotificationAsk(
+  input: PlanInput & Readonly<{ answeredToday: boolean; checkedInToday: boolean; now: number }>,
+): boolean {
+  if (input.doingDry === true) return offerReminderAsk(input);
+  return (
+    input.doingDry === false &&
+    input.permission === 'undetermined' &&
+    input.checkedInToday &&
     offerAsk(input.settings.ask, input.now)
   );
 }

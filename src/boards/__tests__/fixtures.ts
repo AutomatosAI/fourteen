@@ -17,6 +17,7 @@ const person = (
   heldCrownLastWeek: false,
   crowns: { won: 0, shared: 0 },
   mostImproved: null,
+  onScoreBoard: true,
   week: { score: week, outOf: 14, sessions: 3, dryDays: 6 },
   season: { score: season, sessions: 9, dryDays: 15 },
   ...extra,

@@ -1,6 +1,5 @@
-// User-facing copy for Me (C-15), word for word as the frame has it. Weight is part 2's (the phone's
-// own store): not drawn. "What the group sees" and "What Auto knows about me" are later stories'
-// screens: not drawn until they exist.
+// User-facing copy for Me (C-15), word for word as the frame has it. "What the group sees" is
+// reached from Settings (src/sharing); "What Auto knows about me" is a later story's screen.
 
 export const ME_COPY = Object.freeze({
   /** "Tom · January, lads". */
@@ -16,7 +15,9 @@ export const ME_COPY = Object.freeze({
   streak: 'Dry streak',
   dryDays: (period: string) => `Dry days ${period}`,
   sessions: (period: string) => `Sessions ${period}`,
+  /** A tile whose figure the person does not share with the group, so the boards do not carry it. */
+  notSharing: 'Not sharing',
   settings: 'Settings',
-  settingsSummary: 'Sign out, about',
+  settingsSummary: 'Notifications, what the group sees, sign out',
   outOfDate: 'Your month as this phone last had it. It updates when you’re back online.',
 });

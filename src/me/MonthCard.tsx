@@ -7,7 +7,7 @@ import { monthAndYear } from '../lib/calendar';
 import { CALENDAR_COPY } from '../lib/strings';
 import { useTokens } from '../styles/theme';
 import { Card, Text } from '../ui';
-import { WhoSees } from '../today/WhoSees';
+import { WhoSees, type Seen } from '../today/WhoSees';
 import type { MonthCell } from './month';
 import { ME_COPY } from './strings';
 
@@ -78,9 +78,12 @@ function Legend() {
 export function MonthCard({
   today,
   cells,
+  seen,
 }: {
   readonly today: string;
   readonly cells: readonly MonthCell[];
+  /** Who sees the month's sessions (the check-in lines): src/sharing/who-sees.ts 'days.session'. */
+  readonly seen: Seen;
 }) {
   const { spacing } = useTokens();
   return (
@@ -90,7 +93,7 @@ export function MonthCard({
           <Text variant="title" level={4} accessibilityRole="header">
             {monthAndYear(today)}
           </Text>
-          <WhoSees seen="group" />
+          <WhoSees seen={seen} />
         </View>
         <View style={styles.grid}>
           {CALENDAR_COPY.weekdayLetters.map((letter, index) => (

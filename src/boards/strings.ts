@@ -40,6 +40,10 @@ export const BOARDS_COPY = Object.freeze({
   empty: 'Nothing on this board yet.',
   notDoingDry: 'You’re not doing dry days, so you’re not on this board.',
   notOnBoard: 'You’re not on this board yet.',
+  /** A person who does not share a board's figure (What the group sees), under the ranked rows. */
+  notSharing: 'Not sharing',
+  youNotSharing:
+    'You’re not sharing this, so you’re not on this board. Change it in What the group sees.',
   outOfDate: 'The boards as this phone last had them. They update when you’re back online.',
 });
 

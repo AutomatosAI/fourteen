@@ -20,6 +20,12 @@ import { fakeServer } from '../../onboarding/__tests__/fake-server';
 import { saveTargets } from '../../targets/targets';
 import { answerDry, checkInByHand, checkInFromHealth, takeBackCheckIn } from '../../today/api';
 import type { ApiClient } from '../client';
+import { block, unblock } from '../../blocks/api';
+import { deleteAll } from '../../erase/api';
+import { leaveGroup, removeMember } from '../../leaving/api';
+import { registerPushToken, saveNotifications, unregisterPushToken } from '../../push/api';
+import { sendReport } from '../../reports/api';
+import { saveSharing } from '../../sharing/api';
 
 const SRC = join(__dirname, '..', '..');
 
@@ -114,6 +120,32 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       ],
       replyTo: 'msg-1',
     }),
+  (client) => registerPushToken(client, 'ExponentPushToken[abc]', 'ios'),
+  (client) => unregisterPushToken(client, 'ExponentPushToken[abc]'),
+  (client) =>
+    saveNotifications(client, {
+      friendsCheckIns: false,
+      quietHours: { from: '22:00', to: '07:00' },
+      muted: true,
+    }),
+  (client) => saveSharing(client, { checkIns: false, dryDays: true, tellOnCheckIn: false }),
+  (client) => leaveGroup(client),
+  (client) => removeMember(client, 'm-2'),
+  (client) =>
+    sendReport(client, {
+      target: { kind: 'item', itemId: 'i-1' },
+      reason: 'offensive',
+      note: 'Not on.',
+    }),
+  (client) =>
+    sendReport(client, {
+      target: { kind: 'reply', coach: 'trainer', replyId: 'r-1' },
+      reason: 'inaccurate',
+      note: 'Wrong.',
+    }),
+  (client) => block(client, 'm-2'),
+  (client) => unblock(client, 'm-2'),
+  (client) => deleteAll(client),
 ];
 
 async function sendEveryCall() {

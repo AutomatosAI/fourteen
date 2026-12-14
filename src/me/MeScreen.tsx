@@ -2,8 +2,9 @@
 // the server's today), the tiles with the server's numbers (tiles.ts), then Your targets and
 // Settings. With weight "Only me", its tile (the person's own change since the season's start,
 // worked out on the phone: src/weight) sits with the others, and the weight choice under them.
-// "What the group sees" and "What Auto knows about me" are later stories' screens: neither is
-// drawn. After a failed refresh the month stays under the out-of-date line.
+// Each figure says who sees it, by the person's switches (src/sharing/who-sees.ts, US-117). "What
+// the group sees" opens from Settings; "What Auto knows about me" is a later story's screen. After
+// a failed refresh the month stays under the out-of-date line.
 
 import { useRouter } from 'expo-router';
 import Settings from 'lucide-react-native/icons/settings';
@@ -12,6 +13,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { useBoards } from '../boards/api';
 import { routes } from '../navigation/routes';
+import { useSharing } from '../sharing/use-sharing';
+import { useWhoSees } from '../sharing/use-who-sees';
 import { useMe } from '../onboarding/use-me';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
@@ -49,13 +52,14 @@ function TileView({ tile }: { readonly tile: Tile }) {
 
 function Month({ today }: { readonly today: string }) {
   const days = useMyDays(monthOf(today));
+  const seen = useWhoSees();
   if (days.data === undefined) {
     return <DayStates query={days} loading={DAY_STATE_COPY.loadingMonth} />;
   }
   return (
     <>
       {days.isRefetchError ? <OutOfDateNote words={ME_COPY.outOfDate} /> : null}
-      <MonthCard today={today} cells={monthCells(today, days.data)} />
+      <MonthCard today={today} cells={monthCells(today, days.data)} seen={seen('days.session')} />
     </>
   );
 }
@@ -86,7 +90,8 @@ export function MeScreen() {
   const me = useMe().data;
   const today = useToday();
   const boards = useBoards();
-  const tiles = meTiles(today.data, boards.data);
+  const sharing = useSharing().data;
+  const tiles = meTiles(today.data, boards.data, sharing);
   const seasonStartsOn = today.data?.season.startsOn ?? null;
   return (
     <Screen edges={TAB_SCREEN_EDGES} scroll>
