@@ -46,3 +46,18 @@ export function watchGroup(
   const chosen = lastSeen !== null && lastSeen.id === leftHere;
   return { kind: 'lost', name: lastSeen?.name ?? '', tell: !chosen, clear: !chosen };
 }
+
+/** What the session holds between reads: the group to name in the line, and the leaving mark. */
+export type GroupNotice = Readonly<{ line: string | null; leftHere: string | null }>;
+
+/**
+ * The session's notice after a step. A group seen (a first read, a new one, the same one joined
+ * again) ends the line and the leaving mark: someone who left a group on this phone, joined it
+ * again and is then removed is told, and the phone is cleared. A group lost is named in the line
+ * unless the person left it themselves.
+ */
+export function noticeAfter(notice: GroupNotice, step: GroupWatch): GroupNotice {
+  if (step.kind === 'seen') return { line: null, leftHere: null };
+  if (step.kind === 'lost' && step.tell) return { line: step.name, leftHere: notice.leftHere };
+  return { line: notice.line, leftHere: notice.leftHere };
+}

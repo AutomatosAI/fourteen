@@ -23,6 +23,10 @@ const CrisisSchema = z.object({ phrases: Phrases });
 const WithdrawalSchema = z.object({ signs: Phrases, daily: Phrases, stopping: Phrases });
 const ShowSchema = z.object({
   negators: Phrases,
+  /** Words that, between a negator and a phrase, turn the negator round: "don't hesitate to". */
+  voidBetween: z.array(z.string().min(1)).default([]),
+  /** Words that, straight before a negator, make it a question that urges: "why not". */
+  voidAfter: z.array(z.string().min(1)).default([]),
   lists: z.array(
     z.object({
       topic: z.enum(['drink', 'medicine', 'harm', 'body']),
@@ -49,6 +53,8 @@ const SHOW = (() => {
   const lists = ShowSchema.parse(showLists);
   return Object.freeze({
     negators: new Set(normalised(lists.negators)),
+    voidBetween: new Set(normalised(lists.voidBetween)),
+    voidAfter: new Set(normalised(lists.voidAfter)),
     lists: lists.lists.map((list) => ({
       ...list,
       phrases: normalised(list.phrases),
@@ -93,12 +99,37 @@ function wordStarts(text: string, phrase: string): readonly number[] {
 const holds = (text: string, phrases: readonly string[]) =>
   phrases.some((phrase) => text.includes(` ${phrase} `));
 
-/** A negator in the three words before `start`, in the same clause. */
-function negatedAt(words: readonly Word[], start: number, negators: ReadonlySet<string>): boolean {
+/** What makes a negator, and what takes its meaning away again. */
+type Negation = Readonly<{
+  negators: ReadonlySet<string>;
+  voidBetween: ReadonlySet<string>;
+  voidAfter: ReadonlySet<string>;
+}>;
+
+/**
+ * The negator at `at` still speaks against the phrase at `start`: it is not asked as a question
+ * that urges ("why not", "why don't you"), and no word that turns it round stands between the two
+ * ("don't hesitate to", "can't hurt to").
+ */
+function governs(words: readonly Word[], at: number, start: number, rules: Negation): boolean {
+  const before = words[at - 1];
+  const asked =
+    before !== undefined && before.clause === words[at]?.clause && rules.voidAfter.has(before.word);
+  return !asked && !words.slice(at + 1, start).some((word) => rules.voidBetween.has(word.word));
+}
+
+/** A negator that governs the phrase, in the three words before `start`, in the same clause. */
+function negatedAt(words: readonly Word[], start: number, rules: Negation): boolean {
   const clause = words[start]?.clause;
+  const from = Math.max(0, start - NEGATION_REACH);
   return words
-    .slice(Math.max(0, start - NEGATION_REACH), start)
-    .some((word) => word.clause === clause && negators.has(word.word));
+    .slice(from, start)
+    .some(
+      (word, offset) =>
+        word.clause === clause &&
+        rules.negators.has(word.word) &&
+        governs(words, from + offset, start, rules),
+    );
 }
 
 /**
@@ -124,12 +155,12 @@ function clearedAt(
 type Negatable = Readonly<{ phrases: readonly string[]; clearedBy: readonly string[] }>;
 
 /** A phrase of the list is in the text with no negator before it in its clause, and not cleared. */
-function holdsUnnegated(words: readonly Word[], list: Negatable, negators: ReadonlySet<string>) {
+function holdsUnnegated(words: readonly Word[], list: Negatable, rules: Negation) {
   const text = ` ${words.map((each) => each.word).join(' ')} `;
   return list.phrases.some((phrase) =>
     wordStarts(text, phrase).some(
       (start) =>
-        !negatedAt(words, start, negators) && !clearedAt(words, start, phrase, list.clearedBy),
+        !negatedAt(words, start, rules) && !clearedAt(words, start, phrase, list.clearedBy),
     ),
   );
 }
@@ -149,9 +180,7 @@ export function checkBeforeShow(text: string): ShowCheck {
   const whole = padded(text);
   const words = clauseWords(text);
   for (const list of SHOW.lists) {
-    const trips = list.negatable
-      ? holdsUnnegated(words, list, SHOW.negators)
-      : holds(whole, list.phrases);
+    const trips = list.negatable ? holdsUnnegated(words, list, SHOW) : holds(whole, list.phrases);
     if (trips) return { ok: false, topic: list.topic };
   }
   return { ok: true };

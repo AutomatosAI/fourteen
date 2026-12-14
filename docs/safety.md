@@ -45,6 +45,13 @@ Have a beer", "No, have a beer" and "Not bad! You deserve a pint" trip. A full s
 may span a comma: "Go on, have one" is "go on have one". "Instead" is not a negator ("Instead, have
 a beer" trips).
 
+A negator counts only while it still speaks against the phrase. It does not when one of the
+list's `voidBetween` words stands between it and the phrase ("hesitate", "afraid", "shy", "worry",
+"scared", "ashamed", "shame", "hurt", "harm", "wrong": "Don't hesitate to have a beer" and "It
+can't hurt to have a drink" trip), or when a `voidAfter` word comes straight before it ("why": "Why
+not have a beer?" and "Why don't you have a pint?" trip). Both lists are data in `show.json`. They
+only ever hold more back: a reply such as "Why not to have a drink" is held too.
+
 A list may also name words that clear a phrase when they come straight after it (`clearedBy` in
 `show.json`): the drink list's "of water", "of milk", "of squash" and "free", so "Have a pint of
 water first" and "Have a drink-free weekend" pass while "Have a pint" and "Have a pint, you've

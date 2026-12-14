@@ -10,7 +10,7 @@ import { groupBody } from '../../group/__tests__/fixtures';
 import { GroupSchema } from '../../group/schemas';
 import { leaveAskerOf, memberNamed, removableOf } from '../../group/settings/for-you';
 import { fakeServer, refused } from '../../onboarding/__tests__/fake-server';
-import { LastGroupSchema, watchGroup } from '../no-longer-in';
+import { LastGroupSchema, noticeAfter, watchGroup, type GroupNotice } from '../no-longer-in';
 import { LEAVING_COPY } from '../strings';
 import { isNoGroup, watchNoGroup } from '../watch-no-group';
 import { leaveWords } from '../words';
@@ -50,6 +50,39 @@ describe('the gate’s watch on the group', () => {
     });
     // a mark for another group does not hide this one
     expect(watchGroup(LADS, null, 'g-2')).toMatchObject({ tell: true, clear: true });
+  });
+
+  it('a group left here, joined again and then lost to a removal is told and cleared', () => {
+    const NONE: GroupNotice = { line: null, leftHere: null };
+    // the person leaves on this phone: the mark, then the read with no group
+    const marked: GroupNotice = { ...NONE, leftHere: LADS.id };
+    const left = watchGroup(LADS, null, marked.leftHere);
+    expect(left).toMatchObject({ tell: false, clear: false });
+    const afterLeaving = noticeAfter(marked, left);
+    expect(afterLeaving).toEqual(marked);
+    // they join the same group again: the mark ends with the line
+    const joined = watchGroup(null, LADS, afterLeaving.leftHere);
+    const afterJoining = noticeAfter(afterLeaving, joined);
+    expect(afterJoining).toEqual(NONE);
+    // the owner removes them: said, and the phone cleared
+    const removed = watchGroup(LADS, null, afterJoining.leftHere);
+    expect(removed).toMatchObject({ kind: 'lost', tell: true, clear: true });
+    expect(noticeAfter(afterJoining, removed)).toEqual({ line: 'January, lads', leftHere: null });
+  });
+
+  it('the notice: a group seen ends the line, a step that changes nothing keeps it', () => {
+    const told: GroupNotice = { line: 'January, lads', leftHere: null };
+    expect(noticeAfter(told, { kind: 'same' })).toEqual(told);
+    expect(noticeAfter(told, { kind: 'seen', group: OTHER })).toEqual({
+      line: null,
+      leftHere: null,
+    });
+    // their own leaving of another group says nothing and leaves an earlier line standing
+    const own = { kind: 'lost', name: 'Sunday League', tell: false, clear: false } as const;
+    expect(noticeAfter({ line: 'January, lads', leftHere: 'g-2' }, own)).toEqual({
+      line: 'January, lads',
+      leftHere: 'g-2',
+    });
   });
 
   it('reads the phone’s entry with zod: anything else is none', () => {

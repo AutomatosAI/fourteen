@@ -15,7 +15,10 @@ import { useApiClient } from '../app-state/session';
 import { showWhileOpen } from '../reminders/native';
 import { appPushRegistration, lastTap, onArrive, onTap, onTokenChange, type Tap } from './native';
 import { pushArrived } from './on-screen';
-import { tapTarget, type TapTarget } from './tap';
+import { onceEach, tapTarget, type TapTarget } from './tap';
+
+/** The taps already handled in this run of the app, whichever mount of the tabs handled them. */
+const firstTime = onceEach();
 
 export function usePushRegistration(): void {
   const client = useApiClient();
@@ -41,21 +44,19 @@ export function usePushArrivals(): void {
  * Calls `open` with where each tap goes, for the person's current group: its id, null when they
  * are in none, undefined while it is not known yet (taps wait until it is, so the tap that opened
  * the app is not lost to a group still loading). A tap that goes nowhere is not handed on. Each tap
- * is handled once, the launch tap included.
+ * is handled once in a run of the app, the launch tap included, however often the tabs mount.
  */
 export function usePushTaps(
   currentGroupId: string | null | undefined,
   open: (target: Exclude<TapTarget, { kind: 'nowhere' }>) => void,
 ): void {
-  const handled = useRef<ReadonlySet<string>>(new Set());
   const latest = useRef({ currentGroupId, open });
   latest.current = { currentGroupId, open };
   const known = currentGroupId !== undefined;
   useEffect(() => {
     if (!known) return undefined;
     const handle = (tap: Tap) => {
-      if (handled.current.has(tap.id)) return;
-      handled.current = new Set([...handled.current, tap.id]);
+      if (!firstTime(tap.id)) return;
       const target = tapTarget(tap.data, latest.current.currentGroupId ?? null);
       if (target.kind !== 'nowhere') latest.current.open(target);
     };

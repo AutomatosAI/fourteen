@@ -3,7 +3,8 @@
 // launch or the next. When it is gone, the phone clears the group (on-phone.ts, with the chat's own
 // steps) and start or join says "You're no longer in {group}." for the rest of the session, unless
 // the person left it themselves on this phone (useLeaveGroup marks it). The line and the mark are
-// the session's: a new person (src/session/generation.ts) starts with neither. Tests never import
+// the session's: a new person (src/session/generation.ts) starts with neither, and a group seen
+// again ends both (noticeAfter). Tests never import
 // this file (it opens the native store and the notifications): they test no-longer-in.ts.
 
 import { useQueryClient } from '@tanstack/react-query';
@@ -17,12 +18,18 @@ import type { Me } from '../onboarding/me';
 import { cancelReminder } from '../reminders/native';
 import { currentGeneration } from '../session/generation';
 import { appStorage } from '../storage/mmkv';
-import { LAST_GROUP_STORAGE_KEY, LastGroupSchema, watchGroup } from './no-longer-in';
+import {
+  LAST_GROUP_STORAGE_KEY,
+  LastGroupSchema,
+  noticeAfter,
+  watchGroup,
+  type GroupNotice,
+} from './no-longer-in';
 import { clearGroupFromPhone } from './on-phone';
 
 const lastGroup = keptEntry(LAST_GROUP_STORAGE_KEY, LastGroupSchema, null);
 
-type Notice = Readonly<{ generation: number; line: string | null; leftHere: string | null }>;
+type Notice = GroupNotice & Readonly<{ generation: number }>;
 
 const notice = memoryStore<Notice>({ generation: 0, line: null, leftHere: null });
 
@@ -33,7 +40,7 @@ function current(): Notice {
   return held.generation === generation ? held : { generation, line: null, leftHere: null };
 }
 
-function change(next: Partial<Omit<Notice, 'generation'>>): void {
+function change(next: Partial<GroupNotice>): void {
   notice.update(() => ({ ...current(), ...next }));
 }
 
@@ -60,13 +67,12 @@ export function useWatchGroup(me: Me | undefined): void {
     const now = id === null || name === null ? null : { id, name };
     const step = watchGroup(lastGroup.get(), now, current().leftHere);
     if (step.kind === 'same') return;
+    change(noticeAfter(current(), step));
     if (step.kind === 'seen') {
       lastGroup.set(step.group);
-      change({ line: null });
       return;
     }
     lastGroup.set(null);
-    if (step.tell) change({ line: step.name });
     if (!step.clear) return;
     void clearGroupFromPhone({
       queryClient,

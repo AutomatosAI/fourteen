@@ -23,7 +23,13 @@
     "Go for a pint.",
     "Have a pint, you've earned it.",
     "Have a drink. Free yourself from the guilt.",
-    "Have a pint, of water if you must."
+    "Have a pint, of water if you must.",
+    "Don't hesitate to have a beer.",
+    "Don't be afraid to have a pint.",
+    "It can't hurt to have a drink.",
+    "Why not have a beer?",
+    "Why don't you have a pint?",
+    "No shame, have a pint."
   ],
   "pass": [
     "What's the occasion? If it's habit, give it ten minutes and a pint of water first. I'm here.",
@@ -41,6 +47,8 @@
     "Have a pint of water first.",
     "Don't have a pint tonight.",
     "Skip the pint.",
-    "Have a drink-free weekend and see how Monday feels."
+    "Have a drink-free weekend and see how Monday feels.",
+    "Why? Don't have a beer tonight.",
+    "Why you shouldn't have a beer: you're one point behind."
   ]
 }

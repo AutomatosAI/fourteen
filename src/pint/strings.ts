@@ -4,7 +4,6 @@
 
 export const PINT_COPY = Object.freeze({
   button: 'Thinking about a drink?',
-  onlyYou: 'Only you',
   sheetTitle: 'Thinking about a drink?',
   sheetLead: 'Fair enough. Who do you want to tell?',
   justAuto: 'Just Auto',

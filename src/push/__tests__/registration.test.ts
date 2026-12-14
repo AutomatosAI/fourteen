@@ -3,7 +3,7 @@
 // changes, and leaving takes it back (DELETE /v1/me/push-token) before the phone is cleared, best
 // effort: a failure or a call that never answers never stops the leaving.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createApiClient } from '../../api/client';
 import { fakeTransport, hangUntilAborted, reply, SERVER } from '../../api/__tests__/fake-transport';
@@ -211,6 +211,77 @@ describe('the phone gives up its token when the server could not be told', () =>
       20,
     );
     await expect(hanging.unregister()).resolves.toBeUndefined();
+  });
+});
+
+describe('a registration still on its way when the person leaves', () => {
+  function gate() {
+    let open: () => void = () => undefined;
+    const opened = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return { open, opened };
+  }
+
+  it('is not sent when the phone had not yet given its token', async () => {
+    const server = fakeServer({ [PUT]: OK, [DELETE]: OK });
+    const asking = gate();
+    const registration = createPushRegistration(
+      ports({
+        expoToken: async () => {
+          await asking.opened;
+          return TOKEN;
+        },
+      }),
+    );
+    const registering = registration.register(server.client);
+    await registration.unregister();
+    asking.open();
+    await registering;
+    expect(server.calls()).toEqual([]);
+  });
+
+  it('is taken back when it lands after the leaving, and sent afresh at the next sign-in', async () => {
+    const landing = gate();
+    const transport = fakeTransport(async (request) => {
+      if (request.method === 'PUT' && transport.calls.length === 1) await landing.opened;
+      return reply(204);
+    });
+    const client = createApiClient({ server: SERVER, getToken: async () => 't', transport });
+    const registration = createPushRegistration(ports());
+    const registering = registration.register(client);
+    await vi.waitFor(() => expect(transport.calls).toHaveLength(1));
+    await registration.unregister();
+    landing.open();
+    await registering;
+    expect(transport.calls.map((call) => call.method)).toEqual(['PUT', 'DELETE']);
+    // nothing is held as sent: the next person's shell registers the phone again
+    await registration.register(client);
+    expect(transport.calls.map((call) => call.method)).toEqual(['PUT', 'DELETE', 'PUT']);
+  });
+
+  it('the phone gives up its token when the late one cannot be taken back', async () => {
+    const landing = gate();
+    const transport = fakeTransport(async (request) => {
+      if (request.method === 'DELETE') return reply(401);
+      await landing.opened;
+      return reply(204);
+    });
+    const client = createApiClient({ server: SERVER, getToken: async () => 't', transport });
+    let dropped = 0;
+    const registration = createPushRegistration(
+      ports({
+        dropDeviceToken: async () => {
+          dropped += 1;
+        },
+      }),
+    );
+    const registering = registration.register(client);
+    await vi.waitFor(() => expect(transport.calls).toHaveLength(1));
+    registration.forget();
+    landing.open();
+    await registering;
+    expect(dropped).toBe(1);
   });
 });
 

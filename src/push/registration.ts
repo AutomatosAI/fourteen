@@ -9,7 +9,10 @@
 // or nothing was registered this launch while an earlier launch's token may still stand), the
 // phone gives up its own token instead (dropDeviceToken), so nothing sent to the old one arrives
 // on a phone nobody is signed in on; the next sign-in registers afresh. After a delete-all the
-// server has already dropped every token, so the registration is only forgotten (forget).
+// server has already dropped every token, so the registration is only forgotten (forget). A
+// registration still on its way when the person leaves is not kept: one that had not been sent is
+// not sent, and one that lands after the leaving is taken back the same way (the server, else the
+// phone), so the token never stays bound to an account that left this phone.
 
 import type { ApiClient } from '../api/client';
 import { logger } from '../lib/logger';
@@ -103,25 +106,38 @@ export function createPushRegistration(
   timeoutMs = UNREGISTER_TIMEOUT_MS,
 ): PushRegistration {
   let sent: Sent | null = null;
+  /** Counts the leavings: a registration that began before one belongs to the session that left. */
+  let leavings = 0;
+  /** A registration that landed after its person left: undone, and sent afresh next time. */
+  const undo = async (late: Sent) => {
+    if (sent !== null && sent.token === late.token) sent = null;
+    if (!(await takenBack(late, timeoutMs))) await dropOnPhone(ports, timeoutMs);
+  };
   const register = async (client: ApiClient) => {
+    const began = leavings;
     const token = await tokenToSend(ports);
-    if (token === null) return;
+    if (token === null || began !== leavings) return;
     if (sent !== null && sent.client === client && sent.token === token) return;
     try {
       await registerPushToken(client, token, ports.platform);
-      sent = Object.freeze({ client, token });
     } catch (error) {
       logger.warn('[push] could not register the push token', classOf(error));
+      return;
     }
+    const landed: Sent = Object.freeze({ client, token });
+    if (began !== leavings) return undo(landed);
+    sent = landed;
   };
   const unregister = async () => {
     const leaving = sent;
     sent = null;
+    leavings += 1;
     if (leaving !== null && (await takenBack(leaving, timeoutMs))) return;
     await dropOnPhone(ports, timeoutMs);
   };
   const forget = () => {
     sent = null;
+    leavings += 1;
   };
   return Object.freeze({ register, unregister, forget });
 }

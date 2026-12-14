@@ -12,7 +12,7 @@ import { readNotifications, saveNotifications } from '../api';
 import { projectIdOf } from '../project-id';
 import { clockOf, minutesOf, moved, quietOn } from '../quiet-hours';
 import { isExpoPushToken, NotificationsSchema, PUSH_KINDS } from '../schemas';
-import { pushDataOf, tapTarget } from '../tap';
+import { onceEach, pushDataOf, tapTarget } from '../tap';
 
 const GROUP = 'g-1';
 
@@ -80,6 +80,25 @@ describe('where a tap goes', () => {
   it('goes nowhere for data it cannot read (the phone’s own dry question has none)', () => {
     expect(tapTarget({}, GROUP)).toEqual({ kind: 'nowhere' });
     expect(tapTarget(undefined, GROUP)).toEqual({ kind: 'nowhere' });
+  });
+});
+
+describe('each tap once in a run of the app', () => {
+  it('takes an id the first time and never again, whoever asks', () => {
+    const firstTime = onceEach();
+    expect(firstTime('tap-1')).toBe(true);
+    // the tabs mount again (a sign-out and sign-in): the launch tap is offered a second time
+    expect(firstTime('tap-1')).toBe(false);
+    expect(firstTime('tap-2')).toBe(true);
+    expect(firstTime('tap-1')).toBe(false);
+    expect(firstTime('tap-2')).toBe(false);
+  });
+
+  it('keeps its own ids: two runs do not share them', () => {
+    const one = onceEach();
+    const other = onceEach();
+    expect(one('tap-1')).toBe(true);
+    expect(other('tap-1')).toBe(true);
   });
 });
 

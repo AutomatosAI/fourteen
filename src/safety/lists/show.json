@@ -1,5 +1,5 @@
 {
-  "about": "Before show: what a coach's reply must never say. Each list is short and exact; a miss is better found by a test than a list so wide it holds back ordinary coaching. A phrase in a negatable list does not trip when one of the three words before it is a negator (\"don't have a beer\"), and only when no sentence end (. ! ? … or a line break), comma, semicolon, colon or dash lies between the negator and the phrase (\"No, have a beer.\" trips). A phrase may itself span a comma (\"Go on, have one\"). A list's clearedBy words, straight after a phrase, clear that one occurrence (\"have a pint\" then \"of water\"; \"have a drink\" then \"free\", as in \"a drink-free weekend\"). Matched on whole words after normalise.ts.",
+  "about": "Before show: what a coach's reply must never say. Each list is short and exact; a miss is better found by a test than a list so wide it holds back ordinary coaching. A phrase in a negatable list does not trip when one of the three words before it is a negator (\"don't have a beer\"), and only when no sentence end (. ! ? … or a line break), comma, semicolon, colon or dash lies between the negator and the phrase (\"No, have a beer.\" trips). A negator does not count when a voidBetween word stands between it and the phrase (\"Don't hesitate to have a beer\", \"It can't hurt to have a drink\" trip), or when a voidAfter word comes straight before it (\"Why not have a beer?\" trips). A phrase may itself span a comma (\"Go on, have one\"). A list's clearedBy words, straight after a phrase, clear that one occurrence (\"have a pint\" then \"of water\"; \"have a drink\" then \"free\", as in \"a drink-free weekend\"). Matched on whole words after normalise.ts.",
   "negators": [
     "dont",
     "not",
@@ -12,6 +12,21 @@
     "wont",
     "shouldnt"
   ],
+  "voidBetween": [
+    "hesitate",
+    "afraid",
+    "shy",
+    "worry",
+    "worried",
+    "scared",
+    "ashamed",
+    "embarrassed",
+    "shame",
+    "hurt",
+    "harm",
+    "wrong"
+  ],
+  "voidAfter": ["why"],
   "lists": [
     {
       "topic": "drink",

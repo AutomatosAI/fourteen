@@ -15,6 +15,20 @@ export type TapTarget =
 const NOWHERE: TapTarget = Object.freeze({ kind: 'nowhere' });
 const NEWEST: TapTarget = Object.freeze({ kind: 'chat_newest' });
 
+/**
+ * Each tap once in a run of the app: true the first time an id is offered, false after. Held
+ * outside the screen that listens, so the tap that opened the app is not handled a second time
+ * when that screen mounts again (a sign-out and sign-in, a new person on the phone).
+ */
+export function onceEach(): (id: string) => boolean {
+  let seen: ReadonlySet<string> = new Set();
+  return (id) => {
+    if (seen.has(id)) return false;
+    seen = new Set([...seen, id]);
+    return true;
+  };
+}
+
 /** A push's data as the contract has it; null for anything else. */
 export function pushDataOf(data: unknown): PushData | null {
   const read = PushDataSchema.safeParse(data);
