@@ -11,7 +11,9 @@
 // alone names the kind. A redirect is never followed: it is an error of its status's kind that
 // keeps where it pointed, and a 429 is a limit that keeps when it lifts (its Retry-After, against
 // the injected clock). A 401 gets one retry with a fresh token before it ends the session, and ends
-// only the session the call was made in (reauth.ts). The transport is injected; the real one
+// only the session the call was made in (reauth.ts). A 403 consent_required (the person has not
+// agreed to the current wording) is told to onConsentRequired, from any call, so the onboarding
+// gate reads the person again and shows the consent step; the call still rejects with it. The transport is injected; the real one
 // (transport.ts, expo/fetch) is wired by the app shell, never by tests.
 
 import type { z } from 'zod';
@@ -48,6 +50,8 @@ const CONTENT_TYPE_HEADER = 'Content-Type';
 const LOCATION_HEADER = 'location';
 const RETRY_AFTER_HEADER = 'retry-after';
 const JSON_CONTENT_TYPE = 'application/json';
+const FORBIDDEN = 403;
+const CONSENT_REQUIRED = 'consent_required';
 
 export type ApiClientOptions = {
   readonly server: Server;
@@ -69,6 +73,8 @@ export type ApiClientOptions = {
    * concurrent 401s on the same token call it once.
    */
   readonly onAuthExpired?: (error?: ApiError) => void;
+  /** Called when any call answers 403 consent_required: the person goes back through the gate. */
+  readonly onConsentRequired?: () => void;
   readonly timeoutMs?: number;
   readonly connectTimeoutMs?: number;
   /** The clock a limit's lift is read against (epoch ms); the phone's own when not given. */
@@ -139,6 +145,7 @@ type Context = {
   readonly streamIdleTimeoutMs: number;
   readonly streamMaxDurationMs: number;
   readonly now: () => number;
+  readonly onConsentRequired: () => void;
 };
 
 type Prepared = {
@@ -207,6 +214,7 @@ async function checked<R extends TransportResponse>(ctx: Context, response: R): 
     response.header(LOCATION_HEADER),
     limit,
   );
+  if (error.status === FORBIDDEN && error.code === CONSENT_REQUIRED) ctx.onConsentRequired();
   throw error;
 }
 
@@ -348,6 +356,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     streamIdleTimeoutMs: options.streamIdleTimeoutMs ?? STREAM_IDLE_TIMEOUT_MS,
     streamMaxDurationMs: options.streamMaxDurationMs ?? STREAM_MAX_DURATION_MS,
     now: options.now ?? Date.now,
+    onConsentRequired: options.onConsentRequired ?? (() => undefined),
   };
   const signedIn = <T>(attempt: (getToken: TokenGetter) => Promise<T>) =>
     withReauth(ctx.reauth, attempt);

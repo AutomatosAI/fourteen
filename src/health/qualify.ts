@@ -1,16 +1,18 @@
 // Which workouts become check-ins (C-13 Check-in found; US-107; docs/api.md POST /v1/check-ins):
-// a finished workout of 20 minutes or more that started on a day still open (today on the phone, or
-// yesterday while it still takes answers, until noon), that the phone has not sent before, on a
-// day the server does not already count a session for. One a day: the longest of that day's goes,
+// a finished workout of 20 minutes or more that started on a date Today's checkInDays names (the
+// dates the server takes a check-in for right now; the workout's date on the phone's clock), that
+// the phone has not sent before, on a day the server does not already count a session for. One a day: the longest of that day's goes,
 // as the server keeps one a day (a second is answered 200 with the first, never scored twice). A
 // workout longer than the most a check-in takes is sent as that most. Pure: every moment handed in.
 
-import { boundsOf, MINUTES_FEWEST, MINUTES_MOST } from '../today/check-in';
+import { localDateOf } from '../lib/local-day';
+import { MINUTES_FEWEST, MINUTES_MOST } from '../today/check-in';
 import type { CheckInType } from '../today/schemas';
 import type { Workout } from './types';
 
 const MS_PER_MINUTE = 60_000;
-const PAD = 2;
+
+export { localDateOf };
 
 /** A check-in the phone sends with source "health". */
 export type FoundSession = Readonly<{
@@ -23,8 +25,8 @@ export type FoundSession = Readonly<{
 export type QualifyInput = Readonly<{
   workouts: readonly Workout[];
   nowMs: number;
-  /** Yesterday still takes answers (Today's dry.yesterday.open). */
-  yesterdayOpen: boolean;
+  /** The dates a check-in is taken for right now (Today's checkInDays), oldest first. */
+  checkInDays: readonly string[];
   /** Workout ids the phone has sent, or the person said were not workouts. */
   sent: ReadonlySet<string>;
   /** Dates the server already counts a session for (Today's week), as YYYY-MM-DD. */
@@ -35,20 +37,14 @@ export function minutesOf(workout: Workout): number {
   return Math.floor((workout.endedAt.getTime() - workout.startedAt.getTime()) / MS_PER_MINUTE);
 }
 
-/** The phone's local date of a moment, YYYY-MM-DD. */
-export function localDateOf(moment: Date): string {
-  const pad = (value: number) => String(value).padStart(PAD, '0');
-  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
-}
-
 function counts(workout: Workout, input: QualifyInput): boolean {
-  const { earliestMs } = boundsOf(input.nowMs, input.yesterdayOpen);
+  const day = localDateOf(workout.startedAt);
   return (
     workout.endedAt.getTime() <= input.nowMs &&
-    workout.startedAt.getTime() >= earliestMs &&
+    input.checkInDays.includes(day) &&
     minutesOf(workout) >= MINUTES_FEWEST &&
     !input.sent.has(workout.id) &&
-    !input.daysWithSession.has(localDateOf(workout.startedAt))
+    !input.daysWithSession.has(day)
   );
 }
 

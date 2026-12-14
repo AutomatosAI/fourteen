@@ -12,6 +12,8 @@ export const NAME_COPY = Object.freeze({
   long: 'Up to 40 characters.',
   characters: 'Use letters, numbers, spaces, full stops, apostrophes and hyphens.',
   noLetter: 'Use at least one letter or number.',
+  /** 409 name_taken: another current member of the person's group holds the name. */
+  taken: 'Someone in this group already uses that name. Pick another.',
 });
 
 /** The gate's whole-screen states while it reads the person (rule 6.4). */

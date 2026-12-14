@@ -5,7 +5,8 @@
 // the one client over Clerk's session token, mounted afresh for each Clerk session. A 401 that a
 // fresh token does not cure, or Clerk refusing the session, ends it through the one clearing
 // (use-sign-out.ts, src/session/leave.ts); a call from an earlier session ends nothing
-// (src/api/reauth.ts).
+// (src/api/reauth.ts). A 403 consent_required from any call reads the person again, so the
+// onboarding gate shows the consent step.
 // Signed out, the phone forgets the session's cached data (session-cache.ts). The template went on
 // to discovery, the workspace bootstrap, the live events and the consent step here (TEMPLATE.md).
 
@@ -15,6 +16,7 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { builtInServer, type Server } from '../api/server';
 import { expoTransport } from '../api/transport';
 import { createApiClient } from '../api/client';
+import { queryKeys } from '../api/query-keys';
 import { useAuthSession } from '../auth/AuthRoot';
 import { logger } from '../lib/logger';
 import { routes } from '../navigation/routes';
@@ -47,6 +49,7 @@ function SignedIn({ server, sessionId, children }: SignedInProps) {
         getToken,
         getFreshToken,
         onAuthExpired,
+        onConsentRequired: rereadPerson,
         isCurrent: () => currentSession() === sessionId,
         transport: expoTransport,
       }),
@@ -57,6 +60,14 @@ function SignedIn({ server, sessionId, children }: SignedInProps) {
       {children}
     </AppSessionProvider>
   );
+}
+
+/**
+ * A 403 consent_required from any call: the person is read again, and the onboarding gate
+ * (src/onboarding/gate.ts) shows the consent step for the wording the server asks for now.
+ */
+function rereadPerson(): void {
+  void appQueryClient.invalidateQueries({ queryKey: queryKeys.me() });
 }
 
 /** Whatever ended the session (Sign out, a 401, another device), the next person starts clean. */

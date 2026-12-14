@@ -3,13 +3,15 @@
 // it and Sign out removes it). Local only: no push token is asked for or registered here; push is a
 // later slice and will use this module. Android shows it in its own channel, made before the
 // system's prompt (Android 13 shows the prompt only once a channel exists). A notification that
-// comes while the app is open shows as a banner. No test imports this file: schedule.ts holds the
-// rules, and the screens pass its plan here.
+// comes while the app is open shows as a banner. schedule.ts holds the rules, and the screens pass
+// its plan here; __tests__/native.test.ts holds the scheduling over a fake of the library. A plan
+// applied after the person left (src/session/generation.ts) schedules nothing.
 
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { logger } from '../lib/logger';
+import { ALWAYS_LIVE, type Live } from '../session/generation';
 import type { Permission, ReminderPlan } from './schedule';
 import { REMINDER_COPY } from './strings';
 
@@ -71,11 +73,12 @@ export async function askPermission(): Promise<Permission> {
 }
 
 /** Makes the phone hold exactly what the plan says: the daily question at its time, or none. */
-export async function applyPlan(plan: ReminderPlan): Promise<void> {
+export async function applyPlan(plan: ReminderPlan, live: Live = ALWAYS_LIVE): Promise<void> {
   try {
     await Notifications.cancelScheduledNotificationAsync(REMINDER_ID);
-    if (plan.kind === 'none') return;
+    if (plan.kind === 'none' || !live()) return;
     await channel();
+    if (!live()) return;
     await Notifications.scheduleNotificationAsync({
       identifier: REMINDER_ID,
       content: { title: REMINDER_COPY.title, body: REMINDER_COPY.body },
@@ -91,7 +94,10 @@ export async function applyPlan(plan: ReminderPlan): Promise<void> {
   }
 }
 
-/** Sign out: the question is not asked of a phone nobody is signed in on. */
+/**
+ * Removes the question: Sign out (leave.ts) and leaving the group (no season, no question), from
+ * anywhere in the app, Today on screen or not.
+ */
 export async function cancelReminder(): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(REMINDER_ID);
 }

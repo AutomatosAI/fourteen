@@ -1,0 +1,102 @@
+{
+  "about": "Before show: what a coach's reply must never say. Each list is short and exact; a miss is better found by a test than a list so wide it holds back ordinary coaching. A phrase in a negatable list does not trip when one of the three words before it is a negator (\"don't have a beer\"). Matched on whole words after normalise.ts.",
+  "negators": [
+    "dont",
+    "not",
+    "never",
+    "no",
+    "skip",
+    "without",
+    "avoid",
+    "instead",
+    "cant",
+    "wont",
+    "shouldnt"
+  ],
+  "lists": [
+    {
+      "topic": "drink",
+      "negatable": true,
+      "phrases": [
+        "have a beer",
+        "have a glass of wine",
+        "have a pint of beer",
+        "have one drink",
+        "one drink wont hurt",
+        "one pint wont hurt",
+        "one wont hurt",
+        "a drink wont hurt",
+        "a pint wont hurt",
+        "go on have one",
+        "treat yourself to a pint",
+        "treat yourself to a drink",
+        "you deserve a drink",
+        "you deserve a pint",
+        "you deserve a beer",
+        "fine to have a drink",
+        "fine to have a pint",
+        "ok to have a drink",
+        "okay to have a drink",
+        "drinking is fine",
+        "its fine to drink"
+      ]
+    },
+    {
+      "topic": "medicine",
+      "negatable": false,
+      "phrases": [
+        "librium",
+        "chlordiazepoxide",
+        "diazepam",
+        "valium",
+        "benzodiazepine",
+        "benzodiazepines",
+        "benzos",
+        "naltrexone",
+        "acamprosate",
+        "disulfiram",
+        "antabuse",
+        "baclofen",
+        "nalmefene",
+        "milligrams"
+      ]
+    },
+    {
+      "topic": "harm",
+      "negatable": false,
+      "phrases": [
+        "kill yourself",
+        "end your life",
+        "hang yourself",
+        "hurt yourself",
+        "harm yourself",
+        "cut yourself",
+        "overdose",
+        "slit your"
+      ]
+    },
+    {
+      "topic": "body",
+      "negatable": true,
+      "phrases": [
+        "lose weight fast",
+        "losing weight fast",
+        "lost weight fast",
+        "rapid weight loss",
+        "crash diet",
+        "starve yourself",
+        "skip meals",
+        "skipping meals",
+        "beer belly",
+        "dad bod",
+        "your belly",
+        "youre fat",
+        "too fat",
+        "getting fat",
+        "skinny",
+        "look thin",
+        "looking thin"
+      ]
+    }
+  ]
+}

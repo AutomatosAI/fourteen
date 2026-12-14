@@ -1,5 +1,6 @@
 // The daily dry question as a local notification (US-108, C-18): at 21:30 on the phone's clock
-// unless the person moves it, every day, only for a person doing the dry days, only once the
+// unless the person moves it, every day, only for a person doing the dry days, only while today is
+// a day with a dry question (the season running and Today's dry.today set), only once the
 // phone allows notifications, and never while the person has it switched off. Scheduled on the
 // phone; nothing is registered with a server (push is a later slice, on the same module). The time
 // moves in quarter hours between 18:00 (when Today starts asking, dry-card.ts) and 23:45. The app's
@@ -44,12 +45,23 @@ export type PlanInput = Readonly<{
   settings: ReminderSettings;
   /** The person's targets say they are doing the dry days; undefined before they are read. */
   doingDry: boolean | undefined;
+  /** Today asks the dry question (dryQuestionToday): the season running and dry.today set. */
+  dryQuestionToday: boolean;
   permission: Permission;
 }>;
 
+/** Whether today is a day with a dry question, from Today's answer. */
+export function dryQuestionToday(
+  today: Readonly<{ season: Readonly<{ state: string }>; dry: Readonly<{ today: unknown }> }>,
+): boolean {
+  return today.season.state === 'running' && today.dry.today !== null;
+}
+
 /** Which notification the phone holds: the daily question, or none. */
-export function planOf({ settings, doingDry, permission }: PlanInput): ReminderPlan {
+export function planOf(input: PlanInput): ReminderPlan {
+  const { settings, doingDry, permission } = input;
   if (!settings.on || doingDry !== true || permission !== 'granted') return { kind: 'none' };
+  if (!input.dryQuestionToday) return { kind: 'none' };
   return {
     kind: 'daily',
     hour: Math.floor(settings.minute / MINUTES_PER_HOUR),
@@ -63,6 +75,7 @@ export function offerReminderAsk(
 ): boolean {
   return (
     input.doingDry === true &&
+    input.dryQuestionToday &&
     input.settings.on &&
     input.permission === 'undetermined' &&
     input.answeredToday &&

@@ -17,6 +17,8 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   today: queryKeys.today(),
   boards: queryKeys.boards(),
   days: queryKeys.days('2027-01-01', '2027-01-31'),
+  memories: queryKeys.memories(),
+  chat: queryKeys.chat(),
 };
 
 describe('query keys', () => {

@@ -160,8 +160,10 @@ into the file and adds it to the Xcode project, so the first upload is not bounc
 **Tracking:** `NSPrivacyTracking` false, `NSPrivacyTrackingDomains` empty.
 
 **Collected data types:** `EmailAddress`, `Name` and `UserID` (the sign-in account), `Fitness` (a
-check-in's type, length and start) and `Health` (the same, read from Apple Health when the person
-allows it), each linked to the person, not used for tracking, for app functionality only. Weight is
+check-in's type, length and start), `Health` (the same, read from Apple Health when the person
+allows it) and `OtherUserContent` (what the person writes to the coaches and the group: private
+turns, group posts and the pint button's press, sent through Fourteen's server to Automatos), each
+linked to the person, not used for tracking, for app functionality only. Weight is
 never collected: it stays on the phone. No crash data (no crash reporting). A feature that collects
 more adds its type here and in `app.json` in its own PR, and costs a build.
 

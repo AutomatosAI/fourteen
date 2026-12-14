@@ -16,8 +16,10 @@ slice, part 1: your targets (C-07), Today with the dry question and a check-in b
 C-13), the boards and the crown (C-12), Me's month (C-15) and the season's end (C-20). Part 2,
 the native batch: workouts read from Apple Health and Health Connect and checked in (US-105,
 US-106, C-06, C-13), weight kept on the phone (US-109), the daily dry question as a local
-notification (US-108, C-18), Copy code and the invite card (C-19). Coaches still says "Nothing
-here yet.". Later waves only on the owner's word.
+notification (US-108, C-18), Copy code and the invite card (C-19). Slice C: the coaches and the
+private threads (C-14, US-113), the pint button (C-09, US-115), the group chat with mentions and the
+round-up (C-10, C-11, US-112, US-114), the banter level, What Auto knows (C-17, US-118) and the
+safety gate (US-121, `docs/safety.md`). Later waves only on the owner's word.
 
 ## The rule
 
@@ -82,17 +84,23 @@ No Automatos address, key, token or workspace id is ever in the app.
 
 ```
 app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join,your-targets,health},
-                      (app)/(tabs)/{today,group,boards,coaches,me}, group/settings, me/settings, invite/[code]
+                      (app)/(tabs)/{today,group,boards,coaches,me}, coaches/[coach], coaches/memories,
+                      group/settings, me/settings, invite/[code]
 src/api/              the one API client: the bearer, the error taxonomy, the one retry after a 401 (reauth.ts)
 src/auth/             AuthRoot (ClerkProvider), the sign-up/sign-in screens and machine, providers/ (the seam, Clerk)
 src/welcome/          the first run: Welcome and Who it's for (the alcohol line, the group rules)
 src/consent/          the consent step, its wording, version and AI-company list
 src/onboarding/       the onboarding gate over GET /v1/me, the name step, the flow frame
-src/group/            start, join, the invite, the Group place and Group settings
+src/group/            start, join (a taken name renamed in place), the invite, Group settings and the banter level
+src/chat/             the group chat (the Group place): the timeline and its merge, the poll, posts and mentions, the round-up card
+src/coaches/          the Coaches place, the private threads (kept per person and coach in the encrypted store), the one reply reducer
+src/pint/             the pint button on Today, its sheet and the next morning's follow-up
+src/memories/         What Auto knows: the person's memories, forget one or all
+src/safety/           the safety gate: checkBeforeSend, checkBeforeShow, the phrase lists and help content as data (docs/safety.md)
 src/app-state/        the signed-in gate, the session's client, the persisted cache
 src/session/          leaving (leave.ts: the one clearing), the reinstall check
 src/storage/          the encrypted key-value store and the one keychain registry
-src/places/           the places' shared words (Coaches is still a placeholder)
+src/places/           the places' shared words
 src/today/            Today: the dry question and its offline outbox, the week, the group, check in by hand
 src/boards/           the boards, the crown and the season's end
 src/me/               Me: the month and the tiles

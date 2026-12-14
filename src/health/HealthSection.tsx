@@ -2,7 +2,9 @@
 // now"s): workouts from Apple Health or Health Connect, on or off. Switching on when the system's
 // prompt was never shown opens the app's own ask first (C-06). Off stops reading on this phone; what
 // the store lets Fourteen read is changed in the store itself (Health Connect opens from here; on an
-// iPhone the Health app holds it, and the row says so). A phone without the store is told so.
+// iPhone the Health app holds it, and the row says so). A phone without the store is told so. When
+// Health Connect does not allow reading workouts (refused at the prompt, or taken back in Health
+// Connect), the row shows off and switching on opens the ask again.
 
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
@@ -14,6 +16,7 @@ import { isReading } from './memory';
 import { HEALTH_ROW_COPY, STORE_NAME } from './strings';
 import {
   setHealthReading,
+  useHealthAllowed,
   useHealthAvailability,
   useHealthMemory,
   useHealthPort,
@@ -26,24 +29,21 @@ export function HealthSection() {
   const memory = useHealthMemory();
   const found = useHealthAvailability();
   const store = STORE_NAME[port.source];
+  const allowed = useHealthAllowed('workouts') !== false;
   const reading = isReading(memory);
   const missing = found !== null && found !== 'available';
   const onChange = (on: boolean) => {
-    if (on && !memory.ask.asked) router.push(routes.healthAsk);
+    if (on && (!memory.ask.asked || !allowed)) router.push(routes.healthAsk);
     else setHealthReading(on);
   };
-  const detail = missing
-    ? HEALTH_ROW_COPY.missing
-    : reading
-      ? HEALTH_ROW_COPY.on
-      : HEALTH_ROW_COPY.off;
+  const detail = rowDetail({ missing, reading, allowed, store });
   return (
     <Section title={HEALTH_ROW_COPY.section}>
       <View style={{ gap: spacing.space2 }}>
         <SwitchRow
           title={HEALTH_ROW_COPY.title(store)}
           detail={detail}
-          value={reading && !missing}
+          value={reading && allowed && !missing}
           onChange={onChange}
           disabled={missing}
         />
@@ -63,4 +63,15 @@ export function HealthSection() {
       </View>
     </Section>
   );
+}
+
+function rowDetail(state: {
+  readonly missing: boolean;
+  readonly reading: boolean;
+  readonly allowed: boolean;
+  readonly store: string;
+}): string {
+  if (state.missing) return HEALTH_ROW_COPY.missing;
+  if (!state.reading) return HEALTH_ROW_COPY.off;
+  return state.allowed ? HEALTH_ROW_COPY.on : HEALTH_ROW_COPY.notAllowed(state.store);
 }

@@ -8,12 +8,22 @@ import { describe, expect, it } from 'vitest';
 import { ASK_TODAY_FROM_HOUR, dryCardOf, type Waiting } from '../dry-card';
 import { today } from './fixtures';
 
+/** Today read at 00:05 on the 17th, on the phone's clock. */
+const READ_AT = new Date(2027, 0, 17, 0, 5).getTime();
+
 const card = (
   state = today(),
   hour = 19,
   waiting: readonly Waiting[] = [],
   changing: string | null = null,
-) => dryCardOf({ today: state, hour, waiting, changing });
+) =>
+  dryCardOf({
+    today: state,
+    nowMs: new Date(2027, 0, 17, hour, 0).getTime(),
+    readAtMs: READ_AT,
+    waiting,
+    changing,
+  });
 
 const YESTERDAY_OPEN = { date: '2027-01-16', answer: null, answeredAt: null, open: true };
 
@@ -122,5 +132,37 @@ describe('a person not doing dry days', () => {
       { date: '2027-01-17', answer: 'drink' as const, givenAt: '2027-01-17T19:00:00Z' },
     ];
     expect(card(off, 20, waiting, '2027-01-17')).toEqual({ kind: 'none' });
+  });
+});
+
+describe('a Today read on an earlier day (review: an answer is never dated from a day gone)', () => {
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2027, 0, day, hour, minute).getTime();
+  const of = (state: ReturnType<typeof today>, nowMs: number, readAtMs: number) =>
+    dryCardOf({ today: state, nowMs, readAtMs, waiting: [], changing: null });
+
+  it('offers no answer card the morning after an evening read: out of date until a fresh read', () => {
+    // read at 19:00 on the 17th (yesterday 16th open per that read), the phone now at 09:00 the 18th
+    const read = today({ dry: { yesterday: YESTERDAY_OPEN } });
+    expect(of(read, at(18, 9), at(17, 19))).toEqual({ kind: 'outOfDate' });
+    expect(of(today(), at(18, 19), at(17, 19))).toEqual({ kind: 'outOfDate' });
+    const answered = today({
+      dry: { today: { date: '2027-01-17', answer: 'dry', answeredAt: '2027-01-17T19:01:00Z' } },
+    });
+    expect(of(answered, at(18, 0, 1), at(17, 23, 59))).toEqual({ kind: 'outOfDate' });
+  });
+
+  it('a read on the same day still offers its cards, offline or not', () => {
+    expect(of(today(), at(17, 22), at(17, 8))).toEqual({ kind: 'askToday', date: '2027-01-17' });
+  });
+
+  it('yesterday’s question only before noon on the phone’s clock, whatever the read said', () => {
+    const read = today({ dry: { yesterday: YESTERDAY_OPEN } });
+    expect(of(read, at(17, 11, 59), at(17, 8))).toEqual({
+      kind: 'askYesterday',
+      date: '2027-01-16',
+    });
+    expect(of(read, at(17, 12), at(17, 8))).toEqual({ kind: 'none' });
+    expect(of(read, at(17, 19), at(17, 8))).toEqual({ kind: 'askToday', date: '2027-01-17' });
   });
 });

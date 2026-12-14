@@ -135,6 +135,8 @@ export const OUT_OF_DATE_COPY = Object.freeze({
   hoursAgo: (count: number) => `${count} ${count === 1 ? 'hour' : 'hours'} ago`,
   daysAgo: (count: number) => `${count} ${count === 1 ? 'day' : 'days'} ago`,
   holds: 'Showing what this phone holds. Answers send when you’re back online.',
+  dayGone:
+    'Showing what this phone holds from an earlier day. The dry question comes back once Today is up to date.',
   tryAgain: 'Try again',
 });
 

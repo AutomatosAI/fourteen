@@ -9,6 +9,8 @@ type Overrides = Readonly<{
   week?: Today['week'];
   group?: Partial<Today['group']>;
   date?: string;
+  checkInDays?: readonly string[];
+  pint?: Today['pint'];
 }>;
 
 const trained = (memberId: string, displayName: string, done: boolean, you = false) => ({
@@ -22,6 +24,7 @@ export function todayBody(overrides: Overrides = {}) {
   return {
     date: overrides.date ?? '2027-01-17',
     season: { state: 'running', startsOn: '2027-01-01', endsOn: '2027-01-31', ...overrides.season },
+    checkInDays: overrides.checkInDays ?? ['2027-01-17'],
     dry: {
       doing: true,
       today: { date: '2027-01-17', answer: null, answeredAt: null },
@@ -69,6 +72,7 @@ export function todayBody(overrides: Overrides = {}) {
       ],
       ...overrides.group,
     },
+    pint: overrides.pint ?? { followUp: null },
   };
 }
 

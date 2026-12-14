@@ -5,6 +5,7 @@
 import type { ApiClient } from '../api/client';
 import { groupRoutes } from './routes';
 import {
+  type Banter,
   GroupAnswerSchema,
   InvitePreviewSchema,
   InviteSchema,
@@ -37,6 +38,7 @@ export async function currentGroup(client: ApiClient): Promise<Group> {
 export type GroupChange = Readonly<{
   targets?: Readonly<{ sessions?: number | null; dryDays?: number | null }>;
   forfeit?: string | null;
+  banter?: Banter;
 }>;
 
 export async function changeGroup(client: ApiClient, change: GroupChange): Promise<Group> {

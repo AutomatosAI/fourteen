@@ -106,6 +106,23 @@ const PREVIEW = Object.freeze({
   forfeit: 'Last place cooks dinner on 1 February.',
 });
 
+describe('the banter level', () => {
+  it('reads the level, and a level it does not know as the starting one', () => {
+    expect(GroupSchema.parse(groupBody({ banter: 'merciless' })).banter).toBe('merciless');
+    expect(GroupSchema.parse(groupBody({ banter: 'savage' })).banter).toBe('banter');
+    expect(GroupSchema.parse(groupBody()).banter).toBe('banter');
+  });
+
+  it('the owner changes it with { banter } alone; a member is told only the owner can', async () => {
+    const server = fakeServer({ 'PATCH /v1/groups/current': GROUP });
+    await changeGroup(server.client, { banter: 'gentle' });
+    expect(server.bodies()).toEqual([{ banter: 'gentle' }]);
+    const member = fakeServer({ 'PATCH /v1/groups/current': refused(403, 'owner_only') });
+    const error = await changeGroup(member.client, { banter: 'gentle' }).catch((e: unknown) => e);
+    expect(refusalWords(error)).toBe(GROUP_REFUSALS.ownerOnly);
+  });
+});
+
 describe('invites', () => {
   it('makes a new one and cancels the open one', async () => {
     const server = fakeServer({
@@ -149,6 +166,7 @@ describe('invites', () => {
     [409, 'group_full', GROUP_REFUSALS.groupFull],
     [409, 'already_in_group', GROUP_REFUSALS.alreadyInGroup],
     [409, 'name_required', GROUP_REFUSALS.nameRequired],
+    [409, 'name_taken', 'Someone in this group already uses that name. Pick another.'],
   ])('a %s %s on join has its own words', async (status, code, words) => {
     const server = fakeServer({ 'POST /v1/invites/K7M2QX/join': refused(status, code) });
     const error = await joinGroup(server.client, 'K7M2QX').catch((e: unknown) => e);

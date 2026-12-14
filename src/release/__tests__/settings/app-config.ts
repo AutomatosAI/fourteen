@@ -82,7 +82,9 @@ export const ANDROID_BLOCKED: readonly string[] = permissions([
 // ITMS-91053: the privacy manifest. What Fourteen collects is the sign-in account (Clerk: the
 // email address, the name and the user id) and the person's check-ins: a workout's type, length
 // and start (Fitness), read from Apple Health or Health Connect when the person allows it (Health),
-// all linked to the person, for the app to work. Weight never leaves the phone: not collected.
+// and what the person writes to the coaches and the group (OtherUserContent: private turns, group
+// posts, the pint button's press), all linked to the person, for the app to work. Weight never
+// leaves the phone: not collected.
 /** The manifest's full names for the data types listed by their suffixes, frozen. */
 const dataTypes = (names: readonly string[]): readonly string[] =>
   Object.freeze(names.map((name) => `NSPrivacyCollectedDataType${name}`));
@@ -93,6 +95,7 @@ export const LINKED_TYPES: readonly string[] = dataTypes([
   'UserID',
   'Fitness',
   'Health',
+  'OtherUserContent',
 ]);
 export const NOT_LINKED_TYPES: readonly string[] = dataTypes([]);
 // No analytics, no performance tracing, no location and no crash reporting: the app collects none.

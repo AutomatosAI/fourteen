@@ -5,12 +5,16 @@
 // closed is dropped without sending; a 409 day_closed drops it too; either way the person is told.
 // Only a failure to reach the server (or a server error) keeps it for the next try. Sending is
 // single-flight: a second send while one runs joins it, so an answer is never sent twice at once.
-// Leaving the session empties the store, the outbox with it (src/session/leave.ts). Pure over its
-// store port; use-dry-answer.ts wires the app's.
+// Leaving the session empties the store, the outbox with it (src/session/leave.ts), and work that
+// resolves after the person left (src/session/generation.ts) sends, keeps and drops nothing more.
+// An answer given now (answerNow) is kept on the same rule the outbox sends by (outcomeOf): no
+// signal, a server error or a limit keeps it; a refusal is said. Pure over its store port;
+// use-dry-answer.ts wires the app's.
 
 import { z } from 'zod';
 
 import { isApiError } from '../api/errors';
+import { ALWAYS_LIVE, currentGeneration, type Live } from '../session/generation';
 import type { KeyValueStorage } from '../storage/encrypted-storage';
 import type { Waiting } from './dry-card';
 import { DaySchema, DryAnswerSchema, type Today } from './schemas';
@@ -93,16 +97,25 @@ function outcomeOf(error: unknown): Outcome['result'] {
 
 export type Send = (entry: Waiting) => Promise<unknown>;
 
-async function sendOne(store: OutboxStore, today: Today, entry: Waiting, send: Send) {
+/** Sends one; null when the person left while it was going (nothing dropped, nothing told). */
+async function sendOne(
+  store: OutboxStore,
+  today: Today,
+  entry: Waiting,
+  send: Send,
+  live: Live,
+): Promise<Outcome | null> {
   if (!stillOpen(today, entry.date)) {
     drop(store, entry.date);
-    return { date: entry.date, result: 'closed' } as const;
+    return { date: entry.date, result: 'closed' };
   }
   try {
     await send(entry);
+    if (!live()) return null;
     drop(store, entry.date);
-    return { date: entry.date, result: 'sent' } as const;
+    return { date: entry.date, result: 'sent' };
   } catch (error) {
+    if (!live()) return null;
     const result = outcomeOf(error);
     if (result !== 'kept') drop(store, entry.date);
     return { date: entry.date, result };
@@ -114,21 +127,59 @@ export async function sendWaiting(
   store: OutboxStore,
   today: Today,
   send: Send,
+  live: Live = ALWAYS_LIVE,
 ): Promise<readonly Outcome[]> {
   const outcomes: Outcome[] = [];
   for (const entry of readWaiting(store)) {
-    outcomes.push(await sendOne(store, today, entry, send));
+    if (!live()) break;
+    const outcome = await sendOne(store, today, entry, send, live);
+    if (outcome === null) break;
+    outcomes.push(outcome);
   }
   return outcomes;
 }
 
-/** One sender a store: a send asked for while one runs joins it, whoever asks. */
+/**
+ * One sender a store: a send asked for while one runs joins it, within a session. A send still
+ * going from before a leave is never joined by the next person's.
+ */
 export function createOutboxSender(store: OutboxStore) {
-  let running: Promise<readonly Outcome[]> | null = null;
-  return (today: Today, send: Send): Promise<readonly Outcome[]> => {
-    running ??= sendWaiting(store, today, send).finally(() => {
-      running = null;
+  let running: Readonly<{ generation: number; run: Promise<readonly Outcome[]> }> | null = null;
+  return (today: Today, send: Send, live: Live = ALWAYS_LIVE): Promise<readonly Outcome[]> => {
+    const generation = currentGeneration();
+    if (running !== null && running.generation === generation) return running.run;
+    const run = sendWaiting(store, today, send, live).finally(() => {
+      if (running?.run === run) running = null;
     });
-    return running;
+    running = { generation, run };
+    return run;
   };
+}
+
+/** An answer given now: sent; kept to send later; refused (said in words); or the person left. */
+export type AnswerNow =
+  | Readonly<{ result: 'sent' | 'kept'; waiting: readonly Waiting[] }>
+  | Readonly<{ result: 'refused'; error: unknown }>
+  | Readonly<{ result: 'left' }>;
+
+/**
+ * Sends an answer at once. Kept whenever the outbox itself would keep it (outcomeOf: no signal, a
+ * server error, a limit, a session to renew); a closed day or a refusal is answered for the words.
+ * Nothing is written once the person has left.
+ */
+export async function answerNow(
+  store: OutboxStore,
+  entry: Waiting,
+  send: Send,
+  live: Live,
+): Promise<AnswerNow> {
+  try {
+    await send(entry);
+    if (!live()) return { result: 'left' };
+    return { result: 'sent', waiting: dropWaiting(store, entry.date) };
+  } catch (error) {
+    if (!live()) return { result: 'left' };
+    if (outcomeOf(error) !== 'kept') return { result: 'refused', error };
+    return { result: 'kept', waiting: keepWaiting(store, entry) };
+  }
 }

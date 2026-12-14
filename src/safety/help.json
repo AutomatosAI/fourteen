@@ -1,0 +1,53 @@
+{
+  "about": "Where the safety card sends a person who is not safe (US-121). Each number and address was checked against its own official page on 14 December 2026: docs/safety.md lists the page for each. A number that could not be confirmed is left out.",
+  "emergency": {
+    "eu": ["112"],
+    "GB": ["999", "112"],
+    "US": ["911"],
+    "CA": ["911"]
+  },
+  "euRegions": [
+    "AT",
+    "BE",
+    "BG",
+    "HR",
+    "CY",
+    "CZ",
+    "DK",
+    "EE",
+    "FI",
+    "FR",
+    "DE",
+    "GR",
+    "HU",
+    "IE",
+    "IT",
+    "LV",
+    "LT",
+    "LU",
+    "MT",
+    "NL",
+    "PL",
+    "PT",
+    "RO",
+    "SK",
+    "SI",
+    "ES",
+    "SE"
+  ],
+  "helpLines": {
+    "IE": { "name": "Samaritans", "number": "116 123", "about": "Free, day or night." },
+    "GB": { "name": "Samaritans", "number": "116 123", "about": "Free, day or night." },
+    "PT": {
+      "name": "SNS 24, option 4",
+      "number": "808 24 24 24",
+      "about": "Talk to a psychologist, day or night."
+    },
+    "US": {
+      "name": "988 Suicide & Crisis Lifeline",
+      "number": "988",
+      "about": "Call or text, free and confidential."
+    }
+  },
+  "directory": { "name": "Find A Helpline", "address": "https://findahelpline.com" }
+}

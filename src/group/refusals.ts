@@ -14,6 +14,7 @@ const WORDS: Readonly<Record<string, string>> = Object.freeze({
   name_required: GROUP_REFUSALS.nameRequired,
   owner_only: GROUP_REFUSALS.ownerOnly,
   no_group: GROUP_REFUSALS.noGroup,
+  name_taken: GROUP_REFUSALS.nameTaken,
 });
 
 /** The server's code on an ApiError, if it sent one. */

@@ -2,11 +2,20 @@
 // workouts and weights it holds, filtered to the range asked, oldest first. It records each range
 // asked for and each prompt.
 
-import type { HealthAvailability, HealthPort, HealthScope, WeightReading, Workout } from '../types';
+import type {
+  HealthAvailability,
+  HealthKind,
+  HealthPort,
+  HealthScope,
+  WeightReading,
+  Workout,
+} from '../types';
 
 export type FakePort = HealthPort & {
   readonly prompts: HealthScope[];
   readonly ranges: Readonly<{ from: Date; to: Date }>[];
+  /** The kinds the store allows; every kind unless a test says otherwise. */
+  readonly allowed: Set<HealthKind>;
 };
 
 const within = (at: Date, from: Date, to: Date) =>
@@ -18,15 +27,19 @@ export function fakePort(
 ): FakePort {
   const prompts: HealthScope[] = [];
   const ranges: Readonly<{ from: Date; to: Date }>[] = [];
+  const allowed = new Set<HealthKind>(['workouts', 'weight']);
   return {
     source: 'apple',
     prompts,
     ranges,
+    allowed,
     availability: async () => found,
     requestRead: async (scope) => {
       prompts.push(scope);
-      return found === 'available';
+      if (found !== 'available') return 'failed';
+      return allowed.has('workouts') ? 'granted' : 'refused';
     },
+    canRead: async (kind) => allowed.has(kind),
     workouts: async (from, to) => {
       ranges.push({ from, to });
       return (held.workouts ?? []).filter((workout) => within(workout.startedAt, from, to));

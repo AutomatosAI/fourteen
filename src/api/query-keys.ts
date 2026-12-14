@@ -2,7 +2,8 @@
 // also says whether it may be persisted (query-client.ts): an allowlist, so a key no family claims
 // is never written to the phone. The template's families (workspace, discovery, board, chat and
 // the rest) went with the features that read them. Fourteen's: the person (me), their group, what
-// an invite code names, Today, the boards and the person's own days (Me's month).
+// an invite code names, Today, the boards, the person's own days (Me's month), what Auto knows
+// (the person's memories) and the group chat's newest page.
 
 import type { QueryKey } from '@tanstack/react-query';
 
@@ -19,11 +20,16 @@ export const queryKeys = Object.freeze({
   boards: () => ['boards'] as const,
   /** GET /v1/me/days: the person's own days from `from` to `to` (src/me/routes.ts). */
   days: (from: string, to: string) => ['days', from, to] as const,
+  /** GET /v1/memories: what Auto knows about the person (src/memories/routes.ts). */
+  memories: () => ['memories'] as const,
+  /** GET /v1/groups/current/chat: the timeline as far as its newest page (src/chat/routes.ts). */
+  chat: () => ['chat', 'newest'] as const,
 });
 
 type Segment = string;
 
-export type KeyFamilyName = 'me' | 'group' | 'invite' | 'today' | 'boards' | 'days';
+export type KeyFamilyName =
+  'me' | 'group' | 'invite' | 'today' | 'boards' | 'days' | 'memories' | 'chat';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -38,9 +44,11 @@ type KeyFamily = {
 
 /**
  * Today, the boards and the person's own days are kept (C-08 out of date: "Showing what this phone
- * holds"), in the encrypted store, bound to the session's owner (src/app-state/query-root.tsx). The
+ * holds"), in the encrypted store, bound to the session's owner (src/app-state/query-root.tsx), and
+ * so is the group chat as far as its newest page (older pages and the poll's additions live in
+ * memory only; the coaches' words in it are screened when parsed, src/chat/schemas.ts). The
  * person, their consent and their group are read afresh on every launch: the onboarding gate must
- * never decide on a saved answer.
+ * never decide on a saved answer. What Auto knows is the person's alone and is never kept.
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -49,6 +57,8 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   today: { pattern: ['today'], persist: true },
   boards: { pattern: ['boards'], persist: true },
   days: { pattern: ['days'], persist: true },
+  memories: { pattern: ['memories'], persist: false },
+  chat: { pattern: ['chat'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];

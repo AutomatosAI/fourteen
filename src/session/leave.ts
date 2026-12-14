@@ -38,6 +38,7 @@ import { clearUserKeys, STORAGE_KEY_ITEM } from '../storage/secure-registry';
 import { THEME_CHOICE_STORAGE_KEY } from '../styles/theme-choice';
 import { logger } from '../lib/logger';
 import { takeInvite } from '../navigation/pending-invite';
+import { advanceGeneration } from './generation';
 
 /**
  * The encrypted store's entries leaving keeps: how the phone looks, not whose it was. Everything
@@ -113,6 +114,7 @@ async function shredUnlessEmptied(
 
 /** The person's store entries and keychain items; a store left readable rejects at the end. */
 async function clearPersonData(deps: ClearUserDataDeps): Promise<void> {
+  advanceGeneration(); // work started before this point writes, sends and schedules nothing more
   takeInvite(); // an invite kept from a link is offered to the person who opened it, no one else
   await cancelScheduled(deps);
   const storeLeft = await shredUnlessEmptied(deps, clearStore(deps.storage));

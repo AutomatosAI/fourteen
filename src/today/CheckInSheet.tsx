@@ -23,7 +23,8 @@ const LINE_LEVEL = 4;
 export type CheckInSheetProps = {
   readonly visible: boolean;
   readonly onClose: () => void;
-  readonly yesterdayOpen: boolean;
+  /** Today's checkInDays: the days the sheet offers, on the phone's clock (check-in.ts). */
+  readonly checkInDays: readonly string[];
   readonly now: number;
 };
 
@@ -62,12 +63,15 @@ function StepRow(props: Stepper) {
   );
 }
 
-function SheetBody({ onClose, yesterdayOpen, now }: CheckInSheetProps) {
+function SheetBody({
+  onClose,
+  now,
+  bounds,
+}: CheckInSheetProps & { readonly bounds: model.Bounds }) {
   const { spacing } = useTokens();
   const toast = useToast();
   const once = useOneAtATime();
   const name = useMe().data?.displayName ?? '';
-  const bounds = model.boundsOf(now, yesterdayOpen);
   const [draft, setDraft] = useState(() => model.firstDraft(bounds));
   const [shown, setShown] = useState<string | undefined>();
   const send = useCheckIn();
@@ -154,9 +158,10 @@ function SheetBody({ onClose, yesterdayOpen, now }: CheckInSheetProps) {
 }
 
 export function CheckInSheet(props: CheckInSheetProps) {
+  const bounds = model.boundsOf(props.now, props.checkInDays);
   return (
-    <Sheet visible={props.visible} onClose={props.onClose}>
-      {props.visible ? <SheetBody {...props} /> : null}
+    <Sheet visible={props.visible && bounds !== null} onClose={props.onClose}>
+      {props.visible && bounds !== null ? <SheetBody {...props} bounds={bounds} /> : null}
     </Sheet>
   );
 }

@@ -88,9 +88,10 @@ export function HealthAskScreen() {
   const [busy, setBusy] = useState(false);
   const onContinue = async () => {
     setBusy(true);
-    const shown = await askHealth(weightEntry.get().mode === 'only_me');
+    const answer = await askHealth(weightEntry.get().mode === 'only_me');
     setBusy(false);
-    if (!shown) toast.show(HEALTH_ASK_COPY.promptFailed(store));
+    if (answer === 'failed') toast.show(HEALTH_ASK_COPY.promptFailed(store));
+    if (answer === 'refused') toast.show(HEALTH_ASK_COPY.refused(store));
     leave();
   };
   const onNotNow = () => {

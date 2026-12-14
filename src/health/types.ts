@@ -29,11 +29,26 @@ export type WeightReading = Readonly<{ kg: number; at: Date }>;
 /** What the app asks to read: workouts always, weight only when the person switched it on. */
 export type HealthScope = Readonly<{ weight: boolean }>;
 
+/** What the app reads, one kind at a time. */
+export type HealthKind = 'workouts' | 'weight';
+
+/**
+ * How the system's prompt ended: workouts may be read (on an iPhone, the prompt was shown: HealthKit
+ * never says what was allowed); the person did not allow workouts (Health Connect only); or the
+ * prompt could not be shown.
+ */
+export type ReadAsk = 'granted' | 'refused' | 'failed';
+
 export type HealthPort = Readonly<{
   source: HealthSource;
   availability: () => Promise<HealthAvailability>;
-  /** Shows the system's prompt for what the scope names; false when it could not be shown. */
-  requestRead: (scope: HealthScope) => Promise<boolean>;
+  /** Shows the system's prompt for what the scope names; how it ended. */
+  requestRead: (scope: HealthScope) => Promise<ReadAsk>;
+  /**
+   * Whether this kind may be read now: Health Connect's granted permissions; always true on an
+   * iPhone (HealthKit never says, and a refusal reads as nothing found).
+   */
+  canRead: (kind: HealthKind) => Promise<boolean>;
   /** Workouts that started in the range, oldest first. */
   workouts: (from: Date, to: Date) => Promise<readonly Workout[]>;
   /** Weight readings in the range, oldest first. */

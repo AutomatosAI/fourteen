@@ -1,11 +1,14 @@
 // Your week (C-08): the server's week score in the dot numerals, out of the server's number, the
 // legend, the week by day, then the dry streak in words (only for a person doing dry days) and the
-// way to check in by hand, or to take today's check-in back while today is open.
+// way to check in by hand, or to take today's check-in back. Which shows comes from Today's
+// checkInDays only (check-in.ts checkInActions): Check in while a day takes a check-in and has none,
+// Take back while today takes one.
 
 import { StyleSheet, View } from 'react-native';
 
 import { useTokens } from '../styles/theme';
 import { Button, Card, Divider, Text } from '../ui';
+import { checkInActions } from './check-in';
 import { DotNumber } from './DotNumber';
 import type { Today, Week } from './schemas';
 import { STREAK_COPY, WEEK_COPY } from './strings';
@@ -66,25 +69,30 @@ function Streak({ today }: { readonly today: Today }) {
 
 function CheckInAction(props: WeekCardProps) {
   const { spacing } = useTokens();
-  const mine = props.week.days.find((day) => day.date === props.today.date);
-  if (mine?.session) {
-    return (
-      <View style={[styles.row, styles.between, { gap: spacing.space3 }]}>
-        <Text level={LINE_LEVEL} weight={600}>
-          {WEEK_COPY.checkedIn}
-        </Text>
-        <Button
-          label={WEEK_COPY.takeBack}
-          variant="ghost"
-          size="sm"
-          onPress={props.onTakeBack}
-          busy={props.takingBack}
-        />
-      </View>
-    );
-  }
-  if (mine === undefined) return null;
-  return <Button label={WEEK_COPY.checkIn} variant="outline" onPress={props.onCheckIn} fullWidth />;
+  const actions = checkInActions(props.today.date, props.today.checkInDays, props.week.days);
+  return (
+    <View style={{ gap: spacing.space2 }}>
+      {actions.checkedInToday ? (
+        <View style={[styles.row, styles.between, { gap: spacing.space3 }]}>
+          <Text level={LINE_LEVEL} weight={600}>
+            {WEEK_COPY.checkedIn}
+          </Text>
+          {actions.takeBack ? (
+            <Button
+              label={WEEK_COPY.takeBack}
+              variant="ghost"
+              size="sm"
+              onPress={props.onTakeBack}
+              busy={props.takingBack}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      {actions.checkIn ? (
+        <Button label={WEEK_COPY.checkIn} variant="outline" onPress={props.onCheckIn} fullWidth />
+      ) : null}
+    </View>
+  );
 }
 
 export function WeekCard(props: WeekCardProps) {

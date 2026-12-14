@@ -59,6 +59,8 @@ export type Trained = z.infer<typeof TrainedSchema>;
 export const TodaySchema = z.object({
   date: DaySchema,
   season: z.object({ state: SeasonStateSchema, startsOn: DaySchema, endsOn: DaySchema }),
+  /** The dates a check-in from the person is taken for right now, oldest first (docs/api.md). */
+  checkInDays: z.array(DaySchema).max(2),
   dry: z.object({
     doing: z.boolean(),
     today: DryDaySchema.nullable(),
@@ -74,6 +76,8 @@ export const TodaySchema = z.object({
     forfeit: z.string().nullable(),
     trainedToday: z.array(TrainedSchema).max(GROUP_MOST),
   }),
+  /** The pint button's next-morning follow-up: waiting when pressed yesterday and not answered. */
+  pint: z.object({ followUp: z.object({ pressedAt: StampSchema }).nullable() }),
 });
 export type Today = z.infer<typeof TodaySchema>;
 

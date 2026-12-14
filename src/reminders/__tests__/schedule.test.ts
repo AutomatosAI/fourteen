@@ -13,6 +13,7 @@ import {
   EARLIEST_MINUTE,
   LATEST_MINUTE,
   later,
+  dryQuestionToday,
   offerReminderAsk,
   planOf,
   REMINDER_FIRST,
@@ -24,15 +25,37 @@ const NOW = new Date(2027, 0, 17, 20, 0).getTime();
 const ASK = {
   settings: REMINDER_FIRST,
   doingDry: true,
+  dryQuestionToday: true,
   permission: 'undetermined',
   answeredToday: true,
   now: NOW,
 } as const;
 
 describe('the plan', () => {
+  it('holds no notification on a day without a dry question (review: the season counts)', () => {
+    const granted = { settings: REMINDER_FIRST, doingDry: true, permission: 'granted' } as const;
+    expect(planOf({ ...granted, dryQuestionToday: false })).toEqual({ kind: 'none' });
+    expect(planOf({ ...granted, dryQuestionToday: true }).kind).toBe('daily');
+  });
+
+  it('a day with a dry question: the season running and dry.today set', () => {
+    const day = { date: '2027-01-17', answer: null, answeredAt: null };
+    expect(dryQuestionToday({ season: { state: 'running' }, dry: { today: day } })).toBe(true);
+    expect(dryQuestionToday({ season: { state: 'running' }, dry: { today: null } })).toBe(false);
+    expect(dryQuestionToday({ season: { state: 'before' }, dry: { today: day } })).toBe(false);
+    expect(dryQuestionToday({ season: { state: 'ended' }, dry: { today: null } })).toBe(false);
+  });
+
   it('is 21:30 daily by default for a person doing the dry days, once allowed', () => {
     expect(DEFAULT_MINUTE).toBe(21 * 60 + 30);
-    expect(planOf({ settings: REMINDER_FIRST, doingDry: true, permission: 'granted' })).toEqual({
+    expect(
+      planOf({
+        dryQuestionToday: true,
+        settings: REMINDER_FIRST,
+        doingDry: true,
+        permission: 'granted',
+      }),
+    ).toEqual({
       kind: 'daily',
       hour: 21,
       minute: 30,
@@ -42,25 +65,55 @@ describe('the plan', () => {
   it('is nothing when off, not doing the dry days, not known yet, or not allowed', () => {
     const none = { kind: 'none' };
     expect(
-      planOf({ settings: { ...REMINDER_FIRST, on: false }, doingDry: true, permission: 'granted' }),
+      planOf({
+        dryQuestionToday: true,
+        settings: { ...REMINDER_FIRST, on: false },
+        doingDry: true,
+        permission: 'granted',
+      }),
     ).toEqual(none);
-    expect(planOf({ settings: REMINDER_FIRST, doingDry: false, permission: 'granted' })).toEqual(
-      none,
-    );
     expect(
-      planOf({ settings: REMINDER_FIRST, doingDry: undefined, permission: 'granted' }),
+      planOf({
+        dryQuestionToday: true,
+        settings: REMINDER_FIRST,
+        doingDry: false,
+        permission: 'granted',
+      }),
     ).toEqual(none);
-    expect(planOf({ settings: REMINDER_FIRST, doingDry: true, permission: 'denied' })).toEqual(
-      none,
-    );
     expect(
-      planOf({ settings: REMINDER_FIRST, doingDry: true, permission: 'undetermined' }),
+      planOf({
+        dryQuestionToday: true,
+        settings: REMINDER_FIRST,
+        doingDry: undefined,
+        permission: 'granted',
+      }),
+    ).toEqual(none);
+    expect(
+      planOf({
+        dryQuestionToday: true,
+        settings: REMINDER_FIRST,
+        doingDry: true,
+        permission: 'denied',
+      }),
+    ).toEqual(none);
+    expect(
+      planOf({
+        dryQuestionToday: true,
+        settings: REMINDER_FIRST,
+        doingDry: true,
+        permission: 'undetermined',
+      }),
     ).toEqual(none);
   });
 
   it('follows the time chosen', () => {
     expect(
-      planOf({ settings: later(REMINDER_FIRST), doingDry: true, permission: 'granted' }),
+      planOf({
+        dryQuestionToday: true,
+        settings: later(REMINDER_FIRST),
+        doingDry: true,
+        permission: 'granted',
+      }),
     ).toEqual({
       kind: 'daily',
       hour: 21,

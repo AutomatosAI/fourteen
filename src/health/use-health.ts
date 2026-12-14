@@ -1,12 +1,16 @@
 // Health wired to the app: the phone's store (native.ts, or native.android.ts on Android), what the
 // phone remembers (memory.ts) and the workouts sent from Today. Each time Today loads fresh from
-// the server and workouts are being read, the found ones are sent (sync.ts) against that answer,
-// once at a time; one the server counted is shown (FoundSheet) and Today is read again.
+// the server and workouts are being read and a day takes a check-in (Today's checkInDays), the
+// found ones are sent (sync.ts) against that answer, one run at a time within a session; one the
+// server counted is shown (FoundSheet) and Today is read again. A run that ends after the person
+// left (src/session/generation.ts) shows and refreshes nothing.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { useApiClient } from '../app-state/session';
 import { logger } from '../lib/logger';
+import { liveNow } from '../session/generation';
 import { keptEntry, useKept } from '../lib/use-kept';
 import { appStorage } from '../storage/mmkv';
 import type { Today } from '../today/schemas';
@@ -21,8 +25,8 @@ import {
 } from './memory';
 import { healthPort } from './native';
 import { daysWithSessionOf } from './qualify';
-import { syncWorkouts, type Counted } from './sync';
-import type { HealthAvailability, HealthPort } from './types';
+import { createSyncGate, syncWorkouts, type Counted, type SyncResult } from './sync';
+import type { HealthAvailability, HealthKind, HealthPort, ReadAsk } from './types';
 
 export const healthMemory = keptEntry(HEALTH_STORAGE_KEY, HealthMemorySchema, HEALTH_FIRST);
 
@@ -50,12 +54,43 @@ export function useHealthAvailability(): HealthAvailability | null {
   return found;
 }
 
-/** "Continue": the system's prompt for workouts (and weight when it is on); false if it failed. */
-export async function askHealth(weight: boolean): Promise<boolean> {
-  const shown = await healthPort.requestRead({ weight });
+/**
+ * "Continue": the system's prompt for workouts (and weight when it is on). A prompt that was shown
+ * is remembered as asked, allowed or not; one that could not show is not.
+ */
+export async function askHealth(weight: boolean): Promise<ReadAsk> {
+  const live = liveNow();
+  const answer = await healthPort.requestRead({ weight });
+  if (answer === 'failed' || !live()) return answer;
   const memory = healthMemory.get();
-  if (shown) healthMemory.set({ ask: withAsked(memory.ask), off: false });
-  return shown;
+  healthMemory.set({ ask: withAsked(memory.ask), off: false });
+  return answer;
+}
+
+/**
+ * Whether the store allows reading this kind now (Health Connect's granted permissions), asked
+ * again each time the app comes back to the front; null while it is asked.
+ */
+export function useHealthAllowed(kind: HealthKind): boolean | null {
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    const ask = () => {
+      healthPort
+        .canRead(kind)
+        .then((answer) => live && setAllowed(answer))
+        .catch(() => live && setAllowed(false));
+    };
+    ask();
+    const listening = AppState.addEventListener('change', (state) => {
+      if (state === 'active') ask();
+    });
+    return () => {
+      live = false;
+      listening.remove();
+    };
+  }, [kind]);
+  return allowed;
 }
 
 /** "Not now", dated now. */
@@ -69,7 +104,7 @@ export function setHealthReading(on: boolean): void {
   healthMemory.set({ ...healthMemory.get(), off: !on });
 }
 
-let running: Promise<unknown> | null = null;
+const syncGate = createSyncGate<SyncResult>();
 
 /** The workouts sent against Today's fresh answer; the one counted, until it is put away. */
 export function useWorkoutSync(fresh: Today | undefined, freshAt: number) {
@@ -81,25 +116,27 @@ export function useWorkoutSync(fresh: Today | undefined, freshAt: number) {
   latest.current = { fresh, client, refresh, reading: isReading(memory) };
   useEffect(() => {
     const { fresh: today, reading } = latest.current;
-    if (today === undefined || !reading || running !== null) return;
-    if (today.season.state !== 'running') return;
-    running = syncWorkouts({
-      port: healthPort,
-      store: appStorage(),
-      client: latest.current.client,
-      nowMs: Date.now(),
-      yesterdayOpen: today.dry.yesterday?.open ?? false,
-      daysWithSession: daysWithSessionOf(today.week?.days ?? []),
-    })
-      .then((result) => {
+    if (today === undefined || !reading || today.checkInDays.length === 0) return;
+    const live = liveNow();
+    const run = syncGate.start(() =>
+      syncWorkouts({
+        port: healthPort,
+        store: appStorage(),
+        client: latest.current.client,
+        nowMs: Date.now(),
+        checkInDays: today.checkInDays,
+        daysWithSession: daysWithSessionOf(today.week?.days ?? []),
+        live,
+      }),
+    );
+    run
+      ?.then((result) => {
+        if (!live()) return;
         if (result.counted !== null) setCounted(result.counted);
         if (result.sent > 0) void latest.current.refresh();
       })
       .catch((error: unknown) => {
         logger.warn('[health] could not read or send workouts', classOf(error));
-      })
-      .finally(() => {
-        running = null;
       });
   }, [freshAt]);
   const dismiss = useCallback(() => setCounted(null), []);

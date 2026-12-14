@@ -59,13 +59,15 @@ function Body({
         </Text>
       )}
       <Button label={FOUND_COPY.done} onPress={onClose} fullWidth />
-      <Button
-        label={FOUND_COPY.notAWorkout}
-        onPress={notAWorkout}
-        busy={takeBack.isPending}
-        variant="ghost"
-        fullWidth
-      />
+      {today.checkInDays.includes(counted.checkIn.date) ? (
+        <Button
+          label={FOUND_COPY.notAWorkout}
+          onPress={notAWorkout}
+          busy={takeBack.isPending}
+          variant="ghost"
+          fullWidth
+        />
+      ) : null}
     </View>
   );
 }

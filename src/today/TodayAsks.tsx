@@ -19,7 +19,7 @@ import {
 } from '../health/use-health';
 import { routes } from '../navigation/routes';
 import { ReminderAskCard } from '../reminders/ReminderAskCard';
-import { offerReminderAsk } from '../reminders/schedule';
+import { dryQuestionToday, offerReminderAsk } from '../reminders/schedule';
 import { usePermission, useReminderSchedule, useReminderSettings } from '../reminders/use-reminder';
 import { useTokens } from '../styles/theme';
 import { Button, Card, Text } from '../ui';
@@ -68,10 +68,19 @@ export function TodayAsks({ today, now, fresh, freshAt }: TodayAsksProps) {
   const memory = useHealthMemory();
   const found = useHealthAvailability();
   const sync = useWorkoutSync(fresh, freshAt);
-  useReminderSchedule(doingDry, permission);
+  const questionToday = dryQuestionToday(today);
+  useReminderSchedule(doingDry, questionToday, permission);
   const answeredToday = today.dry.today?.answer != null;
   const reminder =
-    permission !== null && offerReminderAsk({ settings, doingDry, permission, answeredToday, now });
+    permission !== null &&
+    offerReminderAsk({
+      settings,
+      doingDry,
+      dryQuestionToday: questionToday,
+      permission,
+      answeredToday,
+      now,
+    });
   const health =
     !reminder && found === 'available' && !isReading(memory) && offerHealthAsk(memory, now);
   return (

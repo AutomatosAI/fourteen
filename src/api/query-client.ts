@@ -15,7 +15,7 @@ import { isPersistableKey } from './query-keys';
 /** The one MMKV item that holds the persisted cache. */
 export const QUERY_CACHE_STORAGE_KEY = 'automatos.query-cache';
 /** Bump when a persisted family's shape changes: a cache saved under another buster is dropped. */
-export const QUERY_CACHE_BUSTER = 'fourteen-cache-v1';
+export const QUERY_CACHE_BUSTER = 'fourteen-cache-v2';
 /** A persisted cache older than this is dropped on restore. */
 export const PERSIST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 /** Cache writes are batched to at most one per this interval. */

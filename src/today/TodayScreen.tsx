@@ -2,23 +2,27 @@
 // that order; the season's start or end around them. Every number on it is the server's (R6).
 // After a failed refresh it keeps what the phone holds under "Last updated …" with Try again, and
 // an answer given meanwhile waits on the phone (use-dry-answer.ts). Below the group: the asks for
-// the evening reminder and for Health, and a workout found in Health (TodayAsks.tsx). The pint bar
-// is slice C's: not drawn.
+// the evening reminder and for Health, and a workout found in Health (TodayAsks.tsx). The pint
+// button sits at the foot, outside the scroll, so it is in reach without scrolling (src/pint), and
+// the next morning's follow-up comes first when it is waiting.
 
 import { useRouter } from 'expo-router';
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { longDate, monthName, isWholeMonth } from '../lib/calendar';
+import { localDateOf } from '../lib/local-day';
 import { routes } from '../navigation/routes';
+import { FollowUpCard } from '../pint/FollowUpCard';
+import { PintBar } from '../pint/PintBar';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
 import { Button, Card, Header, OutOfDateNote, Screen, Text, useToast } from '../ui';
 import { CheckInSheet } from './CheckInSheet';
 import { DayStates } from './DayStates';
-import { dryCardOf } from './dry-card';
+import { dryCardOf, readOnSameDay } from './dry-card';
 import { DryCard } from './DryCard';
 import { GroupTodayCard } from './GroupTodayCard';
 import { TodayAsks } from './TodayAsks';
@@ -29,11 +33,15 @@ import { useNow, useTakeBack, useToday } from './use-today';
 import { WeekCard } from './WeekCard';
 import { dateLine, lastUpdatedLine } from './words';
 
-function OutOfDate({ updatedAt, now, onRetry }: OutOfDateProps) {
+function OutOfDate({ updatedAt, now, onRetry, dayGone }: OutOfDateProps) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space2 }}>
-      <OutOfDateNote words={OUT_OF_DATE_COPY.holds} />
+      {dayGone ? (
+        <OutOfDateNote words={OUT_OF_DATE_COPY.dayGone} />
+      ) : (
+        <OutOfDateNote words={OUT_OF_DATE_COPY.holds} />
+      )}
       <Text level={5} tone="muted">
         {lastUpdatedLine(updatedAt, now)}
       </Text>
@@ -49,6 +57,8 @@ function OutOfDate({ updatedAt, now, onRetry }: OutOfDateProps) {
 }
 
 type OutOfDateProps = {
+  /** The read is from an earlier day: no answer is offered until a fresh one arrives. */
+  readonly dayGone: boolean;
   readonly updatedAt: number;
   readonly now: number;
   readonly onRetry: () => void;
@@ -94,15 +104,20 @@ function SeasonNote({ today }: { readonly today: Today }) {
   );
 }
 
-function TodayBody({ today, now, fresh, freshAt }: BodyProps) {
+function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
   const { spacing } = useTokens();
   const toast = useToast();
   const answering = useDryAnswer(fresh, freshAt);
   const takeBack = useTakeBack();
   const [changing, setChanging] = useState<string | null>(null);
   const [checkingIn, setCheckingIn] = useState(false);
-  const hour = new Date(now).getHours();
-  const card = dryCardOf({ today, hour, waiting: answering.waiting, changing });
+  const card = dryCardOf({
+    today,
+    nowMs: now,
+    readAtMs: readAt,
+    waiting: answering.waiting,
+    changing,
+  });
   const onTakeBack = () =>
     takeBack.mutate(today.date, {
       onSuccess: () => toast.show(WEEK_COPY.takenBack),
@@ -110,6 +125,7 @@ function TodayBody({ today, now, fresh, freshAt }: BodyProps) {
     });
   return (
     <View style={{ gap: spacing.space3 }}>
+      <FollowUpCard waiting={today.pint.followUp !== null} />
       <SeasonNote today={today} />
       <DryCard card={card} today={today} answering={answering} onChange={setChanging} />
       {today.week === null ? null : (
@@ -126,7 +142,7 @@ function TodayBody({ today, now, fresh, freshAt }: BodyProps) {
       <CheckInSheet
         visible={checkingIn}
         onClose={() => setCheckingIn(false)}
-        yesterdayOpen={today.dry.yesterday?.open ?? false}
+        checkInDays={today.checkInDays}
         now={now}
       />
     </View>
@@ -138,6 +154,8 @@ type BodyProps = {
   readonly now: number;
   readonly fresh: Today | undefined;
   readonly freshAt: number;
+  /** When the phone read this Today from the server (the cached one's original read). */
+  readonly readAt: number;
 };
 
 export function TodayScreen() {
@@ -145,31 +163,48 @@ export function TodayScreen() {
   const now = useNow();
   const { spacing } = useTokens();
   const today = query.data;
+  const dayGone = today !== undefined && !readOnSameDay(now, query.dataUpdatedAt);
+  const localDate = localDateOf(new Date(now));
+  const { refetch } = query;
+  useEffect(() => {
+    // a new day on the phone's clock asks the server again (once a local day, not on each tick);
+    // until it answers, Today is out of date
+    if (dayGone) void refetch();
+  }, [localDate, dayGone, refetch]);
   return (
-    <Screen edges={TAB_SCREEN_EDGES} scroll>
-      <Header title={PLACE_COPY.today.label} root />
-      {today === undefined ? (
-        <DayStates query={query} loading={DAY_STATE_COPY.loadingToday} />
-      ) : (
-        <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
-          <Text variant="eyebrow" tone="muted">
-            {dateLine(today.date, new Date(now))}
-          </Text>
-          {query.isRefetchError ? (
-            <OutOfDate
-              updatedAt={query.dataUpdatedAt}
+    <Screen edges={TAB_SCREEN_EDGES}>
+      <ScrollView style={styles.grow} contentContainerStyle={{ paddingBottom: spacing.space4 }}>
+        <Header title={PLACE_COPY.today.label} root />
+        {today === undefined ? (
+          <DayStates query={query} loading={DAY_STATE_COPY.loadingToday} />
+        ) : (
+          <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
+            <Text variant="eyebrow" tone="muted">
+              {dateLine(today.date, new Date(now))}
+            </Text>
+            {query.isRefetchError || dayGone ? (
+              <OutOfDate
+                dayGone={dayGone}
+                updatedAt={query.dataUpdatedAt}
+                now={now}
+                onRetry={() => void query.refetch()}
+              />
+            ) : null}
+            <TodayBody
+              today={today}
               now={now}
-              onRetry={() => void query.refetch()}
+              fresh={query.isFetchedAfterMount ? today : undefined}
+              freshAt={query.dataUpdatedAt}
+              readAt={query.dataUpdatedAt}
             />
-          ) : null}
-          <TodayBody
-            today={today}
-            now={now}
-            fresh={query.isFetchedAfterMount ? today : undefined}
-            freshAt={query.dataUpdatedAt}
-          />
-        </View>
-      )}
+          </View>
+        )}
+      </ScrollView>
+      {today === undefined ? null : <PintBar />}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  grow: { flex: 1 },
+});

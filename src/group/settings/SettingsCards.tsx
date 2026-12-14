@@ -1,6 +1,7 @@
 // Group settings' cards (C-GS): the group (its name, season and who started it), the targets for
 // the season, the forfeit and the members. The owner's rows open the edit sheet; a member's are
-// read-only. Rows for what is not built yet (mute, banter, leave, remove) are not drawn.
+// read-only. The banter level is the owner's alone (BanterCard.tsx). Rows for what is not built yet
+// (mute, leave, remove) are not drawn.
 
 import { View } from 'react-native';
 

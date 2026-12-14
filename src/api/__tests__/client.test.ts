@@ -322,3 +322,33 @@ describe('stream', () => {
     expect(new TextDecoder().decode(await response.bytes(WHOLE_BODY_CAP))).toBe('whole body');
   });
 });
+
+describe('403 consent_required sends the person back through the gate', () => {
+  const refusal = (code: string) =>
+    jsonReply(403, { error: { code, message: 'for the log', requestId: 'r-1' } });
+
+  it('tells onConsentRequired from a call and from a stream, and still rejects', async () => {
+    const onConsentRequired = vi.fn();
+    const transport = fakeTransport(() => refusal('consent_required'));
+    const client = clientWith(transport, { onConsentRequired });
+    const error = await failureOf(client.request(ME));
+    expect(error).toMatchObject({ status: 403, code: 'consent_required' });
+    await failureOf(client.stream({ method: 'POST', path: '/v1/pint' }));
+    expect(onConsentRequired).toHaveBeenCalledTimes(2);
+  });
+
+  it('another 403, or no listener, tells nothing', async () => {
+    const onConsentRequired = vi.fn();
+    await failureOf(
+      clientWith(
+        fakeTransport(() => refusal('owner_only')),
+        { onConsentRequired },
+      ).request(ME),
+    );
+    expect(onConsentRequired).not.toHaveBeenCalled();
+    const error = await failureOf(
+      clientWith(fakeTransport(() => refusal('consent_required'))).request(ME),
+    );
+    expect(error.code).toBe('consent_required');
+  });
+});

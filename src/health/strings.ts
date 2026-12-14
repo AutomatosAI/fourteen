@@ -25,6 +25,8 @@ export const HEALTH_ASK_COPY = Object.freeze({
   foot: 'You can check in by hand instead, and change this in Settings.',
   promptFailed: (store: string) =>
     `${store} didn’t open. You can check in by hand, and try again in Settings.`,
+  refused: (store: string) =>
+    `${store} didn’t allow workouts. You can check in by hand, and allow it in Settings.`,
 });
 
 /** Today's card when the ask may be offered again (a week after "Not now", at most twice). */
@@ -67,6 +69,8 @@ export const HEALTH_ROW_COPY = Object.freeze({
   on: 'Workouts check in by themselves.',
   off: 'Off. Check in by hand from Today.',
   missing: 'Not on this phone. Check in by hand from Today.',
+  notAllowed: (store: string) =>
+    `Not allowed in ${store}. Switch on to ask again, or check in by hand from Today.`,
   appleNote: 'What Fourteen may read is changed in the Health app: Sharing, Apps, Fourteen.',
   openStore: 'Open Health Connect',
 });

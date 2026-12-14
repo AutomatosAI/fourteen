@@ -47,7 +47,7 @@ export const SHOWN: readonly Shown[] = frozen([
   {
     state: 'out of date',
     words: GROUP_PLACE_COPY.outOfDate,
-    file: 'src/group/GroupPlaceScreen.tsx',
+    file: 'src/chat/ChatScreen.tsx',
     reads: 'GROUP_PLACE_COPY.outOfDate',
   },
   {
@@ -90,7 +90,7 @@ export const NOT_IN_THIS_APP: readonly NotInThisApp[] = frozen([
 
 /** Every screen and sheet that keeps what it read after a failed refresh, and its line. */
 export const OUT_OF_DATE_LINES: readonly Pick<Shown, 'file' | 'reads'>[] = frozen([
-  { file: 'src/group/GroupPlaceScreen.tsx', reads: 'GROUP_PLACE_COPY.outOfDate' },
+  { file: 'src/chat/ChatScreen.tsx', reads: 'GROUP_PLACE_COPY.outOfDate' },
   { file: 'src/group/settings/GroupSettingsScreen.tsx', reads: 'GROUP_PLACE_COPY.outOfDate' },
   { file: 'src/today/TodayScreen.tsx', reads: 'OUT_OF_DATE_COPY.holds' },
   { file: 'src/boards/BoardsScreen.tsx', reads: 'BOARDS_COPY.outOfDate' },

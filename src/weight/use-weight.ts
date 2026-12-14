@@ -9,32 +9,27 @@ import { useEffect } from 'react';
 import { healthMemory, useHealthMemory } from '../health/use-health';
 import { isReading } from '../health/memory';
 import { healthPort } from '../health/native';
-import { logger } from '../lib/logger';
 import { keptEntry, useKept } from '../lib/use-kept';
+import { liveNow } from '../session/generation';
+import { readWeightFromHealth } from './read-health';
 import {
   WEIGHT_OFF,
   WEIGHT_STORAGE_KEY,
   WeightStateSchema,
   forSeason,
   withMode,
-  withReadings,
   withTyped,
   type WeightMode,
   type WeightState,
 } from './weight';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const LOOKBACK_MS = 14 * DAY_MS;
-
 export const weightEntry = keptEntry(WEIGHT_STORAGE_KEY, WeightStateSchema, WEIGHT_OFF);
-
-const classOf = (error: unknown) => (error instanceof Error ? error.name : typeof error);
 
 /** "Off" or "Only me"; switching weight on asks Health for weight when Health is being read. */
 export async function setWeightMode(mode: WeightMode): Promise<void> {
   weightEntry.set(withMode(weightEntry.get(), mode));
   if (mode === 'only_me' && isReading(healthMemory.get())) {
-    await healthPort.requestRead({ weight: true }).catch(() => false);
+    await healthPort.requestRead({ weight: true }).catch(() => 'failed' as const);
   }
 }
 
@@ -42,17 +37,14 @@ export function typeWeight(which: 'start' | 'latest', kg: number): void {
   weightEntry.set(withTyped(weightEntry.get(), which, kg, Date.now()));
 }
 
-async function readFromHealth(seasonStartsOn: string): Promise<void> {
-  const seasonStart = new Date(`${seasonStartsOn}T00:00:00`);
-  try {
-    const readings = await healthPort.weights(
-      new Date(seasonStart.getTime() - LOOKBACK_MS),
-      new Date(),
-    );
-    weightEntry.set(withReadings(weightEntry.get(), readings, seasonStart));
-  } catch (error) {
-    logger.warn('[weight] could not read from Health', classOf(error));
-  }
+function readFromHealth(seasonStartsOn: string): Promise<void> {
+  return readWeightFromHealth({
+    port: healthPort,
+    entry: weightEntry,
+    seasonStartsOn,
+    nowMs: Date.now(),
+    live: liveNow(),
+  });
 }
 
 /** The weight as kept, for the season; read from Health when it can be. */

@@ -9,10 +9,13 @@ import { join, relative } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { postChatMessage } from '../../chat/api';
+import { sendTurn } from '../../coaches/api';
 import { agree } from '../../consent/consent';
 import { cancelInvite, changeGroup, joinGroup, newInvite, startGroup } from '../../group/api';
 import { JANUARY_2027 } from '../../group/season';
 import { saveName } from '../../onboarding/name';
+import { pressPint } from '../../pint/api';
 import { fakeServer } from '../../onboarding/__tests__/fake-server';
 import { saveTargets } from '../../targets/targets';
 import { answerDry, checkInByHand, checkInFromHealth, takeBackCheckIn } from '../../today/api';
@@ -98,6 +101,19 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       type: 'strength',
     }),
   (client) => takeBackCheckIn(client, '2027-01-17'),
+  (client) => changeGroup(client, { banter: 'merciless' }),
+  (client) => sendTurn(client, 'trainer', 'What should I do on Saturday?'),
+  (client) => pressPint(client, 'auto'),
+  (client) => pressPint(client, 'group'),
+  (client) =>
+    postChatMessage(client, {
+      text: '@Trainer what should @Bob do on Saturday?',
+      mentions: [
+        { type: 'coach', coach: 'trainer' },
+        { type: 'member', memberId: 'm-bob' },
+      ],
+      replyTo: 'msg-1',
+    }),
 ];
 
 async function sendEveryCall() {

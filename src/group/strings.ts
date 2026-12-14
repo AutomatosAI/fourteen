@@ -3,6 +3,7 @@
 // (C-05, C-GS, C-Edge) where a frame draws the screen. Nothing jokes about a body, weight or a slip.
 
 import { APP_NAME } from '../brand/strings';
+import { NAME_COPY } from '../onboarding/strings';
 
 export const SEASON_COPY = Object.freeze({
   months: Object.freeze([
@@ -113,6 +114,9 @@ function lifeLeft(days: number): string {
 /** C-05 Join with code. */
 export const JOIN_COPY = Object.freeze({
   title: 'I have a code',
+  /** After 409 name_taken: the person picks another name and the same code is tried again. */
+  newName: 'Another name',
+  renameAndJoin: 'Use this name and join',
   codeLabel: 'Six characters',
   codeShort: 'A code has six characters.',
   codeCharacters: 'Codes never use 0, O, 1, I or L. Check the code and try again.',
@@ -141,6 +145,7 @@ export const GROUP_REFUSALS = Object.freeze({
   limitReached: 'Too many tries. Wait a minute, then try again.',
   nameRequired: 'Add your name first: your friends see it beside your numbers.',
   ownerOnly: 'Only the owner can change that.',
+  nameTaken: NAME_COPY.taken,
   noGroup: 'You’re not in a group any more.',
 });
 
@@ -155,9 +160,6 @@ export const NOWHERE_COPY = Object.freeze({
 
 /** The Group place while the chat is not here yet (C-10's header). */
 export const GROUP_PLACE_COPY = Object.freeze({
-  people: (people: number) => (people === 1 ? 'Just you so far' : `${people} people`),
-  settings: 'Group settings',
-  settingsSummary: 'Targets, forfeit, members, invite',
   noGroupTitle: 'You’re not in a group yet',
   noGroupMessage: `${APP_NAME} works in a private group. Start one, or join a friend’s.`,
   /** Data kept on screen after a refresh failed (rule 6.4). */
@@ -186,6 +188,10 @@ export const GROUP_SETTINGS_COPY = Object.freeze({
   owner: 'Owner',
   you: 'You',
   invite: 'Invite',
+  banter: 'Banter level · owner only',
+  banterLabel: 'Banter level',
+  banterNote: 'How hard Auto goes in the round-up. Never about bodies or slips.',
+  banterLevels: Object.freeze({ gentle: 'Gentle', banter: 'Banter', merciless: 'Merciless' }),
 });
 
 /** The owner's edits (sheets over Group settings). */

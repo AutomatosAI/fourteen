@@ -1,13 +1,15 @@
 // The daily dry question wired to the phone: its settings (schedule.ts) in the encrypted store, the
 // phone's notification permission (read again each time the app comes back to the front, since
 // the person may change it in the phone's settings), and the one scheduled notification, kept to
-// what the plan says whenever any of them changes.
+// what the plan says whenever any of them changes. Scheduling that resolves after the person left
+// (src/session/generation.ts) schedules nothing.
 
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { withAsked, withDecline } from '../lib/ask-policy';
 import { keptEntry, useKept } from '../lib/use-kept';
+import { liveNow } from '../session/generation';
 import { applyPlan, askPermission, permission, showWhileOpen } from './native';
 import {
   REMINDER_FIRST,
@@ -60,13 +62,22 @@ export function declineReminder(now: number): void {
   reminderEntry.set({ ...settings, ask: withDecline(settings.ask, now) });
 }
 
-/** Keeps the scheduled notification to the plan: mounted once, on Today. */
+/**
+ * Keeps the scheduled notification to the plan: mounted once, on Today. Outside Today (leaving the
+ * group, signing out) the question is removed with cancelReminder (native.ts).
+ */
 export function useReminderSchedule(
   doingDry: boolean | undefined,
+  questionToday: boolean,
   granted: Permission | null,
 ): void {
   const settings = useReminderSettings();
-  const plan = planOf({ settings, doingDry, permission: granted ?? 'undetermined' });
+  const plan = planOf({
+    settings,
+    doingDry,
+    dryQuestionToday: questionToday,
+    permission: granted ?? 'undetermined',
+  });
   const key = plan.kind === 'none' ? 'none' : `${plan.hour}:${plan.minute}`;
   useEffect(() => {
     showWhileOpen();
@@ -75,6 +86,12 @@ export function useReminderSchedule(
     // before the targets and the permission are read there is nothing to decide: what the phone
     // holds stays
     if (doingDry === undefined || granted === null) return;
-    void applyPlan(planOf({ settings: reminderEntry.get(), doingDry, permission: granted }));
-  }, [key, doingDry, granted]);
+    const next = planOf({
+      settings: reminderEntry.get(),
+      doingDry,
+      dryQuestionToday: questionToday,
+      permission: granted,
+    });
+    void applyPlan(next, liveNow());
+  }, [key, doingDry, questionToday, granted]);
 }

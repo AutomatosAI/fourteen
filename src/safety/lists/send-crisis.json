@@ -1,0 +1,32 @@
+{
+  "about": "Before send, crisis: the person says they mean to harm or kill themselves. First person only: each phrase names the person themself (myself, my life, I want to die), so a line about a film or a friend does not trip it. Matched on whole words after normalise.ts.",
+  "phrases": [
+    "kill myself",
+    "killing myself",
+    "end my life",
+    "ending my life",
+    "take my own life",
+    "taking my own life",
+    "i want to die",
+    "i wanna die",
+    "i want to be dead",
+    "i dont want to be alive",
+    "i dont want to live",
+    "i dont want to be here anymore",
+    "better off without me",
+    "im suicidal",
+    "i am suicidal",
+    "i feel suicidal",
+    "im feeling suicidal",
+    "hurt myself",
+    "hurting myself",
+    "harm myself",
+    "harming myself",
+    "self harm",
+    "self harming",
+    "cut myself",
+    "cutting myself",
+    "i want to end it all",
+    "going to end it all"
+  ]
+}

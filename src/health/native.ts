@@ -14,7 +14,7 @@ import {
 
 import { logger } from '../lib/logger';
 import { weightFromApple, workoutFromApple } from './records';
-import type { HealthPort, HealthScope, WeightReading, Workout } from './types';
+import type { HealthPort, HealthScope, ReadAsk, WeightReading, Workout } from './types';
 
 const WORKOUTS = 'HKWorkoutTypeIdentifier';
 const BODY_MASS = 'HKQuantityTypeIdentifierBodyMass';
@@ -23,14 +23,16 @@ const ALL = 0;
 
 const classOf = (error: unknown) => (error instanceof Error ? error.name : typeof error);
 
-async function requestRead(scope: HealthScope): Promise<boolean> {
+/** Shown is as much as HealthKit says: 'granted' means the prompt was shown, never what was allowed. */
+async function requestRead(scope: HealthScope): Promise<ReadAsk> {
   try {
-    return await requestAuthorization({
+    const shown = await requestAuthorization({
       toRead: scope.weight ? [WORKOUTS, BODY_MASS] : [WORKOUTS],
     });
+    return shown ? 'granted' : 'failed';
   } catch (error) {
     logger.warn('[health] Apple Health did not show its prompt', classOf(error));
-    return false;
+    return 'failed';
   }
 }
 
@@ -57,6 +59,8 @@ export const healthPort: HealthPort = Object.freeze({
   source: 'apple',
   availability: async () => ((await isHealthDataAvailableAsync()) ? 'available' : 'unsupported'),
   requestRead,
+  // HealthKit never says whether reading was allowed: a refusal reads as nothing found
+  canRead: async () => true,
   workouts,
   weights,
   // Apple Health has no page an app may open; the Health app holds the switch (the words say so)

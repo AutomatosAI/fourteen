@@ -53,11 +53,18 @@ export const SeasonSchema = z.object({
 });
 export type Season = z.infer<typeof SeasonSchema>;
 
+/** How hard Auto teases the group in the round-up (docs/api.md, The banter level). */
+export const BANTER_LEVELS = ['gentle', 'banter', 'merciless'] as const;
+export const BanterSchema = z.enum(BANTER_LEVELS);
+export type Banter = z.infer<typeof BanterSchema>;
+
 export const GroupSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   timeZone: z.string().min(1),
   role: RoleSchema,
+  /** A group starts at banter; an answer without one reads as that. */
+  banter: BanterSchema.catch('banter'),
   season: SeasonSchema,
   members: z.array(MemberSchema).max(GROUP_MOST),
   /** The owner's only: null when none is open, absent for a member. */

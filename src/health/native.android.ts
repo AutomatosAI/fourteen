@@ -1,11 +1,13 @@
 // Health Connect on Android (US-106), through react-native-health-connect: read only, the twin of
 // native.ts. It asks to read exercise sessions, and weight only when the person switched weight on
-// (android.permission.health.READ_EXERCISE and READ_WEIGHT, the only two app.json declares). A phone
+// (android.permission.health.READ_EXERCISE and READ_WEIGHT, the only two app.json declares), and
+// answers whether each was granted: from the prompt's own answer, and before each read. A phone
 // without Health Connect, or with one that needs an update, is told so and offered the check-in by
 // hand (HealthAskScreen). Records become the app's shapes in records.ts; __tests__/ports.test.ts
 // holds it to HealthPort over a fake of the library.
 
 import {
+  getGrantedPermissions,
   getSdkStatus,
   initialize,
   openHealthConnectSettings,
@@ -16,7 +18,29 @@ import {
 
 import { logger } from '../lib/logger';
 import { weightFromAndroid, workoutFromAndroid } from './records';
-import type { HealthAvailability, HealthPort, HealthScope, WeightReading, Workout } from './types';
+import type {
+  HealthAvailability,
+  HealthKind,
+  HealthPort,
+  HealthScope,
+  ReadAsk,
+  WeightReading,
+  Workout,
+} from './types';
+
+const RECORD_TYPE: Readonly<Record<HealthKind, 'ExerciseSession' | 'Weight'>> = Object.freeze({
+  workouts: 'ExerciseSession',
+  weight: 'Weight',
+});
+
+type Granted = readonly Readonly<{ accessType: string; recordType?: unknown }>[];
+
+/** Whether the list Health Connect answered holds reading this kind. */
+function holdsRead(granted: Granted, kind: HealthKind): boolean {
+  return granted.some(
+    (each) => each.accessType === 'read' && each.recordType === RECORD_TYPE[kind],
+  );
+}
 
 const classOf = (error: unknown) => (error instanceof Error ? error.name : typeof error);
 
@@ -46,15 +70,26 @@ async function availability(): Promise<HealthAvailability> {
   }
 }
 
-async function requestRead(scope: HealthScope): Promise<boolean> {
-  if (!(await initialised())) return false;
+/** Granted means exercise may be read: weight is asked with it but checked on its own (canRead). */
+async function requestRead(scope: HealthScope): Promise<ReadAsk> {
+  if (!(await initialised())) return 'failed';
   try {
     const exercise = { accessType: 'read', recordType: 'ExerciseSession' } as const;
     const weight = { accessType: 'read', recordType: 'Weight' } as const;
-    await requestPermission(scope.weight ? [exercise, weight] : [exercise]);
-    return true;
+    const granted = await requestPermission(scope.weight ? [exercise, weight] : [exercise]);
+    return holdsRead(granted, 'workouts') ? 'granted' : 'refused';
   } catch (error) {
     logger.warn('[health] Health Connect did not show its prompt', classOf(error));
+    return 'failed';
+  }
+}
+
+async function canRead(kind: HealthKind): Promise<boolean> {
+  if (!(await initialised())) return false;
+  try {
+    return holdsRead(await getGrantedPermissions(), kind);
+  } catch (error) {
+    logger.warn('[health] could not ask Health Connect what it allows', classOf(error));
     return false;
   }
 }
@@ -86,6 +121,7 @@ export const healthPort: HealthPort = Object.freeze({
   source: 'health-connect',
   availability,
   requestRead,
+  canRead,
   workouts,
   weights,
   openSettings: () => openHealthConnectSettings(),

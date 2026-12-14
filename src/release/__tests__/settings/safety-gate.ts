@@ -1,0 +1,55 @@
+// The safety gate audit's wiring (safety-gate.test.ts, US-121): each product file that sends a
+// person's words to a coach or the group, the call it makes through, and the file that screens the
+// text first (checkBeforeSend); and each file that screens a coach's words before any screen can
+// draw them (screenReply). A new caller of a sending call fails the audit until it is listed here
+// with the file that screens for it.
+
+import { frozen } from './types';
+
+export type Sender = Readonly<{
+  /** The call that sends the words ("sendTurn("). */
+  call: string;
+  /** The one product file allowed to make it. */
+  file: string;
+  /** What that file hands the call to, so it only runs after the screen. */
+  through: string;
+  /** The file that screens the text first. */
+  screen: string;
+  reason: string;
+}>;
+
+export const SENDERS: readonly Sender[] = frozen([
+  {
+    call: 'sendTurn(',
+    file: 'src/coaches/use-thread.ts',
+    through: 'sessionTurns().send(',
+    screen: 'src/coaches/turns.ts',
+    reason: 'a private turn opens only inside turns.send, after checkBeforeSend passed',
+  },
+  {
+    call: 'postChatMessage(',
+    file: 'src/chat/use-chat.ts',
+    through: 'sessionPosts().post(',
+    screen: 'src/chat/posts.ts',
+    reason: 'a group post goes through posts.post, which screens it and shows the writer the card',
+  },
+]);
+
+/** The files that screen a coach's words as they arrive or are read (screenReply). */
+export const REPLY_SCREENS: readonly string[] = frozen([
+  'src/coaches/reply.ts',
+  'src/chat/schemas.ts',
+]);
+
+/** The one product file that reads a reply's words as they came, before the screen. */
+export const UNSCREENED_READER = 'src/coaches/reply.ts';
+
+/**
+ * The files that draw a coach's words (<CoachBubble), each fed only by rows built from screened
+ * words: thread-view.ts (the kept thread and Reply.screened) and src/chat/view.ts (schemas.ts and
+ * Reply.screened).
+ */
+export const COACH_TEXT_DRAWERS: readonly string[] = frozen([
+  'src/coaches/ThreadScreen.tsx',
+  'src/chat/ChatRow.tsx',
+]);

@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '../../api/errors';
 import type { Waiting } from '../dry-card';
+import { advanceGeneration, ALWAYS_LIVE, liveNow } from '../../session/generation';
 import {
+  answerNow,
   createOutboxSender,
   dropWaiting,
   keepWaiting,
@@ -152,5 +154,88 @@ describe('sending when the server answers', () => {
     expect(calls).toBe(1);
     expect(await sender(today(), send)).toEqual([]);
     expect(calls).toBe(1);
+  });
+});
+
+describe('an answer given now (review: kept on the outbox’s own rule)', () => {
+  const failing = (error: unknown) => async () => {
+    throw error;
+  };
+
+  it('a 5xx or a limit keeps it to send later, as the outbox would', async () => {
+    for (const error of [
+      new ApiError('server', { status: 503, code: 'automatos_busy' }),
+      new ApiError('server', { status: 500 }),
+      new ApiError('limit', { status: 429, code: 'rate_limited' }),
+      new TypeError('Network request failed'),
+    ]) {
+      const store = memoryStore();
+      const answered = await answerNow(store, answer('2027-01-17'), failing(error), ALWAYS_LIVE);
+      expect(answered.result).toBe('kept');
+      expect(readWaiting(store)).toEqual([answer('2027-01-17')]);
+    }
+  });
+
+  it('a refusal or a closed day is answered for its words, and not kept', async () => {
+    for (const error of [conflict('day_closed'), conflict('not_doing_dry')]) {
+      const store = memoryStore();
+      const answered = await answerNow(store, answer('2027-01-17'), failing(error), ALWAYS_LIVE);
+      expect(answered).toEqual({ result: 'refused', error });
+      expect(store.size()).toBe(0);
+    }
+  });
+
+  it('sent: an older waiting answer for that day goes', async () => {
+    const store = memoryStore();
+    keepWaiting(store, answer('2027-01-17', 'drink'));
+    const answered = await answerNow(store, answer('2027-01-17'), async () => ({}), ALWAYS_LIVE);
+    expect(answered).toEqual({ result: 'sent', waiting: [] });
+  });
+});
+
+describe('a leave while an answer is on its way (review: nothing written after it)', () => {
+  it('an answer that fails after a leave is not kept in the cleared store', async () => {
+    const store = memoryStore();
+    const live = liveNow();
+    const answered = await answerNow(
+      store,
+      answer('2027-01-17'),
+      async () => {
+        advanceGeneration();
+        throw new TypeError('Network request failed');
+      },
+      live,
+    );
+    expect(answered).toEqual({ result: 'left' });
+    expect(store.size()).toBe(0);
+  });
+
+  it('waiting answers: nothing more is sent, dropped or told once the person has left', async () => {
+    const store = memoryStore();
+    keepWaiting(store, answer('2027-01-16'));
+    keepWaiting(store, answer('2027-01-17'));
+    const sent: string[] = [];
+    const live = liveNow();
+    const outcomes = await sendWaiting(
+      store,
+      today({ dry: { yesterday: YESTERDAY_OPEN } }),
+      async (entry) => {
+        sent.push(entry.date);
+        advanceGeneration();
+      },
+      live,
+    );
+    expect(sent).toEqual(['2027-01-16']);
+    expect(outcomes).toEqual([]);
+  });
+
+  it('a send still going from before a leave is not joined by the next person’s', async () => {
+    const sender = createOutboxSender(memoryStore());
+    const state = today();
+    const first = sender(state, async () => undefined);
+    expect(sender(state, async () => undefined)).toBe(first);
+    advanceGeneration();
+    expect(sender(state, async () => undefined)).not.toBe(first);
+    await first;
   });
 });

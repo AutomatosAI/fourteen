@@ -1,4 +1,5 @@
-// Which workouts become check-ins (C-13, US-107): finished, 20 minutes or more, on a day still open,
+// Which workouts become check-ins (C-13, US-107): finished, 20 minutes or more, on a date Today's
+// checkInDays names,
 // never sent before, on a day with no session yet; the longest one a day; capped at the most a
 // check-in takes. On the phone's own clock, whatever its zone.
 
@@ -20,7 +21,7 @@ function input(overrides: Partial<QualifyInput>): QualifyInput {
   return {
     workouts: [],
     nowMs: NOW,
-    yesterdayOpen: false,
+    checkInDays: ['2027-01-17'],
     sent: new Set(),
     daysWithSession: new Set(),
     ...overrides,
@@ -48,13 +49,21 @@ describe('which workouts count', () => {
     );
   });
 
-  it('yesterday counts only while it is still open', () => {
+  it('a workout counts only on a date checkInDays names (review: nothing else decides)', () => {
     const yesterday = workout('a', { day: 16, hour: 18 }, 45);
+    const today = workout('t', { day: 17, hour: 9 }, 45);
+    const both = ['2027-01-16', '2027-01-17'];
     expect(ids(input({ workouts: [yesterday] }))).toEqual([]);
-    expect(ids(input({ workouts: [yesterday], yesterdayOpen: true }))).toEqual(['a']);
+    expect(ids(input({ workouts: [yesterday], checkInDays: both }))).toEqual(['a']);
     expect(
-      ids(input({ workouts: [workout('b', { day: 15, hour: 18 }, 45)], yesterdayOpen: true })),
+      ids(input({ workouts: [workout('b', { day: 15, hour: 18 }, 45)], checkInDays: both })),
     ).toEqual([]);
+    // yesterday open while today is not one of the person's days: only yesterday's goes
+    expect(ids(input({ workouts: [yesterday, today], checkInDays: ['2027-01-16'] }))).toEqual([
+      'a',
+    ]);
+    // nothing open at all (before the season, after noon on the day after it): nothing goes
+    expect(ids(input({ workouts: [yesterday, today], checkInDays: [] }))).toEqual([]);
   });
 
   it('a workout already sent, or on a day with a session, is not sent', () => {
@@ -69,7 +78,10 @@ describe('which workouts count', () => {
       workout('long', { day: 17, hour: 12 }, 70, 'run'),
       workout('yesterday', { day: 16, hour: 18 }, 30),
     ];
-    expect(ids(input({ workouts, yesterdayOpen: true }))).toEqual(['yesterday', 'long']);
+    expect(ids(input({ workouts, checkInDays: ['2027-01-16', '2027-01-17'] }))).toEqual([
+      'yesterday',
+      'long',
+    ]);
   });
 
   it('a workout longer than the most is sent as the most', () => {

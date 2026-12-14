@@ -43,6 +43,13 @@ export const routes = Object.freeze({
   boards: '/boards',
   coaches: '/coaches',
   me: '/me',
+  /** What Auto knows (C-17): the person's memories, pushed on Coaches's stack. */
+  memories: '/coaches/memories',
+  /**
+   * A private thread with one coach (C-14, C-09): /coaches/{coach}, pushed on Coaches's stack
+   * (src/coaches/coaches.ts threadPath writes it).
+   */
+  coachThread: '/coaches',
   /** Group settings (C-GS): members, invite, targets, forfeit, pushed on Group's stack. */
   groupSettings: '/group/settings',
   /** Settings: Sign out, About (app/(app)/(tabs)/me/settings/index.tsx). */

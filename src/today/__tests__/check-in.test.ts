@@ -1,5 +1,5 @@
-// The check-in by hand (C-13; US-107): 20 to 600 minutes, a start no earlier than today (or
-// yesterday while it is open), and never a session that ends after now, so the server's 409
+// The check-in by hand (C-13; US-107): 20 to 600 minutes, a start no earlier than the oldest date
+// Today's checkInDays names, and never a session that ends after now, so the server's 409
 // session_not_finished is never invited. What is sent, and whether the server kept it.
 
 import { describe, expect, it } from 'vitest';
@@ -10,33 +10,77 @@ const MINUTE = 60_000;
 /** Sunday 17 January 2027, 07:30 on the phone's clock. */
 const NOW = new Date(2027, 0, 17, 7, 30).getTime();
 const at = (hours: number, minutes: number) => new Date(2027, 0, 17, hours, minutes).getTime();
+const TODAY_ONLY = ['2027-01-17'];
+const BOTH = ['2027-01-16', '2027-01-17'];
+
+/** The bounds for these days; the tests never ask with none open. */
+function boundsAt(nowMs: number, days: readonly string[]): model.Bounds {
+  const found = model.boundsOf(nowMs, days);
+  if (found === null) throw new Error('no day open');
+  return found;
+}
 
 describe('the first draft', () => {
   it('is 45 minutes of Gym ending at or before now', () => {
-    const bounds = model.boundsOf(NOW, false);
+    const bounds = boundsAt(NOW, TODAY_ONLY);
     const draft = model.firstDraft(bounds);
     expect(draft).toEqual({ type: 'strength', minutes: 45, startMs: at(6, 45) });
     expect(model.finished(draft, bounds)).toBe(true);
   });
 
   it('is shorter early in the day, and not offered before 20 minutes have passed', () => {
-    const half = model.boundsOf(at(0, 30), false);
+    const half = boundsAt(at(0, 30), TODAY_ONLY);
     expect(model.firstDraft(half)).toMatchObject({ minutes: 30, startMs: at(0, 0) });
-    const early = model.boundsOf(at(0, 10), false);
+    const early = boundsAt(at(0, 10), TODAY_ONLY);
     const draft = model.firstDraft(early);
     expect(draft.minutes).toBe(20);
     expect(model.finished(draft, early)).toBe(false);
   });
 
+  it('offers only the days checkInDays names (review: nothing else decides)', () => {
+    expect(model.boundsOf(NOW, [])).toBeNull();
+    // yesterday open, today not one of the person's days: nothing runs into today
+    const yesterdayOnly = boundsAt(at(9, 0), ['2027-01-16']);
+    expect(yesterdayOnly).toEqual({
+      earliestMs: new Date(2027, 0, 16).getTime(),
+      latestMs: new Date(2027, 0, 17).getTime(),
+    });
+    const draft = model.firstDraft(yesterdayOnly);
+    expect(draft.startMs + draft.minutes * MINUTE).toBeLessThanOrEqual(at(0, 0));
+    expect(model.finished(draft, yesterdayOnly)).toBe(true);
+    expect(model.canLater(draft, yesterdayOnly)).toBe(false);
+  });
+
+  it('what the week card offers comes from checkInDays', () => {
+    const week = [
+      { date: '2027-01-16', session: true },
+      { date: '2027-01-17', session: false },
+    ];
+    expect(model.checkInActions('2027-01-17', BOTH, week)).toEqual({
+      checkIn: true,
+      checkedInToday: false,
+      takeBack: false,
+    });
+    expect(model.checkInActions('2027-01-17', [], week).checkIn).toBe(false);
+    expect(model.checkInActions('2027-01-17', ['2027-01-16'], week).checkIn).toBe(false);
+    const trained = [{ date: '2027-01-17', session: true }];
+    expect(model.checkInActions('2027-01-17', TODAY_ONLY, trained)).toEqual({
+      checkIn: false,
+      checkedInToday: true,
+      takeBack: true,
+    });
+    expect(model.checkInActions('2027-01-17', [], trained).takeBack).toBe(false);
+  });
+
   it('reaches back into yesterday only while yesterday is open', () => {
-    expect(model.boundsOf(at(0, 10), true).earliestMs).toBe(new Date(2027, 0, 16).getTime());
-    expect(model.boundsOf(at(0, 10), false).earliestMs).toBe(new Date(2027, 0, 17).getTime());
-    expect(model.firstDraft(model.boundsOf(at(0, 10), true)).startMs).toBe(at(0, 10) - 45 * MINUTE);
+    expect(boundsAt(at(0, 10), BOTH).earliestMs).toBe(new Date(2027, 0, 16).getTime());
+    expect(boundsAt(at(0, 10), TODAY_ONLY).earliestMs).toBe(new Date(2027, 0, 17).getTime());
+    expect(model.firstDraft(boundsAt(at(0, 10), BOTH)).startMs).toBe(at(0, 10) - 45 * MINUTE);
   });
 });
 
 describe('the steppers never offer a session that has not finished', () => {
-  const bounds = model.boundsOf(NOW, false);
+  const bounds = boundsAt(NOW, TODAY_ONLY);
   const first = model.firstDraft(bounds);
 
   it('longer moves the start earlier once the end reaches now', () => {
@@ -72,7 +116,7 @@ describe('the steppers never offer a session that has not finished', () => {
     const shortest = { ...first, minutes: 20 };
     expect(model.canShorter(shortest)).toBe(false);
     expect(model.shorter(shortest)).toBe(shortest);
-    const late = model.boundsOf(at(23, 59), true);
+    const late = boundsAt(at(23, 59), BOTH);
     const longest = { type: 'run' as const, minutes: 600, startMs: at(12, 0) };
     expect(model.canLonger(longest, late)).toBe(false);
     expect(model.longer(longest, late)).toBe(longest);
@@ -85,7 +129,7 @@ describe('the steppers never offer a session that has not finished', () => {
 });
 
 describe('what is sent, and what came back', () => {
-  const bounds = model.boundsOf(NOW, false);
+  const bounds = boundsAt(NOW, TODAY_ONLY);
   const draft = model.withType(model.firstDraft(bounds), 'run');
 
   it('sends the start as an ISO time, the minutes and the type: no day, no place', () => {

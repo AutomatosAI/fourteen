@@ -17,6 +17,7 @@ import { keepInvite, pendingInvite, takeInvite } from '../../navigation/pending-
 import { memoryStorage, type ListableStorage } from '../../storage/encrypted-storage';
 import { STORAGE_KEY_ITEM } from '../../storage/secure-registry';
 import { THEME_CHOICE_STORAGE_KEY } from '../../styles/theme-choice';
+import { advanceGeneration, ALWAYS_LIVE, currentGeneration, liveNow } from '../generation';
 import {
   clearUserData,
   createLeave,
@@ -283,5 +284,34 @@ describe('what the phone scheduled goes with the person', () => {
     };
     await clearUserData(failing);
     expect(storage.keys()).toEqual([THEME_CHOICE_STORAGE_KEY]);
+  });
+});
+
+describe('the session generation (review: work after a leave writes nothing)', () => {
+  it('Sign out and an ended session advance it before the store is cleared', async () => {
+    const { deps } = await setup();
+    const signingOut = liveNow();
+    await clearUserData(deps);
+    expect(signingOut()).toBe(false);
+    const ending = liveNow();
+    await endUserSession((await setup({ signOutFails: true })).deps);
+    expect(ending()).toBe(false);
+    expect(liveNow()()).toBe(true);
+  });
+
+  it('a Sign out the provider refuses leaves the session live', async () => {
+    const { deps } = await setup({ signOutFails: true });
+    const live = liveNow();
+    await expect(clearUserData(deps)).rejects.toThrow('clerk offline');
+    expect(live()).toBe(true);
+  });
+
+  it('counts each leave once, and a check made after a leave answers for its own start', () => {
+    const before = currentGeneration();
+    const old = liveNow();
+    advanceGeneration();
+    const now = liveNow();
+    expect(currentGeneration()).toBe(before + 1);
+    expect([old(), now(), ALWAYS_LIVE()]).toEqual([false, true, true]);
   });
 });
