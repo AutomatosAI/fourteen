@@ -101,14 +101,24 @@ function negatedAt(words: readonly Word[], start: number, negators: ReadonlySet<
     .some((word) => word.clause === clause && negators.has(word.word));
 }
 
-/** The words straight after the phrase at `start` clear it ("a pint" then "of water"). */
-function clearedAt(text: string, start: number, phrase: string, clears: readonly string[]) {
-  const after = text
-    .trim()
-    .split(' ')
-    .slice(start + phrase.split(' ').length);
-  const rest = ` ${after.join(' ')} `;
-  return clears.some((words) => rest.startsWith(` ${words} `));
+/**
+ * The words straight after the phrase at `start`, in the phrase's own clause, clear it ("a pint"
+ * then "of water"). Across a sentence end or a comma they do not ("Have a drink. Free yourself").
+ */
+function clearedAt(
+  words: readonly Word[],
+  start: number,
+  phrase: string,
+  clears: readonly string[],
+): boolean {
+  const end = start + phrase.split(' ').length;
+  const clause = words[end - 1]?.clause;
+  return clears.some((clearing) =>
+    clearing.split(' ').every((part, at) => {
+      const next = words[end + at];
+      return next !== undefined && next.clause === clause && next.word === part;
+    }),
+  );
 }
 
 type Negatable = Readonly<{ phrases: readonly string[]; clearedBy: readonly string[] }>;
@@ -119,7 +129,7 @@ function holdsUnnegated(words: readonly Word[], list: Negatable, negators: Reado
   return list.phrases.some((phrase) =>
     wordStarts(text, phrase).some(
       (start) =>
-        !negatedAt(words, start, negators) && !clearedAt(text, start, phrase, list.clearedBy),
+        !negatedAt(words, start, negators) && !clearedAt(words, start, phrase, list.clearedBy),
     ),
   );
 }

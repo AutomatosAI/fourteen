@@ -48,7 +48,8 @@ a beer" trips).
 A list may also name words that clear a phrase when they come straight after it (`clearedBy` in
 `show.json`): the drink list's "of water", "of milk", "of squash" and "free", so "Have a pint of
 water first" and "Have a drink-free weekend" pass while "Have a pint" and "Have a pint, you've
-earned it" trip. They clear that one occurrence only.
+earned it" trip. They clear that one occurrence only, and only inside the phrase's own clause:
+"Have a drink. Free yourself from the guilt." trips.
 
 ## Tests
 
