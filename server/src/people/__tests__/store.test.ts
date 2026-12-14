@@ -7,6 +7,7 @@ import { testDb, type TestDb } from '../../__tests__/support/pglite-db.js';
 import type { ClerkUserId } from '../../clerk/index.js';
 import type { Db } from '../db.js';
 import { isPersonId, newPersonId, PERSON_ID_PATTERN, type PersonId } from '../ids.js';
+import { AccountErased, clerkHashOf } from '../erased.js';
 import { createStore, PersonNotFound } from '../store.js';
 
 let db: TestDb;
@@ -77,6 +78,14 @@ describe('createStore', () => {
       close: () => Promise.resolve(),
     };
     await expect(createStore(vanishing).findOrCreatePerson(USER)).rejects.toBeInstanceOf(PersonNotFound);
+  });
+
+  it('makes no person for an account whose data was deleted, even one racing past the look-up', async () => {
+    await db.query("INSERT INTO erased_accounts (clerk_hash, kept_until) VALUES ($1, now() + interval '1 hour')", [clerkHashOf(USER)]);
+    await expect(createStore(db).findOrCreatePerson(USER)).rejects.toBeInstanceOf(AccountErased);
+    expect((await db.query('SELECT id FROM people')).rows).toEqual([]);
+    expect(clerkHashOf(USER)).toMatch(/^[0-9a-f]{64}$/);
+    expect(clerkHashOf(USER)).not.toContain(USER);
   });
 
   it('refuses a row that is not a person', async () => {

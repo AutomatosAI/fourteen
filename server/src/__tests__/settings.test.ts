@@ -7,7 +7,10 @@ import { describe, expect, it } from 'vitest';
 import {
   AGENT_SETTINGS,
   DEFAULT_CHAT_TURNS_PER_DAY,
+  DEFAULT_EXPO_PUSH_URL,
   DEFAULT_PORT,
+  DEFAULT_REPORT_RETENTION_DAYS,
+  DEFAULT_REPORTS_PER_HOUR,
   loadDatabaseUrl,
   loadSettings,
   MAX_AUTHORIZED_PARTIES,
@@ -15,6 +18,7 @@ import {
 } from '../settings.js';
 import { TEST_CLERK_KEY, TEST_SERVER_KEY, TEST_WEBHOOK_SECRET } from './support/harness.js';
 
+const EXPO_TOKEN = ['expo', 'test', 'token'].join('-');
 const DATABASE_URL = 'postgres://fourteen:pw@db.internal:5432/fourteen';
 const AGENTS = {
   AUTOMATOS_AGENT_AUTO_ID: '5B0C9A3E-1F2D-4C6B-9E8A-7D6C5B4A3F21',
@@ -54,6 +58,8 @@ describe('loadSettings', () => {
         inviteLinkBase: 'https://fourteen.test',
         port: DEFAULT_PORT,
         chatTurnsPerDay: DEFAULT_CHAT_TURNS_PER_DAY,
+        push: { url: DEFAULT_EXPO_PUSH_URL, accessToken: null },
+        reports: { webhookUrl: null, perHour: DEFAULT_REPORTS_PER_HOUR, retentionDays: DEFAULT_REPORT_RETENTION_DAYS },
       },
     });
   });
@@ -65,6 +71,11 @@ describe('loadSettings', () => {
       CHAT_TURNS_PER_DAY: '25',
       CLERK_AUTHORIZED_PARTIES: ' https://app.fourteen.test , ,http://localhost:8081 ',
       CLERK_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
+      EXPO_PUSH_URL: 'https://push.example.test/api/v2/push/',
+      EXPO_ACCESS_TOKEN: EXPO_TOKEN,
+      REPORTS_WEBHOOK_URL: 'https://hooks.example.test/reports?key=MARK',
+      REPORTS_PER_HOUR: '3',
+      REPORT_RETENTION_DAYS: '30',
     });
     expect(loaded.ok && loaded.value).toEqual({
       databaseUrl: DATABASE_URL,
@@ -80,6 +91,8 @@ describe('loadSettings', () => {
       inviteLinkBase: 'https://fourteen.test',
       port: 3000,
       chatTurnsPerDay: 25,
+      push: { url: 'https://push.example.test/api/v2/push', accessToken: EXPO_TOKEN },
+      reports: { webhookUrl: 'https://hooks.example.test/reports?key=MARK', perHour: 3, retentionDays: 30 },
     });
   });
 
@@ -121,6 +134,15 @@ describe('loadSettings', () => {
     ['CHAT_TURNS_PER_DAY', '0'],
     ['CHAT_TURNS_PER_DAY', '10001'],
     ['CHAT_TURNS_PER_DAY', 'MARK'],
+    ['EXPO_PUSH_URL', 'http://MARK-VALUE.test/push'],
+    ['EXPO_PUSH_URL', 'https://user:MARK@push.test'],
+    ['EXPO_ACCESS_TOKEN', 'MARK VALUE'],
+    ['REPORTS_WEBHOOK_URL', 'http://hooks.test/MARK-VALUE'],
+    ['REPORTS_WEBHOOK_URL', 'https://user:MARK@hooks.test'],
+    ['REPORTS_PER_HOUR', '0'],
+    ['REPORTS_PER_HOUR', '1001'],
+    ['REPORT_RETENTION_DAYS', '0'],
+    ['REPORT_RETENTION_DAYS', '3651'],
   ];
 
   it.each(BAD)('refuses a wrong %s by its name and never repeats the value', (name, value) => {

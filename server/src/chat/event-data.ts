@@ -5,6 +5,7 @@
 //   check_in   { type, minutes, source }
 //   pint       {}
 //   joined     {}
+//   left       {}
 //   crown      { week, holders: [memberId] }
 //   round_up   the week's table (scoring/week-table.ts) by memberId
 
@@ -13,7 +14,7 @@ import { z } from 'zod';
 import { CHECK_IN_SOURCES, CHECK_IN_TYPES } from '../scoring/index.js';
 import type { WeekTable } from '../scoring/week-table.js';
 
-export const EVENT_TYPES = ['check_in', 'pint', 'joined', 'crown', 'round_up'] as const;
+export const EVENT_TYPES = ['check_in', 'pint', 'joined', 'left', 'crown', 'round_up'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 const MEMBER_ID = z.string().min(1).max(64);
@@ -56,30 +57,27 @@ export type EventData =
   | Readonly<{ type: 'check_in'; data: CheckInData }>
   | Readonly<{ type: 'pint'; data: Record<string, never> }>
   | Readonly<{ type: 'joined'; data: Record<string, never> }>
+  | Readonly<{ type: 'left'; data: Record<string, never> }>
   | Readonly<{ type: 'crown'; data: CrownData }>
   | Readonly<{ type: 'round_up'; data: RoundUpData }>;
 
+const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
+  check_in: CheckInData,
+  pint: EmptyData,
+  joined: EmptyData,
+  left: EmptyData,
+  crown: CrownData,
+  round_up: RoundUpData,
+};
+
+const isEventType = (type: string): type is EventType => (EVENT_TYPES as readonly string[]).includes(type);
+
 /** A line's type and data, checked; null when the row holds something this server cannot read. */
 export function eventDataOf(type: string, data: unknown): EventData | null {
-  switch (type) {
-    case 'check_in': {
-      const parsed = CheckInData.safeParse(data);
-      return parsed.success ? { type, data: parsed.data } : null;
-    }
-    case 'pint':
-    case 'joined':
-      return EmptyData.safeParse(data).success ? { type, data: {} } : null;
-    case 'crown': {
-      const parsed = CrownData.safeParse(data);
-      return parsed.success ? { type, data: parsed.data } : null;
-    }
-    case 'round_up': {
-      const parsed = RoundUpData.safeParse(data);
-      return parsed.success ? { type, data: parsed.data } : null;
-    }
-    default:
-      return null;
-  }
+  if (!isEventType(type)) return null;
+  const parsed = SCHEMAS[type].safeParse(data);
+  // The schema is the type's own, so the pair is one of EventData's.
+  return parsed.success ? ({ type, data: parsed.data } as EventData) : null;
 }
 
 /** A week's table as a round_up line keeps it: by memberId, no names. */

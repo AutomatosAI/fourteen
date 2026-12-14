@@ -10,10 +10,11 @@ Rules for every route under `/v1`:
 - An error is `{ "error": { "code", "message", "requestId" } }`, as `server/README.md` has it. `code` is what the app switches on; `message` is for a log, never shown.
 - A body that is not JSON, does not match its route, or has a field this page does not name is `400 invalid_request`.
 - A path that cannot be decoded (a broken `%`-escape, such as `/j/%ZZ`) is `400 invalid_request`.
-- Every route but `GET /v1/me` and `POST /v1/consent` answers `403 consent_required` until the person has agreed to the current wording.
+- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to the current wording.
 - Times are ISO 8601 in UTC. Dates are `YYYY-MM-DD` in the group's time zone.
 - No request carries a weight, in kilos or as a percent (PRD-001 D11).
 - Another member is named by a `memberId` made for that group. A person's product id (`fourteen:…`) is never sent to anyone but that person.
+- Once a person's delete-all has begun ([Delete all my data](#delete-all-my-data)), every route but `DELETE /v1/me` answers them `409 erase_in_progress`.
 
 ## People and consent
 
@@ -94,12 +95,13 @@ Starts a group. The caller becomes its owner.
     "members": [
       { "memberId": "…", "displayName": "Sam", "role": "owner", "joinedAt": "…", "you": true }
     ],
-    "invite": { "code": "K7M2QX", "link": "https://…/j/K7M2QX", "expiresAt": "…" }
+    "invite": { "code": "K7M2QX", "link": "https://…/j/K7M2QX", "expiresAt": "…" },
+    "nextOwner": "…"
   }
 }
 ```
 
-`role` is the caller's. `members` are the current members, earliest first (so the owner, who started the group, is first; the owner first again on a tie); `you` marks the caller. `invite` is the open invite, for every member, so any of them can share it; `null` when none is open. Only the owner makes or cancels one (below). `404 no_group` when the person is in none.
+`role` is the caller's. `members` are the current members, earliest first (so the owner, who started the group, is first; the owner first again on a tie); `you` marks the caller. `invite` is the open invite, for every member, so any of them can share it; `null` when none is open. Only the owner makes or cancels one (below). `nextOwner` is, for the owner, the `memberId` of the member who would become owner if they left now ([Leaving a group](#leaving-a-group)), `null` when they are the only member, and `null` for everyone else. `404 no_group` when the person is in none.
 
 ### `PATCH /v1/groups/current`
 
@@ -142,7 +144,7 @@ What "Join" shows before the person joins:
 
 Joins the group. `200 { "group": <group> }`.
 
-- `404 invite_not_found`, as above, and the same limit.
+- `404 invite_not_found`, as above, and the same limit. A person the owner removed from the group gets this answer for every code of it.
 - `409 group_full` for a 21st person, also when two people try for the last place at once.
 - `409 name_taken` when a current member of the group already holds the joiner's display name ([Display names in a group](#display-names-in-a-group)). Checked after `group_full`, and held when two people with one name join at once.
 - `409 name_required`. `409 already_in_group`. Both are answered before the code is looked at, in that order.
@@ -201,6 +203,7 @@ Everything the Today place shows, worked out by the server.
 {
   "date": "2027-01-17",
   "season": { "state": "running", "startsOn": "2027-01-01", "endsOn": "2027-01-31" },
+  "checkInDays": ["2027-01-16", "2027-01-17"],
   "dry": {
     "doing": true,
     "today": { "date": "2027-01-17", "answer": null, "answeredAt": null },
@@ -228,11 +231,12 @@ Everything the Today place shows, worked out by the server.
 ```
 
 - `season.state`: `before` (today is before `startsOn`), `running` or `ended` (today is after `endsOn`). Before the season, `week` is `null` and `dry.today` is `null`. Once it has ended, `dry.today` is `null` and `week` is the season's last week, still as it stands until it is final. On the day after the season, `yesterday` is its last day (open until noon, then `open: false`, as any yesterday); from the day after that it is `null`.
+- `checkInDays` are the dates a check-in from the person is taken for at this moment, oldest first: yesterday while it is open (until noon on the group's clock) and one of the person's days, then today when it is one of the person's days. So on the day after the season it is the season's last day until noon; it is empty before the season, after that noon, and for a person with no days. It does not depend on `dry.doing` or `season.state`. The server works it out by the same rule `POST /v1/check-ins` and `DELETE /v1/check-ins/{date}` use for `day_closed` and `not_in_season`, so a date in it is taken and a date outside it is refused (a dry answer follows the same days, while the person is doing dry days).
 - `dry.doing` follows the person's targets for the current week (the season's last once it has ended, so a change made after the season does not change it; before the season, this calendar week). `dry.today` is `null` unless today is one of the person's days and they are doing dry days this week; `yesterday` likewise for yesterday (so it is `null` on the person's first day, and on the season's first day).
 - `week` is the person's: their days in it (see the week score below), so `days` lists only those, in date order, and `sessions.target` is their prorated target. It is `null` before the season, and for a person with no days in it (one who joined after the season ended).
 - `dry.seasonDays` is the person's dry answers in the season, in the weeks they were doing dry days.
-- `group.sessions.done` and `group.dryDays.done` count the season's check-in days and scoring dry days of the current members; the targets are the season's (the owner's numbers or the proposed ones).
-- `group.trainedToday` lists every current member, in the order `GET /v1/groups/current` lists them; `trained` is true for a check-in today, and false for everyone outside the season.
+- `group.sessions.done` and `group.dryDays.done` count the season's check-in days and scoring dry days of the current members who share them ([What the group sees](#what-the-group-sees)); the targets are the season's (the owner's numbers or the proposed ones, counting every current member).
+- `group.trainedToday` lists every current member, in the order `GET /v1/groups/current` lists them; `trained` is true for a check-in today, and false for everyone outside the season. It is `null` for another member who does not share check-ins.
 - A day's `dry` is `dry`, `drink`, `open` (not answered, still open), `missed` (closed with no answer: it scores nothing) or `to_come`. With `doing: false` it is `off`.
 - `streak.state` says which words the app shows: `running` (the count stands), `waiting` (yesterday is still open and not answered), `restarts` (the last closed day was a drink or missed: it starts again tonight) or `starts` (nothing counted yet).
 - `streak.days` counts `dry` answers back from today: today unanswered is passed over; yesterday unanswered while open is passed over and makes the state `waiting`; a drink, or a closed day with no answer, ends it; so does a day in a week the person was not doing dry days (quietly: `starts` if nothing was counted). A dry answer today counts at once.
@@ -300,7 +304,7 @@ Every board in one answer (a group holds 20 at most).
 
 - Each board is in order. Equal values share a rank, and the next rank skips (1, 1, 3). Within a rank the order is by display name, case and accents aside (two of one name by `memberId`).
 - `week` is the current week, and once the season has ended its last week; `final` says whether its scores are fixed. `season.weeksSoFar` is the number of weeks begun (0 before the season, all of them after it).
-- `boards.week` holds the people with days in that week, by their score as it stands, their check-in days, and (only those doing dry days that week) their dry days. `boards.season` holds every current member by their season totals; its dry-days board, those who were doing dry days in any week so far.
+- `boards.week` holds the people with days in that week, by their score as it stands, their check-in days, and (only those doing dry days that week) their dry days. `boards.season` holds every current member by their season totals; its dry-days board, those who were doing dry days in any week so far. A member's sharing switches take them off boards ([What the group sees](#what-the-group-sees)): the score boards, the crowns, most improved and last place count only the members on the score board.
 - `people` lists every current member in the order `GET /v1/groups/current` lists them. A person's `week` is `{ "score": 0, "outOf": 0, "sessions": 0, "dryDays": 0 }` when they have no days in it; their `season` is the sum of their weeks so far.
 - `holdsCrown` is true for the holders of the latest final week's crown: they keep it until the next week is final (so through the Monday morning before it is). `heldCrownLastWeek` is true for the holders of the final week before that one (the app can say the crown was kept). `crowns.won` counts the crowns a person held alone, `crowns.shared` the ones they shared.
 - `mostImproved` is `{ "up": 5 }` for the person or people it names: the board week as it stands against the week before, among people with days in both, from the second week on.
@@ -310,7 +314,7 @@ Every board in one answer (a group holds 20 at most).
 
 ### Whose days count
 
-A person's targets, dry answers and check-ins belong to their membership of the group, not to the person. Only current members are scored and shown. Leaving a group and erasing a person come later; today, deleting a membership's row would delete its days with it (the database cascades), and marking it left keeps them but takes the person off every board and total, past crowns included.
+A person's targets, dry answers and check-ins belong to their membership of the group, not to the person. Only current members are scored and shown. Leaving the group deletes them ([Leaving a group](#leaving-a-group)) and takes the person off every board and total, past crowns included. A member's sharing switches decide which boards they are on ([What the group sees](#what-the-group-sees)).
 
 ## Coaches
 
@@ -353,7 +357,7 @@ A private turn with one coach. No group is needed.
 
 The server keeps which Automatos conversation carries the person's thread with each coach, so the coach reads the thread so far; it keeps none of the words. If Automatos starts a new conversation (the old one is gone), the server keeps the new one.
 
-The answer is a stream of `0:`, `withdraw`, `e:` and `d:{"type":"end","data":{}}`.
+The answer is a stream of `0:`, `withdraw`, `e:` and `d:{"type":"end","data":{"replyId":"…"}}`. `replyId` names the coach's reply as Automatos saved it, for a report ([Report](#report)); it is `null` when Automatos named none (the turn failed). It is opaque, and good only for a report by this person. The pint button's stream ends the same way.
 
 Refusals before the stream: `400 invalid_request`, `409 turn_in_progress`, `429 limit_reached`, `503 automatos_busy`, and `502 automatos_unavailable` when Automatos is down or refuses the turn (nothing kept, and the turn does not count).
 
@@ -430,7 +434,7 @@ The timeline: the room's messages and the server's event lines, merged in time o
 - `items` are oldest first.
 - `before` is the cursor for the page before this one, `null` at the start.
 - `after` is the cursor for the next poll. Only the newest page and a poll give one; a `before` page answers `"after": null`.
-- `gone` (a poll only, `[]` otherwise) lists the `id`s of event lines taken back since the cursor (a check-in taken back): the app drops them.
+- `gone` (a poll only, `[]` otherwise) lists the `id`s of event lines taken back since the cursor (a check-in taken back, a membership that ended, a person who deleted all), or that no longer show to the caller: the app drops them.
 - An item can come again in a later poll (a check-in line that changed, or a message read twice at a page's edge): the app replaces an item it holds by `id`.
 - With `?after=`, `more` is true when there were more than `limit` newer items: ask again at once with the new `after`.
 - Cursors are opaque, and good only for the group that gave them.
@@ -454,6 +458,7 @@ When nothing has been posted in the room since `after`, the server answers from 
     { "type": "member", "memberId": "…" }
   ],
   "replyTo": null,
+  "replyHidden": false,
   "createdAt": "…"
 }
 ```
@@ -463,7 +468,7 @@ When nothing has been posted in the room since `after`, the server answers from 
 - A member's `displayName` is the one the server holds now; a member who has left keeps the last one they had.
 - `removed: true` with `text: null`: the words were erased (their writer was erased, or Automatos's retention took them).
 - `failed: true` with `text: null`: a coach's note that it could not reply. The app shows its own words.
-- `id` is opaque; `replyTo` is another message's `id`.
+- `id` is opaque; `replyTo` is another message's `id`. `replyHidden` is `true` when the quoted message is by someone the reader blocked ([Block](#block)).
 
 **An event line:** `{ "kind": "event", "id": "…", "type": "check_in", "data": {}, "createdAt": "…" }`. The app owns every event line's words; the server sends data only. A `member` in `data` is `{ "memberId", "displayName", "you" }`, named as the server holds the name now (a member who has left keeps their last one).
 
@@ -472,12 +477,13 @@ When nothing has been posted in the room since `after`, the server answers from 
 | `check_in` | `{ "member", "type": "run", "minutes": 42, "source": "health" }` | A person's day gets its check-in. A check-in that takes another's place changes the line, and taking the check-in back removes it |
 | `pint`     | `{ "member" }`                                                   | A press of the pint button with `"tell": "group"`, at most once a member in 30 minutes                                            |
 | `joined`   | `{ "member" }`                                                   | A person joins by invite                                                                                                          |
+| `left`     | `{ "member" }`                                                   | A person leaves, or the owner removes them ([Leaving a group](#leaving-a-group))                                                  |
 | `crown`    | `{ "week": 2, "holders": ["member"] }`                           | A week becomes final (Monday at noon) and gives a crown                                                                           |
 | `round_up` | the week's table ([The Sunday round-up](#the-sunday-round-up))   | Sunday at 19:00, or the season's last day at 19:00                                                                                |
 
 No event line holds a weight, a place, a route or a heart rate.
 
-Every event line is read through one function in the server (`eventLinesOf` in `server/src/chat/events-store.ts`), which already takes a `visible` rule: slice D's per-member switch for what a member's lines show hangs off it, with no change to this page's shapes.
+What each reader sees is worked out per reader, after the page's cursors (`server/src/chat/visible.ts`): another member's check-in lines while that member shares check-ins ([What the group sees](#what-the-group-sees)), and nothing of a person the reader blocked ([Block](#block)). So a page can hold fewer than `limit` items while `more` is true; the cursors still move on. When a member switches `checkIns` off or on, their check-in lines come in the next poll: in `gone` for the others while off, as items again when on. A block or an unblock changes what the newest page and older pages show; the app reads the newest page again after either.
 
 ### `POST /v1/groups/current/chat/messages`
 
@@ -605,18 +611,174 @@ Acknowledges the waiting follow-up. `204`, also when none was waiting. `404 no_g
 | `POST /v1/groups/current/chat/messages` | `502` before the message is saved; `e:` and `end` after                | The message, once `saved` has been sent                                  |
 | The round-up                            | The table shows                                                        | The event line; the ask is tried once more                               |
 | `GET` and `DELETE /v1/memories…`        | `502 automatos_unavailable`                                            | What was already forgotten                                               |
-| Join, rename, start, leave, `PATCH`     | Never ask Automatos                                                    | Everything; the room catches up at its next call                         |
+| Join, rename, start, `PATCH`            | Never ask Automatos                                                    | Everything; the room catches up at its next call                         |
+| Leave, remove a member                  | `204`: the room is changed after the answer                            | Everything; the room catches up at its next call                         |
+| `DELETE /v1/me`                         | `502 automatos_unavailable` at step 2                                  | The mark of step 1; the same call carries on                             |
+| `POST /v1/reports`                      | `502 automatos_unavailable` for a message or a private reply           | Nothing: the report is not kept                                          |
 
 `503 automatos_busy` with `Retry-After` answers any of them but the pint button, before anything is kept, when Automatos says the product is over its own limit.
 
-## Room for slice D
+## What the group sees
 
-Slice D adds mute, report, block, push and leaving the group. It hangs off what is here, without changing a shape above:
+### `GET /v1/me/sharing`, `PUT /v1/me/sharing`
 
-- **Mute and push**: per member, on the member (`memberId`); a push will name the item's `id` and the group, never its words.
-- **Report**: will name a message's `id` (opaque, as above) or an event line's `id`.
-- **Block**: per member pair, by `memberId`; the timeline will filter on the item's `author.memberId` and an event line's `member.memberId`, and event lines through the `visible` rule above.
-- **Leaving**: takes the member out of the room at the next post or round-up (as it does now), and their past items keep their last `displayName`.
+The person's switches in their current group, kept on their membership: `{ "checkIns": true, "dryDays": true, "tellOnCheckIn": true }`, all `true` when they join. `PUT` takes all three and answers the same shape. `404 no_group`. A new membership starts with all three on again.
+
+- `checkIns` off: the person's check-in lines are on nobody else's timeline, in no push and in nothing sent to Automatos. They are on no sessions board, not counted in the group's sessions bar, and other members read their `trained` in Today as `null`.
+- `dryDays` off: the person is on no dry-days board, not counted in the group's dry-days bar, and their dry days are in nothing sent to Automatos.
+- Either one off takes the person off the score boards (the score is the two together): no rank, no crown, not most improved, not last place, and not in the week table Automatos is given. The crown goes to the highest score among the people on the score board. It is worked out live: switching back on puts them back, past weeks included.
+- In the timeline's `crown` and `round_up` lines, only the members on the score board now are named, for every reader: a crown whose holders are all off it is not shown. When a member goes on or off the score board those lines come again in the next poll (or in `gone`).
+- `tellOnCheckIn` off: no `check_in` push when they check in. The line is still on the timeline.
+- A pint line is chosen at each press (`tell`), so no switch covers it.
+- The person's own timeline, Today and month are unchanged: their own figures are theirs.
+
+In `GET /v1/boards` such a person is still in `people`, with `"onScoreBoard": false`, and with `null` for every figure they do not share: `week.score`, `week.outOf`, `season.score` when either switch is off; `week.sessions` and `season.sessions` with `checkIns` off; `week.dryDays` and `season.dryDays` with `dryDays` off. Their crowns, `holdsCrown`, `heldCrownLastWeek` and `mostImproved` are those of the live score board, so `0`, `false` and `null` while they are off it. `onScoreBoard` is `true` for everyone else. The boards answer is the same for every member apart from `you`, so a person reads their own row as the group does.
+
+**Who sees each figure about the caller.** The app labels each "Only you" or "The group sees this" from this table, not from a field:
+
+| Answer            | Figure                                                                      | Who sees it                                                                                            |
+| ----------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /v1/today`   | `dry.today`, `dry.yesterday` (the answers), `dry.streak`, `week.days[].dry` | Only you                                                                                               |
+| `GET /v1/today`   | `dry.seasonDays`                                                            | The group sees this while `dryDays` is on (as a dry-days board count); otherwise only you              |
+| `GET /v1/today`   | `week.score`, `week.outOf`                                                  | The group sees this while both `checkIns` and `dryDays` are on; otherwise only you                     |
+| `GET /v1/today`   | `week.sessions.done`, `week.days[].session`                                 | The group sees this while `checkIns` is on; otherwise only you                                         |
+| `GET /v1/today`   | `week.sessions.target`                                                      | Only you                                                                                               |
+| `GET /v1/today`   | `week.sessions.met`                                                         | The group sees this while both are on (Auto's round-up names who met their target); otherwise only you |
+| `GET /v1/today`   | your entry in `group.trainedToday`                                          | The group sees this while `checkIns` is on; otherwise only you                                         |
+| `GET /v1/today`   | `group.*` totals, `forfeit`                                                 | The group's own figures: everyone sees them                                                            |
+| `GET /v1/today`   | `pint`                                                                      | Only you                                                                                               |
+| `GET /v1/me/days` | `session` (type and minutes)                                                | The group sees this while `checkIns` is on (the check-in line); otherwise only you                     |
+| `GET /v1/me/days` | `dry`                                                                       | Only you                                                                                               |
+| `GET /v1/me`      | `targets.sessionsAWeek`                                                     | Only you                                                                                               |
+| `GET /v1/me`      | `targets.dry`                                                               | The group sees whether you do dry days (the dry-days board lists those who do) while `dryDays` is on   |
+| `GET /v1/boards`  | everything                                                                  | The group sees this: the answer is the same for every member                                           |
+
+A weight is never sent, so it is never in this table.
+
+## Push
+
+The server pushes through Expo's push service. A push's title is the group's name. Its body is fixed words filled only with display names and facts the group already sees: never a message's text, a score, a count of dry days or any private number. Its `data` is `{ "kind", "groupId", "id" }`: `id` is the timeline item's `id` where there is one (a message, or the check-in or pint line), and is left out otherwise. The app opens the group chat at that item.
+
+### `PUT /v1/me/push-token`, `DELETE /v1/me/push-token`
+
+`PUT` body `{ "token": "ExponentPushToken[…]", "platform": "ios" }` (`platform` is `ios` or `android`). `204`. Only an Expo push token is taken (`ExponentPushToken[…]` or `ExpoPushToken[…]`); anything else is `400 invalid_request`. A token belongs to the last person who registered it, so a phone signed into another account moves to it. At most 5 tokens a person: a sixth replaces the one registered longest ago.
+
+`DELETE` body `{ "token" }`: the app sends it at sign-out. `204`, also when the token was not the person's.
+
+Both are open before consent, so a phone can register at sign-in, but nothing is pushed to a person until they have agreed to the current wording.
+
+### `GET /v1/me/notifications`, `PUT /v1/me/notifications`
+
+```json
+{ "friendsCheckIns": true, "quietHours": { "from": "22:00", "to": "07:00" }, "muted": false }
+```
+
+- `friendsCheckIns`: whether other members' check-ins are pushed to the person. Kept on the person.
+- `quietHours`: `HH:MM` to `HH:MM` on the group's clock (the server knows no phone's time zone, and none is sent), or `null` for none. `from` and `to` differ. A window may cross midnight. Kept on the person.
+- `muted`: the mute of the person's current group, kept on the membership: no push of any kind from that group. Everything still shows in the app. With no group, `GET` answers `false` and a `PUT` with `true` is `404 no_group`.
+
+`PUT` takes all three and answers the same shape. Defaults: `true`, 22:00 to 07:00, `false`. The daily dry question is a notification the phone makes itself; the server takes no setting for it.
+
+### What is pushed
+
+| `kind`          | Body                                                                                                       | Goes to                                                                                                                                                                                              |
+| --------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mention`       | "{Name} mentioned you."                                                                                    | each member a post mentions                                                                                                                                                                          |
+| `message`       | "{Name} posted in the group." A coach's reply: "{Coach} posted in the group."                              | every other member, at most one `message` push in any 15 minutes                                                                                                                                     |
+| `check_in`      | "{Name} checked in: {type}, {minutes} min."                                                                | every other member with `friendsCheckIns` on, for a day's first check-in, while the one who checked in has `checkIns` and `tellOnCheckIn` on                                                         |
+| `pint`          | "{Name} is thinking about a pint. Talk them out of it."                                                    | every other member, for a press with `"tell": "group"` that wrote its line                                                                                                                           |
+| `round_up`      | "Auto has posted this week's round-up."                                                                    | every member, once Auto's round-up is posted                                                                                                                                                         |
+| `trained_today` | "{n} of {total} have trained today. You're one of the {rest}." With one left: "You're the one who hasn't." | at 18:00 on the group's clock, once a day on a day of the season, each member who shares check-ins and has none today, when at least one has trained. `total` counts the members who share check-ins |
+
+`{type}` is the check-in's type in words (`run` is "a run", as the app says it); a coach is named "Auto", "Trainer" or "Chef".
+
+- A person mentioned gets `mention`, not also `message`. Nobody is pushed about their own post, check-in or press, and the one whose mention started a coach's reply gets no push for that reply.
+- `muted` stops every kind for that group.
+- Nothing about a person is pushed to someone who blocked them, and a mention by a blocked person pushes nothing to the blocker.
+- Nothing is pushed to, or about, a person who has not agreed to the current wording or whose delete-all has begun.
+- **Quiet hours:** a push that falls in them is not sent and not kept for later: the timeline has it.
+- **The cap:** at most 12 pushes reach a person in a day (the group's day). Past that nothing is sent that day. A push held back by quiet hours, the mute, a block or the 15 minutes does not count.
+- A push is sent after the route has answered: it never holds up an answer or a stream, and a failure to send is logged and dropped. A token Expo says is no longer registered is deleted.
+
+## Leaving a group
+
+### `POST /v1/groups/current/leave`
+
+The caller leaves. `204`. `404 no_group`.
+
+### `DELETE /v1/groups/current/members/{memberId}`
+
+The owner removes a current member. `204`. `403 owner_only`. `404 member_not_found` when no current member of the group has that `memberId`. The owner names themselves: `400 invalid_request` (they leave instead).
+
+Both do the same to the membership:
+
+- It ends. Its targets, dry answers, check-ins and pint presses are deleted. Its check-in, pint and joined lines are taken back: a poll lists them in `gone`. Its sharing switches and mute go with it.
+- The person is taken out of the group's room in Automatos at once. If that call fails, the next post or round-up puts it right.
+- What they wrote in the group chat stays, under the name they had (delete all is what removes the words).
+- One `left` line says they are no longer in the group. Leaving and being removed write the same line, and it names nobody who removed anyone.
+- They are off every board and total at once, past crowns included.
+- When the owner leaves, the current member who joined first becomes the owner (on a tie, the lower `memberId`). `GET /v1/groups/current` tells the owner who that is (below). When the last member leaves, the group goes, with its room in Automatos.
+- A write of that membership still in flight (targets, a dry answer, a check-in, a pint press) either lands first and goes with the rest, or is answered `404 no_group` and keeps nothing.
+- A person the owner removed cannot join that group again: any code of that group answers them `404 invite_not_found`, exactly as a code that does not exist (and counts as a wrong code). Leaving on their own does not stop them coming back, as a new member: nothing of the old membership returns.
+
+`GET /v1/groups/current` carries `"nextOwner"`: for the owner, the `memberId` of the member who would become owner if they left now, or `null` when they are the last member; `null` for everyone else.
+
+## Delete all my data
+
+### `DELETE /v1/me`
+
+Open before consent and with no group. `204` when everything is deleted. The steps run in this order; a step that fails stops the call there, nothing after it having run, and the same call carries on from where it stopped:
+
+1. The server marks that the delete has begun. From then on every other route answers the person `409 erase_in_progress` (the app shows "Deleting your data" and offers the same call again), and nothing is pushed to them or about them.
+2. Automatos erases the person: their memories, their private conversations, the words of their messages in the group chat (each message shows `removed`), their place in the room and their consent record. `502 automatos_unavailable` or `503 automatos_busy` when it could not.
+3. Their Clerk account is deleted. `502 server_error` when Clerk could not be reached.
+4. The server deletes its own record: their membership as leaving does (so the group gets a new owner, or goes), then the person and everything that hangs off them: consent, coach threads, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
+
+**What delete all leaves.** A report keeps the words it was made about until the report's own time is up (90 days unless the server is set otherwise). If the person made a report, it stays with no reporter. If a report is about a message they wrote, their id goes from it and the words they wrote stay in it until then. Nothing else of theirs is kept by the server, apart from the hash above for its hour: each of their event lines stays only as an empty row with no member and no data, so a poll can drop it. What other members, or a coach, wrote in the group chat stays as it was, even where it names them.
+
+After the `204`, a session token made before the delete (on this phone or another one signed into the account) is answered `401 unauthorized` on every route, and makes nothing. For that, the server keeps a one-way hash of the Clerk account's id (never the id) for an hour and two minutes, the longest such a token can still be accepted, then deletes it. A Clerk-only delete (a Clerk account the server never saw) keeps the same.
+
+If step 3 has run (the Clerk account is gone, so the phone can no longer call), the server finishes step 4 itself within a few minutes. A delete that has begun and is not finished is also finished by the server itself after 10 minutes. The phone clears itself after the `204`.
+
+## Block
+
+By person: a block holds if either of them leaves and comes back. Named here by the `memberId` of a current member of the caller's group.
+
+- `PUT /v1/blocks/{memberId}`: `204`. Naming oneself is `400 invalid_request`; a `memberId` of no current member is `404 member_not_found`.
+- `DELETE /v1/blocks/{memberId}`: `204`, also when there was no block. `404 member_not_found` as above.
+- `GET /v1/blocks`: `{ "blocks": [{ "memberId", "displayName" }] }`, the people the caller blocked who are in their group now, for the app to unblock.
+
+For the blocker only:
+
+- the blocked person's messages and event lines are not in the timeline they read;
+- a message that quotes one of theirs carries `"replyHidden": true` (every message carries `replyHidden`, `false` otherwise), and the app shows the quote as hidden, with no text and no name;
+- nothing about the blocked person is pushed to them, and the blocked person's mention pushes nothing.
+
+The blocked person is not told and sees nothing different. The boards are not filtered. A coach's reply to the blocked person stays: it is the coach's.
+
+## Report
+
+### `POST /v1/reports`
+
+Two kinds of target. An item in the group chat:
+
+```json
+{ "itemId": "…", "reason": "offensive", "note": "Not on." }
+```
+
+A coach's private reply:
+
+```json
+{ "coach": "trainer", "replyId": "…", "reason": "inaccurate" }
+```
+
+- `reason`: `harmful`, `offensive`, `inaccurate`, `privacy` or `other`. `note`: optional, at most 500 characters.
+- `itemId` is a timeline item's `id`, a member's message, a coach's message or an event line, that the caller can read in their current group (`404 no_group` with no group). One that is not there is `404 item_not_found`. The server keeps the report: who made it, the group, the item, its author, the item's words as they stood, the reason, the note and the time.
+- `replyId` is the `replyId` of the private turn's `end` frame ([`POST /v1/coaches/{coach}/turns`](#post-v1coachescoachturns)). The server passes the report on to Automatos for that person, and keeps a record with no words. A reply Automatos does not find for that person is `404 item_not_found`; Automatos down is `502 automatos_unavailable`.
+- `201 { "reportId": "…" }` for a new report; `200` with the same `reportId` when the person already reported that item.
+- At most `REPORTS_PER_HOUR` reports a person in any hour (10 unless set): `429 limit_reached` with `Retry-After`.
+
+A report is read by the person named to read them; nobody in the group is told. A report is kept 90 days unless the server is set otherwise, then deleted.
 
 ## Not under `/v1`: the invite link
 

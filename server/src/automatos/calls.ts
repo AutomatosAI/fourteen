@@ -1,21 +1,25 @@
 // Every call the server makes to Automatos, one function each, as core's routes take them (core's
 // product rooms API page; orchestrator/api/chat.py with api/chat_server_key.py; and
-// orchestrator/api/end_user_memory.py). The key's scopes: memory:write (consent, forgetting),
-// memory:read (listing memories), agents:chat (a private turn), rooms:manage, rooms:read and
-// rooms:post (the group's room).
+// orchestrator/api/end_user_memory.py; orchestrator/api/content_reports.py). The key's scopes:
+// memory:write (consent, forgetting, the erase), memory:read (listing memories), agents:chat (a
+// private turn), rooms:manage, rooms:read and rooms:post (the group's room), reports:write (a report
+// of a coach's private reply).
 //
 //   PUT    /api/memory/end-users/{id}                      consent, with the product's retention
 //   GET    /api/memory/end-users/{id}/memories?limit=200   the person's memories
 //   DELETE /api/memory/end-users/{id}/memories/{mid}       forgets one (404: already gone)
+//   DELETE /api/memory/end-users/{id}                      erases the end user (404: none, or already erased)
 //   POST   /api/chat                                       a private turn: a stream
 //   POST   /api/product-rooms                              makes a room with its first members
 //   GET    /api/product-rooms/{room}                       the room and its members (404: gone)
+//   DELETE /api/product-rooms/{room}                       deletes the room (404: already gone)
 //   POST   /api/product-rooms/{room}/members               adds one
 //   PATCH  /api/product-rooms/{room}/members               renames an end user
 //   DELETE /api/product-rooms/{room}/members?type=&id=     removes one
 //   GET    /api/product-rooms/{room}/messages              a page, read for a member
 //   POST   /api/product-rooms/{room}/messages              a member's post: the saved message, or a stream
 //   POST   /api/product-rooms/{room}/agent-posts           an agent's own post, with an Idempotency-Key
+//   POST   /api/v1/reports                                 a report of an assistant message for an end user
 
 import { z } from 'zod';
 
@@ -192,4 +196,52 @@ export function agentPost(options: ClientOptions, post: AgentPost): Promise<Core
     },
     CoreMessage,
   );
+}
+
+/** Erases the end user: 'erased', or 'gone' when Automatos holds no consent record for them (never
+ * consented, or already erased). A repeat after a partial run finishes it. */
+export async function eraseEndUser(options: ClientOptions, personId: PersonId): Promise<'erased' | 'gone'> {
+  try {
+    await exchangeIgnoringBody(options, { method: 'DELETE', path: endUser(personId) });
+    return 'erased';
+  } catch (error) {
+    if (error instanceof AutomatosError && error.kind === 'refused' && error.status === 404) return 'gone';
+    throw error;
+  }
+}
+
+/** Deletes a room: 'deleted', or 'gone' when Automatos has no such room. */
+export async function deleteRoom(options: ClientOptions, roomId: string): Promise<'deleted' | 'gone'> {
+  try {
+    await exchangeIgnoringBody(options, { method: 'DELETE', path: room(roomId) });
+    return 'deleted';
+  } catch (error) {
+    if (error instanceof AutomatosError && error.kind === 'refused' && error.status === 404) return 'gone';
+    throw error;
+  }
+}
+
+export type ReplyReport = Readonly<{ personId: PersonId; messageId: string; reason: string; note: string | null }>;
+
+const ReportAnswer = z.object({ report_id: z.string().min(1).max(128), status: z.enum(['received', 'already_received']) });
+
+/** Reports a coach's reply in the person's private conversation: Automatos's answer, or 'not_found'
+ * when Automatos finds no such reply for the person. */
+export async function reportReply(
+  options: ClientOptions,
+  report: ReplyReport,
+): Promise<'received' | 'already_received' | 'not_found'> {
+  const body = {
+    target_type: 'message',
+    target_id: report.messageId,
+    reason: report.reason,
+    ...(report.note === null ? {} : { note: report.note }),
+    end_user_id: report.personId,
+  };
+  try {
+    return (await exchange(options, { method: 'POST', path: '/api/v1/reports', body }, ReportAnswer)).status;
+  } catch (error) {
+    if (error instanceof AutomatosError && error.kind === 'refused' && error.status === 404) return 'not_found';
+    throw error;
+  }
 }

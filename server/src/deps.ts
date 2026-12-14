@@ -9,8 +9,15 @@ import type { ConsentStore } from './consent/store.js';
 import type { DayStore } from './days/store.js';
 import type { GroupStore } from './groups/store.js';
 import type { InviteStore } from './invites/store.js';
+import type { Later } from './later.js';
 import type { Logger } from './logger.js';
+import type { EraseStore } from './people/erase-store.js';
 import type { Store } from './people/store.js';
+import type { Expo } from './push/expo.js';
+import type { PushStore } from './push/store.js';
+import type { BlockStore } from './safety/blocks-store.js';
+import type { ReportStore } from './safety/reports-store.js';
+import type { Webhook } from './safety/webhook.js';
 import { DEFAULT_CHAT_TURNS_PER_DAY, type AgentIds } from './settings.js';
 
 export type AppDeps = Readonly<{
@@ -28,6 +35,14 @@ export type AppDeps = Readonly<{
   chat: ChatStores;
   /** The three coaches' agents in Automatos. */
   coaches: AgentIds;
+  /** Push: the tokens, settings and log, and Expo's push service. */
+  push: Readonly<{ store: PushStore; expo: Expo }>;
+  /** Blocks and reports; the named contact's webhook when REPORTS_WEBHOOK_URL is set. */
+  safety: Safety;
+  /** The marks and the last step of a person's delete-all. */
+  erasing: EraseStore;
+  /** Work started after a route has answered. */
+  later: Later;
   /** The https address invite links start with (INVITE_LINK_BASE_URL), no trailing slash. */
   inviteLinkBase: string;
   log: Logger;
@@ -38,6 +53,16 @@ export type AppDeps = Readonly<{
   newRequestId?: () => string;
   /** Leave out for the defaults below; the tests set small ones. */
   tuning?: Partial<Tuning>;
+}>;
+
+export type Safety = Readonly<{
+  blocks: BlockStore;
+  reports: ReportStore;
+  webhook: Webhook | null;
+  /** A person's reports in any hour (REPORTS_PER_HOUR). */
+  reportsPerHour: number;
+  /** Days a report is kept (REPORT_RETENTION_DAYS). */
+  reportRetentionDays: number;
 }>;
 
 export type Tuning = Readonly<{
@@ -59,6 +84,9 @@ export type Tuning = Readonly<{
   /** Group posts one person may send at once, and the time each one takes to come back. */
   postBurst: number;
   postRefillMs: number;
+  /** Writes to the settings, push-token, leave, block, report and delete-all routes, the same way. */
+  writeBurst: number;
+  writeRefillMs: number;
 }>;
 
 export const DEFAULT_TUNING: Tuning = Object.freeze({
@@ -74,6 +102,8 @@ export const DEFAULT_TUNING: Tuning = Object.freeze({
   turnsPerDay: DEFAULT_CHAT_TURNS_PER_DAY,
   postBurst: 20,
   postRefillMs: 3000,
+  writeBurst: 10,
+  writeRefillMs: 6000,
 });
 
 export function tuningOf(deps: Pick<AppDeps, 'tuning'>): Tuning {

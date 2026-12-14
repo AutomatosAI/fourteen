@@ -1,0 +1,26 @@
+// Every push's words, in one place (docs/api.md, "What is pushed"). A body is filled only with
+// display names and facts the group already sees: never a message's text, a score, a count of dry
+// days or any private number. The title is always the group's name.
+
+import type { Coach } from '../chat/coaches.js';
+import { CHECK_IN_WORDS } from '../chat/words.js';
+import type { CheckInType } from '../scoring/index.js';
+
+export const PUSH_KINDS = ['mention', 'message', 'check_in', 'pint', 'round_up', 'trained_today'] as const;
+export type PushKind = (typeof PUSH_KINDS)[number];
+
+/** A coach as a push names them. */
+export const COACH_NAMES: Readonly<Record<Coach, string>> = { auto: 'Auto', trainer: 'Trainer', chef: 'Chef' };
+
+export const PUSH_WORDS = {
+  mention: (name: string): string => `${name} mentioned you.`,
+  message: (name: string): string => `${name} posted in the group.`,
+  checkIn: (name: string, type: CheckInType, minutes: number): string =>
+    `${name} checked in: ${CHECK_IN_WORDS[type]}, ${minutes} min.`,
+  pint: (name: string): string => `${name} is thinking about a pint. Talk them out of it.`,
+  roundUp: "Auto has posted this week's round-up.",
+  trainedToday: (trained: number, total: number, rest: number): string =>
+    rest === 1
+      ? `${trained} of ${total} have trained today. You're the one who hasn't.`
+      : `${trained} of ${total} have trained today. You're one of the ${rest}.`,
+} as const;

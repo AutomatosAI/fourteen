@@ -31,7 +31,7 @@ describe('route-manifest.json', () => {
     for (const route of manifest) {
       expect(Object.keys(route).sort()).toEqual(['method', 'path']);
       expect(METHODS).toContain(route.method);
-      expect(route.path).toMatch(/^\/v1\/[a-z0-9/{}-]+$/);
+      expect(route.path).toMatch(/^\/v1\/(?:[a-z0-9/-]|\{[A-Za-z]+\})+$/);
       expect(route.path).not.toContain(':');
     }
     const keys = manifest.map((route) => `${route.method} ${route.path}`);

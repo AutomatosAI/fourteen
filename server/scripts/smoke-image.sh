@@ -13,14 +13,16 @@
 #   5. a second boot applies no migration;
 #   6. a missing required setting, or a wrongly shaped one, stops the boot, names the setting and
 #      never prints its value (Automatos's address, key and retention and the invite link's base
-#      are required, and CHAT_TURNS_PER_DAY when set must be 1 to 10000);
+#      are required; CHAT_TURNS_PER_DAY when set must be 1 to 10000; EXPO_PUSH_URL and
+#      REPORTS_WEBHOOK_URL when set must be https; REPORTS_PER_HOUR and REPORT_RETENTION_DAYS when
+#      set must be whole numbers from 1);
 #   7. the three agents' ids are required: one without the other two stops the boot and names the
 #      missing ones;
 #   8. the saved logs hold no token, no key-shaped value and no database password.
 # A well-formed token would make the server fetch Clerk's signing keys with the secret key, and CI
 # has no real one: that case is the unit tests'. Automatos's address is a .invalid host and only a
-# signed-in person's routes and the round-up (which finds no group in an empty database) call it,
-# which no step reaches; no step reaches Clerk; so nothing leaves
+# signed-in person's routes and the jobs (which find no group, push, report or delete-all in an
+# empty database) call it or Expo, which no step reaches; no step reaches Clerk; so nothing leaves
 # the runner. A setting given twice to docker run takes the last value, which is how one is emptied
 # or made wrong below.
 set -euo pipefail
@@ -164,6 +166,12 @@ refused_start "AUTOMATOS_API_URL is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_S
 refused_start "AUTOMATOS_RETENTION_DAYS must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e AUTOMATOS_RETENTION_DAYS=0
 refused_start "INVITE_LINK_BASE_URL is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e INVITE_LINK_BASE_URL=
 refused_start "CHAT_TURNS_PER_DAY must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e CHAT_TURNS_PER_DAY=0
+refused_start "EXPO_PUSH_URL must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" \
+  -e "EXPO_PUSH_URL=http://push.invalid/$WRONG_MARKER"
+refused_start "REPORTS_WEBHOOK_URL must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" \
+  -e "REPORTS_WEBHOOK_URL=http://hooks.invalid/$WRONG_MARKER"
+refused_start "REPORTS_PER_HOUR must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e REPORTS_PER_HOUR=0
+refused_start "REPORT_RETENTION_DAYS must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e REPORT_RETENTION_DAYS=0
 
 echo "7. the three agents' ids are required: one without the other two stops the boot, naming them"
 refused_start "AUTOMATOS_AGENT_TRAINER_ID is not set" "" "${BASE_SETTINGS[@]}" \

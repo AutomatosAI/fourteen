@@ -6,7 +6,6 @@ import pg from 'pg';
 
 import { createApp } from './app.js';
 import { createAutomatos } from './automatos/index.js';
-import { ROUND_UP_EVERY_MS, runRoundUps } from './chat/round-up.js';
 import { createChatStores } from './chat/stores.js';
 import { createClerk } from './clerk/index.js';
 import { createConsentStore } from './consent/store.js';
@@ -15,9 +14,17 @@ import type { AppDeps } from './deps.js';
 import { createGroupStore } from './groups/store.js';
 import { createInviteStore } from './invites/store.js';
 import { createLogger, errorKindOf } from './logger.js';
+import { JOBS_EVERY_MS, runJobs } from './jobs.js';
+import { createLater } from './later.js';
 import { migrate, sqlStateOf } from './migrate.js';
 import { pgDb } from './people/db.js';
+import { createEraseStore } from './people/erase-store.js';
 import { createStore } from './people/store.js';
+import { createExpo } from './push/expo.js';
+import { createPushStore } from './push/store.js';
+import { createBlockStore } from './safety/blocks-store.js';
+import { createReportStore } from './safety/reports-store.js';
+import { createWebhook } from './safety/webhook.js';
 import { loadSettings, type Settings } from './settings.js';
 
 const POOL_MAX = 10;
@@ -36,25 +43,17 @@ function behindRailway(env: NodeJS.ProcessEnv): boolean {
   return Boolean(env.RAILWAY_ENVIRONMENT_ID ?? env.RAILWAY_PROJECT_ID);
 }
 
-/** The Sunday round-up and the crown lines, every minute (chat/round-up.ts). */
-function startRoundUps(deps: AppDeps): NodeJS.Timeout {
+/** The jobs, every minute (jobs.ts): the round-up and crowns, pushes, report retention, erases. */
+function startJobs(deps: AppDeps): NodeJS.Timeout {
   const timer = setInterval(() => {
-    runRoundUps(deps, new Date()).catch((error: unknown) => log.error('job.failed', { kind: errorKindOf(error) }));
-  }, ROUND_UP_EVERY_MS);
+    runJobs(deps, new Date()).catch((error: unknown) => log.error('job.failed', { kind: errorKindOf(error) }));
+  }, JOBS_EVERY_MS);
   timer.unref();
   return timer;
 }
 
-function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
-  const pool = new pg.Pool({
-    connectionString: settings.databaseUrl,
-    max: POOL_MAX,
-    connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
-  });
-  pool.on('error', (error) => log.error('database.fault', { kind: errorKindOf(error), sqlState: sqlStateOf(error) }));
-  const db = pgDb(pool);
-  // Nothing calls Automatos at start: the first call is a person's POST /v1/consent, or the round-up.
-  const deps: AppDeps = {
+function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.ProcessEnv): AppDeps {
+  return {
     store: createStore(db),
     consents: createConsentStore(db),
     groups: createGroupStore(db),
@@ -68,21 +67,43 @@ function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
     }),
     chat: createChatStores(db),
     coaches: settings.automatos.agents,
+    push: { store: createPushStore(db), expo: createExpo({ url: settings.push.url, accessToken: settings.push.accessToken }) },
+    safety: {
+      blocks: createBlockStore(db),
+      reports: createReportStore(db),
+      webhook: settings.reports.webhookUrl === null ? null : createWebhook(settings.reports.webhookUrl),
+      reportsPerHour: settings.reports.perHour,
+      reportRetentionDays: settings.reports.retentionDays,
+    },
+    erasing: createEraseStore(db),
+    later: createLater(log),
     inviteLinkBase: settings.inviteLinkBase,
     log,
     trustRealIp: behindRailway(env),
     now: () => new Date(),
     tuning: { turnsPerDay: settings.chatTurnsPerDay },
   };
+}
+
+function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
+  const pool = new pg.Pool({
+    connectionString: settings.databaseUrl,
+    max: POOL_MAX,
+    connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
+  });
+  pool.on('error', (error) => log.error('database.fault', { kind: errorKindOf(error), sqlState: sqlStateOf(error) }));
+  const db = pgDb(pool);
+  // Nothing calls Automatos at start: the first call is a person's POST /v1/consent, or a job.
+  const deps = depsOf(settings, db, env);
   const server = createApp(deps).listen(settings.port, () => log.info('server.started', { count: settings.port }));
   server.on('error', (error) => {
     log.error('server.fault', { kind: errorKindOf(error) });
     process.exit(1);
   });
-  const roundUps = startRoundUps(deps);
+  const jobs = startJobs(deps);
   const stop = (): void => {
     log.info('server.stopping');
-    clearInterval(roundUps);
+    clearInterval(jobs);
     setTimeout(() => process.exit(0), STOP_GRACE_MS).unref();
     server.close(() => {
       void db.close().finally(() => process.exit(0));

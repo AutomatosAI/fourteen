@@ -9,6 +9,14 @@ import { createApp } from '../../app.js';
 import { fakeCore, type FakeCore } from '../../automatos/__tests__/support/fake-core.js';
 import { createAutomatos, type StreamLimits, type Timers } from '../../automatos/index.js';
 import { runRoundUps } from '../../chat/round-up.js';
+import { runJobs } from '../../jobs.js';
+import { createLater } from '../../later.js';
+import { createEraseStore } from '../../people/erase-store.js';
+import { createPushStore } from '../../push/store.js';
+import { createBlockStore } from '../../safety/blocks-store.js';
+import { createReportStore } from '../../safety/reports-store.js';
+import type { ReportNotice } from '../../safety/webhook.js';
+import { fakeExpo, type FakeExpo } from './fake-expo.js';
 import { createChatStores } from '../../chat/stores.js';
 import { fakeVerifier, type FakeVerifier } from '../../clerk/__tests__/support/fake-verifier.js';
 import { createClerk, keyIds, type KeyIdLimits } from '../../clerk/index.js';
@@ -48,7 +56,17 @@ export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning'>> &
     /** The stream's waits; a test drives them (no real timer). */
     timers?: Timers;
     streamLimits?: StreamLimits;
+    /** A person's reports an hour (REPORTS_PER_HOUR); 10 unless set. */
+    reportsPerHour?: number;
+    /** Changes the deps the app is made with: a test puts a step between two of a route's calls. */
+    around?: (deps: AppDeps) => AppDeps;
   }>;
+
+/** Clerk's Backend API as delete all uses it, faked: the users deleted, and a switch to fail. */
+export type FakeClerkUsers = { deleted: string[]; failing: boolean; gone: Set<string> };
+
+/** The reports webhook, faked: the notices posted. */
+export type FakeWebhook = { posted: ReportNotice[]; failing: boolean };
 
 export type Harness = Readonly<{
   clerk: FakeVerifier;
@@ -60,6 +78,13 @@ export type Harness = Readonly<{
   request: (options: InjectOptions) => Promise<Injected>;
   /** One run of the round-up job at the clock's time. */
   roundUps: () => Promise<void>;
+  /** One run of every job at the clock's time. */
+  jobs: () => Promise<void>;
+  /** Waits for the work routes started after their answers (pushes, the room, the webhook). */
+  idle: () => Promise<void>;
+  expo: FakeExpo;
+  clerkUsers: FakeClerkUsers;
+  webhook: FakeWebhook;
 }>;
 
 export const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
@@ -71,6 +96,10 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
   const clock = { now: new Date('2026-12-13T10:00:00.000Z') };
   const clerk = fakeVerifier(() => clock.now.getTime());
   const core = fakeCore();
+  const expo = fakeExpo();
+  const clerkUsers: FakeClerkUsers = { deleted: [], failing: false, gone: new Set() };
+  const webhook: FakeWebhook = { posted: [], failing: false };
+  const log = createLogger((line) => logs.push(line), () => clock.now);
   let ids = 0;
   const deps: AppDeps = {
     store,
@@ -84,6 +113,12 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
       verifyToken: clerk.verify,
       keyIds: keyIds(options.keyIdLimits),
       now: () => clock.now.getTime(),
+      deleteUser: (clerkUserId) => {
+        if (clerkUsers.failing) return Promise.reject(new Error('Clerk is down'));
+        if (clerkUsers.gone.has(clerkUserId)) return Promise.reject(Object.assign(new Error('Not found'), { status: 404 }));
+        clerkUsers.deleted.push(clerkUserId);
+        return Promise.resolve({});
+      },
     }),
     automatos: createAutomatos({
       apiUrl: AUTOMATOS_URL,
@@ -96,17 +131,34 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     }),
     chat: createChatStores(db),
     coaches: TEST_AGENTS,
+    push: { store: createPushStore(db), expo },
+    safety: {
+      blocks: createBlockStore(db),
+      reports: createReportStore(db),
+      webhook: {
+        post: (notice) => {
+          if (webhook.failing) return Promise.reject(new Error('webhook down'));
+          webhook.posted.push(notice);
+          return Promise.resolve();
+        },
+      },
+      reportsPerHour: options.reportsPerHour ?? 10,
+      reportRetentionDays: 90,
+    },
+    erasing: createEraseStore(db),
+    later: createLater(log),
     inviteLinkBase: INVITE_BASE,
-    log: createLogger((line) => logs.push(line), () => clock.now),
+    log,
     trustRealIp: options.trustRealIp ?? false,
     now: () => clock.now,
     newRequestId: () => `req-${++ids}`,
     ...(options.tuning === undefined ? {} : { tuning: options.tuning }),
   };
-  const app = createApp(deps);
+  const app = createApp(options.around === undefined ? deps : options.around(deps));
   const request = (injected: InjectOptions): Promise<Injected> => inject(app, injected);
   const roundUps = (): Promise<void> => runRoundUps(deps, clock.now);
-  return { clerk, core, store, logs, clock, deps, request, roundUps };
+  const jobs = (): Promise<void> => runJobs(deps, clock.now);
+  return { clerk, core, store, logs, clock, deps, request, roundUps, jobs, idle: deps.later.idle, expo, clerkUsers, webhook };
 }
 
 /** The error envelope of an answer. */

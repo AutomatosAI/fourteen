@@ -9,6 +9,8 @@ export {
   CHECK_IN_SOURCES,
   CHECK_IN_TYPES,
   joinedOnOf,
+  onScoreBoard,
+  sharesOf,
   latestTargets,
   targetsIn,
   type Answer,
@@ -17,8 +19,9 @@ export {
   type CheckInType,
   type DryAnswer,
   type PersonRecord,
+  type Shares,
   type Targets,
   type TargetsFrom,
 } from './person.js';
-export { dayRefusalOf, type DayRefusal } from './streak.js';
+export { dayRefusalOf, openDaysOf, type DayRefusal } from './streak.js';
 export { daysOf, todayOf, type DayView, type TodayView } from './today.js';

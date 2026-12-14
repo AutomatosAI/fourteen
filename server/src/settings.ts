@@ -9,7 +9,11 @@
 // Optional, each checked when it is set:
 // - PORT (default 8080) and CLERK_AUTHORIZED_PARTIES (no azp check without it);
 // - CLERK_WEBHOOK_SECRET: for Clerk's user.deleted webhook, which arrives with its story;
-// - CHAT_TURNS_PER_DAY: a person's coach turns in any 24 hours (default 60).
+// - CHAT_TURNS_PER_DAY: a person's coach turns in any 24 hours (default 60);
+// - EXPO_PUSH_URL (default Expo's own, https only) and EXPO_ACCESS_TOKEN (a secret, sent as the
+//   bearer to Expo when set);
+// - REPORTS_WEBHOOK_URL (a secret, https only): where a new report is announced; REPORTS_PER_HOUR
+//   (default 10) and REPORT_RETENTION_DAYS (default 90).
 
 import { z } from 'zod';
 
@@ -25,7 +29,7 @@ import {
   WEBHOOK_SECRET_SHAPE,
   WHOLE_NUMBER,
 } from './setting-shapes.js';
-import { httpsAddress, originList, postgresAddress } from './setting-addresses.js';
+import { httpsAddress, httpsSecretAddress, originList, postgresAddress } from './setting-addresses.js';
 
 export { DEFAULT_PORT, MAX_AUTHORIZED_PARTIES } from './setting-shapes.js';
 
@@ -38,7 +42,27 @@ export const REQUIRED_SETTINGS = [
   'INVITE_LINK_BASE_URL',
 ] as const;
 export const AGENT_SETTINGS = ['AUTOMATOS_AGENT_AUTO_ID', 'AUTOMATOS_AGENT_TRAINER_ID', 'AUTOMATOS_AGENT_CHEF_ID'] as const;
-export const OPTIONAL_SETTINGS = ['PORT', 'CLERK_AUTHORIZED_PARTIES', 'CLERK_WEBHOOK_SECRET', 'CHAT_TURNS_PER_DAY'] as const;
+export const OPTIONAL_SETTINGS = [
+  'PORT',
+  'CLERK_AUTHORIZED_PARTIES',
+  'CLERK_WEBHOOK_SECRET',
+  'CHAT_TURNS_PER_DAY',
+  'EXPO_PUSH_URL',
+  'EXPO_ACCESS_TOKEN',
+  'REPORTS_WEBHOOK_URL',
+  'REPORTS_PER_HOUR',
+  'REPORT_RETENTION_DAYS',
+] as const;
+/** Expo's push service, when EXPO_PUSH_URL is not set: its send and receipt routes hang off it. */
+export const DEFAULT_EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push';
+/** A person's reports in any hour when REPORTS_PER_HOUR is not set. */
+export const DEFAULT_REPORTS_PER_HOUR = 10;
+/** Days a report is kept when REPORT_RETENTION_DAYS is not set. */
+export const DEFAULT_REPORT_RETENTION_DAYS = 90;
+const MAX_REPORTS_PER_HOUR = 1000;
+const MAX_REPORT_RETENTION_DAYS = 3650;
+/** An Expo access token: visible characters, far shorter than this. */
+const EXPO_TOKEN_MAX_CHARS = 512;
 /** A person's coach turns in any 24 hours when CHAT_TURNS_PER_DAY is not set (FR-17). */
 export const DEFAULT_CHAT_TURNS_PER_DAY = 60;
 const MAX_CHAT_TURNS_PER_DAY = 10_000;
@@ -71,6 +95,22 @@ export type Settings = Readonly<{
   port: number;
   /** A person's coach turns in any 24 hours. */
   chatTurnsPerDay: number;
+  push: PushSettings;
+  reports: ReportSettings;
+}>;
+
+export type PushSettings = Readonly<{
+  /** Expo's push service, no trailing slash. */
+  url: string;
+  /** Sent as the bearer to Expo when set. A secret: never logged. */
+  accessToken: string | null;
+}>;
+
+export type ReportSettings = Readonly<{
+  /** Where a new report is announced; null: only logged. A secret: never logged. */
+  webhookUrl: string | null;
+  perHour: number;
+  retentionDays: number;
 }>;
 
 type Rule = Readonly<{ schema: z.ZodType<unknown>; reason: string }>;
@@ -84,6 +124,18 @@ const agentId: Rule = {
 };
 
 const withoutTrailingSlash = (value: string): string => value.replace(/\/+$/, '');
+
+/** A whole number from 1 to `max`. */
+function wholeUpTo(max: number, what: string): Rule {
+  return {
+    schema: z
+      .string()
+      .regex(WHOLE_NUMBER)
+      .transform(Number)
+      .refine((value) => value <= max),
+    reason: `must be a whole number of ${what} from 1 to ${max}`,
+  };
+}
 
 const RULES: Readonly<Record<SettingName, Rule>> = {
   DATABASE_URL: { schema: postgresAddress, reason: 'must be a postgres:// address' },
@@ -135,6 +187,20 @@ const RULES: Readonly<Record<SettingName, Rule>> = {
       .refine((value) => value <= MAX_CHAT_TURNS_PER_DAY),
     reason: `must be a whole number of turns from 1 to ${MAX_CHAT_TURNS_PER_DAY}`,
   },
+  EXPO_PUSH_URL: {
+    schema: httpsAddress.transform(withoutTrailingSlash),
+    reason: "must be the push service's https address, with no sign-in, query or fragment",
+  },
+  EXPO_ACCESS_TOKEN: {
+    schema: z.string().regex(VISIBLE_ASCII).max(EXPO_TOKEN_MAX_CHARS),
+    reason: 'must be an Expo access token: visible characters with no spaces',
+  },
+  REPORTS_WEBHOOK_URL: {
+    schema: httpsSecretAddress,
+    reason: 'must be an https address with no sign-in or fragment',
+  },
+  REPORTS_PER_HOUR: wholeUpTo(MAX_REPORTS_PER_HOUR, 'reports'),
+  REPORT_RETENTION_DAYS: wholeUpTo(MAX_REPORT_RETENTION_DAYS, 'days'),
   AUTOMATOS_AGENT_AUTO_ID: agentId,
   AUTOMATOS_AGENT_TRAINER_ID: agentId,
   AUTOMATOS_AGENT_CHEF_ID: agentId,
@@ -203,6 +269,23 @@ function partiesOf(value: unknown): readonly string[] {
   return Object.freeze(Array.isArray(value) ? value.map(String) : []);
 }
 
+const numberOr = (value: unknown, fallback: number): number => (typeof value === 'number' ? value : fallback);
+
+function pushOf(v: Values): PushSettings {
+  return Object.freeze({
+    url: v.EXPO_PUSH_URL === undefined ? DEFAULT_EXPO_PUSH_URL : text(v.EXPO_PUSH_URL),
+    accessToken: v.EXPO_ACCESS_TOKEN === undefined ? null : text(v.EXPO_ACCESS_TOKEN),
+  });
+}
+
+function reportsOf(v: Values): ReportSettings {
+  return Object.freeze({
+    webhookUrl: v.REPORTS_WEBHOOK_URL === undefined ? null : text(v.REPORTS_WEBHOOK_URL),
+    perHour: numberOr(v.REPORTS_PER_HOUR, DEFAULT_REPORTS_PER_HOUR),
+    retentionDays: numberOr(v.REPORT_RETENTION_DAYS, DEFAULT_REPORT_RETENTION_DAYS),
+  });
+}
+
 /** DATABASE_URL alone, for `npm run migrate`, which needs nothing else. */
 export function loadDatabaseUrl(env: Env): Loaded<string> {
   const check = checkOne(env, 'DATABASE_URL', true);
@@ -225,6 +308,8 @@ export function loadSettings(env: Env): Loaded<Settings> {
       inviteLinkBase: text(v.INVITE_LINK_BASE_URL),
       port: typeof v.PORT === 'number' ? v.PORT : DEFAULT_PORT,
       chatTurnsPerDay: typeof v.CHAT_TURNS_PER_DAY === 'number' ? v.CHAT_TURNS_PER_DAY : DEFAULT_CHAT_TURNS_PER_DAY,
+      push: pushOf(v),
+      reports: reportsOf(v),
     }),
   };
 }

@@ -54,7 +54,7 @@ describe('the frames the server relays', () => {
       { kind: 'turn', agentId: AGENT },
       { kind: 'withdraw', text: 'Draft', agentId: AGENT },
       { kind: 'turn-end', agentId: AGENT, messageId: null },
-      { kind: 'chat-id', chatId: 'chat-1' },
+      { kind: 'chat-id', chatId: 'chat-1', messageId: null },
     ]);
   });
 

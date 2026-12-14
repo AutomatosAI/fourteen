@@ -50,5 +50,5 @@ export async function streamPrivateTurn(deps: PrivateDeps, ask: TurnAsk, frames:
     requestId: ask.requestId,
     ...(failedCode === undefined ? {} : { kind: failedCode }),
   });
-  out.end({});
+  out.end({ replyId: relayed.failure === null && failedCode === undefined ? relayed.replyId : null });
 }

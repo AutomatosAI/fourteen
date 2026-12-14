@@ -37,10 +37,17 @@ export type CheckIn = Readonly<{
 }>;
 
 /** A current member and everything they have answered this season. */
+/** What a member shares with the group (docs/api.md, "What the group sees"); both, unless said. */
+export type Shares = Readonly<{ checkIns: boolean; dryDays: boolean }>;
+
+export const SHARES_ALL: Shares = Object.freeze({ checkIns: true, dryDays: true });
+
 export type PersonRecord = Readonly<{
   memberId: string;
   displayName: string;
   joinedAt: Date;
+  /** Left out: shares both. */
+  shares?: Shares;
   targets: readonly TargetsFrom[];
   dry: ReadonlyMap<string, DryAnswer>;
   checkIns: ReadonlyMap<string, CheckIn>;
@@ -117,3 +124,12 @@ export function dryStatusOf(person: PersonRecord, date: string, doing: boolean, 
   if (state === 'closed') return 'missed';
   return state;
 }
+
+/** What the person shares with the group. */
+export const sharesOf = (person: PersonRecord): Shares => person.shares ?? SHARES_ALL;
+
+/** On the score boards: sharing both check-ins and dry days (the score is the two together). */
+export const onScoreBoard = (person: PersonRecord): boolean => {
+  const shares = sharesOf(person);
+  return shares.checkIns && shares.dryDays;
+};

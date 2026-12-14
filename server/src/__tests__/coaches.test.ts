@@ -54,7 +54,8 @@ describe('a private turn', () => {
     const frames = framesIn(answer.payload);
     expect(textOf(frames)).toBe('Swim is fine, keep it easy.');
     expect(dataTypes(frames)).toEqual(['withdraw', 'end']);
-    expect(frames.at(-1)).toEqual({ kind: 'data', type: 'end', data: {} });
+    expect(frames.at(-1)).toEqual({ kind: 'data', type: 'end', data: { replyId: h.core.world.replies.get(sam.id)?.[0] } });
+    expect(h.core.world.replies.get(sam.id)?.[0]).toMatch(/^[0-9a-f-]{36}$/);
     for (const word of ['thinking', 'workspace_search', 'promptTokens', 'internal', 'chat-', 'finishReason', 'memory']) {
       expect(answer.payload).not.toContain(word);
     }

@@ -1,5 +1,5 @@
 // The one caller of Automatos, with the product's one server key: consent, a person's memories, a
-// private turn with an agent, and the group's room. Each call is in calls.ts, as core's routes take
+// private turn with an agent, the group's room, the erase of a person and a report of a reply. Each call is in calls.ts, as core's routes take
 // it. Every call has a time limit; a stream has its own (lines.ts). Any answer that is not a 2xx,
 // or a 2xx the call cannot read, is an AutomatosError, and the caller decides what the app is told.
 // A refusal's body is thrown away unread, and a success is read by the fields the route names
@@ -47,6 +47,10 @@ export interface Automatos {
   roomMessages(ask: calls.PageAsk): Promise<CorePage>;
   postRoomMessage(roomId: string, post: calls.RoomPost): Promise<calls.Posted>;
   agentPost(post: calls.AgentPost): Promise<CoreMessage>;
+  /** Erases the end user (delete all): their memories, conversations, room words and consent. */
+  eraseEndUser(personId: PersonId): Promise<'erased' | 'gone'>;
+  deleteRoom(roomId: string): Promise<'deleted' | 'gone'>;
+  reportReply(report: calls.ReplyReport): Promise<'received' | 'already_received' | 'not_found'>;
 }
 
 export function createAutomatos(options: AutomatosOptions): Automatos {
@@ -68,5 +72,8 @@ export function createAutomatos(options: AutomatosOptions): Automatos {
     roomMessages: (ask: calls.PageAsk) => calls.roomMessages(o, ask),
     postRoomMessage: (roomId: string, post: calls.RoomPost) => calls.postRoomMessage(o, roomId, post),
     agentPost: (post: calls.AgentPost) => calls.agentPost(o, post),
+    eraseEndUser: (personId: PersonId) => calls.eraseEndUser(o, personId),
+    deleteRoom: (roomId: string) => calls.deleteRoom(o, roomId),
+    reportReply: (report: calls.ReplyReport) => calls.reportReply(o, report),
   });
 }

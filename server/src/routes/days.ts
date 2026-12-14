@@ -14,7 +14,8 @@
 // answers is logged: a line holds the event, the person, the group and what happened.
 //
 // A check-in writes the group's check_in event line (chat/events-store.ts); a health check-in that
-// takes a manual one's place changes it, and taking the check-in back removes it.
+// takes a manual one's place changes it, and taking the check-in back removes it. A day's first
+// check-in is pushed to the group after the answer (push/send.ts).
 
 import type { Request, Response } from 'express';
 
@@ -26,9 +27,10 @@ import { requestIdOf } from '../http/request-id.js';
 import type { Person } from '../people/store.js';
 import type { DayContext } from '../days/store.js';
 import { checkInBody, dateSchema, dryDayBody, targetsBody } from '../days/schemas.js';
-import { dayRefusalOf, localDateOf, localNowOf, mondayOf, targetsIn } from '../scoring/index.js';
+import { dayRefusalOf, joinedOnOf, localDateOf, localNowOf, mondayOf, targetsIn, type DayRefusal } from '../scoring/index.js';
+import { pushLater } from '../push/send.js';
 
-type Deps = Pick<AppDeps, 'days' | 'chat' | 'log' | 'now'>;
+type Deps = Pick<AppDeps, 'days' | 'chat' | 'groups' | 'push' | 'log' | 'now' | 'later'>;
 
 /** How far a session's end may be ahead of the server's clock (a phone's clock running fast). */
 export const CHECK_IN_CLOCK_SKEW_MS = 5 * 60_000;
@@ -52,13 +54,18 @@ function dateParamOf(req: Request): string {
   return parsed.data;
 }
 
+function refusalOf(context: DayContext, date: string, now: Date): DayRefusal | null {
+  return dayRefusalOf(context.season, joinedOnOf(context, context.zone), date, localNowOf(now, context.zone));
+}
+
 function refuseUnlessInSeason(context: DayContext, date: string, now: Date): void {
-  const refusal = dayRefusalOf(context.season, localDateOf(context.joinedAt, context.zone), date, localNowOf(now, context.zone));
+  const refusal = refusalOf(context, date, now);
   if (refusal === 'not_in_season') throw notInSeason();
 }
 
+/** The day rule GET /v1/today's checkInDays is worked out by (scoring/streak.ts openDaysOf). */
 function refuseUnlessOpen(context: DayContext, date: string, now: Date): void {
-  const refusal = dayRefusalOf(context.season, localDateOf(context.joinedAt, context.zone), date, localNowOf(now, context.zone));
+  const refusal = refusalOf(context, date, now);
   if (refusal === 'not_in_season') throw notInSeason();
   if (refusal === 'day_closed') throw dayClosed();
 }
@@ -104,7 +111,7 @@ export function postCheckIn(deps: Deps) {
     const { outcome, checkIn } = await deps.days.recordCheckIn(context.memberId, { ...body, date, startedAt }, at);
     // Written for every outcome, so a retry after a failure here puts the line right.
     const line = { type: checkIn.type, minutes: checkIn.minutes, source: checkIn.source };
-    await deps.chat.events.checkInLine(context.groupId, context.memberId, date, line, at);
+    const lineId = await deps.chat.events.checkInLine(context.groupId, context.memberId, date, line, at);
     deps.log.info('check_in.recorded', {
       person: person.id,
       group: context.groupId,
@@ -114,6 +121,10 @@ export function postCheckIn(deps: Deps) {
     res.status(outcome === 'created' ? 201 : 200).json({
       checkIn: { ...checkIn, startedAt: checkIn.startedAt.toISOString() },
     });
+    // A day's first check-in is pushed to the group; a change to it is not.
+    if (outcome === 'created' && lineId !== null) {
+      pushLater(deps, { kind: 'check_in', groupId: context.groupId, by: person.id, type: checkIn.type, minutes: checkIn.minutes, itemId: lineId });
+    }
   };
 }
 

@@ -57,7 +57,7 @@ export function deleteInvite(deps: Deps) {
 export function getInvite(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const code = codeOrRefuse(deps, req, res);
-    const preview = await deps.invites.preview(code, deps.now());
+    const preview = await deps.invites.preview(code, personOf(res).id, deps.now());
     if (preview === null) throw notFoundLogged(deps, res);
     res.status(200).json({ ...preview, full: preview.people >= GROUP_MAX_PEOPLE });
   };

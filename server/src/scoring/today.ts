@@ -9,8 +9,8 @@
 import { addDays, datesFrom, dayStateOf, localNowOf, mondayOf, type LocalNow } from './calendar.js';
 import { barsOf, groupSeasonOf, type Bar, type GroupInput, type PersonSeason } from './group.js';
 import type { Week } from './weeks.js';
-import { dryStatusOf, joinedOnOf, targetsIn, type Answer, type DryStatus, type PersonRecord } from './person.js';
-import { seasonDryDaysOf, streakOf, type Streak } from './streak.js';
+import { dryStatusOf, joinedOnOf, sharesOf, targetsIn, type Answer, type DryStatus, type PersonRecord } from './person.js';
+import { openDaysOf, seasonDryDaysOf, streakOf, type Streak } from './streak.js';
 import { inSeason, type SeasonDates, type SeasonState } from './weeks.js';
 
 type DryDay = Readonly<{ date: string; answer: Answer | null; answeredAt: string | null }>;
@@ -18,6 +18,8 @@ type DryDay = Readonly<{ date: string; answer: Answer | null; answeredAt: string
 export type TodayView = Readonly<{
   date: string;
   season: Readonly<{ state: SeasonState; startsOn: string; endsOn: string }>;
+  /** The dates a check-in from the person is taken for now, oldest first (streak.ts openDaysOf). */
+  checkInDays: readonly string[];
   dry: Readonly<{
     doing: boolean;
     today: DryDay | null;
@@ -39,7 +41,8 @@ export type TodayView = Readonly<{
     sessions: Bar;
     dryDays: Bar;
     forfeit: string | null;
-    trainedToday: readonly Readonly<{ memberId: string; displayName: string; you: boolean; trained: boolean }>[];
+    /** `trained` is null for another member who does not share check-ins. */
+    trainedToday: readonly Readonly<{ memberId: string; displayName: string; you: boolean; trained: boolean | null }>[];
   }>;
 }>;
 
@@ -107,18 +110,23 @@ export function todayOf(input: GroupInput, viewerMemberId: string): TodayView {
   return {
     date: local.date,
     season: { state: group.state, startsOn: input.season.startsOn, endsOn: input.season.endsOn },
+    checkInDays: openDaysOf(input.season, viewer.joinedOn, local),
     dry: dryOf(viewer, input.season, local, group.current?.monday ?? mondayOf(local.date)),
     week: group.current === null ? null : weekOf(viewer, group.current, local),
     group: {
       people: group.people.length,
       ...barsOf(group, input.season),
       forfeit: input.season.forfeit,
-      trainedToday: group.people.map(({ person }) => ({
-        memberId: person.memberId,
-        displayName: person.displayName,
-        you: person.memberId === viewerMemberId,
-        trained: today !== null && person.checkIns.has(today),
-      })),
+      trainedToday: group.people.map(({ person }) => {
+        const you = person.memberId === viewerMemberId;
+        const shown = you || sharesOf(person).checkIns;
+        return {
+          memberId: person.memberId,
+          displayName: person.displayName,
+          you,
+          trained: shown ? today !== null && person.checkIns.has(today) : null,
+        };
+      }),
     },
   };
 }

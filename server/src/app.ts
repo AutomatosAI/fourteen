@@ -1,8 +1,9 @@
 // The Express app, built from its deps and never listening by itself (main.ts listens; the tests
 // inject requests). In order: a request id, one log line per request, the JSON body parser with
 // its limit, the limit on refused sign-ins in front of /v1, the open routes behind the per-address
-// limit, the /v1 routes (routes/v1.ts) behind the sign-in check, the per-person limit and, for all
-// but two, the consent gate, a 404 for anything else, and the error handler that answers every
+// limit, the /v1 routes (routes/v1.ts) behind the sign-in check, the per-person limit, the guard
+// that refuses a person whose delete-all has begun (all but DELETE /v1/me) and, where a route says
+// so, the consent gate, a 404 for anything else, and the error handler that answers every
 // failure in the one envelope (http/failure.ts).
 
 import express, { type RequestHandler } from 'express';
@@ -11,6 +12,7 @@ import { BODY_LIMIT, tuningOf, type AppDeps } from './deps.js';
 import { addressLimit } from './http/address-limit.js';
 import { signedIn, tokenCheck } from './http/auth.js';
 import { consentGate } from './http/consent-gate.js';
+import { eraseGuard } from './http/erase-guard.js';
 import { errorHandler, unmatched } from './http/errors.js';
 import { personLimit } from './http/person-limit.js';
 import { refusalLimit } from './http/refusal-limit.js';
@@ -59,6 +61,7 @@ function chainOf(deps: AppDeps, limits: Limits, route: V1Route): RequestHandler[
   return [
     signedIn(deps),
     limits.person,
+    eraseGuard(deps, { whileErasing: route.whileErasing === true }),
     ...(route.gated ? [consentGate(deps)] : []),
     ...(route.takesCode === true ? [limits.wrongCodes] : []),
     ...(route.before ?? []),

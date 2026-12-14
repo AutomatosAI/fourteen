@@ -21,7 +21,8 @@ import { invalidRequest } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import { errorKindOf } from '../logger.js';
 import { weekTableOf } from '../scoring/week-table.js';
-import { agentOf, type Coach } from '../chat/coaches.js';
+import { audienceOf, inTableFor, linesForAutomatos } from '../chat/audience.js';
+import { agentOf, coachOfAgent, type Coach } from '../chat/coaches.js';
 import { CONTEXT_EVENT_LINES, roomContextOf } from '../chat/facts.js';
 import { messageItemOf, type MessageItem } from '../chat/items.js';
 import { logAutomatosFailure } from '../chat/private-turn.js';
@@ -30,6 +31,9 @@ import { madeRoomFor, recoverRoom, wantedOf } from '../chat/room-sync.js';
 import { postBody, type MentionBody, type PostBody } from '../chat/schemas.js';
 import { streamOut } from '../chat/stream-out.js';
 import { failureOfAutomatos, leaseOrRefuse, refuseOverLimit } from '../chat/turn-guard.js';
+import { quotedFor } from '../chat/visible.js';
+import type { PersonId } from '../people/ids.js';
+import { pushLater } from '../push/send.js';
 import { inGroupOrRefuse, type ChatDeps, type InGroup } from './chat.js';
 import { groupInputOf } from './today.js';
 
@@ -48,14 +52,16 @@ function coreMentionsOf(deps: ChatDeps, group: InGroup, mentions: readonly Menti
   });
 }
 
+/** Lines read to find the last CONTEXT_EVENT_LINES a coach may be given, as some are left out. */
+const CONTEXT_LINES_READ = CONTEXT_EVENT_LINES * 5;
+
 async function contextFor(deps: ChatDeps, group: InGroup, at: Date): Promise<string> {
   const input = await groupInputOf(deps, group.state, at);
-  const lines = await deps.chat.events.eventLinesOf(group.reader.groupId, { kind: 'newest', limit: CONTEXT_EVENT_LINES });
+  const audience = await audienceOf(deps, group.state);
+  const newest = await deps.chat.events.eventLinesOf(group.reader.groupId, { kind: 'newest', limit: CONTEXT_LINES_READ });
+  const lines = linesForAutomatos([...newest].reverse(), audience).slice(-CONTEXT_EVENT_LINES);
   const nameOf = (memberId: string | null): string => group.reader.roster.member(memberId).displayName;
-  const agreed = await deps.chat.roundUps.agreedIn(group.reader.groupId);
-  const included = new Set(group.state.members.filter((member) => agreed.has(member.personId)).map((member) => member.memberId));
-  const table = weekTableOf(input, (memberId) => included.has(memberId));
-  return roomContextOf(group.state.banter, table, [...lines].reverse(), nameOf);
+  return roomContextOf(group.state.banter, weekTableOf(input, inTableFor(audience)), lines, nameOf);
 }
 
 /** Posts into the group's room, putting the room right and trying once more if it was refused. */
@@ -91,7 +97,7 @@ async function changed(deps: ChatDeps, groupId: string, watchUntil: Date | null 
 }
 
 function savedItemOf(group: InGroup, messageId: string, body: PostBody, at: Date): MessageItem {
-  return {
+  return quotedFor(group.reader.view, {
     kind: 'message',
     id: messageId,
     author: { type: 'member', ...group.reader.roster.member(group.memberId) },
@@ -100,22 +106,50 @@ function savedItemOf(group: InGroup, messageId: string, body: PostBody, at: Date
     failed: false,
     mentions: body.mentions ?? [],
     replyTo: body.replyTo ?? null,
+    replyHidden: false,
     createdAt: at.toISOString(),
+  });
+}
+
+/** After the answer: which member wrote the message (for hiding a quote of it), and the pushes. */
+async function afterPost(deps: ChatDeps, group: InGroup, messageId: string, mentioned: readonly PersonId[], at: Date): Promise<void> {
+  const groupId = group.reader.groupId;
+  try {
+    await deps.safety.blocks.recordPost(messageId, groupId, group.memberId, at);
+  } catch (error) {
+    deps.log.error('request.failed', { group: groupId, call: 'room-post-record', kind: errorKindOf(error) });
+  }
+  pushLater(deps, { kind: 'post', groupId, by: group.reader.personId, mentioned, itemId: messageId });
+}
+
+/** After a coach's turn ends: the room is marked written to, and the group pushed about the reply. */
+function onTurnEnd(deps: ChatDeps, group: InGroup) {
+  return async (agentId: string | null, messageId: string | null): Promise<void> => {
+    await changed(deps, group.reader.groupId);
+    const coach = coachOfAgent(deps.coaches, agentId);
+    if (coach === null || messageId === null) return;
+    pushLater(deps, { kind: 'coach_reply', groupId: group.reader.groupId, coach, askedBy: group.reader.personId, itemId: messageId });
   };
 }
 
-async function answer(deps: ChatDeps, group: InGroup, posted: Posted, body: PostBody, res: Response, at: Date): Promise<void> {
+type Answer = Readonly<{ posted: Posted; body: PostBody; mentioned: readonly PersonId[]; at: Date }>;
+
+async function answer(deps: ChatDeps, group: InGroup, sent: Answer, res: Response): Promise<void> {
+  const { posted, body, at } = sent;
   const groupId = group.reader.groupId;
   await changed(deps, groupId);
   const fields = { group: groupId, person: group.reader.personId, requestId: requestIdOf(res) };
   if (posted.kind === 'saved') {
     deps.log.info('room.posted', fields);
-    res.status(201).json({ item: messageItemOf(posted.message, utcOf(posted.message.createdAt) ?? at.toISOString(), group.reader.roster) });
+    const item = messageItemOf(posted.message, utcOf(posted.message.createdAt) ?? at.toISOString(), group.reader.roster);
+    res.status(201).json({ item: quotedFor(group.reader.view, item) });
+    await afterPost(deps, group, posted.message.id, sent.mentioned, at);
     return;
   }
   const out = streamOut(res);
   out.data('saved', { item: savedItemOf(group, posted.messageId, body, at) });
-  const relayed = await relayRoom(posted.frames, out, { agents: deps.coaches, onTurnEnd: () => changed(deps, groupId) });
+  await afterPost(deps, group, posted.messageId, sent.mentioned, at);
+  const relayed = await relayRoom(posted.frames, out, { agents: deps.coaches, onTurnEnd: onTurnEnd(deps, group) });
   if (relayed.failure !== null) logAutomatosFailure(deps, 'room-turn', relayed.failure, requestIdOf(res));
   const watching = relayed.failure?.kind === 'timeout' ? new Date(deps.now().getTime() + WATCH_AFTER_TIMEOUT_MS) : null;
   await changed(deps, groupId, watching);
@@ -136,8 +170,9 @@ export function postChatMessage(deps: ChatDeps) {
     const at = deps.now();
     const withCoach = coachesIn(body).length > 0;
     const post = { personId: person.id, content: body.text, mentions, replyTo: body.replyTo ?? null, appContext: null };
+    const mentioned = mentions.flatMap((mention) => (mention.type === 'end_user' ? [mention.id as PersonId] : []));
     if (!withCoach) {
-      await answer(deps, group, await sendOrRefuse(deps, group, post, res), body, res, at);
+      await answer(deps, group, { posted: await sendOrRefuse(deps, group, post, res), body, mentioned, at }, res);
       return;
     }
     const token = await leaseOrRefuse(deps, person.id, 'turn', at);
@@ -145,7 +180,7 @@ export function postChatMessage(deps: ChatDeps) {
       await refuseOverLimit(deps, person.id, at);
       const posted = await sendOrRefuse(deps, group, { ...post, appContext: await contextFor(deps, group, at) }, res);
       await deps.chat.coaches.countTurn(person.id, at);
-      await answer(deps, group, posted, body, res, at);
+      await answer(deps, group, { posted, body, mentioned, at }, res);
     } finally {
       await deps.chat.coaches.releaseLease(person.id, 'turn', token);
     }

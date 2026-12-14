@@ -9,7 +9,7 @@
 
 import { seasonDays, targetsOf } from '../groups/season.js';
 import { datesFrom, localNowOf, type LocalNow } from './calendar.js';
-import { joinedOnOf, personDatesIn, weekScoreOf, type PersonRecord, type WeekScore } from './person.js';
+import { joinedOnOf, onScoreBoard, personDatesIn, sharesOf, weekScoreOf, type PersonRecord, type WeekScore } from './person.js';
 import { crownOf, type Crown, type Entry } from './ranks.js';
 import { currentWeekOf, isFinal, seasonStateOf, weeksSoFar, type SeasonDates, type SeasonState, type Week } from './weeks.js';
 
@@ -61,11 +61,13 @@ function personSeasonOf(person: PersonRecord, weeks: readonly Week[], zone: stri
   return { person, joinedOn, weeks: new Map(scored), totals };
 }
 
-/** The entries of one week: everybody with days in it, by their score. */
+/** The entries of one week's score board: everybody on the score board with days in it, by their
+ * score. A member who does not share both check-ins and dry days is on no score board. */
 export function weekEntries(people: readonly PersonSeason[], week: number): Entry[] {
   return people.flatMap(({ person, weeks }) => {
     const score = weeks.get(week);
-    return score === undefined ? [] : [{ memberId: person.memberId, displayName: person.displayName, value: score.score }];
+    if (score === undefined || !onScoreBoard(person)) return [];
+    return [{ memberId: person.memberId, displayName: person.displayName, value: score.score }];
   });
 }
 
@@ -89,7 +91,8 @@ export function groupSeasonOf(input: GroupInput): GroupSeason {
   };
 }
 
-/** The group's two bars: the season's check-in days and dry days so far, against its targets. */
+/** The group's two bars: the season's check-in days and dry days so far of the members who share
+ * them, against the season's targets (which count every current member). */
 export function barsOf(group: GroupSeason, season: SeasonInput): Readonly<{ sessions: Bar; dryDays: Bar }> {
   const days = seasonDays(season.startsOn, season.endsOn) ?? 0;
   const targets = targetsOf(
@@ -100,8 +103,14 @@ export function barsOf(group: GroupSeason, season: SeasonInput): Readonly<{ sess
   const sum = (pick: (person: PersonSeason) => number): number =>
     group.people.reduce((total, person) => total + pick(person), 0);
   return {
-    sessions: { done: sum((person) => person.totals.sessions), target: targets.sessions.value },
-    dryDays: { done: sum((person) => person.totals.dryDays), target: targets.dryDays.value },
+    sessions: {
+      done: sum((person) => (sharesOf(person.person).checkIns ? person.totals.sessions : 0)),
+      target: targets.sessions.value,
+    },
+    dryDays: {
+      done: sum((person) => (sharesOf(person.person).dryDays ? person.totals.dryDays : 0)),
+      target: targets.dryDays.value,
+    },
   };
 }
 

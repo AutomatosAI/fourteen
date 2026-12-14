@@ -3,9 +3,12 @@
 // the gate where it says so. server/route-manifest.json lists the same routes, and
 // src/__tests__/route-manifest.test.ts fails when the two differ.
 //
-// Only GET /v1/me and POST /v1/consent are open before consent: the app needs them to show and
-// record the wording. Every other route answers 403 consent_required until it is on record on the
-// server and in Automatos (http/consent-gate.ts).
+// Open before consent: GET /v1/me and POST /v1/consent (the app needs them to show and record the
+// wording), DELETE /v1/me (delete all needs no consent), and the two push-token routes (a phone
+// registers at sign-in; nothing is pushed before consent). Every other route answers 403
+// consent_required until it is on record on the server and in Automatos (http/consent-gate.ts).
+// Once a person's delete-all has begun, every route but DELETE /v1/me answers 409
+// erase_in_progress (http/erase-guard.ts).
 
 import type { RequestHandler } from 'express';
 
@@ -22,6 +25,11 @@ import { deleteCheckIn, postCheckIn, putDryDay, putTargets } from './days.js';
 import { getCurrentGroup, patchCurrentGroup, postGroup } from './groups.js';
 import { deleteInvite, getInvite, postInvite, postJoin } from './invites.js';
 import { getMe, putName } from './me.js';
+import { deleteBlock, getBlocks, putBlock } from './blocks.js';
+import { deleteMe, deleteMember, postLeave } from './leaving.js';
+import { deletePushToken, putPushToken } from './push-tokens.js';
+import { postReport } from './reports.js';
+import { getNotifications, getSharing, putNotifications, putSharing } from './switches.js';
 import { getBoards, getMyDays, getToday } from './today.js';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -35,6 +43,8 @@ export type V1Route = Readonly<{
   takesCode?: true;
   /** Runs after the gate, before the handler (a route's own limit). */
   before?: readonly RequestHandler[];
+  /** Goes on once the person's delete-all has begun (DELETE /v1/me only). */
+  whileErasing?: true;
   handler: RequestHandler;
 }>;
 
@@ -42,6 +52,31 @@ export type V1Route = Readonly<{
 function postLimit(deps: AppDeps): RequestHandler {
   const tuning = tuningOf(deps);
   return personLimit({ burst: tuning.postBurst, refillMs: tuning.postRefillMs, now: () => deps.now().getTime(), log: deps.log });
+}
+
+/** The limit on the settings, push-token, leave, block, report and delete-all routes. */
+function writeLimit(deps: AppDeps): RequestHandler {
+  const tuning = tuningOf(deps);
+  return personLimit({ burst: tuning.writeBurst, refillMs: tuning.writeRefillMs, now: () => deps.now().getTime(), log: deps.log });
+}
+
+function sliceDRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'GET', path: '/v1/me/sharing', gated: true, handler: getSharing(deps) },
+    { method: 'PUT', path: '/v1/me/sharing', gated: true, before: writes, handler: putSharing(deps) },
+    { method: 'GET', path: '/v1/me/notifications', gated: true, handler: getNotifications(deps) },
+    { method: 'PUT', path: '/v1/me/notifications', gated: true, before: writes, handler: putNotifications(deps) },
+    { method: 'PUT', path: '/v1/me/push-token', gated: false, before: writes, handler: putPushToken(deps) },
+    { method: 'DELETE', path: '/v1/me/push-token', gated: false, before: writes, handler: deletePushToken(deps) },
+    { method: 'POST', path: '/v1/groups/current/leave', gated: true, before: writes, handler: postLeave(deps) },
+    { method: 'DELETE', path: '/v1/groups/current/members/:memberId', gated: true, before: writes, handler: deleteMember(deps) },
+    { method: 'DELETE', path: '/v1/me', gated: false, whileErasing: true, before: writes, handler: deleteMe(deps) },
+    { method: 'GET', path: '/v1/blocks', gated: true, handler: getBlocks(deps) },
+    { method: 'PUT', path: '/v1/blocks/:memberId', gated: true, before: writes, handler: putBlock(deps) },
+    { method: 'DELETE', path: '/v1/blocks/:memberId', gated: true, before: writes, handler: deleteBlock(deps) },
+    { method: 'POST', path: '/v1/reports', gated: true, before: writes, handler: postReport(deps) },
+  ];
 }
 
 export function v1Routes(deps: AppDeps): readonly V1Route[] {
@@ -78,5 +113,6 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     },
     { method: 'POST', path: '/v1/pint', gated: true, handler: postPint(deps) },
     { method: 'DELETE', path: '/v1/pint/follow-up', gated: true, handler: deletePintFollowUp(deps) },
+    ...sliceDRoutes(deps),
   ];
 }

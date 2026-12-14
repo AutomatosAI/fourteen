@@ -23,5 +23,18 @@
   { "method": "GET", "path": "/v1/groups/current/chat" },
   { "method": "POST", "path": "/v1/groups/current/chat/messages" },
   { "method": "POST", "path": "/v1/pint" },
-  { "method": "DELETE", "path": "/v1/pint/follow-up" }
+  { "method": "DELETE", "path": "/v1/pint/follow-up" },
+  { "method": "GET", "path": "/v1/me/sharing" },
+  { "method": "PUT", "path": "/v1/me/sharing" },
+  { "method": "GET", "path": "/v1/me/notifications" },
+  { "method": "PUT", "path": "/v1/me/notifications" },
+  { "method": "PUT", "path": "/v1/me/push-token" },
+  { "method": "DELETE", "path": "/v1/me/push-token" },
+  { "method": "POST", "path": "/v1/groups/current/leave" },
+  { "method": "DELETE", "path": "/v1/groups/current/members/{memberId}" },
+  { "method": "DELETE", "path": "/v1/me" },
+  { "method": "GET", "path": "/v1/blocks" },
+  { "method": "PUT", "path": "/v1/blocks/{memberId}" },
+  { "method": "DELETE", "path": "/v1/blocks/{memberId}" },
+  { "method": "POST", "path": "/v1/reports" }
 ]

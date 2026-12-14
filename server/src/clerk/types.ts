@@ -58,4 +58,9 @@ export interface Clerk {
    * its 401, so the app asks Clerk for a fresh token. Never a sign-in.
    */
   signedRecently(expired: ExpiredToken): Promise<boolean>;
+  /**
+   * Deletes the Clerk user (delete all). A user Clerk no longer has counts as deleted. Any other
+   * failure is a ClerkError, unavailable.
+   */
+  deleteUser(clerkUserId: ClerkUserId): Promise<void>;
 }

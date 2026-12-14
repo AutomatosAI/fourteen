@@ -5,7 +5,7 @@
 //
 // A press is always kept, before anything else can fail. It is never refused for the turns-a-day
 // limit, and does not count towards it. With "group", a pint line is written in the group's
-// timeline, at most once a member in 30 minutes. Then Auto answers in the person's private thread
+// timeline, at most once a member in 30 minutes, and pushed to the group. Then Auto answers in the person's private thread
 // with Auto, to a fixed line the server sends as the person's (words.ts PINT_TURN_MESSAGE), unless:
 // - the member pressed more than PINT_PRESSES_AN_HOUR times in the last hour: an `e:` line
 //   (limit_reached), then `end`;
@@ -26,19 +26,22 @@ import { streamOut, type StreamOut } from '../chat/stream-out.js';
 import { takeLease } from '../chat/turn-guard.js';
 import { PINT_TURN_MESSAGE } from '../chat/words.js';
 import { addDays } from '../scoring/calendar.js';
+import { pushLater } from '../push/send.js';
 import { contextOrRefuse } from './days.js';
 
-type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'days' | 'log' | 'now' | 'tuning'>;
+type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'tuning' | 'later'>;
 
 /** Auto answers at most this many presses a member in an hour; past it a press is still kept. */
 export const PINT_PRESSES_AN_HOUR = 6;
 const HOUR_MS = 3_600_000;
+/** The end of a stream with no reply from Auto. */
+const NO_REPLY = Object.freeze({ replyId: null });
 
 async function answerWithAuto(deps: Deps, ask: TurnAsk, out: StreamOut): Promise<void> {
   const token = await takeLease(deps, ask.personId, 'turn', deps.now());
   if (token === null) {
     out.error('turn_in_progress');
-    out.end({});
+    out.end(NO_REPLY);
     return;
   }
   try {
@@ -49,7 +52,7 @@ async function answerWithAuto(deps: Deps, ask: TurnAsk, out: StreamOut): Promise
       if (!(error instanceof AutomatosError)) throw error;
       logAutomatosFailure(deps, 'pint-turn', error, ask.requestId);
       out.error('automatos_unavailable');
-      out.end({});
+      out.end(NO_REPLY);
       return;
     }
     await streamPrivateTurn(deps, ask, frames, out);
@@ -66,12 +69,13 @@ export function postPint(deps: Deps) {
     const at = deps.now();
     const before = await deps.chat.pints.pressesSince(context.memberId, new Date(at.getTime() - HOUR_MS));
     await deps.chat.pints.record({ memberId: context.memberId, at, day: localDateOf(at, context.zone), tell });
-    const line = tell === 'group' && (await deps.chat.events.pintLine(context.groupId, context.memberId, at));
-    deps.log.info('pint.pressed', { person: person.id, group: context.groupId, kind: tell, count: line ? 1 : 0, requestId: requestIdOf(res) });
+    const lineId = tell === 'group' ? await deps.chat.events.pintLine(context.groupId, context.memberId, at) : null;
+    deps.log.info('pint.pressed', { person: person.id, group: context.groupId, kind: tell, count: lineId === null ? 0 : 1, requestId: requestIdOf(res) });
+    if (lineId !== null) pushLater(deps, { kind: 'pint', groupId: context.groupId, by: person.id, itemId: lineId });
     const out = streamOut(res);
     if (before >= PINT_PRESSES_AN_HOUR) {
       out.error('limit_reached');
-      out.end({});
+      out.end(NO_REPLY);
       return;
     }
     await answerWithAuto(deps, { personId: person.id, coach: 'auto', requestId: requestIdOf(res) }, out);

@@ -4,13 +4,15 @@
 //
 // Making one is safe when two requests race: the insert names the unique Clerk user id with
 // ON CONFLICT DO NOTHING, so the second insert writes nothing and reads back the row the first one
-// made. There is only ever one row per Clerk user.
+// made. There is only ever one row per Clerk user. No person is made for a Clerk account whose
+// data was deleted while its hash is kept (people/erased.ts): that is AccountErased.
 
 import { z } from 'zod';
 
 import type { ClerkUserId } from '../clerk/index.js';
 import { nameKeyOf } from '../text/names.js';
 import type { Db, Queryable, Row } from './db.js';
+import { AccountErased, clerkHashOf } from './erased.js';
 import { isPersonId, newPersonId, type PersonId } from './ids.js';
 
 export type Person = Readonly<{ id: PersonId; displayName: string | null }>;
@@ -50,17 +52,20 @@ export class PersonNotFound extends Error {
 async function findOrCreatePerson(db: Db, clerkUserId: ClerkUserId, makeId: () => PersonId): Promise<Found> {
   const existing = await personForClerkUser(db, clerkUserId);
   if (existing !== null) return { person: existing, created: false };
+  const hash = clerkHashOf(clerkUserId);
   const inserted = await db.query(
-    `INSERT INTO people (id, clerk_user_id) VALUES ($1, $2)
+    `INSERT INTO people (id, clerk_user_id)
+     SELECT $1, $2 WHERE NOT EXISTS (SELECT 1 FROM erased_accounts WHERE clerk_hash = $3)
      ON CONFLICT (clerk_user_id) DO NOTHING
      RETURNING id, display_name`,
-    [makeId(), clerkUserId],
+    [makeId(), clerkUserId, hash],
   );
   const [row] = inserted.rows;
   if (row !== undefined) return { person: personOfRow(row), created: true };
   const winner = await personForClerkUser(db, clerkUserId);
-  if (winner === null) throw new PersonNotFound();
-  return { person: winner, created: false };
+  if (winner !== null) return { person: winner, created: false };
+  const erased = await db.query('SELECT 1 FROM erased_accounts WHERE clerk_hash = $1', [hash]);
+  throw erased.rows.length > 0 ? new AccountErased() : new PersonNotFound();
 }
 
 const NamesRow = z.object({ display_name: z.string().nullable() });

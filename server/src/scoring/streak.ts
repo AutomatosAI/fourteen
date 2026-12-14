@@ -67,3 +67,9 @@ export function dayRefusalOf(season: SeasonDates, joinedOn: string, date: string
   if (!inSeason(season, date) || date < joinedOn) return 'not_in_season';
   return dayStateOf(date, local) === 'open' ? null : 'day_closed';
 }
+
+/** The days a check-in (or a dry answer) is taken for now, oldest first: yesterday and today, each
+ * while dayRefusalOf takes it. The check-in routes refuse by the same rule, so the two agree. */
+export function openDaysOf(season: SeasonDates, joinedOn: string, local: LocalNow): string[] {
+  return [addDays(local.date, -1), local.date].filter((date) => dayRefusalOf(season, joinedOn, date, local) === null);
+}

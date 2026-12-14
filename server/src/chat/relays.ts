@@ -10,8 +10,16 @@ import type { AgentIds } from '../settings.js';
 import { coachOfAgent } from './coaches.js';
 import type { StreamOut } from './stream-out.js';
 
-/** How a stream went: whether it ran to its end, and why not when it did not. */
-export type Relayed = Readonly<{ chatId: string | null; failure: AutomatosError | null; errors: readonly StreamCode[] }>;
+/** How a stream went: whether it ran to its end, and why not when it did not. `replyId` is a private
+ * reply's saved id, for a report. */
+export type Relayed = Readonly<{
+  chatId: string | null;
+  replyId: string | null;
+  failure: AutomatosError | null;
+  errors: readonly StreamCode[];
+}>;
+
+type ChatIds = Readonly<{ chatId: string; replyId: string | null }>;
 
 /** A failure reading the stream, as the app is told it. */
 function failed(error: unknown, out: StreamOut): AutomatosError {
@@ -19,7 +27,7 @@ function failed(error: unknown, out: StreamOut): AutomatosError {
   return error instanceof AutomatosError ? error : new AutomatosError('network', null, 0);
 }
 
-function privateFrame(frame: RelayFrame, out: StreamOut, errors: StreamCode[]): string | null {
+function privateFrame(frame: RelayFrame, out: StreamOut, errors: StreamCode[]): ChatIds | null {
   switch (frame.kind) {
     case 'text':
       out.text(frame.text);
@@ -32,7 +40,7 @@ function privateFrame(frame: RelayFrame, out: StreamOut, errors: StreamCode[]): 
       out.error(frame.code);
       return null;
     case 'chat-id':
-      return frame.chatId;
+      return { chatId: frame.chatId, replyId: frame.messageId };
     default:
       return null; // a room's frames never come on a private turn
   }
@@ -40,20 +48,26 @@ function privateFrame(frame: RelayFrame, out: StreamOut, errors: StreamCode[]): 
 
 /** A private turn's frames to the app. Never throws. */
 export async function relayPrivate(frames: AsyncIterable<RelayFrame>, out: StreamOut): Promise<Relayed> {
-  let chatId: string | null = null;
+  let ids: ChatIds = { chatId: '', replyId: null };
   const errors: StreamCode[] = [];
+  const relayed = (failure: AutomatosError | null): Relayed => ({
+    chatId: ids.chatId === '' ? null : ids.chatId,
+    replyId: ids.replyId,
+    failure,
+    errors,
+  });
   try {
-    for await (const frame of frames) chatId = privateFrame(frame, out, errors) ?? chatId;
+    for await (const frame of frames) ids = privateFrame(frame, out, errors) ?? ids;
   } catch (error) {
-    return { chatId, failure: failed(error, out), errors };
+    return relayed(failed(error, out));
   }
-  return { chatId, failure: null, errors };
+  return relayed(null);
 }
 
 export type RoomRelay = Readonly<{
   agents: AgentIds;
-  /** After each coach's turn ends (its reply is in the room). */
-  onTurnEnd: () => Promise<void>;
+  /** After each coach's turn ends (its reply, by the agent, is in the room under `messageId`). */
+  onTurnEnd: (agentId: string | null, messageId: string | null) => Promise<void>;
 }>;
 
 async function roomFrame(frame: RelayFrame, out: StreamOut, relay: RoomRelay, errors: StreamCode[]): Promise<void> {
@@ -73,7 +87,7 @@ async function roomFrame(frame: RelayFrame, out: StreamOut, relay: RoomRelay, er
       return;
     case 'turn-end':
       out.data('turn-end', { coach: coachOfAgent(relay.agents, frame.agentId), itemId: frame.messageId });
-      await relay.onTurnEnd();
+      await relay.onTurnEnd(frame.agentId, frame.messageId);
       return;
     default:
       return; // a conversation id never comes on a room's stream
@@ -86,7 +100,7 @@ export async function relayRoom(frames: AsyncIterable<RelayFrame>, out: StreamOu
   try {
     for await (const frame of frames) await roomFrame(frame, out, relay, errors);
   } catch (error) {
-    return { chatId: null, failure: failed(error, out), errors };
+    return { chatId: null, replyId: null, failure: failed(error, out), errors };
   }
-  return { chatId: null, failure: null, errors };
+  return { chatId: null, replyId: null, failure: null, errors };
 }

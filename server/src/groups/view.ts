@@ -29,10 +29,20 @@ export type GroupView = Readonly<{
   season: Readonly<{ startsOn: string; endsOn: string; targets: Targets; forfeit: string | null }>;
   members: readonly MemberView[];
   invite: InviteView | null;
+  /** For the owner: the member who would become owner if they left now; null otherwise. */
+  nextOwner: string | null;
 }>;
 
 export function inviteViewOf(invite: OpenInvite, linkBase: string): InviteView {
   return { code: invite.code, link: inviteLinkOf(linkBase, invite.code), expiresAt: invite.expiresAt.toISOString() };
+}
+
+/** The current member who would become owner if the owner left: the earliest joined, by memberId on a tie. */
+export function nextOwnerOf(state: GroupState, owner: PersonId): string | null {
+  const [next] = state.members
+    .filter((member) => member.personId !== owner)
+    .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime() || (a.memberId < b.memberId ? -1 : 1));
+  return next?.memberId ?? null;
 }
 
 export function groupViewOf(state: GroupState, viewer: PersonId, linkBase: string): GroupView {
@@ -58,5 +68,6 @@ export function groupViewOf(state: GroupState, viewer: PersonId, linkBase: strin
       you: member.personId === viewer,
     })),
     invite: state.invite === null ? null : inviteViewOf(state.invite, linkBase),
+    nextOwner: role === 'owner' ? nextOwnerOf(state, viewer) : null,
   };
 }

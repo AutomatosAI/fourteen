@@ -15,13 +15,18 @@ import { replaceInvite, type OpenInvite } from '../invites/store.js';
 import type { InviteCode } from '../invites/codes.js';
 import type { Db, Queryable, Row } from '../people/db.js';
 import { isPersonId, type PersonId } from '../people/ids.js';
+import { leave, type Leaving, type Left } from './leaving.js';
 import { MEMBER_ORDER } from './order.js';
 import { refusalOf } from './refusal.js';
 import type { CreateGroup, PatchGroup } from './schemas.js';
+import { setMuted, setSharing } from './switches.js';
 
 export type Role = 'owner' | 'member';
 
 export type Membership = Readonly<{ groupId: string; name: string; role: Role }>;
+
+/** A member's switches on what the group sees, and their mute of the group (docs/api.md). */
+export type Sharing = Readonly<{ checkIns: boolean; dryDays: boolean; tellOnCheckIn: boolean }>;
 
 export type Member = Readonly<{
   memberId: string;
@@ -29,6 +34,8 @@ export type Member = Readonly<{
   displayName: string;
   role: Role;
   joinedAt: Date;
+  sharing: Sharing;
+  muted: boolean;
 }>;
 
 export type Season = Readonly<{
@@ -59,6 +66,10 @@ export interface GroupStore {
   create(ownerId: PersonId, group: CreateGroup, at: Date): Promise<string>;
   /** Changes what the patch names: absent is unchanged, a null target goes back to proposed. */
   update(groupId: string, patch: PatchGroup): Promise<void>;
+  /** Ends a membership (groups/leaving.ts). */
+  leave(leaving: Leaving): Promise<Left>;
+  setSharing(memberId: string, sharing: Sharing): Promise<void>;
+  setMuted(memberId: string, muted: boolean): Promise<void>;
 }
 
 const role = z.enum(['owner', 'member']);
@@ -80,8 +91,16 @@ const MemberRow = z.object({
   display_name: z.string(),
   role,
   joined_at: z.date(),
+  shares_check_ins: z.boolean(),
+  shares_dry_days: z.boolean(),
+  tell_on_check_in: z.boolean(),
+  muted: z.boolean(),
 });
 const InviteRow = z.object({ code: z.string(), expires_at: z.date() });
+
+/** A member as memberOf reads it; takes `m` as the members table's alias and `p` as people's. */
+export const MEMBER_COLUMNS =
+  'm.id, m.person_id, p.display_name, m.role, m.joined_at, m.shares_check_ins, m.shares_dry_days, m.tell_on_check_in, m.muted';
 
 export class GroupNotFound extends Error {
   constructor() {
@@ -110,6 +129,8 @@ function memberOf(row: Row): Member {
     displayName: parsed.display_name,
     role: parsed.role,
     joinedAt: parsed.joined_at,
+    sharing: { checkIns: parsed.shares_check_ins, dryDays: parsed.shares_dry_days, tellOnCheckIn: parsed.tell_on_check_in },
+    muted: parsed.muted,
   };
 }
 
@@ -146,7 +167,7 @@ async function stateOf(db: Db, groupId: string, at: Date): Promise<GroupState> {
   if (row === undefined) throw new GroupNotFound();
   const group = GroupRow.parse(row);
   const members = await db.query(
-    `SELECT m.id, m.person_id, p.display_name, m.role, m.joined_at
+    `SELECT ${MEMBER_COLUMNS}
        FROM members m JOIN people p ON p.id = m.person_id
       WHERE m.group_id = $1 AND m.left_at IS NULL
       ORDER BY ${MEMBER_ORDER}`,
@@ -228,5 +249,8 @@ export function createGroupStore(db: Db): GroupStore {
       }
     },
     update: (groupId: string, patch: PatchGroup) => update(db, groupId, patch),
+    leave: (leaving: Leaving) => leave(db, leaving),
+    setSharing: (memberId: string, sharing: Sharing) => setSharing(db, memberId, sharing),
+    setMuted: (memberId: string, muted: boolean) => setMuted(db, memberId, muted),
   });
 }

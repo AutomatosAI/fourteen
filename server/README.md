@@ -54,8 +54,32 @@ bodies and the answers.
 | `POST /v1/groups/current/chat/messages` | gated | A post in the room; with a coach mentioned, the stream of the coaches' turns |
 | `POST /v1/pint` | gated | The pint button: the press kept, a line in the group if asked, Auto's reply as a stream |
 | `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up |
+| `GET /v1/me/sharing` | gated | The person's switches on what the group sees: check-ins, dry days, a push when they check in |
+| `PUT /v1/me/sharing` | gated | Sets the three |
+| `GET /v1/me/notifications` | gated | Friends' check-ins, quiet hours (the group's clock) and the mute of their group |
+| `PUT /v1/me/notifications` | gated | Sets the three |
+| `PUT /v1/me/push-token` | open | Registers the phone's Expo push token for the person (at most 5; the token moves to its last registrant) |
+| `DELETE /v1/me/push-token` | open | Forgets a token (sign-out) |
+| `POST /v1/groups/current/leave` | gated | The caller leaves the group |
+| `DELETE /v1/groups/current/members/{memberId}` | gated | The owner removes a member, who cannot join that group again |
+| `DELETE /v1/me` | open | Delete all: Automatos, Clerk, then the server's own record (below) |
+| `GET /v1/blocks` | gated | The people the caller blocked who are in their group |
+| `PUT /v1/blocks/{memberId}` | gated | Blocks the person who holds that membership |
+| `DELETE /v1/blocks/{memberId}` | gated | Unblocks them |
+| `POST /v1/reports` | gated | Reports a group chat item (kept here) or a coach's private reply (passed on to Automatos) |
 
 Anything else is 404 `not_found`.
+
+**Delete all** (`src/people/erase.ts`): `DELETE /v1/me` marks the person (from then on every other
+route answers them 409 `erase_in_progress`, `src/http/erase-guard.ts`), then asks Automatos to
+erase the end user (`DELETE /api/memory/end-users/{id}`; a 404 is done), then deletes the Clerk
+user (`@clerk/backend`'s `users.deleteUser` with `CLERK_SECRET_KEY`; a 404 is done), then ends the
+membership as leaving does and deletes the person's row: every event line of theirs becomes a
+tombstone (a removed line with no member, so polls list it in `gone`), their memberId is taken out
+of crown and round-up lines, and everything that names them goes by `ON DELETE CASCADE`, but a
+report, which keeps its words with no reporter or author (`ON DELETE SET NULL`). A failed step
+stops the run there (502 or 503); the same call carries on. A job finishes an erase whose Clerk
+step is done (the phone can no longer call) or that was begun 10 minutes ago.
 
 **The consent gate** (`src/http/consent-gate.ts`): every gated route answers 403
 `consent_required` until the current wording (`CURRENT_CONSENT_VERSION`, `2027-01`, in
@@ -100,7 +124,8 @@ once the group's names are taken out.
 A poll reads core only when the server has written into the room since the poll's cursor (a
 counter on the group's room), or for 5 minutes after a coach's stream ran out of time; the group's
 members share one read per change (`src/chat/shared-reads.ts`). Event lines are read through one
-function (`eventLinesOf`, `src/chat/events-store.ts`), with a `visible` rule for slice D.
+function (`eventLinesOf`, `src/chat/events-store.ts`); what each reader may see (sharing, blocks)
+is cut per reader after the cursors (`src/chat/visible.ts`), so a page may be short.
 
 **The round-up** (`src/chat/round-up.ts`) runs every minute, with the clock passed in: for each
 group whose week is due (Sunday at 19:00 in its zone, or the season's last day), the `round_up`
@@ -117,6 +142,10 @@ count towards it; the group line at most once a member in 30 minutes.
 counts its members and inserts only below 20, so two joins racing for the last place get one 200
 and one 409 `group_full`; the database refuses the same cases on its own (below). Other members are
 named by a `memberId` made for the membership: a person's product id is in no answer but their own.
+A write of a membership's rows or lines (targets, a dry answer, a check-in, a pint press) and a
+leave exclude each other on the member's row, in one lock order (the group, its lines, the member:
+`src/groups/current-member.ts`); a write that finds the membership ended is 404 `no_group` and
+leaves nothing on it.
 A display name is 1 to 40 letters of any alphabet, digits, space, `.`, `'`, `’` and `-`, with at
 most three combining marks in a row. A group's name is 1 to 40 characters of any text but control
 characters, line or paragraph breaks and bidirectional overrides, with one character that is not
@@ -159,7 +188,7 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `code` | Status | When |
 | --- | --- | --- |
 | `invalid_request` | 400 | The body is not JSON, is over 16 KB, cannot be read, does not match its route, or has a field the route does not name; or the path has a broken `%`-escape. The message never repeats it |
-| `unauthorized` | 401 | No bearer token, a malformed one, one with a bad `kid`, one Clerk does not accept (wrong signature, expired, another authorized party), or one that is not an active session's. Sent with `WWW-Authenticate: Bearer` |
+| `unauthorized` | 401 | No bearer token, a malformed one, one with a bad `kid`, one Clerk does not accept (wrong signature, expired, another authorized party), one that is not an active session's, one that lives over an hour, or one made before its account deleted its data. Sent with `WWW-Authenticate: Bearer` |
 | `consent_required` | 403 | A gated route before the person has agreed to the current wording here and in Automatos |
 | `owner_only` | 403 | A group change by a member who is not its owner |
 | `no_group` | 404 | A group route for a person in none |
@@ -172,11 +201,14 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `not_in_season` | 409 | A day outside the season, or before the person joined the group |
 | `not_doing_dry` | 409 | A dry answer from a person not doing dry days that week |
 | `day_closed` | 409 | A day not open for answers: after noon the next day (group's zone), or not yet begun |
-| `limit_reached` | 429 | Over the per-person limit, the per-address limit, the limit on refused sign-ins, or the wrong-code limit (below). Sent with `Retry-After` in seconds |
+| `limit_reached` | 429 | Over the per-person limit, the per-address limit, the limit on refused sign-ins, the wrong-code limit, a route's own limit or the reports an hour (below). Sent with `Retry-After` in seconds |
+| `erase_in_progress` | 409 | Any route but `DELETE /v1/me` once the person's delete-all has begun, or `DELETE /v1/me` while another run of it holds it |
+| `member_not_found` | 404 | A `memberId` in a path that is no current member of the caller's group |
+| `item_not_found` | 404 | A report of an item the caller cannot read, or a private reply Automatos does not find for them |
 | `not_found` | 404 | No such route |
 | `not_ready` | 503 | `/readyz` cannot reach the database |
-| `automatos_unavailable` | 502 | Automatos did not take the consent record; the server's own is kept |
-| `server_error` | 502 | Clerk could not be asked (or failed in the last 5 seconds), or the unknown-key-id limit is reached (below). Never a 401 or a 429, so an outage never signs anyone out |
+| `automatos_unavailable` | 502 | Automatos did not take a call the route needed (the consent record, the erase, a report); what the server keeps is kept |
+| `server_error` | 502 | Clerk could not be asked (or failed in the last 5 seconds), or the unknown-key-id limit is reached (below). Never a 401 or a 429, so an outage never signs anyone out. Also delete all when Clerk did not delete the account |
 | `server_error` | 500 | Anything else. No stack and no internal detail |
 
 Every answer carries `X-Request-Id`, a random UUID the server makes (it never takes the caller's),
@@ -193,7 +225,10 @@ whose `azp` is not in the list is refused; in `@clerk/backend` 1.34.0 a token wi
 
 Only a session token signs in: after the library accepts a token, the server also requires a
 non-empty `sid` claim and an `sts` claim that is not `pending` (a session waiting on a step Clerk
-asks for). Otherwise the answer is 401 (`src/clerk/token-shape.ts`).
+asks for). A token that carries an expiry must carry its issue time too, and live at most an hour
+between them (`TOKEN_LIFETIME_MAX_S`; Clerk's session tokens live 60 seconds): that bound is how
+long delete all keeps an account's hash (below). Otherwise the answer is 401
+(`src/clerk/token-shape.ts`).
 
 Before the library sees a token, the server reads its `kid` (the signing key's id) and refuses it
 with 401, asking nothing, when it is missing, empty, not a string, longer than 128 characters, or
@@ -278,6 +313,10 @@ least recently is forgotten; `src/windows.ts`). The route limits' numbers are in
   its own if a server stops), and `CHAT_TURNS_PER_DAY` turns in any 24 hours (429 with
   `Retry-After`). A forget-all is one at a time a person too. Group posts: a burst of 20, one
   coming back every 3 seconds, per person, on top of the per-person limit.
+- **Writes** to the sharing, notification, push-token, leave, remove, block, report and
+  delete-all routes: one bucket a person, a burst of 10, one coming back every 6 seconds, on top of
+  the per-person limit. **Reports**: `REPORTS_PER_HOUR` a person in any hour, counted in the
+  database (429 with `Retry-After`).
 
 ## Settings
 
@@ -301,6 +340,11 @@ go in the host's settings.
 | `AUTOMATOS_AGENT_TRAINER_ID` | yes | The public id of the trainer agent |
 | `AUTOMATOS_AGENT_CHEF_ID` | yes | The public id of the chef agent |
 | `CHAT_TURNS_PER_DAY` | no | A person's coach turns in any 24 hours, 1 to 10,000. Default 60 |
+| `EXPO_PUSH_URL` | no | Expo's push service, https with no sign-in, query or fragment. Default `https://exp.host/--/api/v2/push` (`/send` and `/getReceipts` hang off it) |
+| `EXPO_ACCESS_TOKEN` | no | Expo's access token, sent as the bearer when the project requires one. A secret: never logged |
+| `REPORTS_WEBHOOK_URL` | no | The named contact's https address: each new report posts `{reportId, kind, reason, time}` to it. A secret: never logged. Not set: the report is kept and logged |
+| `REPORTS_PER_HOUR` | no | A person's reports in any hour, 1 to 1000. Default 10 |
+| `REPORT_RETENTION_DAYS` | no | Days a report is kept, 1 to 3650. Default 90 |
 
 **Automatos's address, key and retention are required** because every route but two waits on
 consent, and consent is recorded in Automatos. Nothing calls Automatos at start: the first call is
@@ -312,9 +356,10 @@ until the webhook's story.
 
 Settings alone are not enough. In Automatos, before the first person signs in:
 
-- **The server key's scopes**: `memory:write` (consent, forgetting), `memory:read` (listing
-  memories), `agents:chat` (private turns and the pint button), `rooms:read`, `rooms:post` and
-  `rooms:manage` (the group chat and the round-up). A missing scope shows as `502
+- **The server key's scopes**: `memory:write` (consent, forgetting, delete all's erase),
+  `memory:read` (listing memories), `agents:chat` (private turns and the pint button), `rooms:read`,
+  `rooms:post` and `rooms:manage` (the group chat, the round-up, and deleting a group's room), and
+  `reports:write` (a report of a coach's private reply). A missing scope shows as `502
   automatos_unavailable` on the routes that need it, and `automatos.failed` with `kind: refused`
   in the log.
 - **The two core flags** on the Automatos install: `ROOMS_ENABLED` and `PRODUCTS_ENABLED`. With
@@ -352,6 +397,14 @@ The chat's events never hold a word of a message, a reply, a memory or a name: `
 `automatos.failed` with `call` naming the call. The chat tests send marked words and read the log
 lines for them.
 
+Slice D's events hold ids, kinds and counts only: `sharing.set`, `notifications.set`,
+`push_token.set` (`kind`: the platform; never the token), `push_token.deleted`, `push.sent` (the
+group, the kind, the count of messages), `push.failed` (`kind`), `push.token_dropped`,
+`push.receipts`, `group.left`, `member.removed`, `group.gone`, `room.deleted`, `erase.step`
+(`call`: `begun`, `automatos` or `clerk`), `erase.done`, `erase.failed`, `block.set`,
+`block.removed`, `report.received` (`kind`: the target), `report.webhook_failed` (`kind`, status:
+never the address), `reports.deleted` (a count) and `later.failed` (work after an answer).
+
 ## Migrations
 
 `migrations/*.sql`, applied by `node-pg-migrate` on every boot before the server listens
@@ -378,6 +431,63 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `chat_events` | The event lines: `seq` (orders them for polls; a changed line takes a new one), `type`, the member, `day`, `week_monday`, `data`, `removed_at` | An unknown type; a member line with no member; a week line with no week; a second check-in line a member a day; a second crown or round-up a group a week |
 | `pint_presses` | Every press: when, its day in the group's zone, `tell`, `acknowledged_at` | An unknown `tell` |
 | `round_up_asks` | The ask to Auto for a week's words: `attempts`, `next_try_at`, `message_id`, `done_at` | More than two attempts |
+| `people` (slice D) | `friends_check_ins`, quiet hours (`quiet_on`, `quiet_from`, `quiet_to`: minutes of the group's day), and delete all's marks: `erasing_at`, `automatos_erased_at`, `clerk_deleted_at`, `erase_claimed_at` (`migrations/1797206400004_fourteen-sharing-push-leaving.sql`, as are the rest below) | Minutes outside the day; a window that starts where it ends |
+| `members` (slice D) | `shares_check_ins`, `shares_dry_days`, `tell_on_check_in`, `muted` | |
+| `chat_events` (slice D) | A `left` line; a tombstone (a removed line with no member or day) after delete all | |
+| `group_bans` | A person the owner removed, by group | |
+| `room_posts` | Which member wrote each message the server posted into a room (no words), so a quote of a blocked person's message can be hidden | |
+| `blocks` | Who blocked whom, by person | Blocking oneself |
+| `push_tokens` | Expo push tokens: the person, the platform, when registered | A token that is not an Expo push token's shape; an unknown platform |
+| `pushes` | What was pushed to a person: the kind, the group's day, the time. Never words. Kept two days | An unknown kind |
+| `push_tickets` | Expo's ticket for each push to a token, until its receipt is read | A ticket id of the wrong shape |
+| `push_days` | The claim for a group's once-a-day push (`trained_today`) | |
+| `erased_accounts` | For an account whose data was deleted: a SHA-256 of its Clerk user id (never the id), until no token made before the delete can still be accepted (an hour and two minutes), so such a token is answered 401 and makes no person | A hash of the wrong shape |
+| `reports` | A report: the reporter, the group, the target (`message`, `event` or `private_reply`) and its id, the author (person or coach), the words as they stood, the reason, the note, Automatos's answer, the time | An unknown target or reason; a note over 500 characters; a second report of one item by one person |
+
+Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
+`reports`, which keeps its words with the reporter and the author set to null.
+
+## Jobs
+
+One timer in `src/main.ts` runs `src/jobs.ts` every minute; each job is safe on two replicas at
+once by a claim in the database, and one's failure never stops the others:
+
+- **The round-up and crowns** (`src/chat/round-up.ts`), as before; a posted round-up is pushed.
+- **trained_today** (`src/push/jobs.ts`): from 18:00 to 19:00 on a group's clock, on a day of its
+  season, once a day (the `push_days` row is the claim).
+- **Receipts** (`src/push/jobs.ts`): Expo's tickets about 15 minutes after a push, claimed in the
+  database; a token Expo says is not registered is deleted. Pushes and tickets older than two days
+  are forgotten.
+- **Report retention**: reports older than `REPORT_RETENTION_DAYS` are deleted.
+- **Erases** (`src/people/erase.ts`): finishes a delete-all the server owns (above).
+- **Erased accounts**: the hashes in `erased_accounts` past their time are deleted.
+
+## Push
+
+`src/push/`: Expo's push service by `fetch` (`expo.ts`, no SDK), the rules (`rules.ts`), the send
+(`send.ts`) and the jobs. A push is sent after the route has answered; a failure is logged by its
+kind and dropped. The title is the group's name, the body fixed words (`words.ts`), `data` is
+`{kind, groupId, id?}`. The rules and the cap of 12 a person a day are in `docs/api.md`, "Push".
+
+## Reading a report
+
+A report is in the `reports` table; the webhook (when set) sends only its id. The named contact
+reads it with:
+
+```sql
+SELECT r.id, r.reported_at, r.target, r.target_id, r.reason, r.note, r.words,
+       r.author_coach, author.display_name AS author_name, reporter.display_name AS reporter_name,
+       g.name AS group_name, r.automatos_status
+  FROM reports r
+  LEFT JOIN people author ON author.id = r.author_person_id
+  LEFT JOIN people reporter ON reporter.id = r.reporter_id
+  LEFT JOIN groups g ON g.id = r.group_id
+ WHERE r.id = '<reportId>';
+```
+
+A `private_reply` report keeps no words: Automatos holds the report of it (its own report route,
+for the person), and `automatos_status` says it took it. Reports are deleted after
+`REPORT_RETENTION_DAYS`.
 
 Dates are read as text (`::text`), never turned into a JavaScript Date in the server's time zone.
 
@@ -389,7 +499,7 @@ Run from `server/`:
 | --- | --- |
 | `npm ci --ignore-scripts` | Installs from the committed `package-lock.json` |
 | `npm run typecheck` | `tsc --noEmit` over the source and the tests |
-| `npm run lint` | `eslint .`: no `console`, no `fetch` outside `src/automatos/`, `@clerk/backend` only in `src/clerk/`, files warn over 400 lines and fail over 800, functions 50 lines, depth 4, complexity 10, type-aware rules |
+| `npm run lint` | `eslint .`: no `console`, no `fetch` outside `src/automatos/` (and Expo's and the reports webhook's one file each), `@clerk/backend` only in `src/clerk/`, files warn over 400 lines and fail over 800, functions 50 lines, depth 4, complexity 10, type-aware rules |
 | `npm test` / `npm run test:coverage` | vitest. The database is PGlite, a Postgres inside the test process, built from the migration files' own SQL (one connection: its transactions run one at a time). Clerk is the real adapter around a fake `verifyToken` (`src/clerk/__tests__/support/fake-verifier.ts`); the adapter is also tested with `@clerk/backend`'s own `verifyToken` on tokens signed in the test, with Clerk's keys answered by a stubbed `fetch`. Automatos is the real client around a fake `fetch` that answers as core's routes do, with state a test can read (`src/automatos/__tests__/support/fake-core.ts`, `fake-world.ts`): consent, memories, the chat stream, and the product rooms. Every stream's waits and the round-up's clock come from the test, so no test waits on a real timer. No socket, no server, no network. Coverage gate 80/80/80, branches 70 |
 | `npm run build` | `tsc -p tsconfig.build.json` into `dist/` |
 | `npm start` | `node dist/main.js` (needs the settings and a database) |
@@ -424,8 +534,4 @@ and every per-address limit can be dodged: stop and fix that before going on.
 
 Each arrives with its story:
 
-- **Mute, report and block** in the group chat (`docs/api.md`, "Room for slice D").
-- **Leaving a group**, removing a person, and the owner passing on when they leave.
-- **Erase**: deleting a person here, in Automatos and in Clerk.
 - **Clerk's `user.deleted` webhook**: deleting a person when their Clerk account goes.
-- **Push**.

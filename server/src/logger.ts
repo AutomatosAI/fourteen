@@ -53,7 +53,28 @@ export type LogEvent =
   | 'round_up.posted'
   | 'round_up.failed'
   | 'crown.written'
-  | 'job.failed';
+  | 'job.failed'
+  | 'later.failed'
+  | 'sharing.set'
+  | 'notifications.set'
+  | 'push_token.set'
+  | 'push_token.deleted'
+  | 'push.sent'
+  | 'push.failed'
+  | 'push.token_dropped'
+  | 'push.receipts'
+  | 'group.left'
+  | 'member.removed'
+  | 'group.gone'
+  | 'room.deleted'
+  | 'erase.step'
+  | 'erase.done'
+  | 'erase.failed'
+  | 'block.set'
+  | 'block.removed'
+  | 'report.received'
+  | 'report.webhook_failed'
+  | 'reports.deleted';
 
 export type LogFields = Readonly<{
   requestId?: string;

@@ -27,6 +27,8 @@ export type MessageItem = Readonly<{
   failed: boolean;
   mentions: readonly Mention[];
   replyTo: string | null;
+  /** The quoted message is by someone the reader blocked (chat/visible.ts). */
+  replyHidden: boolean;
   createdAt: string;
 }>;
 
@@ -101,6 +103,7 @@ export function messageItemOf(message: CoreMessage, createdAt: string, roster: R
     failed,
     mentions: mentionsOf(message, roster),
     replyTo: message.replyTo,
+    replyHidden: false,
     createdAt,
   };
 }
@@ -111,6 +114,7 @@ function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string,
       return { member: roster.member(line.memberId), ...line.data };
     case 'pint':
     case 'joined':
+    case 'left':
       return { member: roster.member(line.memberId) };
     case 'crown':
       return { week: line.data.week, holders: line.data.holders.map((memberId) => roster.member(memberId)) };

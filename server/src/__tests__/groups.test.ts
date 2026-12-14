@@ -39,6 +39,7 @@ describe('POST /v1/groups', () => {
         link: `${INVITE_BASE}/j/${group.invite?.code}`,
         expiresAt: '2026-12-20T10:00:00.000Z',
       },
+      nextOwner: null,
     });
     expect(group.invite?.code).toMatch(CODE_PATTERN);
     expect(JSON.stringify(group)).not.toContain(sam.id);

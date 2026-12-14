@@ -59,6 +59,18 @@ export const automatosBusy = (seconds: number): Failure => new Failure(503, 'aut
 export const automatosUnavailable = (): Failure =>
   new Failure(502, 'automatos_unavailable', MESSAGES.automatosUnavailable);
 
+/** The person's delete-all has begun: only DELETE /v1/me goes on. */
+export const eraseInProgress = (): Failure => new Failure(409, 'erase_in_progress', MESSAGES.eraseInProgress);
+/** A step of delete all that Automatos did not take; the same call carries on from it. */
+export const eraseUnavailable = (): Failure => new Failure(502, 'automatos_unavailable', MESSAGES.eraseUnavailable);
+/** Clerk did not delete the account; the same call carries on from it. */
+export const eraseClerkUnavailable = (): Failure => new Failure(502, 'server_error', MESSAGES.eraseUnavailable);
+export const memberNotFound = (): Failure => new Failure(404, 'member_not_found', MESSAGES.memberNotFound);
+export const itemNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.itemNotFound);
+export const reportUnavailable = (): Failure => new Failure(502, 'automatos_unavailable', MESSAGES.reportUnavailable);
+/** The person's reports an hour are used up; `seconds` until one is free again. */
+export const reportLimitReached = (seconds: number): Failure => new Failure(429, 'limit_reached', MESSAGES.reportLimit, seconds);
+
 export type Envelope = Readonly<{ error: Readonly<{ code: ErrorCode; message: string; requestId: string }> }>;
 
 export function envelopeOf(failure: Failure, requestId: string): Envelope {

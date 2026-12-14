@@ -16,7 +16,7 @@ import type { Failure } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import { GroupRefusal, type GroupRefusalReason } from '../groups/refusal.js';
 import { createGroupBody, patchGroupBody } from '../groups/schemas.js';
-import type { Membership } from '../groups/store.js';
+import type { GroupState, Member, Membership } from '../groups/store.js';
 import { groupViewOf, type GroupView } from '../groups/view.js';
 import type { Person } from '../people/store.js';
 
@@ -45,6 +45,17 @@ export async function membershipOrRefuse(deps: Pick<AppDeps, 'groups'>, person: 
   const membership = await deps.groups.membershipOf(person.id);
   if (membership === null) throw noGroup();
   return membership;
+}
+
+export type Mine = Readonly<{ state: GroupState; me: Member }>;
+
+/** The person's current group as it stands, and their own membership in it; or 404 no_group. */
+export async function mineOrRefuse(deps: Pick<AppDeps, 'groups' | 'now'>, person: Person): Promise<Mine> {
+  const membership = await membershipOrRefuse(deps, person);
+  const state = await deps.groups.stateOf(membership.groupId, deps.now());
+  const me = state.members.find((member) => member.personId === person.id);
+  if (me === undefined) throw noGroup(); // left between the two reads
+  return { state, me };
 }
 
 /** The person's current group when they own it: 404 no_group, or 403 owner_only. */

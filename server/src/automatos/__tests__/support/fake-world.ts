@@ -33,6 +33,12 @@ export type World = {
   replyText: (agentId: string) => string;
   /** The counter behind the ids and times the world makes. */
   ids: number;
+  /** End users erased (DELETE /api/memory/end-users/{id}), in order. */
+  erased: string[];
+  /** Reports taken (POST /api/v1/reports), by their body. */
+  reports: { body: Record<string, unknown>; id: string }[];
+  /** The private replies a report may name, by end user (the chat-id frame's messageId). */
+  replies: Map<string, string[]>;
 };
 
 export const DROPPED_LINES = [
@@ -62,11 +68,19 @@ export function streamOf(lines: readonly string[], headers: Record<string, strin
   return new Response(`${lines.join('\n')}\n`, { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', ...headers } });
 }
 
+/** A UUID the world makes for a private reply. */
+function replyId(world: World): string {
+  world.ids += 1;
+  return `00000000-0000-4000-8000-${String(world.ids).padStart(12, '0')}`;
+}
+
 function defaultChat(world: World): (call: RecordedCall) => string[] {
   return (call) => {
-    const body = call.body as { id?: string };
+    const body = call.body as { id?: string; endUserId: string };
+    const messageId = replyId(world);
+    world.replies.set(body.endUserId, [...(world.replies.get(body.endUserId) ?? []), messageId]);
     return [
-      `d:${JSON.stringify({ type: 'chat-id', chatId: body.id ?? nextId(world, 'chat') })}`,
+      `d:${JSON.stringify({ type: 'chat-id', chatId: body.id ?? nextId(world, 'chat'), messageId })}`,
       ...DROPPED_LINES,
       '0:"Swim is fine, "',
       `d:${JSON.stringify({ type: 'narration', data: { text: 'Let me look that up.' } })}`,
@@ -84,6 +98,9 @@ export function newWorld(): World {
     chatLines: () => [],
     replyText: () => 'Saturday is a long, easy run.',
     ids: 0,
+    erased: [],
+    reports: [],
+    replies: new Map(),
   };
   world.chatLines = defaultChat(world);
   return world;
@@ -91,10 +108,27 @@ export function newWorld(): World {
 
 type Route = Readonly<{ method: string; path: string; query: URLSearchParams; call: RecordedCall }>;
 
+/** Core's erase: the consent record, memories and the words of the person's room messages go. */
+function erase(world: World, id: string): Response {
+  if (!world.consented.has(id)) return json(404, { detail: 'No consent record' });
+  world.consented.delete(id);
+  world.memories.delete(id);
+  world.erased.push(id);
+  for (const room of world.rooms.values()) {
+    room.members = room.members.filter((one) => !(one.type === 'end_user' && one.id === id));
+    room.messages = room.messages.map((message) =>
+      message.author?.type === 'end_user' && message.author.id === id ? { ...message, parts: [{ type: 'removed' }] } : message,
+    );
+  }
+  return json(200, { end_user_id: id, erased: true, memories_deleted: 0, chats_deleted: 0, rooms_left: 0, room_messages_erased: 0 });
+}
+
 function consentRoute(world: World, route: Route): Response | null {
   const match = /^\/api\/memory\/end-users\/([^/]+)$/.exec(route.path);
-  if (match === null || route.method !== 'PUT') return null;
+  if (match === null) return null;
   const id = decodeURIComponent(match[1] ?? '');
+  if (route.method === 'DELETE') return erase(world, id);
+  if (route.method !== 'PUT') return null;
   world.consented.add(id);
   const { retention_days } = route.call.body as { retention_days?: number };
   return json(200, { end_user_id: id, retention_days: retention_days ?? null, consent_recorded_at: '2026-12-13T10:00:00+00:00' });
@@ -232,6 +266,10 @@ function makeRoom(world: World, route: Route): Response {
 
 function oneRoomRoute(world: World, room: WorldRoom, tail: string, route: Route): Response | null {
   if (tail === '' && route.method === 'GET') return json(200, room);
+  if (tail === '' && route.method === 'DELETE') {
+    world.rooms.delete(room.id);
+    return json(200, { deleted: true, id: room.id });
+  }
   if (tail === '/members') return memberRoutes(room, route);
   if (tail === '/messages') return route.method === 'GET' ? page(room, route) : post(world, room, route);
   return tail === '/agent-posts' ? agentPost(world, room, route) : null;
@@ -246,13 +284,27 @@ function roomRoutes(world: World, route: Route): Response | null {
   return oneRoomRoute(world, room, match[2] ?? '', route);
 }
 
+/** Core's report route, for a server key: an assistant reply in the end user's own private chat. */
+function reportRoute(world: World, route: Route): Response | null {
+  if (route.path !== '/api/v1/reports' || route.method !== 'POST') return null;
+  const body = route.call.body as Record<string, unknown>;
+  const user = String(body.end_user_id);
+  const target = String(body.target_id);
+  if (!(world.replies.get(user) ?? []).includes(target)) return json(404, { detail: { code: 'report_target_not_found' } });
+  const held = world.reports.find((one) => one.body.end_user_id === user && one.body.target_id === target);
+  if (held !== undefined) return json(200, { report_id: held.id, status: 'already_received' });
+  const id = nextId(world, 'rep');
+  world.reports.push({ body, id });
+  return json(201, { report_id: id, status: 'received' });
+}
+
 /** The world's answer to one call. */
 export function worldResponder(world: World): Responder {
   return (call) => {
     const url = new URL(call.url);
     const route: Route = { method: call.method, path: url.pathname, query: url.searchParams, call };
     if (route.path === '/api/chat' && route.method === 'POST') return Promise.resolve(streamOf(world.chatLines(call)));
-    const answer = consentRoute(world, route) ?? memoryRoutes(world, route) ?? roomRoutes(world, route);
+    const answer = consentRoute(world, route) ?? memoryRoutes(world, route) ?? roomRoutes(world, route) ?? reportRoute(world, route);
     return Promise.resolve(answer ?? json(404, { detail: 'Not Found' }));
   };
 }

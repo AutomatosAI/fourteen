@@ -63,6 +63,8 @@ const CountRow = z.object({ people: z.number().int() });
 const NameRow = z.object({ display_name: z.string().nullable() });
 
 const VALID_INVITE = 'i.code = $1 AND i.cancelled_at IS NULL AND i.expires_at > $2';
+/** A person the owner removed: every code of that group answers them as a code that does not exist. */
+const NOT_BANNED = 'NOT EXISTS (SELECT 1 FROM group_bans gb WHERE gb.group_id = i.group_id AND gb.person_id = $3)';
 /** Never before the invite was made: a request's clock read before it waited on the group's lock
  * (or another replica's clock) can be a moment behind the invite it stops. */
 const CANCEL_OPEN =
@@ -103,13 +105,13 @@ export interface InviteStore {
   replace(groupId: string, at: Date): Promise<OpenInvite>;
   /** Stops the group's open invite, if any. */
   cancel(groupId: string, at: Date): Promise<void>;
-  /** What "Join" shows, or null for a code that does not work at `at`. */
-  preview(code: InviteCode, at: Date): Promise<InvitePreview | null>;
+  /** What "Join" shows, or null for a code that does not work at `at` (or for this person). */
+  preview(code: InviteCode, personId: PersonId, at: Date): Promise<InvitePreview | null>;
   /** Adds the person to the code's group; the group's id. Throws a GroupRefusal. */
   join(code: InviteCode, personId: PersonId, at: Date): Promise<string>;
 }
 
-async function preview(db: Db, code: InviteCode, at: Date): Promise<InvitePreview | null> {
+async function preview(db: Db, code: InviteCode, personId: PersonId, at: Date): Promise<InvitePreview | null> {
   const result = await db.query(
     `SELECT g.name AS group_name,
             (SELECT p.display_name FROM members m JOIN people p ON p.id = m.person_id
@@ -119,8 +121,8 @@ async function preview(db: Db, code: InviteCode, at: Date): Promise<InvitePrevie
               WHERE m.group_id = g.id AND m.left_at IS NULL) AS member_names,
             s.forfeit
        FROM invites i JOIN groups g ON g.id = i.group_id JOIN seasons s ON s.group_id = g.id
-      WHERE ${VALID_INVITE}`,
-    [code, at],
+      WHERE ${VALID_INVITE} AND ${NOT_BANNED}`,
+    [code, at, personId],
   );
   const [row] = result.rows;
   if (row === undefined) return null;
@@ -136,8 +138,8 @@ async function preview(db: Db, code: InviteCode, at: Date): Promise<InvitePrevie
 
 async function joinIn(tx: Queryable, code: InviteCode, personId: PersonId, at: Date): Promise<string> {
   const found = await tx.query(
-    `SELECT g.id FROM invites i JOIN groups g ON g.id = i.group_id WHERE ${VALID_INVITE} FOR UPDATE OF g`,
-    [code, at],
+    `SELECT g.id FROM invites i JOIN groups g ON g.id = i.group_id WHERE ${VALID_INVITE} AND ${NOT_BANNED} FOR UPDATE OF g`,
+    [code, at, personId],
   );
   const [row] = found.rows;
   if (row === undefined) throw new GroupRefusal('invite_not_found');
@@ -169,7 +171,7 @@ export function createInviteStore(db: Db): InviteStore {
         at,
       ]);
     },
-    preview: (code: InviteCode, at: Date) => preview(db, code, at),
+    preview: (code: InviteCode, personId: PersonId, at: Date) => preview(db, code, personId, at),
     join: async (code: InviteCode, personId: PersonId, at: Date): Promise<string> => {
       try {
         return await db.transaction((tx) => joinIn(tx, code, personId, at));

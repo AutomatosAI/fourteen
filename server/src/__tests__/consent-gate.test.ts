@@ -1,7 +1,8 @@
 // The consent gate, walked over server/route-manifest.json (which route-manifest.test.ts holds equal
-// to the router): every /v1 route but GET /v1/me and POST /v1/consent answers 403 consent_required
+// to the router): every /v1 route but the open ones answers 403 consent_required
 // to a signed-in person who has not agreed, whatever the body; and still does when the server has
-// their agreement but Automatos has not taken it. Once both have it, none does.
+// their agreement but Automatos has not taken it. Once both have it, none does. The open routes:
+// GET /v1/me, POST /v1/consent, the push token (a phone registers at sign-in) and delete all.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -19,7 +20,7 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-const OPEN = new Set(['GET /v1/me', 'POST /v1/consent']);
+const OPEN = new Set(['GET /v1/me', 'POST /v1/consent', 'PUT /v1/me/push-token', 'DELETE /v1/me/push-token', 'DELETE /v1/me']);
 const routes = readManifest();
 const gated = routes.filter((route) => !OPEN.has(`${route.method} ${route.path}`));
 
@@ -29,7 +30,7 @@ function call(h: Harness, someone: Someone, route: ManifestRoute) {
 }
 
 describe('the consent gate', () => {
-  it('leaves exactly two routes open, and both are in the manifest', () => {
+  it('leaves exactly the open routes open, and each is in the manifest', () => {
     expect(routes.filter((route) => OPEN.has(`${route.method} ${route.path}`))).toHaveLength(OPEN.size);
     expect(gated.length).toBe(routes.length - OPEN.size);
   });
@@ -79,12 +80,17 @@ describe('the consent gate', () => {
     }
   });
 
-  it('still asks for no consent on the two open routes', async () => {
+  it('still asks for no consent on the open routes', async () => {
     const h = await harness(db);
     const someone = await signedUp(h);
     const me = await h.request({ method: 'GET', url: '/v1/me', headers: someone.headers });
     const stale = await h.request({ method: 'POST', url: '/v1/consent', headers: someone.headers, payload: { version: '2026-01' } });
     expect(me.statusCode).toBe(200);
     expect(errorOf(stale).code).toBe('consent_version_stale');
+    for (const method of ['PUT', 'DELETE'] as const) {
+      const token = await h.request({ method, url: '/v1/me/push-token', headers: someone.headers, payload: {} });
+      expect(errorOf(token).code).toBe('invalid_request');
+    }
+    expect((await h.request({ method: 'DELETE', url: '/v1/me', headers: someone.headers })).statusCode).toBe(204);
   });
 });

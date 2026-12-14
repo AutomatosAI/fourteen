@@ -20,6 +20,7 @@ import { byTime, eventItemOf, messageItemOf, type Item, type MessageItem, type R
 import { recoverRoom, roomFor, wantedOf, type SyncDeps } from './room-sync.js';
 import type { RoomRow } from './rooms-store.js';
 import type { SharedReads } from './shared-reads.js';
+import { hidesLine, hidesMessage, quotedFor, seenAs, type View } from './visible.js';
 
 /** A poll reads this many of the room's newest messages (Automatos's most). */
 export const POLL_READ_LIMIT = 100;
@@ -29,6 +30,8 @@ export type Reader = Readonly<{
   personId: PersonId;
   members: readonly Member[];
   roster: Roster;
+  /** What this reader may see (chat/visible.ts): applied after the shared reads. */
+  view: View;
 }>;
 
 export type Timeline = Readonly<{
@@ -113,6 +116,20 @@ function afterOf(reader: Reader, seq: number, room: RoomRow | null, read: Messag
   };
 }
 
+/** The items the reader may see; the cursors are worked out before this, from everything read. */
+function shownTo(view: View, items: readonly Item[], hidden: ReadonlySet<string>): Item[] {
+  return items.flatMap((item): Item[] => {
+    if (item.kind === 'event') return hidden.has(item.id) ? [] : [item];
+    return hidesMessage(view, item) ? [] : [quotedFor(view, item)];
+  });
+}
+
+const hiddenOf = (view: View, lines: readonly EventLine[]): ReadonlySet<string> =>
+  new Set(lines.filter((line) => hidesLine(view, line)).map((line) => line.id));
+
+/** A line as an item for the reader: a crown or round-up cut to those on the score board. */
+const itemFor = (reader: Reader, line: EventLine) => eventItemOf(seenAs(reader.view, line) ?? line, reader.roster);
+
 /** The newest page (`from` both 'top'), or the page before a cursor. */
 export async function pageOf(deps: SyncDeps, reader: Reader, from: PageFrom, limit: number): Promise<Timeline> {
   const seq = await deps.chat.events.lastSeqOf(reader.groupId);
@@ -120,12 +137,12 @@ export async function pageOf(deps: SyncDeps, reader: Reader, from: PageFrom, lim
   const read = await messagesBefore(deps, reader, from.m, limit);
   const ask = linesAskOf(from.e, limit);
   const lines = ask === null ? [] : await deps.chat.events.eventLinesOf(reader.groupId, ask);
-  const kept = [...read.items, ...lines.map((line) => eventItemOf(line, reader.roster))].sort(byTime).slice(-limit);
+  const kept = [...read.items, ...lines.map((line) => itemFor(reader, line))].sort(byTime).slice(-limit);
   const m = nextMessagePos(from.m, read, kept);
   const e = nextEventPos(from.e, lines, limit, kept);
   const top = from.m === 'top' && from.e === 'top';
   return {
-    items: kept,
+    items: shownTo(reader.view, kept, hiddenOf(reader.view, lines)),
     gone: [],
     before: m === 'end' && e === 'end' ? null : encodeCursor({ g: reader.groupId, k: 'b', m, e }),
     after: top ? encodeCursor(afterOf(reader, seq, room, read)) : null,
@@ -192,11 +209,14 @@ export async function pollOf(deps: PollDeps, reader: Reader, cursor: AfterCursor
   const linesMore = lines.length > limit;
   const s = linesMore ? (taken.at(-1)?.seq ?? cursor.s) : Math.max(lastSeq, cursor.s, taken.at(-1)?.seq ?? 0);
   const messages = await newerMessages(deps, reader, room, cursor, limit);
-  const events = taken.filter((line) => !line.removed).map((line) => eventItemOf(line, reader.roster));
+  // A line the reader may not see is listed as gone: it may have been shown before a switch changed.
+  const hidden = hiddenOf(reader.view, taken);
+  const gone = taken.filter((line) => line.removed || hidden.has(line.id)).map((line) => line.id);
+  const events = taken.filter((line) => !line.removed && !hidden.has(line.id)).map((line) => itemFor(reader, line));
   const after: AfterCursor = { g: reader.groupId, k: 'a', s, c: messages.c, m: messages.m, t: messages.t };
   return {
-    items: [...events, ...messages.items].sort(byTime),
-    gone: taken.filter((line) => line.removed).map((line) => line.id),
+    items: shownTo(reader.view, [...events, ...messages.items].sort(byTime), new Set()),
+    gone,
     before: null,
     after: encodeCursor(after),
     more: linesMore || messages.more,

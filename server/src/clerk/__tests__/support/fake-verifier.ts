@@ -19,8 +19,10 @@ export const APP_KID = 'ins_fourteen_test';
 /** @clerk/backend's own clock-skew allowance when none is given. */
 const LIBRARY_DEFAULT_SKEW_MS = 5000;
 const MS_PER_SECOND = 1000;
+/** How long Clerk's session tokens live. */
+const SESSION_TOKEN_S = 60;
 
-type Claims = Readonly<{ sub?: unknown; azp?: string; exp?: number; sid?: string; sts?: string }>;
+type Claims = Readonly<{ sub?: unknown; azp?: string; exp?: number; iat?: number; sid?: string; sts?: string }>;
 
 /** What a test may set on a genuine token: its azp, its session id (null for none) and status. */
 export type TokenOptions = Readonly<{ azp?: string; sid?: string | null; sts?: string }>;
@@ -60,8 +62,9 @@ function azpRefused(claims: Claims, parties: readonly string[] | undefined): boo
   return parties !== undefined && claims.azp !== undefined && !parties.includes(claims.azp);
 }
 
-const expiresAt = (atMs: number | undefined): Pick<Claims, 'exp'> =>
-  atMs === undefined ? {} : { exp: Math.floor(atMs / MS_PER_SECOND) };
+/** An expiry, issued 60 seconds before it as Clerk's session tokens are. */
+const expiresAt = (atMs: number | undefined): Pick<Claims, 'exp' | 'iat'> =>
+  atMs === undefined ? {} : { exp: Math.floor(atMs / MS_PER_SECOND), iat: Math.floor(atMs / MS_PER_SECOND) - SESSION_TOKEN_S };
 
 export function fakeVerifier(now: () => number = Date.now): FakeVerifier {
   const signed = new Set<string>();

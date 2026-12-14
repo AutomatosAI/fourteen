@@ -9,6 +9,10 @@
 // stays with its holders until the next week is final. `heldCrownLastWeek` is the crown of the
 // final week before that one. Most improved compares the board week with the week before, from the
 // second week on. `end` names the last place once the season has ended and its last week is final.
+//
+// What a member shares decides the boards they are on: the sessions boards with check-ins shared,
+// the dry-days boards with dry days shared, and the score boards (and so the crown, most improved
+// and last place) with both. Their row in `people` stays, with null for what they do not share.
 
 import {
   barsOf,
@@ -20,6 +24,7 @@ import {
   type PersonSeason,
 } from './group.js';
 import { lastPlaceOf, mostImprovedOf, rankedOf, type Crown, type Entry, type Ranked } from './ranks.js';
+import { onScoreBoard, sharesOf } from './person.js';
 import { isFinal, type SeasonState } from './weeks.js';
 
 type Board = readonly Ranked[];
@@ -30,12 +35,14 @@ export type BoardPerson = Readonly<{
   memberId: string;
   displayName: string;
   you: boolean;
+  /** False for a member who does not share both check-ins and dry days. */
+  onScoreBoard: boolean;
   holdsCrown: boolean;
   heldCrownLastWeek: boolean;
   crowns: Readonly<{ won: number; shared: number }>;
   mostImproved: Readonly<{ up: number }> | null;
-  week: Readonly<{ score: number; outOf: number; sessions: number; dryDays: number }>;
-  season: Readonly<{ score: number; sessions: number; dryDays: number }>;
+  week: Readonly<{ score: number | null; outOf: number | null; sessions: number | null; dryDays: number | null }>;
+  season: Readonly<{ score: number | null; sessions: number | null; dryDays: number | null }>;
 }>;
 
 export type BoardsView = Readonly<{
@@ -57,13 +64,19 @@ function entriesOf(people: readonly PersonSeason[], value: (person: PersonSeason
   });
 }
 
+const scored = (person: PersonSeason): boolean => onScoreBoard(person.person);
+const sharesSessions = (person: PersonSeason): boolean => sharesOf(person.person).checkIns;
+const sharesDry = (person: PersonSeason): boolean => sharesOf(person.person).dryDays;
+/** A figure, or null when the person does not share it. */
+const shown = (share: boolean, value: number): number | null => (share ? value : null);
+
 function weekBoards(people: readonly PersonSeason[], week: number): Boards {
   const scoreIn = (person: PersonSeason) => person.weeks.get(week) ?? null;
   return {
-    score: rankedOf(entriesOf(people, (person) => scoreIn(person)?.score ?? null)),
-    sessions: rankedOf(entriesOf(people, (person) => scoreIn(person)?.sessions.done ?? null)),
+    score: rankedOf(entriesOf(people.filter(scored), (person) => scoreIn(person)?.score ?? null)),
+    sessions: rankedOf(entriesOf(people.filter(sharesSessions), (person) => scoreIn(person)?.sessions.done ?? null)),
     dryDays: rankedOf(
-      entriesOf(people, (person) => {
+      entriesOf(people.filter(sharesDry), (person) => {
         const score = scoreIn(person);
         return score?.doingDry === true ? score.dryDays : null;
       }),
@@ -74,9 +87,28 @@ function weekBoards(people: readonly PersonSeason[], week: number): Boards {
 function seasonBoards(people: readonly PersonSeason[]): Boards {
   const didDry = (person: PersonSeason): boolean => [...person.weeks.values()].some((score) => score.doingDry);
   return {
-    score: rankedOf(entriesOf(people, (person) => person.totals.score)),
-    sessions: rankedOf(entriesOf(people, (person) => person.totals.sessions)),
-    dryDays: rankedOf(entriesOf(people, (person) => (didDry(person) ? person.totals.dryDays : null))),
+    score: rankedOf(entriesOf(people.filter(scored), (person) => person.totals.score)),
+    sessions: rankedOf(entriesOf(people.filter(sharesSessions), (person) => person.totals.sessions)),
+    dryDays: rankedOf(entriesOf(people.filter(sharesDry), (person) => (didDry(person) ? person.totals.dryDays : null))),
+  };
+}
+
+function weekRowOf(entry: PersonSeason, week: number | null): BoardPerson['week'] {
+  const score = week === null ? undefined : entry.weeks.get(week);
+  const figures = score === undefined ? NO_WEEK : { score: score.score, outOf: score.outOf, sessions: score.sessions.done, dryDays: score.dryDays };
+  return {
+    score: shown(scored(entry), figures.score),
+    outOf: shown(scored(entry), figures.outOf),
+    sessions: shown(sharesSessions(entry), figures.sessions),
+    dryDays: shown(sharesDry(entry), figures.dryDays),
+  };
+}
+
+function seasonRowOf(entry: PersonSeason): BoardPerson['season'] {
+  return {
+    score: shown(scored(entry), entry.totals.score),
+    sessions: shown(sharesSessions(entry), entry.totals.sessions),
+    dryDays: shown(sharesDry(entry), entry.totals.dryDays),
   };
 }
 
@@ -87,12 +119,12 @@ function personOf(entry: PersonSeason, viewer: string, week: number | null, fact
   const holders = (number: number | null): readonly string[] =>
     facts.crowns.find((crown) => crown.week === number)?.holders ?? [];
   const mine = facts.crowns.filter((crown) => crown.holders.includes(id));
-  const score = week === null ? undefined : entry.weeks.get(week);
   const up = facts.improved.get(id);
   return {
     memberId: id,
     displayName: entry.person.displayName,
     you: id === viewer,
+    onScoreBoard: scored(entry),
     holdsCrown: holders(facts.latest).includes(id),
     heldCrownLastWeek: facts.latest === null ? false : holders(facts.latest - 1).includes(id),
     crowns: {
@@ -100,11 +132,8 @@ function personOf(entry: PersonSeason, viewer: string, week: number | null, fact
       shared: mine.filter((crown) => crown.holders.length > 1).length,
     },
     mostImproved: up === undefined ? null : { up },
-    week:
-      score === undefined
-        ? NO_WEEK
-        : { score: score.score, outOf: score.outOf, sessions: score.sessions.done, dryDays: score.dryDays },
-    season: entry.totals,
+    week: weekRowOf(entry, week),
+    season: seasonRowOf(entry),
   };
 }
 
@@ -122,7 +151,7 @@ function endOf(group: GroupSeason, input: GroupInput): BoardsView['end'] {
   if (group.state !== 'ended' || week === null || !isFinal(week, group.local)) return null;
   const bars = barsOf(group, input.season);
   return {
-    lastPlace: lastPlaceOf(entriesOf(group.people, (person) => person.totals.score)),
+    lastPlace: lastPlaceOf(entriesOf(group.people.filter(scored), (person) => person.totals.score)),
     forfeit: input.season.forfeit,
     sessions: met(bars.sessions),
     dryDays: met(bars.dryDays),

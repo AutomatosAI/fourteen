@@ -76,6 +76,7 @@ export const EVENT_WORDS = {
     `${name} checked in: ${CHECK_IN_WORDS[type]}${selfReported ? ' (self-reported)' : ''}.`,
   pint: (name: string): string => `${name} is thinking about a pint.`,
   joined: (name: string): string => `${name} joined the group.`,
+  left: (name: string): string => `${name} is no longer in the group.`,
   crown: (names: readonly string[]): string =>
     names.length === 1 ? `${names[0] ?? ''} won the crown.` : `${namesInWords(names)} shared the crown.`,
   roundUp: "The week's round-up was posted.",

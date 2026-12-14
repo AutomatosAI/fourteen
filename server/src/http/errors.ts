@@ -1,14 +1,19 @@
 // The last handler: every failure leaves in the one envelope (failure.ts). A Failure is answered
 // as it is. A body the JSON parser turned away is invalid_request, logged by its type only (its
 // message can quote the body). A path the router cannot decode (a broken %-escape, such as
-// /j/%ZZ) is invalid_request too: the router throws it while matching, before any route runs. Anything else is a 500 server_error, logged by its class only:
+// /j/%ZZ) is invalid_request too: the router throws it while matching, before any route runs. A
+// person that would be made for an account whose data was deleted is 401 (people/erased.ts); a write
+// to a membership that ended while it was in flight is 404 no_group (groups/current-member.ts).
+// Anything else is a 500 server_error, logged by its class only:
 // Express's own handler would print the stack, so it is never reached.
 
 import type { NextFunction, Request, Response } from 'express';
 
 import { errorKindOf, type Logger } from '../logger.js';
 import { MESSAGES } from '../strings.js';
-import { Failure, internalError, notFound, sendFailure } from './failure.js';
+import { AccountErased } from '../people/erased.js';
+import { MembershipEnded } from '../groups/current-member.js';
+import { Failure, internalError, noGroup, notFound, sendFailure, unauthorized } from './failure.js';
 import { requestIdOf } from './request-id.js';
 import { routeOf } from './request-line.js';
 
@@ -36,6 +41,11 @@ function failureOf(log: Logger, error: unknown, req: Request, res: Response): Fa
     log.warn('request.refused', { ...fields, kind: refused.type });
     return refused.failure;
   }
+  if (error instanceof AccountErased) {
+    log.info('token.refused', { call: 'verify', kind: 'erased', requestId: fields.requestId });
+    return unauthorized();
+  }
+  if (error instanceof MembershipEnded) return noGroup();
   if (error instanceof URIError) {
     log.warn('request.refused', { ...fields, kind: 'undecodable-path' });
     return new Failure(400, 'invalid_request', MESSAGES.badAddress);

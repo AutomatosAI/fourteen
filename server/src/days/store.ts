@@ -5,9 +5,14 @@
 // A check-in is one statement: inserted when the day has none; when it has one, replaced only by a
 // `health` check-in over a `manual` one, else left as it is. Two sent at once for one day make one
 // row (the primary key), and the second is answered with the row the first made.
+//
+// Every write of a membership's rows locks the member's row and writes only while the membership
+// has not ended (groups/current-member.ts): one that ended while the write was in flight throws
+// MembershipEnded, and nothing is left on it.
 
 import { z } from 'zod';
 
+import { CURRENT_MEMBER, isCurrent, MembershipEnded } from '../groups/current-member.js';
 import type { Db } from '../people/db.js';
 import type { PersonId } from '../people/ids.js';
 import {
@@ -17,6 +22,7 @@ import {
   type CheckIn,
   type DryAnswer,
   type PersonRecord,
+  type Shares,
   type Targets,
   type TargetsFrom,
 } from '../scoring/index.js';
@@ -33,7 +39,7 @@ export type DayContext = Readonly<{
 export type CheckInOutcome = 'created' | 'replaced' | 'kept';
 
 /** A current member as the group store reads them: enough to hang their days on. */
-export type MemberRef = Readonly<{ memberId: string; displayName: string; joinedAt: Date }>;
+export type MemberRef = Readonly<{ memberId: string; displayName: string; joinedAt: Date; shares?: Shares }>;
 
 export interface DayStore {
   /** The person's current membership, its group's zone and season, and their targets; null in none. */
@@ -70,9 +76,9 @@ const UpsertedRow = CheckInRow.extend({ inserted: z.boolean() });
 
 const CHECK_IN_COLUMNS = 'member_id, day::text AS day, started_at, minutes, type, source';
 
-const UPSERT_CHECK_IN = `
+const UPSERT_CHECK_IN = `${CURRENT_MEMBER}
   INSERT INTO check_ins AS c (member_id, day, started_at, minutes, type, source, recorded_at)
-  VALUES ($1, $2, $3, $4, $5, $6, $7)
+  SELECT current.id, $2::date, $3::timestamptz, $4::int, $5::text, $6::text, $7::timestamptz FROM current
   ON CONFLICT (member_id, day) DO UPDATE
      SET started_at = EXCLUDED.started_at, minutes = EXCLUDED.minutes, type = EXCLUDED.type,
          source = EXCLUDED.source, recorded_at = EXCLUDED.recorded_at
@@ -139,6 +145,7 @@ async function recordCheckIn(
     await db.query(`SELECT ${CHECK_IN_COLUMNS} FROM check_ins WHERE member_id = $1 AND day = $2`, [memberId, checkIn.date])
   ).rows;
   if (kept !== undefined) return { outcome: 'kept', checkIn: checkInOf(CheckInRow.parse(kept)) };
+  if (!(await isCurrent(db, memberId))) throw new MembershipEnded();
   if (attempt >= CHECK_IN_ATTEMPTS) throw new CheckInLost();
   return recordCheckIn(db, memberId, checkIn, at, attempt + 1);
 }
@@ -183,22 +190,37 @@ async function recordOf(db: Db, member: MemberRef): Promise<PersonRecord> {
   return record;
 }
 
+/** A write through CURRENT_MEMBER that wrote no row: the membership has ended. */
+async function written(query: Promise<Readonly<{ rows: readonly unknown[] }>>): Promise<void> {
+  if ((await query).rows.length === 0) throw new MembershipEnded();
+}
+
 export function createDayStore(db: Db): DayStore {
   return Object.freeze({
     contextOf: (personId: PersonId) => contextOf(db, personId),
     setTargets: async (memberId: string, fromMonday: string, targets: Targets, at: Date): Promise<void> => {
-      await db.query(
-        `INSERT INTO member_targets (member_id, from_monday, sessions_a_week, dry, set_at) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (member_id, from_monday)
-         DO UPDATE SET sessions_a_week = EXCLUDED.sessions_a_week, dry = EXCLUDED.dry, set_at = EXCLUDED.set_at`,
-        [memberId, fromMonday, targets.sessionsAWeek, targets.dry, at],
+      await written(
+        db.query(
+          `${CURRENT_MEMBER}
+           INSERT INTO member_targets (member_id, from_monday, sessions_a_week, dry, set_at)
+           SELECT current.id, $2::date, $3::int, $4::boolean, $5::timestamptz FROM current
+           ON CONFLICT (member_id, from_monday)
+           DO UPDATE SET sessions_a_week = EXCLUDED.sessions_a_week, dry = EXCLUDED.dry, set_at = EXCLUDED.set_at
+           RETURNING member_id`,
+          [memberId, fromMonday, targets.sessionsAWeek, targets.dry, at],
+        ),
       );
     },
     answerDry: async (memberId: string, date: string, answer: Answer, at: Date): Promise<DryAnswer> => {
-      await db.query(
-        `INSERT INTO dry_days (member_id, day, answer, answered_at) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (member_id, day) DO UPDATE SET answer = EXCLUDED.answer, answered_at = EXCLUDED.answered_at`,
-        [memberId, date, answer, at],
+      await written(
+        db.query(
+          `${CURRENT_MEMBER}
+           INSERT INTO dry_days (member_id, day, answer, answered_at)
+           SELECT current.id, $2::date, $3::text, $4::timestamptz FROM current
+           ON CONFLICT (member_id, day) DO UPDATE SET answer = EXCLUDED.answer, answered_at = EXCLUDED.answered_at
+           RETURNING member_id`,
+          [memberId, date, answer, at],
+        ),
       );
       return { answer, answeredAt: at };
     },

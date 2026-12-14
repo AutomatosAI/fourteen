@@ -8,7 +8,8 @@
 //   d:{"type":"room-turn","data":{"agentId"}}      a room turn starting
 //   d:{"type":"room-turn-withdraw","data":{...}}   withdraw (a room turn's)
 //   d:{"type":"room-turn-end","data":{...}}        a room turn ending, with the reply's id
-//   d:{"type":"chat-id","chatId"}                  the conversation a private turn is in
+//   d:{"type":"chat-id","chatId","messageId"?}     the conversation a private turn is in, and the
+//                                                   reply's saved id (a UUID, or none)
 //   e:{"message","code"?}                           an error: only its code is kept, from a fixed list
 
 import { z } from 'zod';
@@ -44,7 +45,7 @@ export type RelayFrame =
   | Readonly<{ kind: 'error'; code: StreamCode }>
   | Readonly<{ kind: 'turn'; agentId: string | null }>
   | Readonly<{ kind: 'turn-end'; agentId: string | null; messageId: string | null }>
-  | Readonly<{ kind: 'chat-id'; chatId: string }>;
+  | Readonly<{ kind: 'chat-id'; chatId: string; messageId: string | null }>;
 
 const ID = z.string().min(1).max(128);
 const Narration = z.object({ type: z.literal('narration'), data: z.object({ text: z.string().min(1) }) });
@@ -58,7 +59,13 @@ const RoomTurnEnd = z.object({
   data: z.object({ agentId: ID.nullable(), messageId: ID.nullable() }),
 });
 /** A conversation id the server can keep (coach_threads.chat_id); any other is not passed on. */
-const ChatId = z.object({ type: z.literal('chat-id'), chatId: z.string().regex(/^[A-Za-z0-9-]{1,128}$/) });
+const ChatId = z.object({
+  type: z.literal('chat-id'),
+  chatId: z.string().regex(/^[A-Za-z0-9-]{1,128}$/),
+  messageId: z.unknown().optional(),
+});
+/** The reply's id as a report may name it: a UUID only. */
+const ReplyId = z.uuid();
 const ErrorFrame = z.object({ code: z.unknown().optional() });
 
 function json(text: string): unknown {
@@ -79,7 +86,9 @@ function dataFrame(value: unknown): RelayFrame | null {
   const end = RoomTurnEnd.safeParse(value);
   if (end.success) return { kind: 'turn-end', agentId: end.data.data.agentId, messageId: end.data.data.messageId };
   const chat = ChatId.safeParse(value);
-  return chat.success ? { kind: 'chat-id', chatId: chat.data.chatId } : null;
+  if (!chat.success) return null;
+  const reply = ReplyId.safeParse(chat.data.messageId);
+  return { kind: 'chat-id', chatId: chat.data.chatId, messageId: reply.success ? reply.data : null };
 }
 
 /** A core error's code as the app may see it. */

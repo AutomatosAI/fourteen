@@ -39,7 +39,12 @@ async function scoringOf(deps: Deps, person: Person): Promise<Scoring> {
 export async function groupInputOf(deps: Pick<AppDeps, 'days'>, state: GroupState, now: Date): Promise<GroupInput> {
   const people = await deps.days.recordsOf(
     state.id,
-    state.members.map(({ memberId, displayName, joinedAt }) => ({ memberId, displayName, joinedAt })),
+    state.members.map(({ memberId, displayName, joinedAt, sharing }) => ({
+      memberId,
+      displayName,
+      joinedAt,
+      shares: { checkIns: sharing.checkIns, dryDays: sharing.dryDays },
+    })),
   );
   const { startsOn, endsOn, forfeit, sessionsTarget, dryDaysTarget } = state.season;
   return { season: { startsOn, endsOn, forfeit, sessionsTarget, dryDaysTarget }, zone: state.timeZone, now, people };

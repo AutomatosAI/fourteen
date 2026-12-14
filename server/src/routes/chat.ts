@@ -18,21 +18,29 @@ import { rosterFor } from '../chat/items.js';
 import { chatQuery, PAGE_LIMIT_DEFAULT } from '../chat/schemas.js';
 import type { SharedReads } from '../chat/shared-reads.js';
 import { pageOf, pollOf, type Reader } from '../chat/timeline.js';
+import { viewFor } from '../chat/visible.js';
 import { membershipOrRefuse } from './groups.js';
 
-export type ChatDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'now' | 'tuning'> &
+export type ChatDeps = Pick<
+  AppDeps,
+  'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'now' | 'tuning' | 'safety' | 'push' | 'later'
+> &
   Readonly<{ reads: SharedReads }>;
 
 export type InGroup = Readonly<{ reader: Reader; state: GroupState; memberId: string }>;
 
 /** The person's group as the chat reads it: its state, its roster, and the person's memberId. */
-export async function inGroupOrRefuse(deps: ChatDeps, person: Person): Promise<InGroup> {
+export async function inGroupOrRefuse(
+  deps: Pick<AppDeps, 'chat' | 'coaches' | 'groups' | 'now' | 'safety'>,
+  person: Person,
+): Promise<InGroup> {
   const membership = await membershipOrRefuse(deps, person);
   const state = await deps.groups.stateOf(membership.groupId, deps.now());
   const me = state.members.find((member) => member.personId === person.id);
   if (me === undefined) throw noGroup(); // left between the two reads
   const roster = rosterFor(await deps.chat.rooms.rosterOf(state.id), person.id, deps.coaches);
-  return { reader: { groupId: state.id, personId: person.id, members: state.members, roster }, state, memberId: me.memberId };
+  const view = await viewFor(deps, state, person.id);
+  return { reader: { groupId: state.id, personId: person.id, members: state.members, roster, view }, state, memberId: me.memberId };
 }
 
 export function getChat(deps: ChatDeps) {

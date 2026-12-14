@@ -20,6 +20,9 @@ export const ERROR_CODES = [
   'not_doing_dry',
   'session_not_finished',
   'limit_reached',
+  'erase_in_progress',
+  'member_not_found',
+  'item_not_found',
   'not_found',
   'not_ready',
   'automatos_unavailable',
@@ -62,6 +65,12 @@ export const MESSAGES = {
   forgetInProgress: 'Already forgetting. Wait a moment, then look again.',
   coachesUnavailable: "The coaches can't be reached right now. Try again in a moment.",
   automatosBusy: 'The coaches are busy right now. Try again in a moment.',
+  eraseInProgress: 'Your data is being deleted. Send the delete again to finish it.',
+  eraseUnavailable: 'Not everything could be deleted yet. Try again in a moment.',
+  memberNotFound: "That person isn't in your group.",
+  itemNotFound: "That isn't in your group's chat.",
+  reportUnavailable: "The report couldn't be passed on yet. Try again in a moment.",
+  reportLimit: "That's a lot of reports. Try again later.",
 } as const;
 
 /** The invite page (GET /j/{code}), opened in a browser. Plain text: the page escapes it. */

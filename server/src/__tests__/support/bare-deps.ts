@@ -9,7 +9,13 @@ import type { AppDeps } from '../../deps.js';
 import { createGroupStore } from '../../groups/store.js';
 import { createInviteStore } from '../../invites/store.js';
 import { createLogger } from '../../logger.js';
+import { createLater } from '../../later.js';
+import { createEraseStore } from '../../people/erase-store.js';
 import { createStore } from '../../people/store.js';
+import { createPushStore } from '../../push/store.js';
+import { createBlockStore } from '../../safety/blocks-store.js';
+import { createReportStore } from '../../safety/reports-store.js';
+import { fakeExpo } from './fake-expo.js';
 import { AUTOMATOS_URL, RETENTION_DAYS, TEST_AGENTS, TEST_SERVER_KEY } from './harness.js';
 import type { TestDb } from './pglite-db.js';
 
@@ -20,7 +26,11 @@ export function bareDeps(db: TestDb): AppDeps {
     groups: createGroupStore(db),
     invites: createInviteStore(db),
     days: createDayStore(db),
-    clerk: { userOfToken: () => Promise.reject(new Error('not in this test')), signedRecently: () => Promise.resolve(false) },
+    clerk: {
+      userOfToken: () => Promise.reject(new Error('not in this test')),
+      signedRecently: () => Promise.resolve(false),
+      deleteUser: () => Promise.reject(new Error('not in this test')),
+    },
     automatos: createAutomatos({
       apiUrl: AUTOMATOS_URL,
       serverKey: TEST_SERVER_KEY,
@@ -29,6 +39,16 @@ export function bareDeps(db: TestDb): AppDeps {
     }),
     chat: createChatStores(db),
     coaches: TEST_AGENTS,
+    push: { store: createPushStore(db), expo: fakeExpo() },
+    safety: {
+      blocks: createBlockStore(db),
+      reports: createReportStore(db),
+      webhook: null,
+      reportsPerHour: 10,
+      reportRetentionDays: 90,
+    },
+    erasing: createEraseStore(db),
+    later: createLater(createLogger(() => undefined)),
     inviteLinkBase: 'https://fourteen.test',
     log: createLogger(() => undefined),
     trustRealIp: false,

@@ -73,6 +73,8 @@ export function eventWords(line: EventLine, nameOf: (memberId: string | null) =>
       return EVENT_WORDS.pint(nameOf(line.memberId));
     case 'joined':
       return EVENT_WORDS.joined(nameOf(line.memberId));
+    case 'left':
+      return EVENT_WORDS.left(nameOf(line.memberId));
     case 'crown':
       return EVENT_WORDS.crown(line.data.holders.map((memberId) => nameOf(memberId)));
     case 'round_up':
