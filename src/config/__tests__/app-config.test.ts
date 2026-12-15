@@ -3,7 +3,7 @@
 // The usage strings, the privacy manifest and the permissions are in app-privacy.test.ts.
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -172,6 +172,20 @@ describe('app.json plugins: every native module wired in the first build (US-002
   // Health Connect's client library needs API 26 (Android 8.0); React Native's default is 24.
   it('raises Android minSdkVersion to 26 for Health Connect, and no further', () => {
     expect(options('expo-build-properties')).toMatchObject({ android: { minSdkVersion: 26 } });
+  });
+
+  // React Native 0.81.5's own levels. An EAS worker installs platform 37 as "android-37.0", which its
+  // Android Gradle plugin (8.11) cannot find: docs/native-modules.md, "Minimum OS versions".
+  it('compiles Android against the level React Native pins', () => {
+    const pinned = readFileSync('node_modules/react-native/gradle/libs.versions.toml', 'utf8');
+    const level = Number(/^compileSdk = "(\d+)"$/m.exec(pinned)?.[1]);
+    expect(options('expo-build-properties')).toMatchObject({
+      android: {
+        compileSdkVersion: level,
+        targetSdkVersion: level,
+        buildToolsVersion: `${level}.0.0`,
+      },
+    });
   });
 });
 

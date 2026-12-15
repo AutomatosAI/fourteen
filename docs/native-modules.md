@@ -129,7 +129,7 @@ None brings an analytics or crash SDK (`dependency-audit.test.ts`, `sdk-telemetr
 | `expo-system-ui`                     | none                                                                                                                                                                                 | carries `userInterfaceStyle: automatic` to Android                                                                                                                                                           |
 | `expo-splash-screen`                 | image, `imageWidth` 220, `backgroundColor` and `dark.backgroundColor` `#0a0a0b`                                                                                                      | the splash (assets/brand/SOURCES.md)                                                                                                                                                                         |
 | `expo-font`                          | the 16 embedded font files                                                                                                                                                           | the type (assets/fonts/SOURCES.md)                                                                                                                                                                           |
-| `expo-build-properties`              | iOS `deploymentTarget: '17.0'`, `extraPods`; Android `compileSdkVersion: 37`, `targetSdkVersion: 36`, `buildToolsVersion: '37.0.0'`, `minSdkVersion: 26`, `packagingOptions.exclude` | CLAUDE.md, Traps; [Minimum OS versions](#minimum-os-versions)                                                                                                                                                |
+| `expo-build-properties`              | iOS `deploymentTarget: '17.0'`, `extraPods`; Android `compileSdkVersion: 36`, `targetSdkVersion: 36`, `buildToolsVersion: '36.0.0'`, `minSdkVersion: 26`, `packagingOptions.exclude` | CLAUDE.md, Traps; [Minimum OS versions](#minimum-os-versions)                                                                                                                                                |
 | `@kingstinct/react-native-healthkit` | `background: false`                                                                                                                                                                  | the HealthKit entitlement, no background delivery; the usage strings stay `app.json`'s                                                                                                                       |
 | `./plugins/with-health-privacy`      | none                                                                                                                                                                                 | moves the rationale filter and the usage alias onto `HealthPrivacyActivity`, which opens `fourteen://health-privacy`; listed before `react-native-health-connect` because a plugin listed earlier runs later |
 | `react-native-health-connect`        | none                                                                                                                                                                                 | the permissions rationale filter and the usage alias                                                                                                                                                         |
@@ -278,9 +278,13 @@ Gradle dependencies bring manifests this repository cannot inspect before the fi
 ## Minimum OS versions
 
 iOS `deploymentTarget` is `17.0`, for `@clerk/expo`'s `ClerkExpo.podspec`; passkeys need iOS 16 at
-run time. Android `compileSdkVersion` 37, `buildToolsVersion` 37.0.0 and `targetSdkVersion` 36 come
-from the template; `minSdkVersion` is 26 (Android 8.0), which Health Connect's client library
-needs (React Native 0.81.5's default is 24).
+run time. Android `compileSdkVersion` is 36, `buildToolsVersion` 36.0.0 and `targetSdkVersion` 36:
+React Native 0.81.5's own levels, and the most any Android library here asks for (Health Connect's
+client and Clerk's `navigation3` ask 36). The template compiles against 37; an EAS worker cannot: its
+SDK manager installs that platform as `android-37.0`, and React Native 0.81.5's Android Gradle plugin
+(8.11) looks for `android-37` (the first Android build, 15 December 2026, stopped there).
+`minSdkVersion` is 26 (Android 8.0), which Health Connect's client library needs (React Native
+0.81.5's default is 24).
 
 ## Passkeys
 
