@@ -51,6 +51,12 @@ function monthName(month: number): string {
   return SEASON_COPY.months[month - 1] ?? '';
 }
 
+/** "1 January". */
+export function dayAndMonth(date: string): string {
+  const { day, month } = dayOf(date);
+  return `${day} ${monthName(month)}`;
+}
+
 /** "1 to 31 January"; "15 January to 14 February"; a year only when the two differ. */
 export function seasonLabel({ startsOn, endsOn }: SeasonDates): string {
   const start = dayOf(startsOn);

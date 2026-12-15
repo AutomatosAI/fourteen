@@ -160,6 +160,8 @@ export const EventSchema = z.discriminatedUnion('type', [
       itemId: Id,
     }),
   ),
+  /** A season the owner added has begun. An older build drops a line it cannot read (itemOf). */
+  Event('season', z.object({ startsOn: Day, endsOn: Day })),
 ]);
 export type ChatEvent = z.infer<typeof EventSchema>;
 

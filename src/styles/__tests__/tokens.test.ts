@@ -21,8 +21,8 @@ import {
 describe('the typed accessor', () => {
   it('gives Fourteen light and dark, the same object each time', () => {
     for (const scheme of ['light', 'dark'] as const) {
-      const tokens = tokensFor('fourteen', scheme);
-      expect(tokens).toBe(tokensFor('fourteen', scheme));
+      const tokens = tokensFor('classic', scheme);
+      expect(tokens).toBe(tokensFor('classic', scheme));
       expect(tokens.style).toBe('fourteen');
       expect(tokens.scheme).toBe(scheme);
       expect(tokens.colours).toBe(FOURTEEN_COLOURS[scheme]);
@@ -33,7 +33,7 @@ describe('the typed accessor', () => {
   });
 
   it('is frozen: a layout cannot change a token for every other screen', () => {
-    const tokens = tokensFor('fourteen', 'light');
+    const tokens = tokensFor('classic', 'light');
     expect(Object.isFrozen(tokens)).toBe(true);
     expect(Object.isFrozen(tokens.colours)).toBe(true);
     expect(Object.isFrozen(tokens.shadows.toast)).toBe(true);

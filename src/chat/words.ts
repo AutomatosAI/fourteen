@@ -1,13 +1,14 @@
 // An event line's words (C-10, Components 2; docs/api.md: the app owns every event line's words,
 // the server sends data only): a check-in ("Bob checked in: gym, 52 min.", and " Self-reported."
 // for one typed by hand), the pint button's line, a join, a member no longer in the group (left or
-// removed: the same line, naming nobody who removed anyone), a crown, the week's challenge set and
-// done, a plan ("Bob is in for a run tomorrow morning.", said against the phone's date today) and
-// a workout or recipe added to the group's book. The round-up is a card (RoundUpCard.tsx), not a
-// line. Pure.
+// removed: the same line, naming nobody who removed anyone), a crown, a new season begun (its
+// dates, PRD-002 US-201), the week's challenge set and done, a plan ("Bob is in for a run tomorrow
+// morning.", said against the phone's date today) and a workout or recipe added to the group's
+// book. The round-up is a card (RoundUpCard.tsx), not a line. Pure.
 
 import { BOOK_LINE_COPY } from '../book/strings';
 import { CHALLENGE_LINE_COPY, CHALLENGE_NAME } from '../challenge/strings';
+import { seasonLabel } from '../group/season';
 import { localDateOf } from '../lib/local-day';
 import { listInWords } from '../lib/words';
 import { planLine } from '../plans/words';
@@ -23,9 +24,11 @@ export function inLine(word: string): string {
 const names = (list: readonly Readonly<{ displayName: string }>[]) =>
   listInWords(list.map((member) => member.displayName));
 
-/** The every-day lines (PRD-002): the challenge, a plan, the group's book. */
+/** The every-day lines (PRD-002): a season begun, the challenge, a plan, the group's book. */
 function everyDayWords(event: ChatEvent, today: string): string | null {
   switch (event.type) {
+    case 'season':
+      return EVENT_COPY.season(seasonLabel(event.data));
     case 'challenge_set':
       return CHALLENGE_LINE_COPY.set(CHALLENGE_NAME[event.data.kind]);
     case 'challenge_done': {

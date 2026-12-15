@@ -14,7 +14,8 @@ import { shareInvite } from '../group/share-invite';
 import { INVITE_COPY, INVITE_NOTES } from '../group/strings';
 import { initialOf } from '../lib/words';
 import { useWhoSees } from '../sharing/use-who-sees';
-import { useTokens } from '../styles/theme';
+import { useRoles, useTokens } from '../styles/theme';
+import { avatarRole } from '../ui/avatar-fill';
 import { ICON_STROKE } from '../ui/paint';
 import { Button, Card, Text, useToast } from '../ui';
 import type { Today, Trained } from './schemas';
@@ -37,12 +38,13 @@ const LABELS: Readonly<Record<TrainedMark, (name: string) => string>> = Object.f
 
 function Person({ person }: { readonly person: Trained }) {
   const { colours, spacing } = useTokens();
+  const roles = useRoles();
   const name = person.you ? GROUP_TODAY_COPY.you : person.displayName;
   const mark = trainedMark(person);
   // not sharing: neither ticked nor dashed, the ring drawn in the card's own colour
   const ring =
     mark === 'trained'
-      ? { borderColor: colours.accent, borderStyle: 'solid' as const }
+      ? { borderColor: roles.session, borderStyle: 'solid' as const }
       : mark === 'notYet'
         ? { borderColor: colours.mutedForeground, borderStyle: 'dashed' as const }
         : { borderColor: colours.card, borderStyle: 'solid' as const };
@@ -53,14 +55,19 @@ function Person({ person }: { readonly person: Trained }) {
       style={[styles.person, { gap: spacing.space1 }]}
     >
       <View style={[styles.ring, ring]}>
-        <View style={[styles.disc, { backgroundColor: colours.secondary }]}>
+        <View
+          style={[
+            styles.disc,
+            { backgroundColor: roles[avatarRole(person.displayName, person.you)] },
+          ]}
+        >
           <Text level={LINE_LEVEL} weight={700}>
             {initialOf(person.displayName)}
           </Text>
         </View>
         {mark === 'trained' ? (
           <View
-            style={[styles.tick, { backgroundColor: colours.accent, borderColor: colours.card }]}
+            style={[styles.tick, { backgroundColor: roles.session, borderColor: colours.card }]}
           >
             <Check size={TICK_ICON} color={colours.accentForeground} strokeWidth={ICON_STROKE} />
           </View>
@@ -152,8 +159,12 @@ export function GroupTodayCard({ today }: { readonly today: Today }) {
         </View>
         {alone ? null : (
           <>
-            <TargetBar name={GROUP_TODAY_COPY.sessions} bar={today.group.sessions} />
-            <TargetBar name={GROUP_TODAY_COPY.dryDays} bar={today.group.dryDays} />
+            <TargetBar
+              name={GROUP_TODAY_COPY.sessions}
+              bar={today.group.sessions}
+              counts="session"
+            />
+            <TargetBar name={GROUP_TODAY_COPY.dryDays} bar={today.group.dryDays} counts="dry" />
           </>
         )}
         {alone ? <JustYou /> : null}

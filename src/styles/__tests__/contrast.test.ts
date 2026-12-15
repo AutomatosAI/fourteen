@@ -1,5 +1,6 @@
 // docs/app-standard.md rule 10.4, the one test over every pair: each text colour on each ground
-// the primitives draw it on, in both of Fourteen's palettes (light and dark), at WCAG AA (4.5:1).
+// the primitives draw it on, in every look's palettes (four looks, light and dark), at WCAG AA
+// (4.5:1). The app's own roles (a dry day, a coach's name, your bubble) are role-contrast.test.ts.
 // The palettes, the pairs (TEXT_ON) and the KNOWN list are the app's settings
 // (src/release/__tests__/settings/contrast.ts). KNOWN is the list of pairs that read under AA
 // today, each with what it measures and why it stands: a pair that gets worse, a new one, and one
@@ -20,7 +21,7 @@ import { switchTokens } from '../../ui/switch-model';
 import { toneColour } from '../../ui/tone-colour';
 import { TEXT_TONES, type TextTone } from '../../ui/variants';
 import { AA_TEXT, contrastFailures, solidOver, textOnFor, type TextOnGrounds } from '../contrast';
-import { STYLE_IDS, type ColourName, type Colours, type Tokens } from '../tokens';
+import { LOOK_IDS, STYLE_IDS, type ColourName, type Colours, type Tokens } from '../tokens';
 import { FOURTEEN_COLOURS } from '../tokens/fourteen';
 import { dressOf } from '../dress/dress';
 import { ALL_STYLES } from '../dress/__tests__/fixtures';
@@ -29,7 +30,7 @@ const DECIMALS = 100;
 const floor2 = (ratio: number) => Math.floor(ratio * DECIMALS) / DECIMALS;
 
 const PALETTES = CONTRAST_PALETTES;
-const nameOf = (tokens: Tokens) => `${tokens.style} ${tokens.scheme}`;
+const nameOf = (tokens: Tokens) => `${tokens.look} ${tokens.scheme}`;
 
 const found = PALETTES.flatMap((tokens) =>
   contrastFailures(tokens.colours, textOnFor(tokens.colours, TEXT_ON)).map((failure) => ({
@@ -39,8 +40,10 @@ const found = PALETTES.flatMap((tokens) =>
 );
 
 describe('every text colour on every ground, in every palette (rule 10.4)', () => {
-  it("covers Fourteen's two schemes, and every built-in style", () => {
-    expect(PALETTES.map(nameOf).sort()).toEqual(['fourteen dark', 'fourteen light']);
+  it('covers every look in both schemes, and every built-in style', () => {
+    const names = LOOK_IDS.flatMap((look) => [`${look} dark`, `${look} light`]);
+    expect(PALETTES.map(nameOf).sort()).toEqual([...names].sort());
+    expect(PALETTES).toHaveLength(8);
     expect(new Set(PALETTES.map((tokens) => tokens.style))).toEqual(new Set(STYLE_IDS));
   });
 
@@ -116,7 +119,7 @@ describe("a filter pill's count, in every style's dress (rule 10.5: AA)", () => 
     ] as const;
     return states.flatMap(([state, pill]) => {
       const { colour, ground, measured } = pillCount(dress, pill, page);
-      const name = `${style.tokens.style} ${style.tokens.scheme} #${index}`;
+      const name = `${style.tokens.look} ${style.tokens.scheme} #${index}`;
       if (!measured) return [`${name} ${state}: a colour that cannot be read`];
       const ratio = contrastRatio(colour, ground);
       return ratio >= AA_TEXT ? [] : [`${name} ${state} ${floor2(ratio)}`];
@@ -132,7 +135,7 @@ describe('the accent, graphics only (rule 10.4: 3 to 1 as a mark, never words)',
   const GROUNDS: readonly ColourName[] = ['background', 'card'];
 
   it.each(PALETTES)(
-    '$style $scheme: the accent reads at 3 to 1 on the page and on a card',
+    '$look $scheme: the accent reads at 3 to 1 on the page and on a card',
     (tokens) => {
       const marks = contrastFailures(tokens.colours, [['accent', GROUNDS]], MARK_CONTRAST);
       expect(marks).toEqual([]);
@@ -145,7 +148,7 @@ describe('the accent, graphics only (rule 10.4: 3 to 1 as a mark, never words)',
     expect(contrastFailures(light, [['primary', GROUNDS]])).toEqual([]);
   });
 
-  it.each(PALETTES)('$style $scheme: the accent tone is drawn in the primary ink', (tokens) => {
+  it.each(PALETTES)('$look $scheme: the accent tone is drawn in the primary ink', (tokens) => {
     expect(toneColour(tokens.colours, 'accent')).toBe('primary');
     expect(toneColour(tokens.colours, 'muted')).toBe(TEXT_TONES.muted);
   });

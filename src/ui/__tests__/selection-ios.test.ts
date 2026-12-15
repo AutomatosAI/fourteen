@@ -9,7 +9,7 @@ import { selectionProps } from '../selection';
 describe("a text field's caret and selection on iOS", () => {
   it('is the accent, and nothing else is set, in both schemes', () => {
     for (const scheme of ['light', 'dark'] as const) {
-      const { colours } = tokensFor('fourteen', scheme);
+      const { colours } = tokensFor('classic', scheme);
       expect(selectionProps(colours)).toEqual({ selectionColor: colours.accent });
     }
   });

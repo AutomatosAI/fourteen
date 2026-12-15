@@ -5,12 +5,14 @@
 // their days), and the group's (its two bars, the forfeit, who has trained today). Before the
 // season there is no week and no question today; once it has ended there is no question today and
 // the week is the season's last, while yesterday (the season's last day) stays open until noon.
+// "The season" is the current one (groups/current-season.ts); the season before it only lends its
+// last day to the morning after, while the current one has not begun (streak.ts).
 
 import { addDays, datesFrom, dayStateOf, localNowOf, mondayOf, type LocalNow } from './calendar.js';
 import { barsOf, groupSeasonOf, type Bar, type GroupInput, type PersonSeason } from './group.js';
 import type { Week } from './weeks.js';
 import { dryStatusOf, joinedOnOf, sharesOf, targetsIn, type Answer, type DryStatus, type PersonRecord } from './person.js';
-import { openDaysOf, seasonDryDaysOf, streakOf, type Streak } from './streak.js';
+import { isAskedDay, openDaysOf, seasonDryDaysOf, streakOf, type DaySeasons, type Streak } from './streak.js';
 import { inSeason, type SeasonDates, type SeasonState } from './weeks.js';
 
 type DryDay = Readonly<{ date: string; answer: Answer | null; answeredAt: string | null }>;
@@ -65,17 +67,19 @@ function dryDayOf(person: PersonRecord, date: string): DryDay {
   return { date, answer: answer?.answer ?? null, answeredAt: answer?.answeredAt.toISOString() ?? null };
 }
 
-/** A day the person is asked about: theirs, in the season, in a week they are doing dry days. */
-function asked(viewer: PersonSeason, season: SeasonDates, date: string): boolean {
-  return inSeason(season, date) && date >= viewer.joinedOn && targetsIn(viewer.person.targets, mondayOf(date)).dry;
+/** A day the person is asked about: one of their days (streak.ts isAskedDay), in a week they are
+ * doing dry days. */
+function asked(viewer: PersonSeason, seasons: DaySeasons, date: string, local: LocalNow): boolean {
+  return isAskedDay(seasons, viewer.joinedOn, date, local) && targetsIn(viewer.person.targets, mondayOf(date)).dry;
 }
 
-function dryOf(viewer: PersonSeason, season: SeasonDates, local: LocalNow, monday: string): TodayView['dry'] {
+function dryOf(viewer: PersonSeason, seasons: DaySeasons, local: LocalNow, monday: string): TodayView['dry'] {
   const yesterday = addDays(local.date, -1);
+  const { season } = seasons;
   return {
     doing: targetsIn(viewer.person.targets, monday).dry,
-    today: asked(viewer, season, local.date) ? dryDayOf(viewer.person, local.date) : null,
-    yesterday: asked(viewer, season, yesterday)
+    today: asked(viewer, seasons, local.date, local) ? dryDayOf(viewer.person, local.date) : null,
+    yesterday: asked(viewer, seasons, yesterday, local)
       ? { ...dryDayOf(viewer.person, yesterday), open: dayStateOf(yesterday, local) === 'open' }
       : null,
     streak: streakOf(viewer.person, season, viewer.joinedOn, local),
@@ -107,11 +111,12 @@ export function todayOf(input: GroupInput, viewerMemberId: string): TodayView {
   if (viewer === undefined) throw new NotAMember();
   const { local } = group;
   const today = inSeason(input.season, local.date) ? local.date : null;
+  const seasons: DaySeasons = { season: input.season, previous: input.previous ?? null };
   return {
     date: local.date,
     season: { state: group.state, startsOn: input.season.startsOn, endsOn: input.season.endsOn },
-    checkInDays: openDaysOf(input.season, viewer.joinedOn, local),
-    dry: dryOf(viewer, input.season, local, group.current?.monday ?? mondayOf(local.date)),
+    checkInDays: openDaysOf(seasons, viewer.joinedOn, local),
+    dry: dryOf(viewer, seasons, local, group.current?.monday ?? mondayOf(local.date)),
     week: group.current === null ? null : weekOf(viewer, group.current, local),
     group: {
       people: group.people.length,

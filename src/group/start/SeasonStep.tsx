@@ -1,6 +1,8 @@
-// Start a group, step 2 of 3 (C-05): the season (the January preset), the two targets the server
-// will propose for a group of one, shown and not changed here ("You can change them in Group
-// settings"), and the forfeit line. Next starts the group (POST /v1/groups).
+// Start a group, step 2 of 3 (C-05; PRD-002 US-201): when the season starts (Today, Next Monday,
+// or 1 January while it is ahead) and how long it runs (2 weeks, 4 weeks, the month for a start on
+// the 1st, 8 weeks), opening on "Today, 4 weeks", with the dates it makes; the two targets the
+// server will propose for a group of one, shown and not changed here ("You can change them in Group
+// settings"); and the forfeit line. Next starts the group (POST /v1/groups).
 
 import { View } from 'react-native';
 
@@ -8,7 +10,9 @@ import { FlowScreen } from '../../onboarding/FlowScreen';
 import { useTokens } from '../../styles/theme';
 import { Button, Card, Chip, Text, TextField, useAnnounce } from '../../ui';
 import { FORFEIT_MOST } from '../group-view';
-import { JANUARY_2027, proposedTargets, seasonDays, seasonLabel } from '../season';
+import { proposedTargets, seasonDays, seasonLabel, type SeasonDates } from '../season';
+import type { SeasonPick, StartChoice } from '../season-choices';
+import { SeasonPicker } from '../SeasonPicker';
 import { START_COPY } from '../strings';
 
 const NUMBER_LEVEL = 3;
@@ -16,6 +20,13 @@ const LABEL_LEVEL = 3;
 const NOTE_LEVEL = 3;
 
 export type SeasonStepProps = {
+  /** The phone's date: the group starts in the phone's time zone. */
+  readonly today: string;
+  readonly starts: readonly StartChoice[];
+  readonly pick: SeasonPick;
+  readonly onPick: (pick: SeasonPick) => void;
+  /** The dates the pick makes. */
+  readonly dates: SeasonDates;
   readonly forfeit: string;
   readonly onForfeit: (forfeit: string) => void;
   readonly forfeitError?: string;
@@ -25,9 +36,9 @@ export type SeasonStepProps = {
   readonly onNext: () => void;
 };
 
-function Targets() {
+function Targets({ dates }: { readonly dates: SeasonDates }) {
   const { spacing } = useTokens();
-  const targets = proposedTargets(1, seasonDays(JANUARY_2027));
+  const targets = proposedTargets(1, seasonDays(dates));
   const rows = [
     { label: START_COPY.sessions, value: targets.sessions },
     { label: START_COPY.dryDays, value: targets.dryDays },
@@ -69,7 +80,7 @@ export function SeasonStep(props: SeasonStepProps) {
   return (
     <FlowScreen
       title={START_COPY.seasonTitle}
-      lead={seasonLabel(JANUARY_2027)}
+      lead={seasonLabel(props.dates)}
       step={START_COPY.step(2)}
       onBack={onBack}
       footer={
@@ -79,7 +90,14 @@ export function SeasonStep(props: SeasonStepProps) {
         </>
       }
     >
-      <Targets />
+      <SeasonPicker
+        starts={props.starts}
+        today={props.today}
+        pick={props.pick}
+        onPick={props.onPick}
+        disabled={busy}
+      />
+      <Targets dates={props.dates} />
       <TextField
         label={START_COPY.forfeitLabel}
         placeholder={START_COPY.forfeitPlaceholder}

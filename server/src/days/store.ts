@@ -13,6 +13,8 @@
 import { z } from 'zod';
 
 import { CURRENT_MEMBER, isCurrent, MembershipEnded } from '../groups/current-member.js';
+import { previousOf, seasonsOf, type Season } from '../groups/current-season.js';
+import { localDateOf } from '../scoring/calendar.js';
 import type { Db } from '../people/db.js';
 import type { PersonId } from '../people/ids.js';
 import {
@@ -31,7 +33,10 @@ export type DayContext = Readonly<{
   memberId: string;
   groupId: string;
   zone: string;
+  /** THE current season on the group's clock (groups/current-season.ts). */
   season: Readonly<{ startsOn: string; endsOn: string }>;
+  /** The season before it: its last day takes answers the morning after while no other has begun. */
+  previous: Readonly<{ startsOn: string; endsOn: string }> | null;
   joinedAt: Date;
   targets: readonly TargetsFrom[];
 }>;
@@ -42,8 +47,8 @@ export type CheckInOutcome = 'created' | 'replaced' | 'kept';
 export type MemberRef = Readonly<{ memberId: string; displayName: string; joinedAt: Date; shares?: Shares }>;
 
 export interface DayStore {
-  /** The person's current membership, its group's zone and season, and their targets; null in none. */
-  contextOf(personId: PersonId): Promise<DayContext | null>;
+  /** The person's current membership, its group's zone and seasons at `at`, and their targets; null in none. */
+  contextOf(personId: PersonId, at: Date): Promise<DayContext | null>;
   setTargets(memberId: string, fromMonday: string, targets: Targets, at: Date): Promise<void>;
   answerDry(memberId: string, date: string, answer: Answer, at: Date): Promise<DryAnswer>;
   recordCheckIn(memberId: string, checkIn: CheckIn, at: Date): Promise<Readonly<{ outcome: CheckInOutcome; checkIn: CheckIn }>>;
@@ -58,8 +63,6 @@ const ContextRow = z.object({
   member_id: z.string(),
   group_id: z.string(),
   time_zone: z.string(),
-  starts_on: z.string(),
-  ends_on: z.string(),
   joined_at: z.date(),
 });
 const TargetsRow = z.object({ member_id: z.string(), from_monday: z.string(), sessions_a_week: z.number().int(), dry: z.boolean() });
@@ -103,17 +106,23 @@ function targetsOf(row: z.infer<typeof TargetsRow>): TargetsFrom {
   return { fromMonday: row.from_monday, sessionsAWeek: row.sessions_a_week, dry: row.dry };
 }
 
-async function contextOf(db: Db, personId: PersonId): Promise<DayContext | null> {
+const datesOf = (season: Season): Readonly<{ startsOn: string; endsOn: string }> => ({
+  startsOn: season.startsOn,
+  endsOn: season.endsOn,
+});
+
+async function contextOf(db: Db, personId: PersonId, at: Date): Promise<DayContext | null> {
   const found = await db.query(
-    `SELECT m.id AS member_id, m.group_id, g.time_zone, s.starts_on::text AS starts_on,
-            s.ends_on::text AS ends_on, m.joined_at
-       FROM members m JOIN groups g ON g.id = m.group_id JOIN seasons s ON s.group_id = g.id
+    `SELECT m.id AS member_id, m.group_id, g.time_zone, m.joined_at
+       FROM members m JOIN groups g ON g.id = m.group_id
       WHERE m.person_id = $1 AND m.left_at IS NULL`,
     [personId],
   );
   const [row] = found.rows;
   if (row === undefined) return null;
   const parsed = ContextRow.parse(row);
+  const seasons = await seasonsOf(db, parsed.group_id, localDateOf(at, parsed.time_zone));
+  const previous = previousOf(seasons);
   const targets = await db.query(
     'SELECT member_id, from_monday::text AS from_monday, sessions_a_week, dry FROM member_targets WHERE member_id = $1',
     [parsed.member_id],
@@ -122,7 +131,8 @@ async function contextOf(db: Db, personId: PersonId): Promise<DayContext | null>
     memberId: parsed.member_id,
     groupId: parsed.group_id,
     zone: parsed.time_zone,
-    season: { startsOn: parsed.starts_on, endsOn: parsed.ends_on },
+    season: datesOf(seasons.current),
+    previous: previous === null ? null : datesOf(previous),
     joinedAt: parsed.joined_at,
     targets: targets.rows.map((target) => targetsOf(TargetsRow.parse(target))),
   };
@@ -197,7 +207,7 @@ async function written(query: Promise<Readonly<{ rows: readonly unknown[] }>>): 
 
 export function createDayStore(db: Db): DayStore {
   return Object.freeze({
-    contextOf: (personId: PersonId) => contextOf(db, personId),
+    contextOf: (personId: PersonId, at: Date) => contextOf(db, personId, at),
     setTargets: async (memberId: string, fromMonday: string, targets: Targets, at: Date): Promise<void> => {
       await written(
         db.query(

@@ -18,6 +18,7 @@
 import { Tabs } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
 
+import { useTabOptions } from '../styles/ground/use-ground';
 import { TabBar, type TabBarChrome, type TabSpec } from '../ui';
 
 const SCREEN_OPTIONS = Object.freeze({ headerShown: false });
@@ -29,10 +30,11 @@ export type AppTabsProps = {
   readonly chrome?: TabBarChrome;
 };
 
+/** Each scene sits on the look's page (src/styles/ground/use-ground.ts). */
 export function AppTabs({ tabs, chrome }: AppTabsProps) {
   return (
     <Tabs
-      screenOptions={SCREEN_OPTIONS}
+      screenOptions={useTabOptions(SCREEN_OPTIONS)}
       tabBar={(props) => (
         <TabBar tabs={tabs} chrome={chrome} state={props.state} navigation={props.navigation} />
       )}

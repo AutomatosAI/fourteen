@@ -5,6 +5,8 @@
   { "method": "POST", "path": "/v1/groups" },
   { "method": "GET", "path": "/v1/groups/current" },
   { "method": "PATCH", "path": "/v1/groups/current" },
+  { "method": "POST", "path": "/v1/groups/current/seasons" },
+  { "method": "PUT", "path": "/v1/groups/current/seasons/{id}/dates" },
   { "method": "POST", "path": "/v1/groups/current/invite" },
   { "method": "DELETE", "path": "/v1/groups/current/invite" },
   { "method": "GET", "path": "/v1/invites/{code}" },

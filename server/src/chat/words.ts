@@ -95,4 +95,6 @@ export const EVENT_WORDS = {
   challengeSet: "This week's challenge was set.",
   challengeDone: (name: string): string => `${name} did this week's challenge.`,
   challengeDoneByGroup: "The whole group did this week's challenge.",
+  // No date: a coach is given no date and no number (FR-12).
+  season: 'A new season began.',
 } as const;

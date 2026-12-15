@@ -100,6 +100,7 @@ describe('GET /v1/invites/{code}', () => {
         memberNames: ['Sam'],
         people: 1,
         forfeit: GROUP_BODY.forfeit,
+        nextSeason: null,
         full: false,
       });
     }

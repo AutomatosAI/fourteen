@@ -73,7 +73,9 @@ function CoachReply(props: CoachReplyProps) {
 }
 
 function ReportableReply({ row, name, coach, onReport }: CoachReplyProps) {
-  const bubble = <CoachBubble name={name} text={row.text} time={row.time} end={row.end} />;
+  const bubble = (
+    <CoachBubble name={name} coach={coach} text={row.text} time={row.time} end={row.end} />
+  );
   const target = replyReportOf(row, coach);
   if (target === null) return bubble;
   return (

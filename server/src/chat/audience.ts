@@ -36,7 +36,7 @@ export async function audienceOf(deps: Pick<AppDeps, 'chat'>, state: GroupState)
 
 /** One line as Automatos may see it: unchanged, a crown cut to the holders it may name, or null. */
 function lineFor(line: EventLine, audience: Audience): EventLine | null {
-  if (line.type === 'round_up') return line;
+  if (line.type === 'round_up' || line.type === 'season') return line;
   if (line.type === 'crown') {
     const holders = line.data.holders.filter((holder) => audience.scored.has(holder));
     return holders.length === 0 ? null : { ...line, data: { ...line.data, holders } };

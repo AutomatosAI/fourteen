@@ -111,11 +111,13 @@ export function SeasonEnd({ boards, end }: { readonly boards: Boards; readonly e
           <TargetBar
             name={SEASON_END_COPY.sessions}
             bar={end.sessions}
+            counts="session"
             note={metWords(end.sessions.met)}
           />
           <TargetBar
             name={SEASON_END_COPY.dryDays}
             bar={end.dryDays}
+            counts="dry"
             note={metWords(end.dryDays.met)}
           />
         </View>

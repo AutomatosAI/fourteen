@@ -139,6 +139,8 @@ function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string,
       const people = line.data.people.map(({ memberId, ...row }) => ({ member: roster.member(memberId), ...row }));
       return { week, people, bars: line.data.bars };
     }
+    case 'season':
+      return { startsOn: line.data.startsOn, endsOn: line.data.endsOn };
   }
 }
 

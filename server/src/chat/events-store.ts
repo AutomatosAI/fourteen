@@ -15,7 +15,7 @@ import { z } from 'zod';
 
 import { lockCurrent } from '../groups/current-member.js';
 import type { Db, Queryable } from '../people/db.js';
-import { eventDataOf, type CheckInData, type CrownData, type EventData, type RoundUpData } from './event-data.js';
+import { eventDataOf, type CheckInData, type CrownData, type EventData, type RoundUpData, type SeasonData } from './event-data.js';
 
 export type EventLine = Readonly<{
   id: string;
@@ -54,6 +54,8 @@ export interface EventStore {
   crownLine(groupId: string, weekMonday: string, data: CrownData, at: Date): Promise<boolean>;
   /** A week's round-up line, once: whether this call wrote it (the round-up's claim). */
   roundUpLine(groupId: string, weekMonday: string, data: RoundUpData, at: Date): Promise<boolean>;
+  /** A season's line, once, keyed by its first day: whether this call wrote it. */
+  seasonLine(groupId: string, data: SeasonData, at: Date): Promise<boolean>;
 }
 
 const SEQ = z
@@ -207,6 +209,19 @@ async function weekLine(db: Db, type: 'crown' | 'round_up', groupId: string, wee
   });
 }
 
+async function seasonLine(db: Db, groupId: string, data: SeasonData, at: Date): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await lockLines(tx, groupId);
+    const written = await tx.query(
+      `INSERT INTO chat_events (id, group_id, type, day, data, created_at) VALUES ($1, $2, 'season', $3, $4, $5)
+       ON CONFLICT (group_id, day) WHERE type = 'season' DO NOTHING
+       RETURNING id`,
+      [randomUUID(), groupId, data.startsOn, JSON.stringify(data), at],
+    );
+    return written.rows.length > 0;
+  });
+}
+
 export function createEventStore(db: Db): EventStore {
   return Object.freeze({
     eventLinesOf: (groupId: string, ask: LinesAsk) => eventLinesOf(db, groupId, ask),
@@ -229,5 +244,6 @@ export function createEventStore(db: Db): EventStore {
       weekLine(db, 'crown', groupId, weekMonday, data, at),
     roundUpLine: (groupId: string, weekMonday: string, data: RoundUpData, at: Date) =>
       weekLine(db, 'round_up', groupId, weekMonday, data, at),
+    seasonLine: (groupId: string, data: SeasonData, at: Date) => seasonLine(db, groupId, data, at),
   });
 }

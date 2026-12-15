@@ -12,6 +12,7 @@
 //   plan            { date, part, type }: a member is in for a session that day
 //   challenge_set   { kind }: the week's challenge (no member)
 //   challenge_done  { kind }: a member, or the whole group (no member), did it
+//   season     { startsOn, endsOn }: a season the owner added has begun (no member)
 
 import { z } from 'zod';
 
@@ -30,6 +31,7 @@ export const EVENT_TYPES = [
   'plan',
   'challenge_set',
   'challenge_done',
+  'season',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -69,6 +71,11 @@ export const RoundUpData = z.strictObject({
 });
 export type RoundUpData = z.infer<typeof RoundUpData>;
 
+const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const SeasonData = z.strictObject({ startsOn: DATE, endsOn: DATE });
+export type SeasonData = z.infer<typeof SeasonData>;
+
 export const BOOK_KINDS = ['workout', 'recipe'] as const;
 export const PLAN_PARTS = ['morning', 'midday', 'evening'] as const;
 /** A book line's title: empty once the line is taken back, so a person's words do not stay in it. */
@@ -78,7 +85,7 @@ export const BookData = z.strictObject({ kind: z.enum(BOOK_KINDS), title: z.stri
 export type BookData = z.infer<typeof BookData>;
 
 export const PlanData = z.strictObject({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: DATE,
   part: z.enum(PLAN_PARTS),
   type: z.enum(CHECK_IN_TYPES).nullable(),
 });
@@ -97,7 +104,8 @@ export type EventData =
   | Readonly<{ type: 'book'; data: BookData }>
   | Readonly<{ type: 'plan'; data: PlanData }>
   | Readonly<{ type: 'challenge_set'; data: ChallengeData }>
-  | Readonly<{ type: 'challenge_done'; data: ChallengeData }>;
+  | Readonly<{ type: 'challenge_done'; data: ChallengeData }>
+  | Readonly<{ type: 'season'; data: SeasonData }>;
 
 /** PRD-002's line types (the book, plans, the week's challenge). */
 export const EVERY_DAY_TYPES = ['book', 'plan', 'challenge_set', 'challenge_done'] as const;
@@ -119,6 +127,7 @@ const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
   plan: PlanData,
   challenge_set: ChallengeData,
   challenge_done: ChallengeData,
+  season: SeasonData,
 };
 
 const isEventType = (type: string): type is EventType => (EVENT_TYPES as readonly string[]).includes(type);
