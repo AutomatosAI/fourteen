@@ -66,7 +66,6 @@ Code comments that cite "docs/app-standard.md rule N" mean that page.
 
 ## Owed before a device build
 
-- The App Store Connect app (`ascAppId` in `eas.json`).
 - Fourteen's Clerk application's Frontend API host, for the passkeys `webcredentials` associated
   domain (`docs/native-modules.md`, Passkeys).
 - A support address.
