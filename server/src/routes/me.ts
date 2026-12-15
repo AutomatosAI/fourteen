@@ -28,14 +28,14 @@ export function consentViewOf(latest: ConsentRecord | null): ConsentView {
   return { agreed, version: latest?.version ?? null, current: CURRENT_CONSENT_VERSION };
 }
 
-export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'days' | 'log'>) {
+export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'days' | 'log' | 'now'>) {
   return async (_req: Request, res: Response): Promise<void> => {
     const { person, created } = await deps.store.findOrCreatePerson(clerkUserOf(res));
     if (created) deps.log.info('person.created', { person: person.id, requestId: requestIdOf(res) });
     const [latest, membership, days] = await Promise.all([
       deps.consents.latestFor(person.id),
       deps.groups.membershipOf(person.id),
-      deps.days.contextOf(person.id),
+      deps.days.contextOf(person.id, deps.now()),
     ]);
     res.status(200).json({
       id: person.id,

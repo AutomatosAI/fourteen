@@ -51,3 +51,25 @@ export const patchGroupBody = z.strictObject({
 });
 
 export type PatchGroup = z.infer<typeof patchGroupBody>;
+
+const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+const seasonDate = z.string().regex(DATE_SHAPE);
+
+/** PUT /v1/groups/current/seasons/{id}/dates: real dates, the end after the start, at most 92 days. */
+export const seasonDatesBody = z
+  .strictObject({ startsOn: seasonDate, endsOn: seasonDate })
+  .refine((season) => isSeasonLength(season.startsOn, season.endsOn));
+
+export type SeasonDatesBody = z.infer<typeof seasonDatesBody>;
+
+/** POST /v1/groups/current/seasons: the dates as above, the two targets and the forfeit. */
+export const newSeasonBody = z
+  .strictObject({
+    startsOn: seasonDate,
+    endsOn: seasonDate,
+    targets: z.strictObject({ sessions: targetSchema, dryDays: targetSchema }),
+    forfeit: forfeitSchema,
+  })
+  .refine((season) => isSeasonLength(season.startsOn, season.endsOn));
+
+export type NewSeasonBody = z.infer<typeof newSeasonBody>;

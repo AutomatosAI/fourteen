@@ -45,6 +45,8 @@ export const EVENT_COPY = Object.freeze({
   crownOne: (name: string, week: number) => `${name} takes the crown for week ${week}.`,
   crownShared: (names: string, week: number) => `${names} share the crown for week ${week}.`,
   crownNone: (week: number) => `Nobody took the crown for week ${week}.`,
+  /** A season the owner added has begun (PRD-002 US-201): "A new season has started: 15 to 31 December." */
+  season: (span: string) => `A new season has started: ${span}. Everyone starts at nothing.`,
 });
 
 /** C-11: the round-up card. */

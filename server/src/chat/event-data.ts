@@ -8,13 +8,14 @@
 //   left       {}
 //   crown      { week, holders: [memberId] }
 //   round_up   the week's table (scoring/week-table.ts) by memberId
+//   season     { startsOn, endsOn }: a season the owner added has begun (no member)
 
 import { z } from 'zod';
 
 import { CHECK_IN_SOURCES, CHECK_IN_TYPES } from '../scoring/index.js';
 import type { WeekTable } from '../scoring/week-table.js';
 
-export const EVENT_TYPES = ['check_in', 'pint', 'joined', 'left', 'crown', 'round_up'] as const;
+export const EVENT_TYPES = ['check_in', 'pint', 'joined', 'left', 'crown', 'round_up', 'season'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 const MEMBER_ID = z.string().min(1).max(64);
@@ -53,13 +54,19 @@ export const RoundUpData = z.strictObject({
 });
 export type RoundUpData = z.infer<typeof RoundUpData>;
 
+const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const SeasonData = z.strictObject({ startsOn: DATE, endsOn: DATE });
+export type SeasonData = z.infer<typeof SeasonData>;
+
 export type EventData =
   | Readonly<{ type: 'check_in'; data: CheckInData }>
   | Readonly<{ type: 'pint'; data: Record<string, never> }>
   | Readonly<{ type: 'joined'; data: Record<string, never> }>
   | Readonly<{ type: 'left'; data: Record<string, never> }>
   | Readonly<{ type: 'crown'; data: CrownData }>
-  | Readonly<{ type: 'round_up'; data: RoundUpData }>;
+  | Readonly<{ type: 'round_up'; data: RoundUpData }>
+  | Readonly<{ type: 'season'; data: SeasonData }>;
 
 const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
   check_in: CheckInData,
@@ -68,6 +75,7 @@ const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
   left: EmptyData,
   crown: CrownData,
   round_up: RoundUpData,
+  season: SeasonData,
 };
 
 const isEventType = (type: string): type is EventType => (EVENT_TYPES as readonly string[]).includes(type);

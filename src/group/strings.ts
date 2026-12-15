@@ -147,6 +147,46 @@ export const GROUP_REFUSALS = Object.freeze({
   ownerOnly: 'Only the owner can change that.',
   nameTaken: NAME_COPY.taken,
   noGroup: 'You’re not in a group any more.',
+  seasonOverlaps: 'Those dates share a day with another season. Pick other dates.',
+  seasonWaiting: 'A season is already to come. Change its dates instead.',
+  seasonStarted: 'That season has started, so its dates stay as they are.',
+  seasonNotFound: 'That season isn’t there any more. Go back and look again.',
+});
+
+/** When a season starts and how long it runs (PRD-002 US-201): step 2 and Group settings. */
+export const SEASON_PICK_COPY = Object.freeze({
+  startLabel: 'When it starts',
+  lengthLabel: 'How long it runs',
+  starts: Object.freeze({ first: 'Today', monday: 'Next Monday', newYear: '1 January' }),
+  lengths: Object.freeze({
+    twoWeeks: '2 weeks',
+    fourWeeks: '4 weeks',
+    month: 'The month',
+    eightWeeks: '8 weeks',
+  }),
+  /** "15 December to 11 January · 28 days". */
+  dates: (span: string, days: number) => `${span} · ${days} days`,
+});
+
+/** The owner's seasons (PRD-002 US-201): the warm-up, the next season and changing the dates. */
+export const SEASON_ACTIONS_COPY = Object.freeze({
+  card: 'Seasons · owner only',
+  warmUp: 'Start a warm-up now',
+  warmUpSummary: (span: string) => `${span}, until the season starts`,
+  warmUpTitle: 'Start a warm-up now?',
+  warmUpBody: (span: string) =>
+    `A warm-up runs ${span}. The targets are proposed and there’s no forfeit. Everyone starts at nothing again when the season begins.`,
+  warmUpConfirm: 'Start the warm-up',
+  next: 'Next season',
+  addNext: 'Add the next season',
+  nextTitle: 'The next season',
+  add: 'Add the season',
+  changeDates: 'Change the dates',
+  changeTitle: 'Change the dates',
+  saveDates: 'Save the dates',
+  notNow: 'Not now',
+  /** Read by VoiceOver on a row that opens a sheet. */
+  opensHint: 'Opens the dates',
 });
 
 /** C-Edge That link goes nowhere. */

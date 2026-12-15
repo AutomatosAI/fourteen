@@ -1,9 +1,11 @@
 // An event line's words (C-10, Components 2; docs/api.md: the app owns every event line's words,
 // the server sends data only): a check-in ("Bob checked in: gym, 52 min.", and " Self-reported."
 // for one typed by hand), the pint button's line, a join, a member no longer in the group (left or
-// removed: the same line, naming nobody who removed anyone), a crown. The round-up is a card
+// removed: the same line, naming nobody who removed anyone), a crown, a new season begun (its
+// dates, PRD-002 US-201). The round-up is a card
 // (RoundUpCard.tsx), not a line. Pure.
 
+import { seasonLabel } from '../group/season';
 import { listInWords } from '../lib/words';
 import { CHECK_IN_COPY } from '../today/strings';
 import type { ChatEvent } from './schemas';
@@ -41,6 +43,8 @@ export function eventWords(event: ChatEvent): string | null {
       if (holders.length === 1) return EVENT_COPY.crownOne(names(holders), week);
       return EVENT_COPY.crownShared(names(holders), week);
     }
+    case 'season':
+      return EVENT_COPY.season(seasonLabel(event.data));
     default:
       return null;
   }

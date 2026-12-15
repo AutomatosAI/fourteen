@@ -28,11 +28,14 @@ describe('POST /v1/groups', () => {
       role: 'owner',
       banter: 'banter',
       season: {
+        id: group.season.id,
         startsOn: '2027-01-01',
         endsOn: '2027-01-31',
+        state: 'before',
         targets: { sessions: { value: 13, proposed: true }, dryDays: { value: 31, proposed: true } },
         forfeit: 'Last place buys dinner on 1 February.',
       },
+      nextSeason: null,
       members: [{ memberId: group.members[0]?.memberId, displayName: 'Sam', role: 'owner', joinedAt: '2026-12-13T10:00:00.000Z', you: true }],
       invite: {
         code: group.invite?.code,

@@ -22,11 +22,13 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { joinedLine } from '../chat/events-store.js';
+import { seasonsOf } from '../groups/current-season.js';
 import { MEMBER_ORDER } from '../groups/order.js';
 import { GroupRefusal, refusalOf } from '../groups/refusal.js';
 import { GROUP_MAX_PEOPLE } from '../groups/season.js';
 import type { Db, Queryable } from '../people/db.js';
 import type { PersonId } from '../people/ids.js';
+import { localDateOf } from '../scoring/calendar.js';
 import { nameHeld, otherNamesIn } from '../people/store.js';
 import { INVITE_LIFETIME_MS, newInviteCode, type InviteCode } from './codes.js';
 
@@ -53,10 +55,11 @@ export class NoFreeCode extends Error {
 
 const InviteRow = z.object({ code: z.string(), expires_at: z.date() });
 const PreviewRow = z.object({
+  group_id: z.string(),
+  time_zone: z.string(),
   group_name: z.string(),
   owner_name: z.string(),
   member_names: z.array(z.string()),
-  forfeit: z.string().nullable(),
 });
 const GroupIdRow = z.object({ id: z.string() });
 const CountRow = z.object({ people: z.number().int() });
@@ -113,26 +116,27 @@ export interface InviteStore {
 
 async function preview(db: Db, code: InviteCode, personId: PersonId, at: Date): Promise<InvitePreview | null> {
   const result = await db.query(
-    `SELECT g.name AS group_name,
+    `SELECT g.id AS group_id, g.time_zone, g.name AS group_name,
             (SELECT p.display_name FROM members m JOIN people p ON p.id = m.person_id
               WHERE m.group_id = g.id AND m.role = 'owner' AND m.left_at IS NULL) AS owner_name,
             (SELECT coalesce(json_agg(p.display_name ORDER BY ${MEMBER_ORDER}), '[]'::json)
                FROM members m JOIN people p ON p.id = m.person_id
-              WHERE m.group_id = g.id AND m.left_at IS NULL) AS member_names,
-            s.forfeit
-       FROM invites i JOIN groups g ON g.id = i.group_id JOIN seasons s ON s.group_id = g.id
+              WHERE m.group_id = g.id AND m.left_at IS NULL) AS member_names
+       FROM invites i JOIN groups g ON g.id = i.group_id
       WHERE ${VALID_INVITE} AND ${NOT_BANNED}`,
     [code, at, personId],
   );
   const [row] = result.rows;
   if (row === undefined) return null;
   const parsed = PreviewRow.parse(row);
+  // The forfeit is the current season's on the group's clock (groups/current-season.ts).
+  const seasons = await seasonsOf(db, parsed.group_id, localDateOf(at, parsed.time_zone));
   return {
     groupName: parsed.group_name,
     ownerName: parsed.owner_name,
     memberNames: parsed.member_names,
     people: parsed.member_names.length,
-    forfeit: parsed.forfeit,
+    forfeit: seasons.current.forfeit,
   };
 }
 

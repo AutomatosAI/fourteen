@@ -68,6 +68,13 @@ export const eraseClerkUnavailable = (): Failure => new Failure(502, 'server_err
 export const memberNotFound = (): Failure => new Failure(404, 'member_not_found', MESSAGES.memberNotFound);
 export const itemNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.itemNotFound);
 export const reportUnavailable = (): Failure => new Failure(502, 'automatos_unavailable', MESSAGES.reportUnavailable);
+/** A season that would share a day with another of the group's (docs/api.md). */
+export const seasonOverlaps = (): Failure => new Failure(409, 'season_overlaps', MESSAGES.seasonOverlaps);
+/** A season is already to come and the new one would not come before it, today. */
+export const seasonWaiting = (): Failure => new Failure(409, 'season_waiting', MESSAGES.seasonWaiting);
+/** A move of a season that has already started. */
+export const seasonStarted = (): Failure => new Failure(409, 'season_started', MESSAGES.seasonStarted);
+export const seasonNotFound = (): Failure => new Failure(404, 'season_not_found', MESSAGES.seasonNotFound);
 /** The person's reports an hour are used up; `seconds` until one is free again. */
 export const reportLimitReached = (seconds: number): Failure => new Failure(429, 'limit_reached', MESSAGES.reportLimit, seconds);
 

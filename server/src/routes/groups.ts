@@ -100,7 +100,7 @@ export function patchCurrentGroup(deps: Deps) {
     const patch = bodyOf(patchGroupBody, req);
     const person = personOf(res);
     const membership = await ownedOrRefuse(deps, person);
-    await deps.groups.update(membership.groupId, patch);
+    await deps.groups.update(membership.groupId, patch, deps.now());
     deps.log.info('group.updated', { group: membership.groupId, requestId: requestIdOf(res) });
     res.status(200).json({ group: await viewFor(deps, person, membership.groupId) });
   };

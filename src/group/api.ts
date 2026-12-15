@@ -49,6 +49,32 @@ export async function changeGroup(client: ApiClient, change: GroupChange): Promi
   return answer.group;
 }
 
+/** Adds a season (the warm-up, or the next one): targets proposed, no forfeit (PRD-002 D3). */
+export async function addSeason(client: ApiClient, dates: SeasonDates): Promise<Group> {
+  const body = {
+    startsOn: dates.startsOn,
+    endsOn: dates.endsOn,
+    targets: { sessions: null, dryDays: null },
+    forfeit: null,
+  };
+  const answer = await client.request(groupRoutes.addSeason, { body, schema: GroupAnswerSchema });
+  return answer.group;
+}
+
+/** Moves a season that has not started to new dates. */
+export async function moveSeason(
+  client: ApiClient,
+  seasonId: string,
+  dates: SeasonDates,
+): Promise<Group> {
+  const answer = await client.request(groupRoutes.moveSeason, {
+    params: { id: seasonId },
+    body: { startsOn: dates.startsOn, endsOn: dates.endsOn },
+    schema: GroupAnswerSchema,
+  });
+  return answer.group;
+}
+
 export function newInvite(client: ApiClient): Promise<Invite> {
   return client.request(groupRoutes.newInvite, { schema: InviteSchema });
 }
