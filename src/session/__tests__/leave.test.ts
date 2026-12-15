@@ -17,6 +17,7 @@ import { keepInvite, pendingInvite, takeInvite } from '../../navigation/pending-
 import { draftOf, keepDraft } from '../../chat/drafts';
 import { memoryStorage, type ListableStorage } from '../../storage/encrypted-storage';
 import { STORAGE_KEY_ITEM } from '../../storage/secure-registry';
+import { LOOK_STORAGE_KEY } from '../../styles/look-choice';
 import { THEME_CHOICE_STORAGE_KEY } from '../../styles/theme-choice';
 import { advanceGeneration, ALWAYS_LIVE, currentGeneration, liveNow } from '../generation';
 import {
@@ -26,6 +27,9 @@ import {
   PHONE_CHOICES,
   type ClearUserDataDeps,
 } from '../leave';
+
+/** The phone's own choices, as the store lists its keys. */
+const KEPT = [THEME_CHOICE_STORAGE_KEY, LOOK_STORAGE_KEY].sort();
 
 const OTHER_ENTRY = 'automatos.some-person-entry';
 
@@ -51,6 +55,7 @@ async function setup(options: Options = {}) {
   const log: string[] = [];
   const storage = memoryStorage();
   storage.setItem(THEME_CHOICE_STORAGE_KEY, 'dark');
+  storage.setItem(LOOK_STORAGE_KEY, 'racing-green');
   storage.setItem(OTHER_ENTRY, 'theirs');
   const persister = createQueryPersister(storage);
   const queryClient = createQueryClient();
@@ -102,8 +107,9 @@ describe('clearUserData', () => {
     const { storage, queryClient, deps } = await setup();
     expect(storage.getItem(QUERY_CACHE_STORAGE_KEY)).not.toBeNull();
     await clearUserData(deps);
-    expect(storage.keys()).toEqual([THEME_CHOICE_STORAGE_KEY]);
-    expect(PHONE_CHOICES).toEqual([THEME_CHOICE_STORAGE_KEY]);
+    expect([...storage.keys()].sort()).toEqual(KEPT);
+    expect(PHONE_CHOICES).toEqual([THEME_CHOICE_STORAGE_KEY, LOOK_STORAGE_KEY]);
+    expect(storage.getItem(LOOK_STORAGE_KEY)).toBe('racing-green');
     expect(queryClient.getQueryData(queryKeys.me())).toBeUndefined();
   });
 
@@ -155,7 +161,7 @@ describe('endUserSession: an ended session always leaves', () => {
     const { log, storage, removedKeys, queryClient, deps } = await setup({ signOutFails: true });
     await expect(endUserSession(deps)).resolves.toBeUndefined();
     expect(log).toEqual(['cache', 'provider', 'store', 'user-keys']);
-    expect(storage.keys()).toEqual([THEME_CHOICE_STORAGE_KEY]);
+    expect([...storage.keys()].sort()).toEqual(KEPT);
     expect(removedKeys).toEqual(['__clerk_client_jwt']);
     expect(queryClient.getQueryData(queryKeys.me())).toBeUndefined();
   });
@@ -297,7 +303,7 @@ describe('what the phone scheduled goes with the person', () => {
       },
     };
     await clearUserData(failing);
-    expect(storage.keys()).toEqual([THEME_CHOICE_STORAGE_KEY]);
+    expect([...storage.keys()].sort()).toEqual(KEPT);
   });
 });
 

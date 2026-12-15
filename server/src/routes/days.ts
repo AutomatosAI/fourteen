@@ -8,14 +8,16 @@
 //
 // Every one needs a current group (404 no_group). A check-in must have finished: one ending more
 // than CHECK_IN_CLOCK_SKEW_MS after the server's clock is 409 session_not_finished, before the
-// day rules. A day is checked in this order: in the season
+// day rules. A day is checked in this order: in the current season (or the last day of the one
+// before, the morning after, while the current one has not begun: scoring/streak.ts)
 // and on or after the day the person joined (409 not_in_season), for a dry day whether the person
 // is doing them that week (409 not_doing_dry), then open (409 day_closed). Nothing a person
 // answers is logged: a line holds the event, the person, the group and what happened.
 //
 // A check-in writes the group's check_in event line (chat/events-store.ts); a health check-in that
 // takes a manual one's place changes it, and taking the check-in back removes it. A day's first
-// check-in is pushed to the group after the answer (push/send.ts).
+// check-in is pushed to the group after the answer (push/send.ts). After a check-in is written or
+// taken back, the week's challenge lines are put right (challenges/week.ts).
 
 import type { Request, Response } from 'express';
 
@@ -29,6 +31,7 @@ import type { DayContext } from '../days/store.js';
 import { checkInBody, dateSchema, dryDayBody, targetsBody } from '../days/schemas.js';
 import { dayRefusalOf, joinedOnOf, localDateOf, localNowOf, mondayOf, targetsIn, type DayRefusal } from '../scoring/index.js';
 import { pushLater } from '../push/send.js';
+import { syncChallengesLater } from '../challenges/week.js';
 
 type Deps = Pick<AppDeps, 'days' | 'chat' | 'groups' | 'push' | 'log' | 'now' | 'later'>;
 
@@ -41,9 +44,9 @@ function refuseUnlessFinished(startedAt: Date, minutes: number, now: Date): void
   if (startedAt.getTime() + minutes * MS_PER_MINUTE > now.getTime() + CHECK_IN_CLOCK_SKEW_MS) throw sessionNotFinished();
 }
 
-/** The person's current group's context, or 404 no_group. */
-export async function contextOrRefuse(deps: Pick<AppDeps, 'days'>, person: Person): Promise<DayContext> {
-  const context = await deps.days.contextOf(person.id);
+/** The person's current group's context at `at` (its current season then), or 404 no_group. */
+export async function contextOrRefuse(deps: Pick<AppDeps, 'days' | 'now'>, person: Person, at = deps.now()): Promise<DayContext> {
+  const context = await deps.days.contextOf(person.id, at);
   if (context === null) throw noGroup();
   return context;
 }
@@ -55,7 +58,8 @@ function dateParamOf(req: Request): string {
 }
 
 function refusalOf(context: DayContext, date: string, now: Date): DayRefusal | null {
-  return dayRefusalOf(context.season, joinedOnOf(context, context.zone), date, localNowOf(now, context.zone));
+  const seasons = { season: context.season, previous: context.previous };
+  return dayRefusalOf(seasons, joinedOnOf(context, context.zone), date, localNowOf(now, context.zone));
 }
 
 function refuseUnlessInSeason(context: DayContext, date: string, now: Date): void {
@@ -74,8 +78,8 @@ export function putTargets(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const targets = bodyOf(targetsBody, req);
     const person = personOf(res);
-    const context = await contextOrRefuse(deps, person);
     const at = deps.now();
+    const context = await contextOrRefuse(deps, person, at);
     await deps.days.setTargets(context.memberId, mondayOf(localDateOf(at, context.zone)), targets, at);
     deps.log.info('targets.set', { person: person.id, group: context.groupId, requestId: requestIdOf(res) });
     res.status(200).json(targets);
@@ -87,8 +91,8 @@ export function putDryDay(deps: Deps) {
     const date = dateParamOf(req);
     const { answer } = bodyOf(dryDayBody, req);
     const person = personOf(res);
-    const context = await contextOrRefuse(deps, person);
     const at = deps.now();
+    const context = await contextOrRefuse(deps, person, at);
     refuseUnlessInSeason(context, date, at);
     if (!targetsIn(context.targets, mondayOf(date)).dry) throw notDoingDry();
     refuseUnlessOpen(context, date, at);
@@ -102,8 +106,8 @@ export function postCheckIn(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const body = bodyOf(checkInBody, req);
     const person = personOf(res);
-    const context = await contextOrRefuse(deps, person);
     const at = deps.now();
+    const context = await contextOrRefuse(deps, person, at);
     const startedAt = new Date(body.startedAt);
     refuseUnlessFinished(startedAt, body.minutes, at);
     const date = localDateOf(startedAt, context.zone);
@@ -125,6 +129,7 @@ export function postCheckIn(deps: Deps) {
     if (outcome === 'created' && lineId !== null) {
       pushLater(deps, { kind: 'check_in', groupId: context.groupId, by: person.id, type: checkIn.type, minutes: checkIn.minutes, itemId: lineId });
     }
+    syncChallengesLater(deps, context.groupId);
   };
 }
 
@@ -132,12 +137,13 @@ export function deleteCheckIn(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const date = dateParamOf(req);
     const person = personOf(res);
-    const context = await contextOrRefuse(deps, person);
     const at = deps.now();
+    const context = await contextOrRefuse(deps, person, at);
     refuseUnlessOpen(context, date, at);
     await deps.days.deleteCheckIn(context.memberId, date);
     await deps.chat.events.removeCheckInLine(context.memberId, date, at);
     deps.log.info('check_in.deleted', { person: person.id, group: context.groupId, requestId: requestIdOf(res) });
     res.status(204).end();
+    syncChallengesLater(deps, context.groupId);
   };
 }

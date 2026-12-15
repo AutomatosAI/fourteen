@@ -1,0 +1,123 @@
+// Plans: who is in for a session on a day (PRD-002 US-207). A plan is its `plan` line in chat_events,
+// one a member a day (the day it is for): written in place when the person changes their mind (a new
+// seq, so a poll sees it again), taken back with it (removed, its cheers with it). Every row read is
+// checked with zod; every statement is parameterised.
+//
+// A write takes the group's lines, then the member's row (the order leaving takes them), and writes
+// only while the membership has not ended. Plans older than PLANS_KEPT_DAYS are deleted by the jobs:
+// each becomes a tombstone (a removed line with no member, day or data, as delete all leaves), so a
+// poll can still say it went, and its cheers go.
+
+import { randomUUID } from 'node:crypto';
+
+import { z } from 'zod';
+
+import { COLUMNS, lineOf, lockLines, NEXT_SEQ, type EventLine } from '../chat/events-store.js';
+import type { PlanData } from '../chat/event-data.js';
+import { lockCurrent } from '../groups/current-member.js';
+import type { Db } from '../people/db.js';
+
+export const PLANS_KEPT_DAYS = 7;
+
+export type PlanWritten = Readonly<{ lineId: string; created: boolean }>;
+
+export interface PlanStore {
+  /** Writes the member's plan for a day: the line's id, and whether the day had none showing before.
+   * Throws MembershipEnded when the member has left. */
+  put(groupId: string, memberId: string, data: PlanData, at: Date): Promise<PlanWritten>;
+  /** Takes the member's plan for a day back. */
+  remove(groupId: string, memberId: string, day: string, at: Date): Promise<void>;
+  /** The group's plans for these days that stand, as lines. */
+  plansOn(groupId: string, days: readonly string[]): Promise<EventLine[]>;
+  /** Deletes the plans for days before `day`: how many. */
+  deleteBefore(day: string, at: Date): Promise<number>;
+}
+
+const HeldRow = z.object({ id: z.string(), removed: z.boolean() });
+const IdRow = z.object({ id: z.string() });
+const GroupRow = z.object({ group_id: z.string() });
+
+async function put(db: Db, groupId: string, memberId: string, data: PlanData, at: Date): Promise<PlanWritten> {
+  return db.transaction(async (tx) => {
+    await lockLines(tx, groupId);
+    await lockCurrent(tx, memberId);
+    const found = await tx.query(
+      `SELECT id, (removed_at IS NOT NULL) AS removed FROM chat_events WHERE member_id = $1 AND day = $2 AND type = 'plan'`,
+      [memberId, data.date],
+    );
+    const held = found.rows[0] === undefined ? null : HeldRow.parse(found.rows[0]);
+    if (held === null) {
+      const lineId = randomUUID();
+      await tx.query(
+        `INSERT INTO chat_events (id, group_id, member_id, type, day, data, created_at) VALUES ($1, $2, $3, 'plan', $4, $5, $6)`,
+        [lineId, groupId, memberId, data.date, JSON.stringify(data), at],
+      );
+      return { lineId, created: true };
+    }
+    await tx.query(
+      `UPDATE chat_events SET data = $2, removed_at = NULL, seq = ${NEXT_SEQ},
+              created_at = CASE WHEN removed_at IS NULL THEN created_at ELSE $3 END
+        WHERE id = $1`,
+      [held.id, JSON.stringify(data), at],
+    );
+    return { lineId: held.id, created: held.removed };
+  });
+}
+
+async function remove(db: Db, groupId: string, memberId: string, day: string, at: Date): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockLines(tx, groupId);
+    const taken = await tx.query(
+      `UPDATE chat_events SET removed_at = $3, seq = ${NEXT_SEQ}
+        WHERE member_id = $1 AND day = $2 AND type = 'plan' AND removed_at IS NULL RETURNING id`,
+      [memberId, day, at],
+    );
+    const ids = taken.rows.map((row) => IdRow.parse(row).id);
+    if (ids.length > 0) await tx.query('DELETE FROM cheers WHERE event_id = ANY($1::uuid[])', [ids]);
+  });
+}
+
+async function plansOn(db: Db, groupId: string, days: readonly string[]): Promise<EventLine[]> {
+  const result = await db.query(
+    `SELECT ${COLUMNS} FROM chat_events
+      WHERE group_id = $1 AND type = 'plan' AND removed_at IS NULL AND day = ANY($2::date[])
+      ORDER BY created_at, id`,
+    [groupId, [...days]],
+  );
+  return result.rows.flatMap((row) => {
+    const line = lineOf(row);
+    return line === null ? [] : [line];
+  });
+}
+
+/** One group's old plans as tombstones, under its lines lock. */
+async function deleteInGroup(db: Db, groupId: string, day: string, at: Date): Promise<number> {
+  return db.transaction(async (tx) => {
+    await lockLines(tx, groupId);
+    const gone = await tx.query(
+      `UPDATE chat_events SET type = 'left', member_id = NULL, day = NULL, data = '{}',
+              removed_at = coalesce(removed_at, $3), seq = ${NEXT_SEQ}
+        WHERE group_id = $1 AND type = 'plan' AND day < $2 RETURNING id`,
+      [groupId, day, at],
+    );
+    const ids = gone.rows.map((row) => IdRow.parse(row).id);
+    if (ids.length > 0) await tx.query('DELETE FROM cheers WHERE event_id = ANY($1::uuid[])', [ids]);
+    return ids.length;
+  });
+}
+
+async function deleteBefore(db: Db, day: string, at: Date): Promise<number> {
+  const groups = await db.query(`SELECT DISTINCT group_id::text AS group_id FROM chat_events WHERE type = 'plan' AND day < $1`, [day]);
+  let count = 0;
+  for (const row of groups.rows) count += await deleteInGroup(db, GroupRow.parse(row).group_id, day, at);
+  return count;
+}
+
+export function createPlanStore(db: Db): PlanStore {
+  return Object.freeze({
+    put: (groupId: string, memberId: string, data: PlanData, at: Date) => put(db, groupId, memberId, data, at),
+    remove: (groupId: string, memberId: string, day: string, at: Date) => remove(db, groupId, memberId, day, at),
+    plansOn: (groupId: string, days: readonly string[]) => plansOn(db, groupId, days),
+    deleteBefore: (day: string, at: Date) => deleteBefore(db, day, at),
+  });
+}

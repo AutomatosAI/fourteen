@@ -85,7 +85,7 @@ describe('the shell draws one bar (rule 5.4, decision D3)', () => {
   const stack = codeOf('src/shell/TabStack.tsx');
 
   it('is the router’s own tabs, with no header of the system’s', () => {
-    expect(tabs).toMatch(/<Tabs\s+screenOptions=\{SCREEN_OPTIONS\}/);
+    expect(tabs).toMatch(/<Tabs\s+screenOptions=\{useTabOptions\(SCREEN_OPTIONS\)\}/);
     expect(tabs).toMatch(/SCREEN_OPTIONS = Object\.freeze\(\{ headerShown: false \}\)/);
   });
 
@@ -97,7 +97,7 @@ describe('the shell draws one bar (rule 5.4, decision D3)', () => {
   });
 
   it('puts a stack in each tab, with no header of the system’s either', () => {
-    expect(stack).toMatch(/<Stack screenOptions=\{SCREEN_OPTIONS\}/);
+    expect(stack).toMatch(/<Stack screenOptions=\{useStackOptions\(SCREEN_OPTIONS\)\}/);
     expect(stack).toMatch(/SCREEN_OPTIONS = Object\.freeze\(\{ headerShown: false \}\)/);
   });
 

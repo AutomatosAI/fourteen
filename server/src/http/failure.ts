@@ -29,6 +29,8 @@ export const signInUnavailable = (): Failure => new Failure(502, 'server_error',
 export const internalError = (): Failure => new Failure(500, 'server_error', MESSAGES.serverError);
 /** A request body that does not match its route's schema. The message never repeats it. */
 export const invalidRequest = (): Failure => new Failure(400, 'invalid_request', MESSAGES.badBody);
+/** A workout or recipe over its size: the same code, in words the person can act on. */
+export const contentTooLong = (): Failure => new Failure(400, 'invalid_request', MESSAGES.contentTooLong);
 export const consentRequired = (): Failure => new Failure(403, 'consent_required', MESSAGES.consentRequired);
 export const consentVersionStale = (): Failure => new Failure(409, 'consent_version_stale', MESSAGES.consentStale);
 export const ownerOnly = (): Failure => new Failure(403, 'owner_only', MESSAGES.ownerOnly);
@@ -68,8 +70,28 @@ export const eraseClerkUnavailable = (): Failure => new Failure(502, 'server_err
 export const memberNotFound = (): Failure => new Failure(404, 'member_not_found', MESSAGES.memberNotFound);
 export const itemNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.itemNotFound);
 export const reportUnavailable = (): Failure => new Failure(502, 'automatos_unavailable', MESSAGES.reportUnavailable);
+/** A season that would share a day with another of the group's (docs/api.md). */
+export const seasonOverlaps = (): Failure => new Failure(409, 'season_overlaps', MESSAGES.seasonOverlaps);
+/** A season is already to come and the new one would not come before it, today. */
+export const seasonWaiting = (): Failure => new Failure(409, 'season_waiting', MESSAGES.seasonWaiting);
+/** A move of a season that has already started. */
+export const seasonStarted = (): Failure => new Failure(409, 'season_started', MESSAGES.seasonStarted);
+export const seasonNotFound = (): Failure => new Failure(404, 'season_not_found', MESSAGES.seasonNotFound);
+/** A season whose first day is before today on the group's clock (the app's today was behind). */
+export const seasonDatePassed = (): Failure => new Failure(409, 'season_date_passed', MESSAGES.seasonDatePassed);
+/** A change to a season that has ended and is no longer the current one. */
+export const seasonEnded = (): Failure => new Failure(409, 'season_ended', MESSAGES.seasonEnded);
 /** The person's reports an hour are used up; `seconds` until one is free again. */
 export const reportLimitReached = (seconds: number): Failure => new Failure(429, 'limit_reached', MESSAGES.reportLimit, seconds);
+
+/** A coach's answer that would not read as a workout or a recipe, twice. */
+export const draftFailed = (): Failure => new Failure(502, 'draft_failed', MESSAGES.draftFailed);
+/** The person's book holds BOOK_MAX already. */
+export const bookFull = (): Failure => new Failure(409, 'book_full', MESSAGES.bookFull);
+/** A book item that is not the person's own or in their group's book. */
+export const bookItemNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.bookItemNotFound);
+/** The week's challenge was done, swapped already, or there is none. */
+export const challengeSettled = (): Failure => new Failure(409, 'challenge_settled', MESSAGES.challengeSettled);
 
 export type Envelope = Readonly<{ error: Readonly<{ code: ErrorCode; message: string; requestId: string }> }>;
 

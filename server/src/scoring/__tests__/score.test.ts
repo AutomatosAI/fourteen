@@ -10,6 +10,7 @@ import { weeksOf, type Week } from '../weeks.js';
 import { allDry, january, JANUARY, personOf, type PersonParts } from './support/records.js';
 
 const WEEKS = weeksOf(JANUARY);
+const ONLY_JANUARY = { season: JANUARY, previous: null };
 const week = (number: number): Week => WEEKS[number - 1]!;
 
 function scoreIn(parts: PersonParts, number: number, joinedOn = '2026-12-20') {
@@ -78,11 +79,11 @@ describe("a day's dry question", () => {
   });
 
   it('refuses a day outside the season or before joining, then a closed one', () => {
-    expect(dayRefusalOf(JANUARY, '2027-01-13', '2027-01-12', local)).toBe('not_in_season');
-    expect(dayRefusalOf(JANUARY, '2026-12-20', '2027-02-01', local)).toBe('not_in_season');
-    expect(dayRefusalOf(JANUARY, '2026-12-20', '2027-01-15', local)).toBe('day_closed');
-    expect(dayRefusalOf(JANUARY, '2026-12-20', '2027-01-18', local)).toBe('day_closed');
-    expect(dayRefusalOf(JANUARY, '2026-12-20', '2027-01-17', local)).toBeNull();
+    expect(dayRefusalOf(ONLY_JANUARY, '2027-01-13', '2027-01-12', local)).toBe('not_in_season');
+    expect(dayRefusalOf(ONLY_JANUARY, '2026-12-20', '2027-02-01', local)).toBe('not_in_season');
+    expect(dayRefusalOf(ONLY_JANUARY, '2026-12-20', '2027-01-15', local)).toBe('day_closed');
+    expect(dayRefusalOf(ONLY_JANUARY, '2026-12-20', '2027-01-18', local)).toBe('day_closed');
+    expect(dayRefusalOf(ONLY_JANUARY, '2026-12-20', '2027-01-17', local)).toBeNull();
   });
 });
 

@@ -8,6 +8,9 @@
 // - every message and event line of a person the reader blocked (any membership they had in the
 //   group), and the quote of one of their messages, shown as hidden (`replyHidden`).
 //
+// - PRD-002's lines (a book line, a plan, a challenge done) of a person the reader blocked or who
+//   blocked the reader; a plan or a challenge done of another member who does not share check-ins.
+//
 // The reader's own lines are always theirs to see. A coach's message is never hidden: a coach's
 // reply to a blocked person is the coach's.
 
@@ -27,18 +30,27 @@ export type View = Readonly<{
   privateCheckIns: ReadonlySet<string>;
   /** Current members, the reader included, who are off the score board (not sharing both). */
   offBoard: ReadonlySet<string>;
+  /** Every membership in the group of a person the reader blocked or who blocked the reader. */
+  apart: ReadonlySet<string>;
 }>;
+
+/** PRD-002's lines about a member: none shows between two people when one blocked the other. */
+const EVERY_DAY_LINES: ReadonlySet<string> = new Set(['book', 'plan', 'challenge_done']);
+/** Lines about a member's training: none shows to others while the member does not share check-ins. */
+const TRAINING_LINES: ReadonlySet<string> = new Set(['check_in', 'plan', 'challenge_done']);
 
 export const SEES_ALL: View = Object.freeze({
   blockedMembers: NOTHING_BLOCKED.members,
   blockedPosts: NOTHING_BLOCKED.posts,
   privateCheckIns: new Set<string>(),
   offBoard: new Set<string>(),
+  apart: new Set<string>(),
 });
 
 /** What the person may see in the group now. */
 export async function viewFor(deps: Pick<AppDeps, 'safety'>, state: GroupState, personId: PersonId): Promise<View> {
   const blocked = await deps.safety.blocks.viewOf(personId, state.id);
+  const apart = await deps.safety.blocks.apartIn(personId, state.id);
   const privateCheckIns = state.members
     .filter((member) => member.personId !== personId && !member.sharing.checkIns)
     .map((member) => member.memberId);
@@ -48,11 +60,13 @@ export async function viewFor(deps: Pick<AppDeps, 'safety'>, state: GroupState, 
     blockedPosts: blocked.posts,
     privateCheckIns: new Set(privateCheckIns),
     offBoard: new Set(offBoard),
+    apart,
   };
 }
 
-/** The line as the reader sees it, or null when they may not see it. */
-export function seenAs(view: View, line: EventLine): EventLine | null {
+/** A crown or round-up line cut to the members on the score board now; a crown with none left is
+ * not shown. Any other line is passed on as it is. */
+function boardLineSeenAs(view: View, line: EventLine): EventLine | null {
   if (line.type === 'crown') {
     const holders = line.data.holders.filter((holder) => !view.offBoard.has(holder));
     if (holders.length === 0) return null;
@@ -62,9 +76,16 @@ export function seenAs(view: View, line: EventLine): EventLine | null {
     const people = line.data.people.filter((row) => !view.offBoard.has(row.memberId));
     return people.length === line.data.people.length ? line : { ...line, data: { ...line.data, people } };
   }
+  return line;
+}
+
+/** The line as the reader sees it, or null when they may not see it. */
+export function seenAs(view: View, line: EventLine): EventLine | null {
+  if (line.type === 'crown' || line.type === 'round_up') return boardLineSeenAs(view, line);
   if (line.memberId === null) return line;
   if (view.blockedMembers.has(line.memberId)) return null;
-  return line.type === 'check_in' && view.privateCheckIns.has(line.memberId) ? null : line;
+  if (EVERY_DAY_LINES.has(line.type) && view.apart.has(line.memberId)) return null;
+  return TRAINING_LINES.has(line.type) && view.privateCheckIns.has(line.memberId) ? null : line;
 }
 
 /** True when the reader may not see the line. */

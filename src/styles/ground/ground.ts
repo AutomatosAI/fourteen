@@ -19,3 +19,22 @@ export type KeyboardAppearance = 'default' | 'light' | 'dark';
 export function keyboardAppearanceFor(_style: ResolvedStyle): KeyboardAppearance {
   return 'default';
 }
+
+/** A navigator's own ground (behind a screen while it lays out, and in a transition): the page. */
+export type GroundStyle = Readonly<{ backgroundColor: string }>;
+
+/** A stack's screen options with its content on the look's page (native-stack's contentStyle). */
+export function stackOptions<T extends object>(
+  base: T,
+  page: string,
+): T & Readonly<{ contentStyle: GroundStyle }> {
+  return Object.freeze({ ...base, contentStyle: Object.freeze({ backgroundColor: page }) });
+}
+
+/** The tabs' screen options with each scene on the look's page (bottom-tabs' sceneStyle). */
+export function tabOptions<T extends object>(
+  base: T,
+  page: string,
+): T & Readonly<{ sceneStyle: GroundStyle }> {
+  return Object.freeze({ ...base, sceneStyle: Object.freeze({ backgroundColor: page }) });
+}

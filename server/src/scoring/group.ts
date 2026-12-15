@@ -17,7 +17,10 @@ export type SeasonInput = SeasonDates &
   Readonly<{ forfeit: string | null; sessionsTarget: number | null; dryDaysTarget: number | null }>;
 
 export type GroupInput = Readonly<{
+  /** THE current season (groups/current-season.ts). */
   season: SeasonInput;
+  /** The season before it, for the morning after its last day (streak.ts); left out: none. */
+  previous?: SeasonDates | null;
   zone: string;
   now: Date;
   /** The current members, in the group's order (GET /v1/groups/current). */

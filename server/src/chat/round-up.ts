@@ -1,7 +1,9 @@
 // The Sunday round-up and the crown lines: a job the server runs every minute (jobs.ts), with the
 // clock as an argument, so a test runs it at any instant with no timer.
 //
-// For each group whose season is on around now:
+// For each group with a season on around now, for each of its seasons begun no more than two days
+// before today ended (so a season's last week still gets its crown at noon the day after, when the
+// next season may already have begun):
 // 1. Every final week's crown gets its `crown` line, once (the line's unique index is the claim).
 // 2. A week whose round-up is due (from 19:00 on its last day until it is final, Monday at noon)
 //    gets its `round_up` line, once: the week's table as it stands, among the current members who
@@ -9,7 +11,9 @@
 //    run, a week has one round-up. The ask to Auto is opened with it.
 // Then every ask that is due is claimed (one statement: the try counted, the next one 30 minutes
 // on) and sent: Auto posts in the room, with the facts in words and no figure, under a key made of
-// the group and the week, so Automatos posts it once. On every send, the first and the second, the
+// the group and the week, so Automatos posts it once. A week is keyed by its first day in its
+// season (round_up_asks.week_monday, chat_events.week_monday): two seasons can share a calendar
+// week, never a first day. On every send, the first and the second, the
 // table is cut to the people the group's audience allows now (the rule the line was built with):
 // a member who has stopped sharing, has left or has not agreed since is not named, and the rest
 // are ranked again among themselves. A failed ask is tried once more; a week that
@@ -17,11 +21,12 @@
 // are posted, the group's members are pushed (push/send.ts, kind round_up).
 
 import type { AppDeps } from '../deps.js';
-import type { GroupState } from '../groups/store.js';
+import type { GroupState, Season } from '../groups/store.js';
 import { errorKindOf } from '../logger.js';
+import { addDays } from '../scoring/calendar.js';
 import { localNowOf, type GroupInput, type LocalNow } from '../scoring/index.js';
 import { finalCrownsOf, roundUpDue, weekTableOf } from '../scoring/week-table.js';
-import { isFinal, weeksOf } from '../scoring/weeks.js';
+import { inSeason, isFinal, weeksOf } from '../scoring/weeks.js';
 import { groupInputOf } from '../routes/today.js';
 import { audienceOf, inTableFor } from './audience.js';
 import { roundUpDataOf, type RoundUpData } from './event-data.js';
@@ -37,7 +42,7 @@ export type RoundUpDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'grou
 
 async function writeCrowns(deps: RoundUpDeps, groupId: string, input: GroupInput, now: Date): Promise<void> {
   for (const crown of finalCrownsOf(input)) {
-    const written = await deps.chat.events.crownLine(groupId, crown.monday, { week: crown.week, holders: [...crown.holders] }, now);
+    const written = await deps.chat.events.crownLine(groupId, crown.startsOn, { week: crown.week, holders: [...crown.holders] }, now);
     if (written) deps.log.info('crown.written', { group: groupId, count: crown.week });
   }
 }
@@ -45,20 +50,28 @@ async function writeCrowns(deps: RoundUpDeps, groupId: string, input: GroupInput
 async function writeRoundUp(deps: RoundUpDeps, state: GroupState, input: GroupInput, local: LocalNow, now: Date): Promise<void> {
   const week = weeksOf(input.season).find((one) => roundUpDue(one, local));
   if (week === undefined) return;
-  const table = weekTableOf(input, inTableFor(await audienceOf(deps, state)), week.monday);
+  const table = weekTableOf(input, inTableFor(await audienceOf(deps, state)), week.startsOn);
   if (table === null) return;
-  const written = await deps.chat.events.roundUpLine(state.id, week.monday, roundUpDataOf(table), now);
+  const written = await deps.chat.events.roundUpLine(state.id, week.startsOn, roundUpDataOf(table), now);
   // The line is the claim; the ask is opened on every run until the week is final, and opening it
   // twice changes nothing, so a server stopped between the two still leaves the week its ask.
-  await deps.chat.roundUps.openAsk(state.id, week.monday, now);
+  await deps.chat.roundUps.openAsk(state.id, week.startsOn, now);
   if (written) deps.log.info('round_up.written', { group: state.id, count: table.people.length });
+}
+
+/** The seasons whose weeks may want a line now: begun, and ended no more than two days ago. */
+export function seasonsWithLines(state: GroupState): Season[] {
+  const since = addDays(state.today, -2);
+  return state.seasons.filter((season) => season.startsOn <= state.today && season.endsOn >= since);
 }
 
 async function writeLines(deps: RoundUpDeps, groupId: string, now: Date): Promise<void> {
   const state = await deps.groups.stateOf(groupId, now);
-  const input = await groupInputOf(deps, state, now);
-  await writeCrowns(deps, groupId, input, now);
-  await writeRoundUp(deps, state, input, localNowOf(now, state.timeZone), now);
+  for (const season of seasonsWithLines(state)) {
+    const input = await groupInputOf(deps, state, now, season);
+    await writeCrowns(deps, groupId, input, now);
+    await writeRoundUp(deps, state, input, localNowOf(now, state.timeZone), now);
+  }
 }
 
 /** The round-up line's rows the audience allows now, ranked among themselves as the table was
@@ -86,7 +99,8 @@ async function roundUpDataFor(deps: RoundUpDeps, ask: Ask): Promise<RoundUpData 
 
 async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
   const state = await deps.groups.stateOf(ask.groupId, now);
-  const week = weeksOf(state.season).find((one) => one.monday === ask.weekMonday);
+  const season = state.seasons.find((one) => inSeason(one, ask.weekMonday));
+  const week = season === undefined ? undefined : weeksOf(season).find((one) => one.startsOn === ask.weekMonday);
   const data = await roundUpDataFor(deps, ask);
   if (week === undefined || data === null || isFinal(week, localNowOf(now, state.timeZone))) {
     deps.log.info('round_up.failed', { group: ask.groupId, kind: 'too-late' });

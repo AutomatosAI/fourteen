@@ -68,9 +68,10 @@ type TabButtonProps = {
 };
 
 function TabButton({ item, chrome, onPress, onLongPress }: TabButtonProps) {
-  const { colours, radii, spacing } = useStyle().tokens;
+  const { tokens, roles } = useStyle();
+  const { colours, radii, spacing } = tokens;
   const Icon = item.icon;
-  const ink = tabInk(colours, item.selected);
+  const ink = tabInk(colours, item.selected, roles.selectedTab);
   return (
     <Pressable
       onPress={onPress}

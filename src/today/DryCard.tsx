@@ -8,7 +8,7 @@ import Check from 'lucide-react-native/icons/check';
 import Droplet from 'lucide-react-native/icons/droplet';
 import { StyleSheet, View } from 'react-native';
 
-import { useTokens } from '../styles/theme';
+import { useRoles, useTokens } from '../styles/theme';
 import { ICON_STROKE } from '../ui/paint';
 import { Button, Card, Text } from '../ui';
 import type { DryCard as DryCardModel } from './dry-card';
@@ -32,11 +32,12 @@ export type DryCardProps = {
 };
 
 function Title({ words }: { readonly words: string }) {
-  const { colours, spacing } = useTokens();
+  const { spacing } = useTokens();
+  const { dry } = useRoles();
   return (
     <View style={[styles.row, { gap: spacing.space2 }]}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Droplet size={ICON_SIZE} color={colours.foreground} strokeWidth={ICON_STROKE} />
+        <Droplet size={ICON_SIZE} color={dry} strokeWidth={ICON_STROKE} />
       </View>
       <Text variant="title" level={TITLE_LEVEL} accessibilityRole="header" style={styles.grow}>
         {words}
@@ -64,6 +65,7 @@ function Question(props: DryCardProps & { readonly title: string; readonly note:
           <View style={styles.grow}>
             <Button
               label={DRY_COPY.yes}
+              fill="dry"
               icon={Check}
               onPress={() => answer('dry')}
               busy={answering.busy}

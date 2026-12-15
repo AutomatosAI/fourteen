@@ -19,17 +19,13 @@ const RING = 2;
 const SESSION_RADIUS = 4;
 const CELL_LEVEL = 5;
 
-type Paints = Readonly<{ ink: string; quiet: string; accent: string; unlit: string }>;
+type Paints = Readonly<{ dry: string; quiet: string; session: string; unlit: string }>;
 
+/** A dry day and a session in the look's own colours (tokens/fourteen-roles.ts). */
 function usePaints(): Paints {
   const { colours } = useTokens();
-  const { dotUnlit } = useRoles();
-  return {
-    ink: colours.foreground,
-    quiet: colours.mutedForeground,
-    accent: colours.accent,
-    unlit: dotUnlit,
-  };
+  const { dotUnlit, dry, session } = useRoles();
+  return { dry, quiet: colours.mutedForeground, session, unlit: dotUnlit };
 }
 
 function round(size: number): ViewStyle {
@@ -39,7 +35,7 @@ function round(size: number): ViewStyle {
 function dryMark(dry: DayDry | null, paints: Paints, size = DAY_MARK): ViewStyle | null {
   switch (dry) {
     case 'dry':
-      return { ...round(size), backgroundColor: paints.ink };
+      return { ...round(size), backgroundColor: paints.dry };
     case 'drink':
       return { ...round(size), borderWidth: RING, borderColor: paints.quiet };
     case 'open':
@@ -64,7 +60,7 @@ function sessionMark(session: boolean | null, paints: Paints): ViewStyle | null 
         width: SESSION_MARK,
         height: SESSION_MARK,
         borderRadius: SESSION_RADIUS,
-        backgroundColor: paints.accent,
+        backgroundColor: paints.session,
       }
     : { ...round(EMPTY_MARK), backgroundColor: paints.unlit };
 }
@@ -147,7 +143,7 @@ export function WeekLegend({ doing }: { readonly doing: boolean }) {
     width: LEGEND_MARK,
     height: LEGEND_MARK,
     borderRadius: RING,
-    backgroundColor: paints.accent,
+    backgroundColor: paints.session,
   };
   return (
     <View>

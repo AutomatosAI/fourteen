@@ -29,6 +29,7 @@ import { WhoSees } from '../today/WhoSees';
 import { useWhoSees } from '../sharing/use-who-sees';
 import { whoSees } from '../sharing/who-sees';
 import { useRefreshDays } from '../today/use-today';
+import { DrinksChoice } from '../drinks/DrinksChoice';
 import { WeightChoice } from '../weight/WeightChoice';
 import { TARGETS_COPY } from './strings';
 import * as rules from './targets';
@@ -137,6 +138,7 @@ export function TargetsScreen() {
           <WhoSees seen={seen('me.targets.dry')} />
         </View>
       </Card>
+      {targets.dry ? <DrinksChoice /> : null}
       <WeightChoice />
     </FlowScreen>
   );

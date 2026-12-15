@@ -52,6 +52,18 @@ export const routes = Object.freeze({
    * (src/coaches/coaches.ts threadPath writes it).
    */
   coachThread: '/coaches',
+  /** Workouts (US-204): the person's own, the group's and the app's, pushed on Coaches's stack. */
+  workouts: '/coaches/workouts',
+  /** Recipes (US-205): the same, for recipes. */
+  recipes: '/coaches/recipes',
+  /** Ask Trainer for a workout (US-204). */
+  askTrainer: '/coaches/workouts/ask',
+  /** Ask Chef for a recipe (US-205). */
+  askChef: '/coaches/recipes/ask',
+  /** One workout or recipe: /coaches/book/{id} (src/book/item-path.ts writes it). */
+  bookItem: '/coaches/book',
+  /** The workout player (US-204): full screen, over the tabs. */
+  workoutPlayer: '/workout',
   /** Group settings (C-GS): members, invite, targets, forfeit, pushed on Group's stack. */
   groupSettings: '/group/settings',
   /** Settings: Sign out, About (app/(app)/(tabs)/me/settings/index.tsx). */

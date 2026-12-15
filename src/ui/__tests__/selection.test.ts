@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { contrastRatio } from '../../core/web/lib/look-kit/contrast';
 import { solidOver } from '../../styles/contrast';
-import { STYLE_IDS, tokensFor, type Tokens } from '../../styles/tokens';
+import { LOOK_IDS, tokensFor, type Tokens } from '../../styles/tokens';
 import { accentInk } from '../accent';
 import { tint } from '../paint';
 import { SELECTION_WASH, selectionProps } from '../selection.android';
@@ -14,9 +14,9 @@ import { SELECTION_WASH, selectionProps } from '../selection.android';
 const AA_TEXT = 4.5;
 const SCHEMES = ['light', 'dark'] as const;
 const PALETTES: readonly Tokens[] = [
-  ...new Set(STYLE_IDS.flatMap((style) => SCHEMES.map((scheme) => tokensFor(style, scheme)))),
+  ...new Set(LOOK_IDS.flatMap((look) => SCHEMES.map((scheme) => tokensFor(look, scheme)))),
 ];
-const LIGHT = tokensFor('fourteen', 'light');
+const LIGHT = tokensFor('classic', 'light');
 
 describe("a text field's caret and selection on Android", () => {
   it('the caret and handles are the accent that reads, the highlight a wash of it', () => {
@@ -29,7 +29,7 @@ describe("a text field's caret and selection on Android", () => {
     });
   });
 
-  it.each(PALETTES.map((tokens) => [`${tokens.style} ${tokens.scheme}`, tokens] as const))(
+  it.each(PALETTES.map((tokens) => [`${tokens.look} ${tokens.scheme}`, tokens] as const))(
     '%s: selected words stay readable over the highlight',
     (_name, tokens) => {
       const { colours } = tokens;

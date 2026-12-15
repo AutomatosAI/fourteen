@@ -3,7 +3,8 @@
 // context of a turn a member starts in the room, and the Sunday round-up.
 //
 // - A member is named only while they are a current member who has agreed to the current wording.
-// - Their check-in lines only while they share check-ins.
+// - Their check-in, plan and challenge-done lines only while they share check-ins (a book line names
+//   no title: chat/words.ts).
 // - The week's table (and a crown's holders) only those on the score board: sharing both check-ins
 //   and dry days.
 
@@ -35,13 +36,23 @@ export async function audienceOf(deps: Pick<AppDeps, 'chat'>, state: GroupState)
 
 /** One line as Automatos may see it: unchanged, a crown cut to the holders it may name, or null. */
 function lineFor(line: EventLine, audience: Audience): EventLine | null {
-  if (line.type === 'round_up') return line;
+  if (line.type === 'round_up' || line.type === 'season') return line;
   if (line.type === 'crown') {
     const holders = line.data.holders.filter((holder) => audience.scored.has(holder));
     return holders.length === 0 ? null : { ...line, data: { ...line.data, holders } };
   }
-  const named = line.type === 'check_in' ? audience.checkIns : audience.agreed;
-  return named.has(line.memberId ?? '') ? line : null;
+  return memberLineFor(line, audience);
+}
+
+/** Lines about a member's training: only of those who share check-ins. */
+const TRAINING: ReadonlySet<string> = new Set(['check_in', 'plan', 'challenge_done']);
+/** Lines with no member Automatos may be given. */
+const GROUP_LINES: ReadonlySet<string> = new Set(['challenge_set', 'challenge_done']);
+
+function memberLineFor(line: EventLine, audience: Audience): EventLine | null {
+  if (line.memberId === null) return GROUP_LINES.has(line.type) ? line : null;
+  const named = TRAINING.has(line.type) ? audience.checkIns : audience.agreed;
+  return named.has(line.memberId) ? line : null;
 }
 
 /** The lines Automatos may be given, in the order they came. */

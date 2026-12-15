@@ -15,7 +15,7 @@ import type { PersonId } from '../people/ids.js';
 export const REPORT_REASONS = ['harmful', 'offensive', 'inaccurate', 'privacy', 'other'] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
-export type ReportTarget = 'message' | 'event' | 'private_reply';
+export type ReportTarget = 'message' | 'event' | 'private_reply' | 'book';
 
 export type NewReport = Readonly<{
   reporter: PersonId;

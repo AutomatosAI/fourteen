@@ -99,6 +99,7 @@ No Automatos address, key, token or workspace id is ever in the app.
 ```
 app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join,your-targets,health},
                       (app)/(tabs)/{today,group,boards,coaches,me}, coaches/[coach], coaches/memories,
+                      coaches/{workouts,recipes}/{index,ask}, coaches/book/[id], (app)/workout (the player),
                       group/settings, me/settings, invite/[code], health-privacy (Health Connect's privacy link)
 src/api/              the one API client: the bearer, the error taxonomy, the one retry after a 401 (reauth.ts)
 src/auth/             AuthRoot (ClerkProvider), the sign-up/sign-in screens and machine, providers/ (the seam, Clerk)
@@ -110,6 +111,13 @@ src/chat/             the group chat (the Group place): the timeline and its mer
 src/coaches/          the Coaches place, the private threads (kept per person and coach in the encrypted store), the one reply reducer
 src/pint/             the pint button on Today, its sheet and the next morning's follow-up
 src/memories/         What Auto knows: the person's memories, forget one or all
+src/book/             workouts and recipes (PRD-002): the content schema, the ones with the app (starters/), the book, drafts from Trainer and Chef
+src/workouts/         the workout player: a pure reducer over kept times, kept in the encrypted store, the finish's check-in
+src/lifted/           the kilos lifted on a move, private: kept in the encrypted store only
+src/challenge/        the week's challenge card on Today, and its swap
+src/plans/            who's training: Today's "Training today?" card and the plan calls
+src/cheers/           cheers on a friend's event line in the group chat
+src/drinks/           drinks not had and money kept, private: kept in the encrypted store only
 src/safety/           the safety gate: checkBeforeSend, checkBeforeShow, the phrase lists and help content as data (docs/safety.md)
 src/app-state/        the signed-in gate, the session's client, the persisted cache
 src/session/          leaving (leave.ts: the one clearing), the reinstall check

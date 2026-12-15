@@ -7,6 +7,7 @@ import type { CoreMessage } from '../automatos/index.js';
 import type { PersonId } from '../people/ids.js';
 import type { AgentIds } from '../settings.js';
 import { coachOfAgent, type Coach } from './coaches.js';
+import { isEveryDayLine, type EveryDayType } from './event-data.js';
 import type { EventLine } from './events-store.js';
 import type { RosterEntry } from './rooms-store.js';
 
@@ -108,7 +109,22 @@ export function messageItemOf(message: CoreMessage, createdAt: string, roster: R
   };
 }
 
+type EveryDayLine = Extract<EventLine, Readonly<{ type: EveryDayType }>>;
+
+function everyDayView(line: EveryDayLine, roster: Roster): Readonly<Record<string, unknown>> {
+  switch (line.type) {
+    case 'book':
+    case 'plan':
+      return { member: roster.member(line.memberId), ...line.data };
+    case 'challenge_set':
+      return { kind: line.data.kind };
+    case 'challenge_done':
+      return { member: line.memberId === null ? null : roster.member(line.memberId), kind: line.data.kind };
+  }
+}
+
 function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string, unknown>> {
+  if (isEveryDayLine(line)) return everyDayView(line, roster);
   switch (line.type) {
     case 'check_in':
       return { member: roster.member(line.memberId), ...line.data };
@@ -123,6 +139,8 @@ function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string,
       const people = line.data.people.map(({ memberId, ...row }) => ({ member: roster.member(memberId), ...row }));
       return { week, people, bars: line.data.bars };
     }
+    case 'season':
+      return { startsOn: line.data.startsOn, endsOn: line.data.endsOn };
   }
 }
 

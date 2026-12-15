@@ -31,6 +31,12 @@ describe('event lines', () => {
     );
   });
 
+  it('says a new season begun with its dates, and no number', () => {
+    const line = words(event('1', 1, 'season', { startsOn: '2026-12-15', endsOn: '2026-12-31' }));
+    expect(line).toBe('A new season has started: 15 to 31 December. Everyone starts at nothing.');
+    expect(() => EventSchema.parse(event('1', 1, 'season', { startsOn: 'soon' }))).toThrow();
+  });
+
   it('draws the round-up as its card, not a line', () => {
     expect(words(event('1', 1, 'round_up', ROUND_UP_DATA))).toBeNull();
   });

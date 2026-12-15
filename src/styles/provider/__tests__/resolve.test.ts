@@ -1,5 +1,5 @@
-// resolveStyle (PRD-001 §4.6): Fourteen, the one style, by Light / Dark / System and the phone's
-// appearance; its tokens, radii, type and control sizes; and the motion rule (Reduce Motion stops
+// resolveStyle (PRD-001 §4.6): Fourteen, the one style, by the look, Light / Dark / System and the
+// phone's appearance; its tokens and roles (the look's, in the tone), radii, type and control sizes; and the motion rule (Reduce Motion stops
 // every loop). The template resolved five styles and installed themes here; they went with those
 // styles (TEMPLATE.md).
 
@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 
 import { THEME_CHOICES, resolveScheme, type SystemScheme } from '../../theme-choice';
 import { STYLE_CONTROLS } from '../../tokens/controls';
-import { fourteenTokens } from '../../tokens/fourteen';
+import { LOOK_IDS } from '../../tokens';
+import { lookTokens } from '../../tokens/fourteen';
+import { LOOK_ROLES } from '../../tokens/fourteen-roles';
 import { STYLE_RADII } from '../../tokens/radii';
 import { styleType } from '../../typeface/scale';
 import { EDGE_WIDTH, motionOf, resolveStyle, type StyleInput } from '../resolve';
@@ -18,7 +20,13 @@ const GRID = THEME_CHOICES.flatMap((scheme) =>
 );
 
 const input = (overrides: Partial<StyleInput> = {}): StyleInput =>
-  Object.freeze({ scheme: 'system', systemScheme: 'light', reduceMotion: false, ...overrides });
+  Object.freeze({
+    look: 'night-match',
+    scheme: 'system',
+    systemScheme: 'light',
+    reduceMotion: false,
+    ...overrides,
+  });
 
 describe('resolveStyle', () => {
   it.each(GRID)(
@@ -28,9 +36,19 @@ describe('resolveStyle', () => {
       const tone = resolveScheme(scheme, sys);
       expect(style.layout).toBe('fourteen');
       expect(style.tone).toBe(tone);
-      expect(style.tokens).toBe(fourteenTokens(tone));
+      expect(style.tokens).toBe(lookTokens('night-match', tone));
     },
   );
+
+  it.each(LOOK_IDS)('paints %s: its tokens and its roles, in the tone on screen', (look) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const style = resolveStyle(input({ look, scheme }));
+      expect(style.look).toBe(look);
+      expect(style.tokens).toBe(lookTokens(look, scheme));
+      expect(style.tokens.look).toBe(look);
+      expect(style.roles).toBe(LOOK_ROLES[look][scheme]);
+    }
+  });
 
   it('follows the phone under System, light when the phone says nothing', () => {
     expect(resolveStyle(input({ systemScheme: 'dark' })).tone).toBe('dark');

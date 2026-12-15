@@ -5,8 +5,11 @@
 // (checkBeforeSend): a hit shows the safety card and keeps the text in the box. A refusal says why
 // and keeps the text too; only a turn that started clears the box. A coach's reply that the
 // stream's `end` named offers "Report this" (a long press, or its accessibility action), which
-// opens the report sheet for that reply (src/reports); a reply with no id offers nothing.
+// opens the report sheet for that reply (src/reports); a reply with no id offers nothing. A
+// finished reply of Trainer's offers "Make it a workout", and one of Chef's "Make it a recipe"
+// (PRD-002): the ask screen opens with the reply's screened words and asks at once (src/book).
 
+import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -23,7 +26,9 @@ import { useDraft } from '../chat/use-draft';
 import { Composer } from './Composer';
 import { refusalOf, type Refusal } from './refusals';
 import { COACH_NAME, THREAD_COPY } from './strings';
-import { replyReportOf, threadRows, type ThreadRow } from './thread-view';
+import { layOutOf, replyReportOf, threadRows, type ThreadRow } from './thread-view';
+import { holdReply } from '../book/from-reply';
+import { ASK_COPY } from '../book/strings';
 import type { SendResult } from './turns';
 import { useCoachThread } from './use-thread';
 import { PINT_COPY } from '../pint/strings';
@@ -37,9 +42,42 @@ const NO_REPORT: ReportTarget = Object.freeze({ kind: 'item', itemId: '' });
 const REPORT_ACTION = 'report';
 const REPORT_ACTIONS = Object.freeze([{ name: REPORT_ACTION, label: REPORT_COPY.title }]);
 
+/** "Make it a workout" or "Make it a recipe" under a finished reply of Trainer's or Chef's. */
+function LayOut({ row, coach }: Pick<CoachReplyProps, 'row' | 'coach'>) {
+  const router = useRouter();
+  const wanted = layOutOf(row, coach);
+  if (wanted === null) return null;
+  const open = () => {
+    holdReply(wanted);
+    router.push(wanted.kind === 'workout' ? routes.askTrainer : routes.askChef);
+  };
+  return (
+    <View style={styles.start}>
+      <Button
+        label={wanted.kind === 'workout' ? ASK_COPY.makeWorkout : ASK_COPY.makeRecipe}
+        variant="outline"
+        size="sm"
+        onPress={open}
+      />
+    </View>
+  );
+}
+
 /** A coach's reply; with an id, "Report this" on a long press and as its accessibility action. */
-function CoachReply({ row, name, coach, onReport }: CoachReplyProps) {
-  const bubble = <CoachBubble name={name} text={row.text} time={row.time} end={row.end} />;
+function CoachReply(props: CoachReplyProps) {
+  const { spacing } = useTokens();
+  return (
+    <View style={{ gap: spacing.space2 }}>
+      <ReportableReply {...props} />
+      <LayOut row={props.row} coach={props.coach} />
+    </View>
+  );
+}
+
+function ReportableReply({ row, name, coach, onReport }: CoachReplyProps) {
+  const bubble = (
+    <CoachBubble name={name} coach={coach} text={row.text} time={row.time} end={row.end} />
+  );
   const target = replyReportOf(row, coach);
   if (target === null) return bubble;
   return (
@@ -191,4 +229,5 @@ export function ThreadScreen({ coach }: { readonly coach: Coach }) {
 const styles = StyleSheet.create({
   grow: { flex: 1 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  start: { alignSelf: 'flex-start' },
 });
