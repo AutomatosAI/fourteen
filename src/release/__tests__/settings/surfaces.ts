@@ -32,10 +32,11 @@ export type SendSurface = Readonly<{
 /** Every product file that shows a send marker, and exactly its markers. */
 export const SEND_SURFACES: readonly SendSurface[] = frozen([
   {
-    file: 'src/coaches/ThreadScreen.tsx',
+    file: 'src/coaches/ThreadComposer.tsx',
     sends: ['composer'],
-    labels: [['src/coaches/Bubbles.tsx']],
-    reason: 'a private thread: the message box sends to the coach, whose replies carry the caption',
+    inside: ['src/coaches/ThreadScreen.tsx'],
+    reason:
+      'a private thread: the message box (moved out of ThreadScreen.tsx with Add a photo, US-209) sends to the coach; ThreadScreen.tsx draws the replies through Bubbles.tsx, which carry the caption',
   },
   {
     file: 'src/chat/ChatScreen.tsx',

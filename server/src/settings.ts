@@ -13,7 +13,9 @@
 // - EXPO_PUSH_URL (default Expo's own, https only) and EXPO_ACCESS_TOKEN (a secret, sent as the
 //   bearer to Expo when set);
 // - REPORTS_WEBHOOK_URL (a secret, https only): where a new report is announced; REPORTS_PER_HOUR
-//   (default 10) and REPORT_RETENTION_DAYS (default 90).
+//   (default 10) and REPORT_RETENTION_DAYS (default 90);
+// - COACH_PHOTOS: "on" lets a picture go to Chef with a private turn and to the coaches with a group
+//   post that mentions one (photos/coach-picture.ts); off when not set.
 
 import { z } from 'zod';
 
@@ -52,6 +54,7 @@ export const OPTIONAL_SETTINGS = [
   'REPORTS_WEBHOOK_URL',
   'REPORTS_PER_HOUR',
   'REPORT_RETENTION_DAYS',
+  'COACH_PHOTOS',
 ] as const;
 /** Expo's push service, when EXPO_PUSH_URL is not set: its send and receipt routes hang off it. */
 export const DEFAULT_EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push';
@@ -97,6 +100,8 @@ export type Settings = Readonly<{
   chatTurnsPerDay: number;
   push: PushSettings;
   reports: ReportSettings;
+  /** COACH_PHOTOS: pictures go to the coaches with a turn. Off unless set. */
+  coachPhotos: boolean;
 }>;
 
 export type PushSettings = Readonly<{
@@ -201,6 +206,10 @@ const RULES: Readonly<Record<SettingName, Rule>> = {
   },
   REPORTS_PER_HOUR: wholeUpTo(MAX_REPORTS_PER_HOUR, 'reports'),
   REPORT_RETENTION_DAYS: wholeUpTo(MAX_REPORT_RETENTION_DAYS, 'days'),
+  COACH_PHOTOS: {
+    schema: z.enum(['on', 'off']).transform((value) => value === 'on'),
+    reason: 'must be on or off',
+  },
   AUTOMATOS_AGENT_AUTO_ID: agentId,
   AUTOMATOS_AGENT_TRAINER_ID: agentId,
   AUTOMATOS_AGENT_CHEF_ID: agentId,
@@ -310,6 +319,7 @@ export function loadSettings(env: Env): Loaded<Settings> {
       chatTurnsPerDay: typeof v.CHAT_TURNS_PER_DAY === 'number' ? v.CHAT_TURNS_PER_DAY : DEFAULT_CHAT_TURNS_PER_DAY,
       push: pushOf(v),
       reports: reportsOf(v),
+      coachPhotos: v.COACH_PHOTOS === true,
     }),
   };
 }

@@ -7,8 +7,11 @@
 
 import aiCompaniesList from './ai-companies.json';
 
-/** The wording's version, as the server knows it (docs/api.md: "2027-01"). */
-export const CONSENT_VERSION = '2027-01';
+/** The wording's version, as the server knows it (docs/api.md: "2027-02", which added photos). */
+export const CONSENT_VERSION = '2027-02';
+
+/** The wording before photos: a person who agreed to it is asked only for the photo lines. */
+export const BEFORE_PHOTOS_VERSION = '2027-01';
 
 /**
  * The AI companies whose models Auto, Trainer and Chef run on, in the order the wording names
@@ -60,6 +63,30 @@ export const CONSENT_COPY = Object.freeze({
   detailAfter: '.',
   agree: 'Agree and continue',
   notNow: 'Not now',
+});
+
+/** What "2027-02" added to "2027-01", section by section: the photo lines (US-209). */
+export type AddedLines = Readonly<{
+  groupSees: readonly string[];
+  serversKeep: readonly string[];
+  coachesRead: readonly string[];
+}>;
+
+export const PHOTO_LINES: AddedLines = Object.freeze({
+  groupSees: Object.freeze(['Photos you add to Group or to a check-in']),
+  serversKeep: Object.freeze([
+    'Your photos, privately, for 90 days at most: only your group sees them, and you can delete one at any time',
+  ]),
+  coachesRead: Object.freeze([
+    "A photo you send a coach (a food photo for Chef, or one with a group post that asks a coach) goes to Automatos AI with that one message, and isn't kept there",
+  ]),
+});
+
+/** Nothing added: the wording as "2027-01" had it. */
+export const NOTHING_ADDED: AddedLines = Object.freeze({
+  groupSees: Object.freeze([]),
+  serversKeep: Object.freeze([]),
+  coachesRead: Object.freeze([]),
 });
 
 /** Words for what happens after Agree (POST /v1/consent; docs/api.md). */

@@ -1,8 +1,8 @@
 // Leaving a group, and the owner removing a member (docs/api.md, "Leaving a group"): one
 // transaction, with the group's row locked as a join locks it, so a join and a leave never cross.
 //
-// The membership is marked left. Its targets, dry answers, check-ins and pint presses are deleted;
-// its check-in, pint and joined lines are taken back (a new seq, so a poll lists them in `gone`).
+// The membership is marked left. Its photos (and their pictures; the person's photos sent to Chef too), targets, dry answers, check-ins
+// and pint presses are deleted; its check-in, pint, joined and photo lines are taken back (a new seq, so a poll lists them in `gone`).
 // When the owner leaves, the current member who joined first becomes the owner (a tie by memberId).
 // One `left` line is written. A member the owner removed is kept in group_bans, so no code of that
 // group lets them back in. When the last member leaves, the group's rows go.
@@ -41,7 +41,7 @@ const CountRow = z.object({ people: z.number().int() });
 const RemoverRow = z.object({ group_id: z.string(), role: z.string(), left_at: z.date().nullable() });
 
 /** Every table that hangs off a membership and goes when it ends. */
-const MEMBER_ROWS = ['member_targets', 'dry_days', 'check_ins', 'pint_presses'] as const;
+const MEMBER_ROWS = ['photos', 'member_targets', 'dry_days', 'check_ins', 'pint_presses'] as const;
 
 async function lockedMember(tx: Queryable, memberId: string): Promise<z.infer<typeof MemberRow> | null> {
   const first = await tx.query('SELECT group_id FROM members WHERE id = $1', [memberId]);
@@ -59,9 +59,11 @@ async function endMembership(tx: Queryable, memberId: string, groupId: string, a
   await lockLines(tx, groupId);
   await tx.query('SELECT 1 FROM members WHERE id = $1 FOR UPDATE', [memberId]);
   for (const table of MEMBER_ROWS) await tx.query(`DELETE FROM ${table} WHERE member_id = $1`, [memberId]);
+  // Chef's photos hang off the person, not the membership: they go with the group all the same.
+  await tx.query(`DELETE FROM photos WHERE use = 'coach' AND person_id = (SELECT person_id FROM members WHERE id = $1)`, [memberId]);
   await tx.query(
     `UPDATE chat_events SET removed_at = $2, seq = ${NEXT_SEQ}
-      WHERE member_id = $1 AND removed_at IS NULL AND type IN ('check_in', 'pint', 'joined')`,
+      WHERE member_id = $1 AND removed_at IS NULL AND type IN ('check_in', 'pint', 'joined', 'photo')`,
     [memberId, at],
   );
   await tx.query('UPDATE members SET left_at = $2 WHERE id = $1', [memberId, at]);

@@ -14,7 +14,8 @@
 // answers is logged: a line holds the event, the person, the group and what happened.
 //
 // A check-in writes the group's check_in event line (chat/events-store.ts); a health check-in that
-// takes a manual one's place changes it, and taking the check-in back removes it. A day's first
+// takes a manual one's place changes it (keeping its picture: photos/), and taking the check-in back
+// removes it, its picture with it. A day's first
 // check-in is pushed to the group after the answer (push/send.ts).
 
 import type { Request, Response } from 'express';
@@ -30,7 +31,7 @@ import { checkInBody, dateSchema, dryDayBody, targetsBody } from '../days/schema
 import { dayRefusalOf, joinedOnOf, localDateOf, localNowOf, mondayOf, targetsIn, type DayRefusal } from '../scoring/index.js';
 import { pushLater } from '../push/send.js';
 
-type Deps = Pick<AppDeps, 'days' | 'chat' | 'groups' | 'push' | 'log' | 'now' | 'later'>;
+type Deps = Pick<AppDeps, 'days' | 'chat' | 'groups' | 'push' | 'log' | 'now' | 'later' | 'photos'>;
 
 /** How far a session's end may be ahead of the server's clock (a phone's clock running fast). */
 export const CHECK_IN_CLOCK_SKEW_MS = 5 * 60_000;
@@ -48,7 +49,7 @@ export async function contextOrRefuse(deps: Pick<AppDeps, 'days'>, person: Perso
   return context;
 }
 
-function dateParamOf(req: Request): string {
+export function dateParamOf(req: Request): string {
   const parsed = dateSchema.safeParse(req.params.date);
   if (!parsed.success) throw invalidRequest();
   return parsed.data;
@@ -64,7 +65,7 @@ function refuseUnlessInSeason(context: DayContext, date: string, now: Date): voi
 }
 
 /** The day rule GET /v1/today's checkInDays is worked out by (scoring/streak.ts openDaysOf). */
-function refuseUnlessOpen(context: DayContext, date: string, now: Date): void {
+export function refuseUnlessOpen(context: DayContext, date: string, now: Date): void {
   const refusal = refusalOf(context, date, now);
   if (refusal === 'not_in_season') throw notInSeason();
   if (refusal === 'day_closed') throw dayClosed();
@@ -110,7 +111,8 @@ export function postCheckIn(deps: Deps) {
     refuseUnlessOpen(context, date, at);
     const { outcome, checkIn } = await deps.days.recordCheckIn(context.memberId, { ...body, date, startedAt }, at);
     // Written for every outcome, so a retry after a failure here puts the line right.
-    const line = { type: checkIn.type, minutes: checkIn.minutes, source: checkIn.source };
+    const photo = await deps.photos.store.checkInPhoto(context.memberId, date);
+    const line = { type: checkIn.type, minutes: checkIn.minutes, source: checkIn.source, ...(photo === null ? {} : { photo }) };
     const lineId = await deps.chat.events.checkInLine(context.groupId, context.memberId, date, line, at);
     deps.log.info('check_in.recorded', {
       person: person.id,

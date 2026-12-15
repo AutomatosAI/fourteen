@@ -10,6 +10,9 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { postChatMessage } from '../../chat/api';
+import { postChatPhoto } from '../../chat/photo-api';
+import { putCheckInPhoto, uploadPhoto } from '../../photos/api';
+import { preparedForTest } from '../../photos/__tests__/prepared';
 import { sendTurn } from '../../coaches/api';
 import { agree } from '../../consent/consent';
 import { cancelInvite, changeGroup, joinGroup, newInvite, startGroup } from '../../group/api';
@@ -120,6 +123,17 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       ],
       replyTo: 'msg-1',
     }),
+  (client) =>
+    postChatMessage(client, {
+      text: '@Chef what is in this?',
+      mentions: [{ type: 'coach', coach: 'chef' }],
+      replyTo: null,
+      photo: { photoId: 'p-1', alt: 'A bowl of porridge' },
+    }),
+  (client) => sendTurn(client, 'chef', 'Is this a good breakfast?', undefined, 'p-1'),
+  (client) => uploadPhoto(client, preparedForTest(), 'b1c2d3e4-0000-4000-8000-000000000001'),
+  (client) => postChatPhoto(client, { photoId: 'p-1', caption: 'Leg day.', alt: 'A squat rack' }),
+  (client) => putCheckInPhoto(client, '2027-01-17', { photoId: 'p-1', alt: 'After the run' }),
   (client) => registerPushToken(client, 'ExponentPushToken[abc]', 'ios'),
   (client) => unregisterPushToken(client, 'ExponentPushToken[abc]'),
   (client) =>

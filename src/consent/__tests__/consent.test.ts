@@ -52,7 +52,7 @@ describe('agree', () => {
   });
 
   it('knows when the server has moved past this app’s wording', () => {
-    expect(appIsBehind('2027-01')).toBe(false);
-    expect(appIsBehind('2027-02')).toBe(true);
+    expect(appIsBehind('2027-02')).toBe(false);
+    expect(appIsBehind('2027-03')).toBe(true);
   });
 });

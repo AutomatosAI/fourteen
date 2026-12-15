@@ -9,7 +9,7 @@
 //   GET    /api/memory/end-users/{id}/memories?limit=200   the person's memories
 //   DELETE /api/memory/end-users/{id}/memories/{mid}       forgets one (404: already gone)
 //   DELETE /api/memory/end-users/{id}                      erases the end user (404: none, or already erased)
-//   POST   /api/chat                                       a private turn: a stream
+//   POST   /api/chat                                       a private turn: a stream (with a picture: Picture)
 //   POST   /api/product-rooms                              makes a room with its first members
 //   GET    /api/product-rooms/{room}                       the room and its members (404: gone)
 //   DELETE /api/product-rooms/{room}                       deletes the room (404: already gone)
@@ -89,7 +89,15 @@ export async function forgetMemory(options: ClientOptions, personId: PersonId, m
   }
 }
 
-export type PrivateTurn = Readonly<{ agentId: string; personId: PersonId; text: string; chatId: string | null }>;
+/**
+ * A picture sent with one turn or one room post, as core takes it: a JPEG's bytes in base64 with no
+ * `data:` prefix. One a message; core reads it in that turn only and keeps no bytes (its history says
+ * a picture was sent). Core refuses one over 2 MB decoded (413), and one it cannot read or a coach
+ * whose model cannot read pictures (422): nothing is saved then.
+ */
+export type Picture = Readonly<{ mediaType: 'image/jpeg'; data: string }>;
+
+export type PrivateTurn = Readonly<{ agentId: string; personId: PersonId; text: string; chatId: string | null; picture?: Picture }>;
 
 /** A private turn: the frames of the agent's reply. Throws before the stream for a refusal. */
 export async function privateTurn(options: ClientOptions, turn: PrivateTurn): Promise<AsyncIterable<RelayFrame>> {
@@ -98,6 +106,7 @@ export async function privateTurn(options: ClientOptions, turn: PrivateTurn): Pr
     message: { role: 'user', content: turn.text },
     agentId: turn.agentId,
     endUserId: turn.personId,
+    ...(turn.picture === undefined ? {} : { picture: turn.picture }),
   };
   const opened = await streamCall(options, { method: 'POST', path: '/api/chat', body });
   return opened.frames;
@@ -151,6 +160,8 @@ export type RoomPost = Readonly<{
   mentions: readonly Readonly<{ type: 'end_user' | 'agent'; id: string }>[];
   replyTo: string | null;
   appContext: string | null;
+  /** Goes to each mentioned coach in its own turn; `content` may then be empty. */
+  picture?: Picture;
 }>;
 
 export type Posted =
@@ -167,6 +178,7 @@ export async function postRoomMessage(options: ClientOptions, roomId: string, po
     mentions: post.mentions,
     ...(post.replyTo === null ? {} : { replyTo: post.replyTo }),
     ...(post.appContext === null ? {} : { appContext: post.appContext }),
+    ...(post.picture === undefined ? {} : { picture: post.picture }),
   };
   const call = { method: 'POST', path: `${room(roomId)}/messages`, body, accept: 'application/json, text/plain' } as const;
   const sent = await send(options, call);

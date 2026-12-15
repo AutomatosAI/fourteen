@@ -3,9 +3,11 @@
 // the database: the round-up's line (chat/round-up.ts), a receipt's claim and the day's trained_today
 // row (push/jobs.ts), an erase's claim (people/erase.ts), an owed room call's claim
 // (groups/room-work.ts); deleting old reports, or the hashes of
-// erased accounts past their time (people/erased.ts), twice deletes nothing more. One job's failure
+// erased accounts past their time (people/erased.ts), or photos past theirs (photos/jobs.ts), twice
+// deletes nothing more. One job's failure
 // never stops the others.
 
+import { expirePhotos } from './photos/jobs.js';
 import { runRoundUps } from './chat/round-up.js';
 import type { AppDeps } from './deps.js';
 import { errorKindOf } from './logger.js';
@@ -32,6 +34,7 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['erases', () => finishErases(deps, now)],
     ['rooms-owed', () => payOwedRooms(deps, now)],
     ['erased-accounts', () => deps.erasing.forgetErased(now).then(() => undefined)],
+    ['photos', () => expirePhotos(deps, now)],
   ];
   for (const [call, job] of jobs) {
     try {

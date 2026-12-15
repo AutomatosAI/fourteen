@@ -3,7 +3,8 @@
 // POST /v1/reports   { itemId, reason, note? }            an item in the group chat the caller can read
 //                    { coach, replyId, reason, note? }    a coach's reply in the caller's private thread
 //
-// A group item is kept here with its words as they stood (safety/find-item.ts finds it). A private
+// A group item is kept here with its words as they stood (safety/find-item.ts finds it), and its
+// picture when it has one (photos/report-picture.ts), for as long as the report is kept. A private
 // reply is passed on to Automatos's report route for the person, and kept here with no words. 201
 // with the report's id; 200 with the same id when the person already reported that item. At most
 // `reportsPerHour` a person in any hour (429 limit_reached). After the answer, the named contact's
@@ -26,9 +27,10 @@ import type { Person } from '../people/store.js';
 import { WebhookError, type ReportNotice } from '../safety/webhook.js';
 import { findItem, type ItemDeps } from '../safety/find-item.js';
 import { REPORT_REASONS, type Kept, type NewReport, type ReportTarget } from '../safety/reports-store.js';
+import { reportedPictureOf } from '../photos/report-picture.js';
 import { inGroupOrRefuse } from './chat.js';
 
-type Deps = ItemDeps & Pick<AppDeps, 'safety' | 'later'>;
+type Deps = ItemDeps & Pick<AppDeps, 'safety' | 'later' | 'photos'>;
 
 const HOUR_MS = 3_600_000;
 const MS_PER_SECOND = 1000;
@@ -54,7 +56,9 @@ async function reportItem(deps: Deps, person: Person, itemId: string, base: Comm
   const group = await inGroupOrRefuse(deps, person);
   const found = await findItem(deps, group.reader, itemId, requestIdOf(res));
   if (found === null) throw itemNotFound();
-  const kept = await deps.safety.reports.add({ ...base, groupId: group.reader.groupId, automatosStatus: null, ...found });
+  const groupId = group.reader.groupId;
+  const picture = await reportedPictureOf(deps, { groupId, target: found.target, targetId: found.targetId });
+  const kept = await deps.safety.reports.add({ ...base, groupId, automatosStatus: null, ...found }, picture);
   return { ...kept, target: found.target };
 }
 

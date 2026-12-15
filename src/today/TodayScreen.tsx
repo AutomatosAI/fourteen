@@ -14,6 +14,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { longDate, monthName, isWholeMonth } from '../lib/calendar';
 import { localDateOf } from '../lib/local-day';
+import { StepsLine } from '../health-more/StepsLine';
 import { routes } from '../navigation/routes';
 import { FollowUpCard } from '../pint/FollowUpCard';
 import { PintBar } from '../pint/PintBar';
@@ -140,6 +141,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
         />
       )}
       <GroupTodayCard today={today} />
+      <StepsLine />
       <TodayAsks today={today} now={now} fresh={fresh} freshAt={freshAt} />
       <CheckInSheet
         visible={checkingIn}

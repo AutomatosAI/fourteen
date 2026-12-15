@@ -30,6 +30,9 @@ import { deleteMe, deleteMember, postLeave } from './leaving.js';
 import { deletePushToken, putPushToken } from './push-tokens.js';
 import { postReport } from './reports.js';
 import { getNotifications, getSharing, putNotifications, putSharing } from './switches.js';
+import { photosConsent } from '../photos/consent.js';
+import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPhoto } from '../photos/routes.js';
+import { postPhoto } from '../photos/upload.js';
 import { getBoards, getMyDays, getToday } from './today.js';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -79,6 +82,20 @@ function sliceDRoutes(deps: AppDeps): readonly V1Route[] {
   ];
 }
 
+/** Photos (photos/): behind the photos' own consent too; the writes behind the write limit. */
+function photoRoutes(deps: AppDeps, chat: AppDeps & Readonly<{ reads: ReturnType<typeof sharedReads> }>): readonly V1Route[] {
+  const consent = photosConsent(deps);
+  const writes = [consent, writeLimit(deps)];
+  return [
+    { method: 'POST', path: '/v1/photos', gated: true, before: writes, handler: postPhoto(deps) },
+    { method: 'GET', path: '/v1/photos/:id', gated: true, handler: getPhoto(deps) },
+    { method: 'DELETE', path: '/v1/photos/:id', gated: true, before: [writeLimit(deps)], handler: deletePhoto(deps) },
+    { method: 'POST', path: '/v1/groups/current/chat/photos', gated: true, before: [consent, postLimit(deps)], handler: postChatPhoto(chat) },
+    { method: 'PUT', path: '/v1/check-ins/:date/photo', gated: true, before: writes, handler: putCheckInPhoto(deps) },
+    { method: 'DELETE', path: '/v1/check-ins/:date/photo', gated: true, before: [writeLimit(deps)], handler: deleteCheckInPhoto(deps) },
+  ];
+}
+
 export function v1Routes(deps: AppDeps): readonly V1Route[] {
   const chat = { ...deps, reads: sharedReads() };
   return [
@@ -114,5 +131,6 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'POST', path: '/v1/pint', gated: true, handler: postPint(deps) },
     { method: 'DELETE', path: '/v1/pint/follow-up', gated: true, handler: deletePintFollowUp(deps) },
     ...sliceDRoutes(deps),
+    ...photoRoutes(deps, chat),
   ];
 }

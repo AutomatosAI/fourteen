@@ -127,7 +127,8 @@ describe('app.json plugins: every native module wired in the first build (US-002
 
   // The template's camera, picker, speech, call, video, crash-report and language modules left
   // with their features; what is wired is what Fourteen's code and fonts use. Wave 1's native
-  // batch adds Apple Health, Health Connect and the local notification (docs/native-modules.md).
+  // batch adds Apple Health, Health Connect and the local notification; photos (US-209) add
+  // expo-image-picker (docs/native-modules.md).
   it('wires every module that ships a config plugin, and nothing else', () => {
     expect(pluginNames(plugins)).toEqual([
       'expo-router',
@@ -139,8 +140,20 @@ describe('app.json plugins: every native module wired in the first build (US-002
       '@kingstinct/react-native-healthkit',
       'react-native-health-connect',
       'expo-notifications',
+      'expo-image-picker',
       './plugins/with-gradle-memory',
     ]);
+  });
+
+  // The plugin is given app.json's own words: the camera's, and the microphone's notice (its
+  // capture class serves sound too, so Apple wants the key; nothing records any, and app.json
+  // blocks the RECORD_AUDIO a microphone string makes the plugin add). No photo library string:
+  // the system picker needs no library access, and app.json keeps its notice.
+  it('wires expo-image-picker with the camera words and the microphone notice, no library ask', () => {
+    expect(options('expo-image-picker')).toEqual({
+      cameraPermission: infoPlist.NSCameraUsageDescription,
+      microphonePermission: infoPlist.NSMicrophoneUsageDescription,
+    });
   });
 
   // Read only, in the foreground: no background delivery entitlement. Both usage strings live in

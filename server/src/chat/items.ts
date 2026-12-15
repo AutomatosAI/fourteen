@@ -5,6 +5,7 @@
 
 import type { CoreMessage } from '../automatos/index.js';
 import type { PersonId } from '../people/ids.js';
+import type { PhotoRef } from '../photos/store.js';
 import type { AgentIds } from '../settings.js';
 import { coachOfAgent, type Coach } from './coaches.js';
 import type { EventLine } from './events-store.js';
@@ -29,6 +30,10 @@ export type MessageItem = Readonly<{
   replyTo: string | null;
   /** The quoted message is by someone the reader blocked (chat/visible.ts). */
   replyHidden: boolean;
+  /** The picture sent with it (photos/timeline.ts), or null. */
+  photo: PhotoRef | null;
+  /** A picture was sent with it and its photo has since been deleted. */
+  photoGone: boolean;
   createdAt: string;
 }>;
 
@@ -104,6 +109,9 @@ export function messageItemOf(message: CoreMessage, createdAt: string, roster: R
     mentions: mentionsOf(message, roster),
     replyTo: message.replyTo,
     replyHidden: false,
+    // until photos/timeline.ts finds the photo, a picture part reads as gone
+    photo: null,
+    photoGone: message.parts.some((part) => part.type === 'picture'),
     createdAt,
   };
 }
@@ -111,7 +119,9 @@ export function messageItemOf(message: CoreMessage, createdAt: string, roster: R
 function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string, unknown>> {
   switch (line.type) {
     case 'check_in':
-      return { member: roster.member(line.memberId), ...line.data };
+      return { member: roster.member(line.memberId), ...line.data, photo: line.data.photo ?? null };
+    case 'photo':
+      return { member: roster.member(line.memberId), photo: line.data.photo, caption: line.data.caption };
     case 'pint':
     case 'joined':
     case 'left':

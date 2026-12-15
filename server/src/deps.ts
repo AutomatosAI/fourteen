@@ -14,6 +14,7 @@ import type { Logger } from './logger.js';
 import type { EraseStore } from './people/erase-store.js';
 import type { Store } from './people/store.js';
 import type { Expo } from './push/expo.js';
+import type { PhotoStore } from './photos/store.js';
 import type { PushStore } from './push/store.js';
 import type { BlockStore } from './safety/blocks-store.js';
 import type { ReportStore } from './safety/reports-store.js';
@@ -39,6 +40,8 @@ export type AppDeps = Readonly<{
   push: Readonly<{ store: PushStore; expo: Expo }>;
   /** Blocks and reports; the named contact's webhook when REPORTS_WEBHOOK_URL is set. */
   safety: Safety;
+  /** Photos: their records and bytes; coachPhotos is COACH_PHOTOS (off unless set). */
+  photos: Readonly<{ store: PhotoStore; coachPhotos: boolean }>;
   /** The marks and the last step of a person's delete-all. */
   erasing: EraseStore;
   /** Work started after a route has answered. */

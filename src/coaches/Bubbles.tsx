@@ -4,7 +4,9 @@
 // mark (an event line, the pint button's tap, a reply held back). A group message that quotes
 // another shows the quote's line over its words. A coach bubble draws only the
 // screened words it is handed; a failed or cut-off reply says so in the app's one fixed sentence.
+// A person's bubble may carry a picture above its words (US-209).
 
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { initialOf } from '../lib/words';
@@ -66,9 +68,16 @@ export type OwnBubbleProps = {
   readonly note?: string;
   /** The message it quotes, in words ("Hidden message" for one the reader may not see). */
   readonly quote?: string;
+  /** A picture above the words (US-209); a message of a picture alone has no words. */
+  readonly media?: ReactNode;
 };
 
-export function OwnBubble({ text, time, note, quote }: OwnBubbleProps) {
+/** The words of a bubble; none for a picture sent without words. */
+function Words({ text }: { readonly text: string }) {
+  return text === '' ? null : <Text level={LINE_LEVEL}>{text}</Text>;
+}
+
+export function OwnBubble({ text, time, note, quote, media }: OwnBubbleProps) {
   const { radii, spacing, thread } = useTokens();
   const paint = {
     backgroundColor: thread.userFill,
@@ -80,7 +89,8 @@ export function OwnBubble({ text, time, note, quote }: OwnBubbleProps) {
     <View style={[styles.own, { gap: spacing.space1 }]}>
       <View style={[styles.bubble, paint, { gap: spacing.space1 }]}>
         <QuoteLine quote={quote} />
-        <Text level={LINE_LEVEL}>{text}</Text>
+        {media}
+        <Words text={text} />
       </View>
       <Text level={META_LEVEL} tone="subtle">
         {note === undefined ? time : `${time} · ${note}`}
@@ -94,9 +104,11 @@ export type FriendBubbleProps = {
   readonly text: string;
   readonly time: string;
   readonly quote?: string;
+  /** A picture above the words (US-209). */
+  readonly media?: ReactNode;
 };
 
-export function FriendBubble({ name, text, time, quote }: FriendBubbleProps) {
+export function FriendBubble({ name, text, time, quote, media }: FriendBubbleProps) {
   const { colours, radii, spacing } = useTokens();
   const disc = { backgroundColor: colours.secondary, borderRadius: radii.full };
   const paint = {
@@ -117,7 +129,8 @@ export function FriendBubble({ name, text, time, quote }: FriendBubbleProps) {
           {name}
         </Text>
         <QuoteLine quote={quote} />
-        <Text level={LINE_LEVEL}>{text}</Text>
+        {media}
+        <Words text={text} />
         <Text level={META_LEVEL} tone="subtle">
           {time}
         </Text>

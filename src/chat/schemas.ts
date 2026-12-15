@@ -2,11 +2,14 @@
 // cannot read (a new event type, a broken field) is dropped, never the whole page. A coach's words
 // are screened as they are parsed (src/safety/screen.ts screenReply, whole: the message is
 // complete): one that trips keeps no text at all and is marked held, so no unscreened coach text
-// exists past this file, in memory or in the persisted cache.
+// exists past this file, in memory or in the persisted cache. A photo (US-209) is named, never
+// sent: its id, its words and its size (PhotoRefSchema); a field a server before photos leaves out
+// reads as no photo.
 
 import { z } from 'zod';
 
 import { CoachSchema } from '../coaches/coaches';
+import { CAPTION_MOST, PhotoRefSchema } from '../photos/schemas';
 import { screenReply } from '../safety/screen';
 import { CheckInTypeSchema } from '../today/schemas';
 
@@ -23,6 +26,8 @@ const Id = z.string().min(1).max(ID_MOST);
 const Stamp = z.string().datetime({ offset: true });
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Count = z.number().int().nonnegative();
+/** A photo on a line, a check-in or a message; null when there is none or it cannot be read. */
+const MaybePhoto = PhotoRefSchema.nullable().optional().catch(null);
 
 export const MemberRefSchema = z.object({
   memberId: Id,
@@ -59,6 +64,10 @@ const RawMessageSchema = z.object({
   replyTo: Id.nullable().optional().catch(null),
   /** The quoted message is by someone the reader blocked: the quote shows as hidden (Block). */
   replyHidden: z.boolean().optional().catch(false),
+  /** The picture sent with the message (to a coach, US-209); null for none. */
+  photo: MaybePhoto,
+  /** The message had a picture its owner has since deleted. */
+  photoGone: z.boolean().optional().catch(false),
   createdAt: Stamp,
 });
 
@@ -105,6 +114,15 @@ export const EventSchema = z.discriminatedUnion('type', [
       type: CheckInTypeSchema.catch('other'),
       minutes: Count,
       source: z.enum(['health', 'manual']),
+      photo: MaybePhoto,
+    }),
+  ),
+  Event(
+    'photo',
+    z.object({
+      member: MemberRefSchema,
+      photo: PhotoRefSchema,
+      caption: z.string().max(CAPTION_MOST).nullable().optional().catch(null),
     }),
   ),
   Event('pint', z.object({ member: MemberRefSchema })),

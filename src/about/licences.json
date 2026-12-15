@@ -2396,6 +2396,24 @@
       "text": null
     },
     {
+      "name": "expo-image-loader",
+      "version": "6.0.0",
+      "licence": "MIT",
+      "text": null
+    },
+    {
+      "name": "expo-image-manipulator",
+      "version": "14.0.8",
+      "licence": "MIT",
+      "text": null
+    },
+    {
+      "name": "expo-image-picker",
+      "version": "17.0.11",
+      "licence": "MIT",
+      "text": null
+    },
+    {
       "name": "expo-json-utils",
       "version": "0.15.0",
       "licence": "MIT",

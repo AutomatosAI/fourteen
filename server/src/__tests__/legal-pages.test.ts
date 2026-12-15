@@ -54,7 +54,9 @@ describe('the words', () => {
   it('the privacy policy says what is kept for how long, and what never leaves the phone', () => {
     const words = wordsOf(PRIVACY);
     expect(words).toContain('what the coaches remember: up to 90 days.');
-    expect(words).toContain('A report keeps the words that were reported for up to 90 days');
+    expect(words).toContain('A report keeps the words, or the photo, that were reported for up to 90 days');
+    expect(words).toContain('Your photos: up to 90 days, kept privately.');
+    expect(words).toContain('such as where and when it was taken, before we keep it');
     expect(words).toContain('Your weight. It is never sent to us.');
     expect(words).toContain('18 and over');
   });
@@ -63,6 +65,8 @@ describe('the words', () => {
     const words = wordsOf(PRIVACY);
     expect(words).toContain('A press of the pint button is sent to Auto as a message from you');
     expect(words).toContain('the recent group chat, the names the group sees, the latest check-ins');
+    expect(words).toContain('goes to Automatos AI and Anthropic with that one message');
+    expect(words).toContain('A photo you post to your group, or add to a check-in, is never sent to a coach.');
   });
 
   it('the privacy policy says what a delete leaves', () => {

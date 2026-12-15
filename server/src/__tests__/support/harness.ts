@@ -12,6 +12,8 @@ import { runRoundUps } from '../../chat/round-up.js';
 import { runJobs } from '../../jobs.js';
 import { createLater } from '../../later.js';
 import { createEraseStore } from '../../people/erase-store.js';
+import { createPostgresBlobs } from '../../photos/blobs.js';
+import { createPhotoStore } from '../../photos/store.js';
 import { createPushStore } from '../../push/store.js';
 import { createBlockStore } from '../../safety/blocks-store.js';
 import { createReportStore } from '../../safety/reports-store.js';
@@ -56,6 +58,8 @@ export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning'>> &
     /** The stream's waits; a test drives them (no real timer). */
     timers?: Timers;
     streamLimits?: StreamLimits;
+    /** COACH_PHOTOS; off unless set. */
+    coachPhotos?: boolean;
     /** A person's reports an hour (REPORTS_PER_HOUR); 10 unless set. */
     reportsPerHour?: number;
     /** Changes the deps the app is made with: a test puts a step between two of a route's calls. */
@@ -145,6 +149,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
       reportsPerHour: options.reportsPerHour ?? 10,
       reportRetentionDays: 90,
     },
+    photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: options.coachPhotos === true },
     erasing: createEraseStore(db),
     later: createLater(log),
     inviteLinkBase: INVITE_BASE,

@@ -13,6 +13,7 @@ import Target from 'lucide-react-native/icons/target';
 import { StyleSheet, View } from 'react-native';
 
 import { useBoards } from '../boards/api';
+import { HealthMoreCards } from '../health-more/HealthMoreCards';
 import { routes } from '../navigation/routes';
 import { useSharing } from '../sharing/use-sharing';
 import { useWhoSees } from '../sharing/use-who-sees';
@@ -126,6 +127,7 @@ export function MeScreen() {
           {seasonStartsOn === null ? null : <WeightTile seasonStartsOn={seasonStartsOn} />}
         </View>
         <WeightChoice />
+        <HealthMoreCards season={today.data?.season ?? null} />
         <Rows />
       </View>
     </Screen>

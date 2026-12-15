@@ -285,6 +285,17 @@ describe('what the phone scheduled goes with the person', () => {
     await clearUserData(failing);
     expect(storage.keys()).toEqual([THEME_CHOICE_STORAGE_KEY]);
   });
+
+  it('Sign out and an ended session delete the photos still waiting in the phone’s cache', async () => {
+    const { deps } = await setup();
+    const deleteFiles = vi.fn();
+    await clearUserData({ ...deps, deleteFiles });
+    expect(deleteFiles).toHaveBeenCalledTimes(1);
+    const ended = await setup({ signOutFails: true });
+    const deleteEnded = vi.fn();
+    await endUserSession({ ...ended.deps, deleteFiles: deleteEnded });
+    expect(deleteEnded).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('the session generation (review: work after a leave writes nothing)', () => {

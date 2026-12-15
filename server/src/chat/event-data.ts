@@ -2,7 +2,8 @@
 // Members are held by memberId only: names are read when a line is shown, so a rename shows at once
 // and a name is never copied into a line. Never a weight, a place, a route or a heart rate.
 //
-//   check_in   { type, minutes, source }
+//   check_in   { type, minutes, source, photo? }   photo: the picture on it (photos/attach.ts)
+//   photo      { photo: { id, alt, width, height }, caption }   a photo in the group's chat
 //   pint       {}
 //   joined     {}
 //   left       {}
@@ -14,20 +15,32 @@ import { z } from 'zod';
 import { CHECK_IN_SOURCES, CHECK_IN_TYPES } from '../scoring/index.js';
 import type { WeekTable } from '../scoring/week-table.js';
 
-export const EVENT_TYPES = ['check_in', 'pint', 'joined', 'left', 'crown', 'round_up'] as const;
+export const EVENT_TYPES = ['check_in', 'pint', 'joined', 'left', 'crown', 'round_up', 'photo'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 const MEMBER_ID = z.string().min(1).max(64);
 const COUNT = z.number().int().min(0);
 
+/** A picture as a line holds it: never its person, its group or its bytes. */
+export const PhotoRefData = z.strictObject({
+  id: z.uuid(),
+  alt: z.string().min(1).max(200).nullable(),
+  width: z.number().int().min(1).max(4096),
+  height: z.number().int().min(1).max(4096),
+});
+
 export const CheckInData = z.strictObject({
   type: z.enum(CHECK_IN_TYPES),
   minutes: COUNT,
   source: z.enum(CHECK_IN_SOURCES),
+  photo: PhotoRefData.optional(),
 });
 export type CheckInData = z.infer<typeof CheckInData>;
 
 export const EmptyData = z.strictObject({});
+
+export const PhotoData = z.strictObject({ photo: PhotoRefData, caption: z.string().min(1).max(2000).nullable() });
+export type PhotoData = z.infer<typeof PhotoData>;
 
 export const CrownData = z.strictObject({ week: COUNT, holders: z.array(MEMBER_ID).max(100) });
 export type CrownData = z.infer<typeof CrownData>;
@@ -59,7 +72,8 @@ export type EventData =
   | Readonly<{ type: 'joined'; data: Record<string, never> }>
   | Readonly<{ type: 'left'; data: Record<string, never> }>
   | Readonly<{ type: 'crown'; data: CrownData }>
-  | Readonly<{ type: 'round_up'; data: RoundUpData }>;
+  | Readonly<{ type: 'round_up'; data: RoundUpData }>
+  | Readonly<{ type: 'photo'; data: PhotoData }>;
 
 const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
   check_in: CheckInData,
@@ -68,6 +82,7 @@ const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
   left: EmptyData,
   crown: CrownData,
   round_up: RoundUpData,
+  photo: PhotoData,
 };
 
 const isEventType = (type: string): type is EventType => (EVENT_TYPES as readonly string[]).includes(type);

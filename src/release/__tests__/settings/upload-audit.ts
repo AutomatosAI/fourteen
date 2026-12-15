@@ -12,11 +12,23 @@ export const UPLOAD_PATHS: readonly UploadPath[] = frozen([
     file: 'src/api/client.ts',
     markers: ['form-data'],
     reason:
-      "the client's multipart helper, kept from the template: encodeBody passes a FormData through untouched; it builds none, and nothing in Fourteen builds one yet",
+      "the client's multipart helper, kept from the template: encodeBody passes a FormData through untouched; it builds none, and nothing in Fourteen builds one (a photo goes as its own bytes, US-209)",
   },
   {
     file: 'src/api/transport-types.ts',
     markers: ['form-data'],
-    reason: 'types a request body as a JSON string or a FormData',
+    reason: "types a request body as a JSON string, a FormData or a photo's bytes",
+  },
+  {
+    file: 'src/photos/picker.ts',
+    markers: ['image-source'],
+    reason:
+      'US-209: the one way to get a photo, the camera or the system picker (no library permission), exif: false; what it hands over goes only to prepare.ts',
+  },
+  {
+    file: 'src/photos/prepare.ts',
+    markers: ['image-manipulator', 'base64-read'],
+    reason:
+      'US-209: the one redraw: every photo is drawn afresh as a new JPEG (long side at most 1,600, no EXIF, no place) and its new bytes read back as base64 from the redraw, never from the photo picked; only its PreparedPhoto can be uploaded',
   },
 ]);

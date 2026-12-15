@@ -1,6 +1,7 @@
 // GET /v1/me (signed in, not behind the consent gate): the person for the session's Clerk user,
 // made on their first call, with their display name, where their consent stands, their group and
-// their targets (the latest they set in their current group; null until set or with no group).
+// their targets (the latest they set in their current group; null until set or with no group),
+// and what this server offers (capabilities: chefPhotos, the COACH_PHOTOS setting).
 // Never the Clerk user id.
 // PUT /v1/me/name (behind the gate): the name the group sees. Never logged. 409 name_taken when
 // another current member of the person's group holds it, compared as Automatos compares names.
@@ -8,7 +9,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 
-import { CURRENT_CONSENT_VERSION, type ConsentRecord } from '../consent/store.js';
+import { CURRENT_CONSENT_VERSION, GATE_CONSENT_VERSIONS, PHOTOS_CONSENT_VERSION, type ConsentRecord } from '../consent/store.js';
 import type { AppDeps } from '../deps.js';
 import { clerkUserOf } from '../http/auth.js';
 import { bodyOf } from '../http/body.js';
@@ -20,29 +21,36 @@ import { nameSchema } from '../text/names.js';
 
 const DisplayNameBody = z.strictObject({ displayName: nameSchema });
 
-export type ConsentView = Readonly<{ agreed: boolean; version: string | null; current: string }>;
+export type ConsentView = Readonly<{ agreed: boolean; version: string | null; current: string; photos: boolean }>;
 
-export function consentViewOf(latest: ConsentRecord | null): ConsentView {
-  const agreed =
-    latest !== null && latest.version === CURRENT_CONSENT_VERSION && latest.automatosRecordedAt !== null;
-  return { agreed, version: latest?.version ?? null, current: CURRENT_CONSENT_VERSION };
+/** `agreed`: a wording the gate takes is on record in both places; `photos`: the one that named photos. */
+export function consentViewOf(latest: ConsentRecord | null, recorded: readonly string[]): ConsentView {
+  return {
+    agreed: recorded.some((version) => GATE_CONSENT_VERSIONS.includes(version)),
+    version: latest?.version ?? null,
+    current: CURRENT_CONSENT_VERSION,
+    photos: recorded.includes(PHOTOS_CONSENT_VERSION),
+  };
 }
 
-export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'days' | 'log'>) {
+export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'days' | 'log' | 'photos'>) {
   return async (_req: Request, res: Response): Promise<void> => {
     const { person, created } = await deps.store.findOrCreatePerson(clerkUserOf(res));
     if (created) deps.log.info('person.created', { person: person.id, requestId: requestIdOf(res) });
-    const [latest, membership, days] = await Promise.all([
+    const [latest, recorded, membership, days] = await Promise.all([
       deps.consents.latestFor(person.id),
+      deps.consents.recordedVersions(person.id),
       deps.groups.membershipOf(person.id),
       deps.days.contextOf(person.id),
     ]);
     res.status(200).json({
       id: person.id,
       displayName: person.displayName,
-      consent: consentViewOf(latest),
+      consent: consentViewOf(latest, recorded),
       group: membership === null ? null : { id: membership.groupId, name: membership.name, role: membership.role },
       targets: days === null ? null : latestTargets(days.targets),
+      // COACH_PHOTOS: a picture may go to Chef with a turn, and to the coaches with a group post
+      capabilities: { chefPhotos: deps.photos.coachPhotos },
     });
   };
 }

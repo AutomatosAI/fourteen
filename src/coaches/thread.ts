@@ -3,7 +3,8 @@
 // is (the signed-in person, AuthSession.ownerId, as the persisted cache is bound; the id stays in
 // the value, never in the key a log line may name): another person's
 // thread reads as empty and is replaced. Capped at
-// THREAD_MOST entries (the oldest go first). What is kept: the person's messages, the pint button's
+// THREAD_MOST entries (the oldest go first). What is kept: the person's messages (with the id, words
+// and size of a picture sent to Chef, US-209: never its bytes, which stay on the server), the pint button's
 // fixed line, and each coach reply as it was screened (src/safety/screen.ts) and as far as it
 // arrived, marked when it failed or was cut off; a reply held back is never kept. Leaving empties
 // the store (src/session/leave.ts), and nothing else clears a thread. A thread never goes into the
@@ -12,6 +13,7 @@
 import { z } from 'zod';
 
 import { readKept, writeKept, type KeptStore } from '../lib/kept';
+import { KeptPhotoSchema } from '../photos/schemas';
 import type { Coach } from './coaches';
 import { REPLY_MOST, type Reply } from './reply';
 
@@ -24,7 +26,13 @@ const KEY_PREFIX = 'fourteen.thread';
 const At = z.string().datetime({ offset: true });
 
 export const ThreadEntrySchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('person'), text: z.string().min(1).max(TURN_MOST), at: At }),
+  z.object({
+    kind: z.literal('person'),
+    text: z.string().min(1).max(TURN_MOST),
+    at: At,
+    /** A picture sent with the message (Chef, US-209); absent from a thread kept before photos. */
+    photo: KeptPhotoSchema.optional(),
+  }),
   z.object({
     kind: z.literal('coach'),
     text: z.string().max(REPLY_MOST),

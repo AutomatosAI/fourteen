@@ -12,6 +12,7 @@ import {
   requestAuthorization,
 } from '@kingstinct/react-native-healthkit';
 
+import { appleMore } from '../health-more/apple';
 import { logger } from '../lib/logger';
 import { weightFromApple, workoutFromApple } from './records';
 import type { HealthPort, HealthScope, ReadAsk, WeightReading, Workout } from './types';
@@ -65,4 +66,6 @@ export const healthPort: HealthPort = Object.freeze({
   weights,
   // Apple Health has no page an app may open; the Health app holds the switch (the words say so)
   openSettings: () => undefined,
+  // US-210: steps, a session's distance, sleep and resting heart rate, shown to the person only
+  ...appleMore,
 });

@@ -5,7 +5,8 @@
 // - A product room (POST /api/product-rooms, GET /api/product-rooms/{room}): { id, members }, each
 //   member { type: "end_user", id, name } or { type: "agent", id (its public id), name }.
 // - A room message: { id, author, mentions, replyTo, parts, source, createdAt }. `author` is null once
-//   it names no one (an erased end user). `parts` are text parts and the "removed" line an erase leaves.
+//   it names no one (an erased end user). `parts` are text parts, the "removed" line an erase leaves, and
+//   "picture" (a picture went with it; core keeps no bytes).
 // - A page of messages: { messages (oldest first), hasMore, nextBefore }.
 
 import { z } from 'zod';
@@ -32,6 +33,8 @@ const Ref = z.object({ type: z.enum(['end_user', 'agent']), id: ID });
 const Part = z.union([
   z.object({ type: z.literal('text'), text: z.string().max(TEXT_MAX) }),
   z.object({ type: z.literal('removed') }),
+  // a picture sent with the message: core keeps no bytes, only that one was sent
+  z.object({ type: z.literal('picture') }),
 ]);
 
 export const CoreMessage = z.object({

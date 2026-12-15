@@ -7,12 +7,22 @@
 // ITMS-90683: App Store processing bounces a binary that references a privacy framework
 // without its usage string, even when the app never asks. docs/native-modules.md 'Symbols and
 // usage keys' maps each key to the modules that reference it. Fourteen asks to read Apple Health
-// (workouts, and weight when it is on: US-105, US-109); every other key it carries is a notice,
-// writing to Apple Health among them (the HealthKit library references it; the app never asks).
-export const USED_KEYS: readonly string[] = Object.freeze(['NSHealthShareUsageDescription']);
+// (workouts, and weight when it is on: US-105, US-109; steps, distance, sleep and resting heart
+// rate, each on its own: US-210) and uses the camera when the person chooses to take a photo
+// (US-209, expo-image-picker); every other key it carries is a notice, writing to Apple Health
+// among them (the HealthKit library references it; the app never asks), the photo library (a
+// photo is chosen in the system picker, which needs no library access), saving to it (the
+// picker's write-only requester, never called) and the microphone (the picker's capture class
+// serves sound too; nothing records any, and Android's RECORD_AUDIO is blocked).
+export const USED_KEYS: readonly string[] = Object.freeze([
+  'NSHealthShareUsageDescription',
+  'NSCameraUsageDescription',
+]);
 export const REFERENCED_ONLY_KEYS: readonly string[] = Object.freeze([
   'NSHealthUpdateUsageDescription',
   'NSPhotoLibraryUsageDescription',
+  'NSPhotoLibraryAddUsageDescription',
+  'NSMicrophoneUsageDescription',
   'NSFaceIDUsageDescription',
   'NSMotionUsageDescription',
 ]);
@@ -21,13 +31,10 @@ export const REQUIRED_KEYS: readonly string[] = Object.freeze([
   ...REFERENCED_ONLY_KEYS,
 ]);
 // Checked against every bundled module and referenced by none, so a notice would be untrue. The
-// first five were the template's, for modules that left with their features (camera, voice,
-// photo attachments, a server on the home network).
+// first two were the template's, for modules that left with their features (voice, a server on
+// the home network).
 export const UNREFERENCED_KEYS: readonly string[] = Object.freeze([
-  'NSCameraUsageDescription',
-  'NSMicrophoneUsageDescription',
   'NSSpeechRecognitionUsageDescription',
-  'NSPhotoLibraryAddUsageDescription',
   'NSLocalNetworkUsageDescription',
   'NSLocationWhenInUseUsageDescription',
   'NSLocationAlwaysAndWhenInUseUsageDescription',
@@ -50,6 +57,14 @@ export const ANDROID_PERMISSIONS: readonly string[] = permissions([
   // Health Connect, read only (US-106): workouts, and weight when it is on (US-109)
   'health.READ_EXERCISE',
   'health.READ_WEIGHT',
+  // Health Connect, read only and shown to the person only (US-210), each asked for on its own
+  'health.READ_STEPS',
+  'health.READ_DISTANCE',
+  'health.READ_SLEEP',
+  'health.READ_RESTING_HEART_RATE',
+  // the camera, when the person chooses to take a photo for the group or Chef (US-209):
+  // expo-image-picker's own manifest declares it; asked for at that moment
+  'CAMERA',
   // expo-notifications' own manifest declares both; listed here so the app's manifest says so:
   // the daily dry question (US-108), kept through a restart
   'POST_NOTIFICATIONS',
@@ -77,14 +92,18 @@ export const ANDROID_BLOCKED: readonly string[] = permissions([
   'WRITE_EXTERNAL_STORAGE',
   // the Expo template declares it; Fourteen has no haptics
   'VIBRATE',
+  // expo-image-picker's plugin adds it with any microphone string; Fourteen records no sound and
+  // takes no video, so it is blocked
+  'RECORD_AUDIO',
 ]);
 
 // ITMS-91053: the privacy manifest. What Fourteen collects is the sign-in account (Clerk: the
 // email address, the name and the user id) and the person's check-ins: a workout's type, length
 // and start (Fitness), read from Apple Health or Health Connect when the person allows it (Health),
 // and what the person writes to the coaches and the group (OtherUserContent: private turns, group
-// posts, the pint button's press), all linked to the person, for the app to work. Weight never
-// leaves the phone: not collected.
+// posts, the pint button's press), and the photos the person chooses to add (US-209: to the group,
+// a check-in or Chef; redrawn without metadata, kept at most 90 days), all linked to the person,
+// for the app to work. Weight never leaves the phone: not collected.
 /** The manifest's full names for the data types listed by their suffixes, frozen. */
 const dataTypes = (names: readonly string[]): readonly string[] =>
   Object.freeze(names.map((name) => `NSPrivacyCollectedDataType${name}`));
@@ -96,6 +115,7 @@ export const LINKED_TYPES: readonly string[] = dataTypes([
   'Fitness',
   'Health',
   'OtherUserContent',
+  'PhotosorVideos',
   // The phone's push address, kept with the person. The update check's random install id
   // ('EAS-Client-ID', expo-updates) is the same type and goes to Expo without the account; a type is
   // declared once, so as linked.

@@ -38,6 +38,9 @@ import { failureOfAutomatos, leaseOrRefuse, markOrRefuse, refuseOverLimit } from
 import { quotedFor } from '../chat/visible.js';
 import type { PersonId } from '../people/ids.js';
 import { pushLater } from '../push/send.js';
+import { pictureFailureOf } from '../photos/coach-picture.js';
+import { roomPictureFor } from '../photos/room-picture.js';
+import type { PhotoRef } from '../photos/rows.js';
 import { inGroupOrRefuse, type ChatDeps, type InGroup } from './chat.js';
 import { groupInputOf } from './today.js';
 
@@ -86,6 +89,8 @@ async function sendOrRefuse(deps: ChatDeps, group: InGroup, post: RoomPost, res:
     return await send(deps, group, post);
   } catch (error) {
     if (error instanceof AutomatosError) logAutomatosFailure(deps, 'room-post', error, requestIdOf(res));
+    const pictureRefused = post.picture === undefined ? null : pictureFailureOf(error);
+    if (pictureRefused !== null) throw pictureRefused;
     if (refusedWith(error, 400) || refusedWith(error, 422)) throw invalidRequest();
     throw failureOfAutomatos(error);
   }
@@ -100,7 +105,7 @@ async function changed(deps: ChatDeps, groupId: string, watchUntil: Date | null 
   }
 }
 
-function savedItemOf(group: InGroup, messageId: string, body: PostBody, at: Date): MessageItem {
+function savedItemOf(group: InGroup, messageId: string, body: PostBody, at: Date, photo: PhotoRef | null): MessageItem {
   return quotedFor(group.reader.view, {
     kind: 'message',
     id: messageId,
@@ -111,6 +116,8 @@ function savedItemOf(group: InGroup, messageId: string, body: PostBody, at: Date
     mentions: body.mentions ?? [],
     replyTo: body.replyTo ?? null,
     replyHidden: false,
+    photo,
+    photoGone: false,
     createdAt: at.toISOString(),
   });
 }
@@ -136,7 +143,7 @@ function onTurnEnd(deps: ChatDeps, group: InGroup) {
   };
 }
 
-type Answer = Readonly<{ posted: Posted; body: PostBody; mentioned: readonly PersonId[]; at: Date }>;
+type Answer = Readonly<{ posted: Posted; body: PostBody; mentioned: readonly PersonId[]; at: Date; photo?: PhotoRef | null }>;
 
 async function answer(deps: ChatDeps, group: InGroup, sent: Answer, res: Response): Promise<void> {
   const { posted, body, at } = sent;
@@ -145,13 +152,14 @@ async function answer(deps: ChatDeps, group: InGroup, sent: Answer, res: Respons
   const fields = { group: groupId, person: group.reader.personId, requestId: requestIdOf(res) };
   if (posted.kind === 'saved') {
     deps.log.info('room.posted', fields);
-    const item = messageItemOf(posted.message, utcOf(posted.message.createdAt) ?? at.toISOString(), group.reader.roster);
+    const read = messageItemOf(posted.message, utcOf(posted.message.createdAt) ?? at.toISOString(), group.reader.roster);
+    const item = sent.photo == null ? read : { ...read, photo: sent.photo, photoGone: false };
     res.status(201).json({ item: quotedFor(group.reader.view, item) });
     await afterPost(deps, group, posted.message.id, sent.mentioned, at);
     return;
   }
   const out = streamOut(res);
-  out.data('saved', { item: savedItemOf(group, posted.messageId, body, at) });
+  out.data('saved', { item: savedItemOf(group, posted.messageId, body, at, sent.photo ?? null) });
   await afterPost(deps, group, posted.messageId, sent.mentioned, at);
   const relayed = await relayRoom(posted.frames, out, { agents: deps.coaches, onTurnEnd: onTurnEnd(deps, group) });
   if (relayed.failure !== null) logAutomatosFailure(deps, 'room-turn', relayed.failure, requestIdOf(res));
@@ -190,17 +198,33 @@ export function postChatMessage(deps: ChatDeps) {
     const post = { personId: person.id, content: body.text, mentions, replyTo: body.replyTo ?? null, appContext: null };
     const mentioned = mentions.flatMap((mention) => (mention.type === 'end_user' ? [mention.id as PersonId] : []));
     if (!withCoach) {
+      if (body.photoId !== undefined) throw invalidRequest(); // a photo with no coach is a photo line
       await plainPost(deps, group, { post, body, mentioned, at }, res);
       return;
     }
-    const token = await leaseOrRefuse(deps, person.id, 'turn', at);
-    try {
-      await refuseOverLimit(deps, person.id, at);
-      const posted = await sendOrRefuse(deps, group, { ...post, appContext: await contextFor(deps, group, at) }, res);
-      await deps.chat.coaches.countTurn(person.id, at);
-      await answer(deps, group, { posted, body, mentioned, at }, res);
-    } finally {
-      await deps.chat.coaches.releaseLease(person.id, 'turn', token);
-    }
+    await coachPost(deps, group, { post, body, mentioned, at }, res);
   };
+}
+
+/** A post with a coach mentioned: one turn at a time, the turns a day, and a picture when one goes. */
+async function coachPost(deps: ChatDeps, group: InGroup, plain: Plain, res: Response): Promise<void> {
+  const { body, at } = plain;
+  const personId = group.reader.personId;
+  const token = await leaseOrRefuse(deps, personId, 'turn', at);
+  let claimed: string | null = null;
+  let messageId: string | null = null;
+  try {
+    await refuseOverLimit(deps, personId, at);
+    const ask = { personId, groupId: group.reader.groupId, memberId: group.memberId, photoId: body.photoId, alt: body.alt };
+    const pictured = await roomPictureFor(deps, { ...ask, withCoach: true });
+    claimed = pictured?.claimed ?? null;
+    const post = { ...plain.post, appContext: await contextFor(deps, group, at), ...(pictured === null ? {} : { picture: pictured.picture }) };
+    const posted = await sendOrRefuse(deps, group, post, res);
+    messageId = posted.kind === 'saved' ? posted.message.id : posted.messageId;
+    await deps.chat.coaches.countTurn(personId, at);
+    await answer(deps, group, { ...plain, posted, photo: pictured?.shown ?? null }, res);
+  } finally {
+    if (claimed !== null) await deps.photos.store.settleMessage(claimed, messageId);
+    await deps.chat.coaches.releaseLease(personId, 'turn', token);
+  }
 }

@@ -7,7 +7,8 @@
 // on a push opens it at the item named (`tap`). Once the person has posted, the app's one ask for
 // notifications may show (ChatAsk.tsx). The message box: typing `@` opens "Mention someone"; a
 // post clears the box at once and shows as sending, so its text is never lost (a failure keeps it
-// as "Not sent" with Try again), and a refusal says why.
+// as "Not sent" with Try again), and a refusal says why. Add a photo (US-209): the sheet, then the
+// photo's preview, its words and Remove above the box (use-photo-box.ts).
 
 import { useRouter } from 'expo-router';
 import Settings from 'lucide-react-native/icons/settings';
@@ -47,7 +48,10 @@ import type { ChatTap } from './params';
 import { hasPosted, markPosted } from './posted';
 import type { Mention } from './schemas';
 import { CHAT_COPY } from './strings';
+import { AddPhotoSheet } from '../photos/AddPhotoSheet';
+import { PhotoDraftCard } from '../photos/PhotoDraftCard';
 import { useChat, type Chat } from './use-chat';
+import { usePhotoBox, type PhotoBox } from './use-photo-box';
 
 const LINE_LEVEL = 5;
 
@@ -74,7 +78,7 @@ function coachNamed(mentions: readonly Mention[]): string {
   return COACH_NAME[coach?.type === 'coach' ? coach.coach : 'auto'];
 }
 
-function useBox(chat: Chat, group: Group) {
+function useBox(chat: Chat, group: Group, photo: PhotoBox) {
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
   const [held, setHeld] = useState<readonly Held[]>([]);
@@ -91,11 +95,12 @@ function useBox(chat: Chat, group: Group) {
   };
   const send = () => {
     const mentions = mentionsOf(text, held);
+    const picture = photo.take(mentions);
     setRefusal(null);
     setText('');
     setHeld([]);
     setCursor(0);
-    void chat.post(text, mentions).then((result) => {
+    void chat.post(text, mentions, picture).then((result) => {
       if (result.kind === 'notSent') setRefusal(refusalOf(result.error, coachNamed(mentions)));
       if (result.kind === 'posted') {
         markPosted();
@@ -132,7 +137,8 @@ type GroupChatProps = Readonly<{ group: Group; groupRead: GroupRead; tap: ChatTa
 
 function GroupChat({ group, groupRead, tap }: GroupChatProps) {
   const chat = useChat();
-  const box = useBox(chat, group);
+  const photo = usePhotoBox();
+  const box = useBox(chat, group, photo);
   const [sheet, setSheet] = useState<ActionSheet>(NO_SHEET);
   const focus = useTapFocus(tap, chat.readNow);
   useShownToPushes(group.id, chat);
@@ -153,14 +159,25 @@ function GroupChat({ group, groupRead, tap }: GroupChatProps) {
       />
       <ChatAsk posted={box.posted} />
       <MessageActions sheet={sheet} onSheet={setSheet} onBlocked={() => void chat.readNewest()} />
+      <AddPhotoSheet visible={photo.adding} onClose={photo.close} onDraft={photo.picked} />
       <Composer
         placeholder={CHAT_COPY.messageTo(group.name)}
         value={box.text}
         onChangeText={box.setText}
         onSelectionChange={(event) => box.setCursor(event.nativeEvent.selection.end)}
         onSend={send}
+        onAddPhoto={photo.open}
+        attached={photo.draft !== null}
+        most={photo.most}
       >
         <MentionList options={box.shown} onPick={box.onPick} />
+        {photo.draft === null ? null : (
+          <PhotoDraftCard
+            draft={photo.draft}
+            onChange={photo.setDraft}
+            onRemove={() => photo.setDraft(null)}
+          />
+        )}
         {box.refusal === null ? null : (
           <Text level={LINE_LEVEL} tone="danger" accessibilityLiveRegion="polite">
             {box.refusal.words}

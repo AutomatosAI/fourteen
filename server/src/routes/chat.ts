@@ -19,11 +19,12 @@ import { chatQuery, PAGE_LIMIT_DEFAULT } from '../chat/schemas.js';
 import type { SharedReads } from '../chat/shared-reads.js';
 import { pageOf, pollOf, type Reader } from '../chat/timeline.js';
 import { viewFor } from '../chat/visible.js';
+import { withPhotos } from '../photos/timeline.js';
 import { membershipOrRefuse } from './groups.js';
 
 export type ChatDeps = Pick<
   AppDeps,
-  'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'now' | 'tuning' | 'safety' | 'push' | 'later'
+  'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'now' | 'tuning' | 'safety' | 'push' | 'later' | 'photos' | 'consents'
 > &
   Readonly<{ reads: SharedReads }>;
 
@@ -50,11 +51,12 @@ export function getChat(deps: ChatDeps) {
     const { reader } = await inGroupOrRefuse(deps, personOf(res));
     const limit = query.data.limit ?? PAGE_LIMIT_DEFAULT;
     if (query.data.after !== undefined) {
-      res.status(200).json(await pollOf(deps, reader, afterCursorOf(query.data.after, reader.groupId), limit));
+      const polled = await pollOf(deps, reader, afterCursorOf(query.data.after, reader.groupId), limit);
+      res.status(200).json(await withPhotos(deps, reader.groupId, polled));
       return;
     }
     const from =
       query.data.before === undefined ? { m: 'top' as const, e: 'top' as const } : beforeCursorOf(query.data.before, reader.groupId);
-    res.status(200).json(await pageOf(deps, reader, from, limit));
+    res.status(200).json(await withPhotos(deps, reader.groupId, await pageOf(deps, reader, from, limit)));
   };
 }

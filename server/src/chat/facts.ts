@@ -81,6 +81,9 @@ export function eventWords(line: EventLine, displayNameOf: (memberId: string | n
       return EVENT_WORDS.crown(line.data.holders.map((memberId) => nameOf(memberId)));
     case 'round_up':
       return EVENT_WORDS.roundUp;
+    case 'photo':
+      // never reached: audience.ts gives a coach no photo line
+      return '';
   }
 }
 

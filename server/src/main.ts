@@ -20,6 +20,8 @@ import { migrate, sqlStateOf } from './migrate.js';
 import { pgDb } from './people/db.js';
 import { createEraseStore } from './people/erase-store.js';
 import { createStore } from './people/store.js';
+import { createPostgresBlobs } from './photos/blobs.js';
+import { createPhotoStore } from './photos/store.js';
 import { createExpo } from './push/expo.js';
 import { createPushStore } from './push/store.js';
 import { createBlockStore } from './safety/blocks-store.js';
@@ -75,6 +77,7 @@ function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.Pro
       reportsPerHour: settings.reports.perHour,
       reportRetentionDays: settings.reports.retentionDays,
     },
+    photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: settings.coachPhotos },
     erasing: createEraseStore(db),
     later: createLater(log),
     inviteLinkBase: settings.inviteLinkBase,

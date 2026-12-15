@@ -1,10 +1,12 @@
 // R09 as a test that keeps running in CI: a photo never leaves the phone with its location. The
 // whole product tree, comments removed, is scanned for every way a photo or a file could be got,
 // redrawn or sent; each file found is in settings/upload-audit.ts's explicit list with exactly its
-// markers, so an upload path fails with its path until it is listed. Fourteen takes no photo and
-// sends no file: the list holds only the client's multipart pass-through, and no file may hold a
-// way to get a photo or build an upload. The template's re-encode checks and its upload pipeline
-// (Automatos Go's chat attachments) went with the feature; they return with the first upload.
+// markers, so an upload path fails with its path until it is listed. Fourteen's one upload is a
+// photo (US-209): got in src/photos/picker.ts only, redrawn as a new JPEG and read back in
+// src/photos/prepare.ts only, and sent as those bytes by src/photos/api.ts, which takes nothing but
+// a PreparedPhoto. No file builds a multipart body or a file upload. (b) holds the one way through;
+// src/photos/__tests__/pipeline.test.ts runs it with the redraw and the client faked: every photo
+// sent is the redraw's new bytes, a small one too, and the upload carries nothing else.
 
 import { describe, expect, it } from 'vitest';
 
@@ -27,13 +29,12 @@ const NOWHERE = [
   'attachments-call',
   'post-attachment',
   'send-attachment',
-  'image-source',
-  'image-manipulator',
   'camera-capture',
   'file-system-upload',
-  'base64-read',
   'profile-image',
 ];
+const holders = (id: string) =>
+  UPLOAD_PATHS.filter((entry) => entry.markers.includes(id)).map((entry) => entry.file);
 
 describe('(a) every file on a photo’s way out is in the explicit list', () => {
   it('scans the whole product tree', () => {
@@ -65,11 +66,50 @@ describe('(a) every file on a photo’s way out is in the explicit list', () => 
     });
   });
 
-  it('gets, redraws, builds or posts a photo nowhere: only the client passes a FormData through', () => {
-    const holders = (id: string) =>
-      UPLOAD_PATHS.filter((entry) => entry.markers.includes(id)).map((entry) => entry.file);
+  it('gets a photo in picker.ts only, and redraws it and reads the new bytes in prepare.ts only', () => {
+    expect(holders('image-source')).toEqual(['src/photos/picker.ts']);
+    expect(holders('image-manipulator')).toEqual(['src/photos/prepare.ts']);
+    expect(holders('base64-read')).toEqual(['src/photos/prepare.ts']);
+  });
+
+  it('builds no multipart body and no file upload: only the client passes a FormData through', () => {
     NOWHERE.forEach((id) => expect(holders(id), id).toEqual([]));
-    UPLOAD_PATHS.forEach((entry) => expect(entry.markers, entry.file).toEqual(['form-data']));
+    expect(holders('form-data')).toEqual(['src/api/client.ts', 'src/api/transport-types.ts']);
+  });
+});
+
+// ── (b) the one way through ─────────────────────────────────────────────────────────────────
+
+describe('(b) a photo is sent only as prepare.ts redrew it', () => {
+  const code = (file: string) => codeOf(file);
+
+  it('the upload takes a PreparedPhoto and sends its bytes as a JPEG, nothing else', () => {
+    const api = code('src/photos/api.ts');
+    expect(api).toMatch(
+      /export function uploadPhoto\(\s*client: ApiClient,\s*photo: PreparedPhoto,/,
+    );
+    expect(api).toContain("body: { kind: 'bytes', bytes: photo.bytes, contentType: JPEG_TYPE }");
+  });
+
+  it('only prepare.ts makes a PreparedPhoto, and it redraws every photo, a small one too', () => {
+    const makers = products.filter((file) => /\bas PreparedPhoto\b/.test(codeOf(file)));
+    expect(makers).toEqual(['src/photos/prepare.ts']);
+    const prepare = code('src/photos/prepare.ts');
+    expect(prepare).toContain('ImageManipulator.manipulate(picked.uri)');
+    expect(prepare).toContain('format: SaveFormat.JPEG');
+  });
+
+  it('the picker hands back no EXIF and no base64 of the photo as picked', () => {
+    const picker = code('src/photos/picker.ts');
+    expect(picker).toContain('exif: false');
+    expect(picker).not.toMatch(/\bbase64\b/);
+  });
+
+  it('only the pipeline test and the photos module import the picker or the redraw', () => {
+    const importers = products.filter((file) =>
+      /from '\.\/(?:picker|prepare)'|from '\.\.\/photos\/(?:picker|prepare)'/.test(codeOf(file)),
+    );
+    importers.forEach((file) => expect(file.startsWith('src/photos/'), file).toBe(true));
   });
 });
 

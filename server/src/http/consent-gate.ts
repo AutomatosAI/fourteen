@@ -1,13 +1,15 @@
 // The consent gate: every /v1 route but GET /v1/me and POST /v1/consent runs behind it
 // (routes/v1.ts marks each route; src/__tests__/consent-gate.test.ts walks route-manifest.json and
-// proves none is missed). It answers 403 consent_required until the person has agreed to the
-// current wording on the server AND Automatos has taken the record. A Clerk user with no person yet
+// proves none is missed). It answers 403 consent_required until the person has agreed to a wording
+// the gate takes (GATE_CONSENT_VERSIONS: the current one, or an older one it only adds to) on the
+// server AND Automatos has taken the record. The photo routes also need the wording that named
+// photos (photos/consent.ts). A Clerk user with no person yet
 // (one who never called GET /v1/me) has agreed to nothing. A person who passes is put in the
 // response's locals for the route (`personOf`), so a route never looks them up again.
 
 import type { NextFunction, Request, Response } from 'express';
 
-import { CURRENT_CONSENT_VERSION } from '../consent/store.js';
+import { GATE_CONSENT_VERSIONS } from '../consent/store.js';
 import type { AppDeps } from '../deps.js';
 import type { Person } from '../people/store.js';
 import { clerkUserOf } from './auth.js';
@@ -24,7 +26,7 @@ export function personOf(res: Response): Person {
 
 export function consentGate(deps: Pick<AppDeps, 'consents'>) {
   return async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const found = await deps.consents.gate(clerkUserOf(res), CURRENT_CONSENT_VERSION);
+    const found = await deps.consents.gate(clerkUserOf(res), GATE_CONSENT_VERSIONS);
     if (found === null || !found.agreed) throw consentRequired();
     (res.locals as Locals).person = found.person;
     next();

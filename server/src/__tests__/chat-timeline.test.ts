@@ -55,6 +55,7 @@ describe('the newest page', () => {
       type: 'run',
       minutes: 42,
       source: 'manual',
+      photo: null,
     });
     expect(page.messages).toBe('ok');
     expect(page.before).toBeNull();

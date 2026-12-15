@@ -3,7 +3,8 @@
 // only there), a removed message or a reply held back (fixed lines), an event line, the round-up
 // card, the safety card for the writer, and the room-busy line. A friend's or a coach's message
 // opens its actions on a long press (actions.ts: Report, and Block for a friend), and offers the
-// same as accessibility actions, so nothing needs the gesture.
+// same as accessibility actions, so nothing needs the gesture. A photo (US-209) is drawn by
+// PhotoChatRow.tsx; the person's own photo offers Delete photo on the same long press.
 
 import type { ReactNode } from 'react';
 import { Pressable, View, type AccessibilityActionEvent } from 'react-native';
@@ -14,7 +15,17 @@ import { COACH_NAME, THREAD_COPY } from '../coaches/strings';
 import { SafetyCard } from '../safety/SafetyCard';
 import { useTokens } from '../styles/theme';
 import { Button } from '../ui';
-import { messageActions, rowActionsOf, sheetFor, type ActionSheet } from './actions';
+import {
+  longPressSheet,
+  messageActions,
+  rowActionsOf,
+  sheetFor,
+  type ActionSheet,
+} from './actions';
+import { PhotoChatRow, PictureOf, photoRowLabel } from './PhotoChatRow';
+import { LocalPreview } from '../photos/LocalPreview';
+import { THUMB_MOST_HEIGHT, THUMB_WIDTH } from '../photos/PhotoThumb';
+import { PHOTO_COPY } from '../photos/strings';
 import { RoundUpCard } from './RoundUpCard';
 import { CHAT_COPY } from './strings';
 import type { ChatRow as Row, Quote } from './view';
@@ -39,7 +50,7 @@ function WithActions(props: {
     props.onActions(sheetFor(actions, event.nativeEvent.actionName));
   return (
     <Pressable
-      onLongPress={() => props.onActions({ kind: 'menu', actions })}
+      onLongPress={() => props.onActions(longPressSheet(actions))}
       accessibilityLabel={props.label}
       accessibilityActions={rowActionsOf(actions)}
       onAccessibilityAction={onAction}
@@ -57,10 +68,19 @@ function Pending({
   onRetry,
 }: { readonly row: Extract<Row, { kind: 'pending' }> } & Pick<ChatRowProps, 'onRetry'>) {
   const { spacing } = useTokens();
-  if (!row.failed) return <OwnBubble text={row.text} time={CHAT_COPY.sending} />;
+  const media =
+    row.previewUri === undefined ? undefined : (
+      <LocalPreview
+        uri={row.previewUri}
+        label={PHOTO_COPY.yours}
+        width={THUMB_WIDTH}
+        maxHeight={THUMB_MOST_HEIGHT}
+      />
+    );
+  if (!row.failed) return <OwnBubble text={row.text} time={CHAT_COPY.sending} media={media} />;
   return (
     <View style={{ gap: spacing.space1, alignItems: 'flex-end' }}>
-      <OwnBubble text={row.text} time={CHAT_COPY.notSent} />
+      <OwnBubble text={row.text} time={CHAT_COPY.notSent} media={media} />
       <Button
         label={CHAT_COPY.tryAgain}
         variant="outline"
@@ -100,7 +120,26 @@ export function ChatRow({ row, onRetry, onActions }: ChatRowProps) {
     case 'roundUp':
       return <RoundUpCard roundUp={row.roundUp} />;
     case 'own':
-      return <OwnBubble text={row.text} time={row.time} quote={quoteWords(row.quote)} />;
+      return (
+        <WithActions
+          row={row}
+          label={CHAT_COPY.messageLabel(CHAT_COPY.you, row.text, row.time)}
+          onActions={onActions}
+        >
+          <OwnBubble
+            text={row.text}
+            time={row.time}
+            quote={quoteWords(row.quote)}
+            media={<PictureOf picture={row} name={null} you />}
+          />
+        </WithActions>
+      );
+    case 'photo':
+      return (
+        <WithActions row={row} label={photoRowLabel(row)} onActions={onActions}>
+          <PhotoChatRow row={row} />
+        </WithActions>
+      );
     case 'friend':
       return (
         <WithActions
@@ -113,6 +152,7 @@ export function ChatRow({ row, onRetry, onActions }: ChatRowProps) {
             text={row.text}
             time={row.time}
             quote={quoteWords(row.quote)}
+            media={<PictureOf picture={row} name={row.name} you={false} />}
           />
         </WithActions>
       );

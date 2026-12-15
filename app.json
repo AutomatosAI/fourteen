@@ -21,8 +21,11 @@
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSHealthShareUsageDescription": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. Your weight never leaves this phone.",
+        "NSHealthShareUsageDescription": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show only you on this phone. Your weight never leaves this phone.",
+        "NSCameraUsageDescription": "Fourteen uses the camera when you choose to take a photo for your group or for Chef.",
         "NSHealthUpdateUsageDescription": "Fourteen does not write to Apple Health; a bundled library references it, so Apple requires this notice; the app never asks for access.",
+        "NSMicrophoneUsageDescription": "Fourteen does not use the microphone; a bundled library references it, so Apple requires this notice; the app never asks for access.",
+        "NSPhotoLibraryAddUsageDescription": "Fourteen does not save to your photo library; a bundled library references it, so Apple requires this notice; the app never asks for access.",
         "NSPhotoLibraryUsageDescription": "Fourteen does not read your photo library; a bundled library references it, so Apple requires this notice; the app never asks for access.",
         "NSFaceIDUsageDescription": "Fourteen does not use Face ID; a bundled library references it, so Apple requires this notice; the app never asks for access.",
         "NSMotionUsageDescription": "Fourteen does not use motion data; a bundled library references it, so Apple requires this notice; the app never asks for access."
@@ -80,6 +83,14 @@
             ]
           },
           {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePhotosorVideos",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
             "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeDeviceID",
             "NSPrivacyCollectedDataTypeLinked": true,
             "NSPrivacyCollectedDataTypeTracking": false,
@@ -120,6 +131,11 @@
         "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.health.READ_EXERCISE",
         "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_DISTANCE",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_RESTING_HEART_RATE",
+        "android.permission.CAMERA",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECEIVE_BOOT_COMPLETED"
       ],
@@ -138,7 +154,8 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "android.permission.REORDER_TASKS",
         "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -214,6 +231,13 @@
       ],
       "react-native-health-connect",
       "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Fourteen uses the camera when you choose to take a photo for your group or for Chef.",
+          "microphonePermission": "Fourteen does not use the microphone; a bundled library references it, so Apple requires this notice; the app never asks for access."
+        }
+      ],
       "./plugins/with-gradle-memory"
     ],
     "extra": {

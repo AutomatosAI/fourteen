@@ -76,7 +76,11 @@ export type LogEvent =
   | 'block.removed'
   | 'report.received'
   | 'report.webhook_failed'
-  | 'reports.deleted';
+  | 'reports.deleted'
+  | 'photo.uploaded'
+  | 'photo.attached'
+  | 'photo.deleted'
+  | 'photos.expired';
 
 export type LogFields = Readonly<{
   requestId?: string;

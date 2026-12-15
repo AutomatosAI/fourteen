@@ -7,7 +7,9 @@
 // A message that quotes another shows the quote, or "Hidden message" when the server marks it
 // `replyHidden` (its writer is someone the reader blocked). A friend's and a coach's rows carry
 // the item's id (and the friend's memberId) for the long press's Report and Block (actions.ts).
-// Coach words are the screened ones (schemas.ts, reply.ts). Pure.
+// Coach words are the screened ones (schemas.ts, reply.ts). A photo (US-209) is a row of its own
+// (photo-rows.ts): a photo line, or a check-in that carries one; a message's picture rides on its
+// row. Pure.
 
 import { clockTime } from '../lib/calendar';
 import { localDateOf } from '../lib/local-day';
@@ -15,19 +17,26 @@ import { dayLabel } from '../coaches/thread-view';
 import type { Coach } from '../coaches/coaches';
 import type { ReplyState } from '../coaches/reply';
 import type { SendTopic } from '../safety/gate';
+import type { PhotoRef } from '../photos/schemas';
 import type { CoachTurn } from './post-stream';
 import { COACH_NAME } from '../coaches/strings';
+import { photoRow, withPicture, type PhotoRow } from './photo-rows';
 import type { ChatItem, RoundUp } from './schemas';
 import { CHAT_COPY } from './strings';
 import { eventWords } from './words';
 
+/** A message's picture (US-209): set only when the message has one, or had one now deleted. */
+export type Picture = Readonly<{ photo?: PhotoRef; photoGone?: true }>;
+
 export type ChatRow =
   | Readonly<{ kind: 'day'; key: string; label: string }>
+  | PhotoRow
   | Readonly<{ kind: 'event'; key: string; text: string; time: string }>
   | Readonly<{ kind: 'roundUp'; key: string; roundUp: RoundUp }>
-  | Readonly<{ kind: 'own'; key: string; text: string; time: string; quote: Quote | null }>
+  | (Readonly<{ kind: 'own'; key: string; text: string; time: string; quote: Quote | null }> &
+      Picture)
   /** name: null when the writer was erased, or is none of the three coaches. */
-  | Readonly<{
+  | (Readonly<{
       kind: 'friend';
       key: string;
       /** The timeline item's id (a report names it). */
@@ -38,7 +47,8 @@ export type ChatRow =
       text: string;
       time: string;
       quote: Quote | null;
-    }>
+    }> &
+      Picture)
   | Readonly<{
       kind: 'coach';
       key: string;
@@ -51,7 +61,14 @@ export type ChatRow =
     }>
   | Readonly<{ kind: 'removed'; key: string; time: string }>
   | Readonly<{ kind: 'held'; key: string; time: string }>
-  | Readonly<{ kind: 'pending'; key: string; localId: string; text: string; failed: boolean }>
+  | Readonly<{
+      kind: 'pending';
+      key: string;
+      localId: string;
+      text: string;
+      failed: boolean;
+      previewUri?: string;
+    }>
   | Readonly<{ kind: 'safety'; key: string; topic: SendTopic }>
   | Readonly<{ kind: 'stopped'; key: string }>;
 
@@ -60,6 +77,8 @@ export type Pending = Readonly<{
   localId: string;
   text: string;
   failed: boolean;
+  /** The photo it carries (US-209): its redrawn file, shown while it sends. */
+  previewUri?: string;
 }>;
 
 /** A coach's reply this phone is streaming; dropped once the timeline holds `itemId`. */
@@ -114,8 +133,10 @@ function coachRow(item: MessageItem, coach: Coach, time: string): ChatRow {
 
 function personRow(item: MessageItem, text: string, time: string, quote: Quote | null): ChatRow {
   const author = item.author?.type === 'member' ? item.author : null;
-  if (author?.you === true) return { kind: 'own', key: item.id, text, time, quote };
+  const picture = withPicture(item);
+  if (author?.you === true) return { kind: 'own', key: item.id, text, time, quote, ...picture };
   return {
+    ...picture,
     kind: 'friend',
     key: item.id,
     itemId: item.id,
@@ -141,6 +162,8 @@ function itemRow(item: ChatItem, byId: ById): ChatRow | null {
   if (item.kind === 'message') return messageRow(item, time, byId);
   if (item.type === 'round_up') return { kind: 'roundUp', key: item.id, roundUp: item.data };
   const text = eventWords(item);
+  const photo = photoRow(item, text, time);
+  if (photo !== null) return photo;
   return text === null ? null : { kind: 'event', key: item.id, text, time };
 }
 
@@ -201,6 +224,7 @@ export function chatRows(input: ChatViewInput): readonly ChatRow[] {
     localId: post.localId,
     text: post.text,
     failed: post.failed,
+    ...(post.previewUri === undefined ? {} : { previewUri: post.previewUri }),
   }));
   const live = input.live
     .filter((turn) => showsLiveTurn(turn, held, input.polledFrom))

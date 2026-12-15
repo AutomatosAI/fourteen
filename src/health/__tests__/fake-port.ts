@@ -3,16 +3,31 @@
 // asked for and each prompt.
 
 import type {
+  DayFigure,
   HealthAvailability,
   HealthKind,
   HealthPort,
   HealthScope,
+  MoreKind,
+  SleepSpan,
   WeightReading,
   Workout,
 } from '../types';
+import { localDateOf } from '../../lib/local-day';
+
+/** What the fake store holds for US-210's kinds. */
+export type HeldMore = Readonly<{
+  steps?: readonly DayFigure[];
+  /** A workout's distance in metres, by its id. */
+  distances?: Readonly<Record<string, number>>;
+  sleep?: readonly SleepSpan[];
+  restingHeart?: readonly DayFigure[];
+}>;
 
 export type FakePort = HealthPort & {
   readonly prompts: HealthScope[];
+  /** Each kind asked for on its own, in order. */
+  readonly kindPrompts: MoreKind[];
   readonly ranges: Readonly<{ from: Date; to: Date }>[];
   /** The kinds the store allows; every kind unless a test says otherwise. */
   readonly allowed: Set<HealthKind>;
@@ -22,15 +37,25 @@ const within = (at: Date, from: Date, to: Date) =>
   at.getTime() >= from.getTime() && at.getTime() <= to.getTime();
 
 export function fakePort(
-  held: Readonly<{ workouts?: readonly Workout[]; weights?: readonly WeightReading[] }> = {},
+  held: Readonly<{ workouts?: readonly Workout[]; weights?: readonly WeightReading[] }> &
+    HeldMore = {},
   found: HealthAvailability = 'available',
 ): FakePort {
   const prompts: HealthScope[] = [];
+  const kindPrompts: MoreKind[] = [];
   const ranges: Readonly<{ from: Date; to: Date }>[] = [];
-  const allowed = new Set<HealthKind>(['workouts', 'weight']);
+  const allowed = new Set<HealthKind>([
+    'workouts',
+    'weight',
+    'steps',
+    'distance',
+    'sleep',
+    'restingHeart',
+  ]);
   return {
     source: 'apple',
     prompts,
+    kindPrompts,
     ranges,
     allowed,
     availability: async () => found,
@@ -47,6 +72,18 @@ export function fakePort(
     weights: async (from, to) =>
       (held.weights ?? []).filter((reading) => within(reading.at, from, to)),
     openSettings: () => undefined,
+    requestKind: async (kind) => {
+      kindPrompts.push(kind);
+      if (found !== 'available') return 'failed';
+      return allowed.has(kind) ? 'granted' : 'refused';
+    },
+    stepsByDay: async (days) => (held.steps ?? []).filter((each) => days.includes(each.day)),
+    sessionDistance: async (workout) => held.distances?.[workout.id] ?? null,
+    sleepSpans: async (from, to) => (held.sleep ?? []).filter((span) => within(span.to, from, to)),
+    restingHeart: async (from, to) =>
+      (held.restingHeart ?? []).filter(
+        (each) => each.day >= localDateOf(from) && each.day <= localDateOf(to),
+      ),
   };
 }
 

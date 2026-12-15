@@ -28,6 +28,13 @@ export const ERROR_CODES = [
   'automatos_unavailable',
   'automatos_busy',
   'server_error',
+  // photos (src/photos/failures.ts)
+  'photos_consent_required',
+  'photo_too_large',
+  'photo_not_supported',
+  'photo_not_found',
+  'check_in_not_found',
+  'picture_refused',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

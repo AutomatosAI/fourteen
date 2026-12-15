@@ -8,6 +8,7 @@
 
 import { clockTime, longDate } from '../lib/calendar';
 import { localDateOf } from '../lib/local-day';
+import type { PhotoRef } from '../photos/schemas';
 import type { SendTopic } from '../safety/gate';
 import type { Coach } from './coaches';
 import type { ReplyState, Reply } from './reply';
@@ -17,7 +18,7 @@ import type { Passing } from './turns';
 
 export type ThreadRow =
   | Readonly<{ kind: 'day'; key: string; label: string }>
-  | Readonly<{ kind: 'person'; key: string; text: string; time: string }>
+  | Readonly<{ kind: 'person'; key: string; text: string; time: string; photo?: PhotoRef }>
   | Readonly<{
       kind: 'coach';
       key: string;
@@ -39,7 +40,10 @@ function timedEntry(entry: ThreadEntry): Timed {
     case 'person':
       return {
         at: entry.at,
-        row: (key, time) => ({ kind: 'person', key, text: entry.text, time }),
+        row: (key, time) =>
+          entry.photo === undefined
+            ? { kind: 'person', key, text: entry.text, time }
+            : { kind: 'person', key, text: entry.text, time, photo: entry.photo },
       };
     case 'tapped':
       return { at: entry.at, row: (key, time) => ({ kind: 'tapped', key, time }) };

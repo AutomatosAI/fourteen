@@ -36,5 +36,11 @@
   { "method": "GET", "path": "/v1/blocks" },
   { "method": "PUT", "path": "/v1/blocks/{memberId}" },
   { "method": "DELETE", "path": "/v1/blocks/{memberId}" },
-  { "method": "POST", "path": "/v1/reports" }
+  { "method": "POST", "path": "/v1/reports" },
+  { "method": "POST", "path": "/v1/photos" },
+  { "method": "GET", "path": "/v1/photos/{id}" },
+  { "method": "DELETE", "path": "/v1/photos/{id}" },
+  { "method": "POST", "path": "/v1/groups/current/chat/photos" },
+  { "method": "PUT", "path": "/v1/check-ins/{date}/photo" },
+  { "method": "DELETE", "path": "/v1/check-ins/{date}/photo" }
 ]

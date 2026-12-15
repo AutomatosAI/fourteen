@@ -5,7 +5,8 @@
 // the chat is on screen and the app is in front, never otherwise: one poll at a time, timed from
 // the end of the last, backing off after failed reads (poll.ts). Every page goes through the one
 // merge (merge.ts). The person's posts in flight live in one store for the session (posts.ts),
-// made again after a leave so nothing reaches the next person.
+// made again after a leave so nothing reaches the next person. A post's photo (US-209) is uploaded
+// and posted through the same store (posts.ts), so its Try again never posts it twice.
 
 import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
@@ -20,7 +21,19 @@ import { postChatMessage, readChat } from './api';
 import { EMPTY_TIMELINE, fromNewest, withOlder, withPoll, type Timeline } from './merge';
 import { chatClearSteps } from './on-phone';
 import { catchUp, nextPollWait, POLL_MS, type PollResult } from './poll';
-import { createPosts, type PostResult, type Posts, type PostsState } from './posts';
+import { uploadPhoto } from '../photos/api';
+import { forgetDayPhotos } from '../photos/check-in-photos';
+import { dropPreview } from '../photos/files';
+import { forgetSessionPhotos } from '../photos/photo-cache';
+import { postChatPhoto } from './photo-api';
+import {
+  createPosts,
+  type PhotoPorts,
+  type PostPhoto,
+  type PostResult,
+  type Posts,
+  type PostsState,
+} from './posts';
 import type { Mention, Page } from './schemas';
 
 let made: Readonly<{ generation: number; posts: Posts }> | null = null;
@@ -43,10 +56,20 @@ export function forgetSessionPosts(): void {
   made = null;
 }
 
-/** The chat's "clear this" steps for leaving the group (src/leaving/on-phone.ts). */
+/**
+ * The chat's "clear this" steps for leaving the group (src/leaving/on-phone.ts): its pages and
+ * posts, and both photo caches (the pictures read back, and the day's check-in photos).
+ */
 export function useChatClearing(): readonly ClearStep[] {
   const queryClient = useQueryClient();
-  return useMemo(() => chatClearSteps(queryClient, forgetSessionPosts), [queryClient]);
+  return useMemo(
+    () => [
+      ...chatClearSteps(queryClient, forgetSessionPosts),
+      forgetSessionPhotos,
+      forgetDayPhotos,
+    ],
+    [queryClient],
+  );
 }
 
 function usePostsState(): PostsState {
@@ -116,7 +139,7 @@ export type Chat = Readonly<{
   /** Automatos could not be read: the event lines show, the messages come when they can. */
   missing: boolean;
   older: Readonly<{ more: boolean; loading: boolean; load: () => void }>;
-  post: (text: string, mentions: readonly Mention[]) => Promise<PostResult>;
+  post: (text: string, mentions: readonly Mention[], photo?: PostPhoto) => Promise<PostResult>;
   retry: (localId: string) => void;
   /** The chat is on screen and the app in front. */
   onScreen: boolean;
@@ -125,6 +148,19 @@ export type Chat = Readonly<{
   /** Reads the newest page again and starts the timeline from it (after a block). */
   readNewest: () => Promise<void>;
 }>;
+
+/** How a post's photo goes: uploaded, then as the server's photo line (US-209). */
+function usePhotoPorts(): PhotoPorts {
+  const client = useApiClient();
+  return useMemo(
+    () => ({
+      upload: (photo, key) => uploadPhoto(client, photo, key),
+      sendPhoto: (each) => postChatPhoto(client, each),
+      posted: (draft) => dropPreview(draft.photo.previewUri),
+    }),
+    [client],
+  );
+}
 
 function useNewestPage() {
   const client = useApiClient();
@@ -184,17 +220,18 @@ export function useChat(): Chat {
     (post: Parameters<typeof postChatMessage>[1]) => postChatMessage(client, post),
     [client],
   );
+  const photos = usePhotoPorts();
   const post = useCallback(
-    (text: string, mentions: readonly Mention[]) =>
-      sessionPosts().post({ text, mentions, send, live: liveNow() }),
-    [send],
+    (text: string, mentions: readonly Mention[], photo?: PostPhoto) =>
+      sessionPosts().post({ text, mentions, send, live: liveNow(), photo, photos }),
+    [send, photos],
   );
   const retry = useCallback(
     (localId: string) => {
       const live: Live = liveNow();
-      void sessionPosts().retry(localId, send, live);
+      void sessionPosts().retry(localId, send, live, photos);
     },
-    [send],
+    [send, photos],
   );
   const posts = usePostsState();
   return { query, timeline, posts, missing, older, post, retry, onScreen, readNow, readNewest };

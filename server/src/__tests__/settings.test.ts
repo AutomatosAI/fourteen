@@ -60,6 +60,7 @@ describe('loadSettings', () => {
         chatTurnsPerDay: DEFAULT_CHAT_TURNS_PER_DAY,
         push: { url: DEFAULT_EXPO_PUSH_URL, accessToken: null },
         reports: { webhookUrl: null, perHour: DEFAULT_REPORTS_PER_HOUR, retentionDays: DEFAULT_REPORT_RETENTION_DAYS },
+        coachPhotos: false,
       },
     });
   });
@@ -76,6 +77,7 @@ describe('loadSettings', () => {
       REPORTS_WEBHOOK_URL: 'https://hooks.example.test/reports?key=MARK',
       REPORTS_PER_HOUR: '3',
       REPORT_RETENTION_DAYS: '30',
+      COACH_PHOTOS: 'on',
     });
     expect(loaded.ok && loaded.value).toEqual({
       databaseUrl: DATABASE_URL,
@@ -93,6 +95,7 @@ describe('loadSettings', () => {
       chatTurnsPerDay: 25,
       push: { url: 'https://push.example.test/api/v2/push', accessToken: EXPO_TOKEN },
       reports: { webhookUrl: 'https://hooks.example.test/reports?key=MARK', perHour: 3, retentionDays: 30 },
+      coachPhotos: true,
     });
   });
 
@@ -143,6 +146,7 @@ describe('loadSettings', () => {
     ['REPORTS_PER_HOUR', '1001'],
     ['REPORT_RETENTION_DAYS', '0'],
     ['REPORT_RETENTION_DAYS', '3651'],
+    ['COACH_PHOTOS', 'MARK'],
   ];
 
   it.each(BAD)('refuses a wrong %s by its name and never repeats the value', (name, value) => {
