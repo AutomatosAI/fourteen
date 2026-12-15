@@ -11,8 +11,11 @@
 
 import { Stack } from 'expo-router';
 
+import { useStackOptions } from '../styles/ground/use-ground';
+
 const SCREEN_OPTIONS = Object.freeze({ headerShown: false });
 
+/** Its content sits on the look's page (src/styles/ground/use-ground.ts). */
 export function TabStack() {
-  return <Stack screenOptions={SCREEN_OPTIONS} />;
+  return <Stack screenOptions={useStackOptions(SCREEN_OPTIONS)} />;
 }

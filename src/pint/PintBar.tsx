@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useWhoSees } from '../sharing/use-who-sees';
-import { useTokens } from '../styles/theme';
+import { useRoles, useTokens } from '../styles/theme';
 import { WhoSees } from '../today/WhoSees';
 import { Text } from '../ui';
 import { PintSheet } from './PintSheet';
@@ -18,6 +18,7 @@ const ICON = 20;
 
 export function PintBar() {
   const { colours, spacing } = useTokens();
+  const { dry } = useRoles();
   const [open, setOpen] = useState(false);
   const seen = useWhoSees();
   return (
@@ -36,7 +37,7 @@ export function PintBar() {
         accessibilityLabel={PINT_COPY.button}
         style={[styles.row, { gap: spacing.space3, paddingVertical: spacing.space2 }]}
       >
-        <Beer size={ICON} color={colours.accent} strokeWidth={2} />
+        <Beer size={ICON} color={dry} strokeWidth={2} />
         <Text level={3} weight={600} style={styles.grow}>
           {PINT_COPY.button}
         </Text>

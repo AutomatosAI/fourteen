@@ -23,6 +23,7 @@ import { deletePintFollowUp, postPint } from './pint.js';
 import { postConsent } from './consent.js';
 import { deleteCheckIn, postCheckIn, putDryDay, putTargets } from './days.js';
 import { getCurrentGroup, patchCurrentGroup, postGroup } from './groups.js';
+import { postSeason, putSeasonDates } from './seasons.js';
 import { deleteInvite, getInvite, postInvite, postJoin } from './invites.js';
 import { getMe, putName } from './me.js';
 import { deleteBlock, getBlocks, putBlock } from './blocks.js';
@@ -88,6 +89,8 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'POST', path: '/v1/groups', gated: true, handler: postGroup(deps) },
     { method: 'GET', path: '/v1/groups/current', gated: true, handler: getCurrentGroup(deps) },
     { method: 'PATCH', path: '/v1/groups/current', gated: true, handler: patchCurrentGroup(deps) },
+    { method: 'POST', path: '/v1/groups/current/seasons', gated: true, handler: postSeason(deps) },
+    { method: 'PUT', path: '/v1/groups/current/seasons/:id/dates', gated: true, handler: putSeasonDates(deps) },
     { method: 'POST', path: '/v1/groups/current/invite', gated: true, handler: postInvite(deps) },
     { method: 'DELETE', path: '/v1/groups/current/invite', gated: true, handler: deleteInvite(deps) },
     { method: 'GET', path: '/v1/invites/:code', gated: true, takesCode: true, handler: getInvite(deps) },

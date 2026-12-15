@@ -7,20 +7,17 @@
 // the next morning's follow-up comes first when it is waiting; both only for a person doing dry
 // days (pint-shown.ts).
 
-import { useRouter } from 'expo-router';
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { longDate, monthName, isWholeMonth } from '../lib/calendar';
 import { localDateOf } from '../lib/local-day';
-import { routes } from '../navigation/routes';
 import { FollowUpCard } from '../pint/FollowUpCard';
 import { PintBar } from '../pint/PintBar';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
-import { Button, Card, Header, OutOfDateNote, Screen, Text, useToast } from '../ui';
+import { Button, Header, OutOfDateNote, Screen, Text, useToast } from '../ui';
 import { CheckInSheet } from './CheckInSheet';
 import { DayStates } from './DayStates';
 import { dryCardOf, readOnSameDay } from './dry-card';
@@ -29,7 +26,8 @@ import { GroupTodayCard } from './GroupTodayCard';
 import { showsFollowUp, showsPintButton } from './pint-shown';
 import { TodayAsks } from './TodayAsks';
 import type { Today } from './schemas';
-import { DAY_STATE_COPY, OUT_OF_DATE_COPY, SEASON_TODAY_COPY, WEEK_COPY } from './strings';
+import { SeasonNote } from './SeasonNote';
+import { DAY_STATE_COPY, OUT_OF_DATE_COPY, WEEK_COPY } from './strings';
 import { useDryAnswer } from './use-dry-answer';
 import { useNow, useTakeBack, useToday } from './use-today';
 import { WeekCard } from './WeekCard';
@@ -65,46 +63,6 @@ type OutOfDateProps = {
   readonly now: number;
   readonly onRetry: () => void;
 };
-
-function SeasonNote({ today }: { readonly today: Today }) {
-  const router = useRouter();
-  const { spacing } = useTokens();
-  if (today.season.state === 'running') return null;
-  if (today.season.state === 'before') {
-    return (
-      <Card>
-        <View style={{ gap: spacing.space2 }}>
-          <Text variant="title" level={4}>
-            {SEASON_TODAY_COPY.before(longDate(today.season.startsOn))}
-          </Text>
-          <Text level={4} tone="muted">
-            {SEASON_TODAY_COPY.beforeNote}
-          </Text>
-        </View>
-      </Card>
-    );
-  }
-  const title = isWholeMonth(today.season)
-    ? SEASON_TODAY_COPY.endedMonth(monthName(today.season.startsOn))
-    : SEASON_TODAY_COPY.endedSeason;
-  return (
-    <Card>
-      <View style={{ gap: spacing.space2 }}>
-        <Text variant="title" level={4}>
-          {title}
-        </Text>
-        <Text level={4} tone="muted">
-          {SEASON_TODAY_COPY.endedNote}
-        </Text>
-        <Button
-          label={SEASON_TODAY_COPY.seeBoards}
-          variant="outline"
-          onPress={() => router.navigate(routes.boards)}
-        />
-      </View>
-    </Card>
-  );
-}
 
 function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
   const { spacing } = useTokens();

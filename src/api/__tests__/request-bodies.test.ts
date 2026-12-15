@@ -12,7 +12,15 @@ import { describe, expect, it } from 'vitest';
 import { postChatMessage } from '../../chat/api';
 import { sendTurn } from '../../coaches/api';
 import { agree } from '../../consent/consent';
-import { cancelInvite, changeGroup, joinGroup, newInvite, startGroup } from '../../group/api';
+import {
+  addSeason,
+  cancelInvite,
+  changeGroup,
+  joinGroup,
+  moveSeason,
+  newInvite,
+  startGroup,
+} from '../../group/api';
 import { JANUARY_2027 } from '../../group/season';
 import { saveName } from '../../onboarding/name';
 import { pressPint } from '../../pint/api';
@@ -94,6 +102,8 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) => changeGroup(client, { targets: { sessions: null, dryDays: null }, forfeit: null }),
   (client) => newInvite(client),
   (client) => cancelInvite(client),
+  (client) => addSeason(client, { startsOn: '2026-12-15', endsOn: '2026-12-31' }),
+  (client) => moveSeason(client, 's-1', JANUARY_2027),
   (client) => joinGroup(client, 'K7M2QX'),
   (client) => saveTargets(client, { sessionsAWeek: 4, dry: true }),
   (client) => answerDry(client, '2027-01-17', 'dry'),

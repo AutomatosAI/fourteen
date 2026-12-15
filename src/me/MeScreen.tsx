@@ -2,6 +2,7 @@
 // the server's today), the tiles with the server's numbers (tiles.ts), then Your targets and
 // Settings. With weight "Only me", its tile (the person's own change since the season's start,
 // worked out on the phone: src/weight) sits with the others, and the weight choice under them.
+// Settings opens from the bar too, so nobody has to scroll to the last row to find it.
 // Each figure says who sees it, by the person's switches (src/sharing/who-sees.ts, US-117). "What
 // the group sees" opens from Settings; "What Auto knows about me" is a later story's screen. After
 // a failed refresh the month stays under the out-of-date line.
@@ -87,6 +88,7 @@ function Rows() {
 
 export function MeScreen() {
   const { spacing } = useTokens();
+  const router = useRouter();
   const me = useMe().data;
   const today = useToday();
   const boards = useBoards();
@@ -95,7 +97,17 @@ export function MeScreen() {
   const seasonStartsOn = today.data?.season.startsOn ?? null;
   return (
     <Screen edges={TAB_SCREEN_EDGES} scroll>
-      <Header title={PLACE_COPY.me.label} root />
+      <Header
+        title={PLACE_COPY.me.label}
+        root
+        actions={[
+          {
+            icon: Settings,
+            accessibilityLabel: ME_COPY.settings,
+            onPress: () => router.push(routes.settings),
+          },
+        ]}
+      />
       <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
         {me?.displayName && me.group ? (
           <Text variant="eyebrow" tone="muted">

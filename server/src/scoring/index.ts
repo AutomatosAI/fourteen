@@ -23,5 +23,5 @@ export {
   type Targets,
   type TargetsFrom,
 } from './person.js';
-export { dayRefusalOf, openDaysOf, type DayRefusal } from './streak.js';
+export { dayRefusalOf, openDaysOf, type DayRefusal, type DaySeasons } from './streak.js';
 export { daysOf, todayOf, type DayView, type TodayView } from './today.js';

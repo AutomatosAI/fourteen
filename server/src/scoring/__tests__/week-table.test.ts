@@ -56,7 +56,7 @@ describe('weekTableOf', () => {
 
 describe('finalCrownsOf and roundUpDue', () => {
   it("lists every final week's crown with its Monday", () => {
-    expect(finalCrownsOf(groupOf(at('2027-01-11', '12:00'), people))).toEqual([{ week: 2, monday: '2027-01-04', holders: ['ann'] }]);
+    expect(finalCrownsOf(groupOf(at('2027-01-11', '12:00'), people))).toEqual([{ week: 2, monday: '2027-01-04', startsOn: '2027-01-04', holders: ['ann'] }]);
     expect(finalCrownsOf(groupOf(at('2027-01-11', '11:59'), people))).toEqual([]);
   });
 

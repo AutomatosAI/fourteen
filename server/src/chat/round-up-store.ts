@@ -13,10 +13,12 @@ import { isPersonId, type PersonId } from '../people/ids.js';
 export const ROUND_UP_TRIES = 2;
 export const ROUND_UP_RETRY_MS = 30 * 60_000;
 
+/** `weekMonday` is the week's first day in its season (the column keeps its first name). */
 export type Ask = Readonly<{ groupId: string; weekMonday: string; attempt: number }>;
 
 export interface RoundUpStore {
-  /** Groups whose season is on around `at` (from a day before it starts to two days after it ends). */
+  /** Groups with a season on around `at` (from a day before it starts to two days after it ends):
+   * the candidates; each job then reads the group's own seasons on its own clock. */
   groupsAround(at: Date): Promise<string[]>;
   /** The group's current members who have agreed to the current wording, in both places. */
   agreedIn(groupId: string): Promise<ReadonlySet<PersonId>>;
@@ -38,8 +40,8 @@ export function createRoundUpStore(db: Db): RoundUpStore {
   return Object.freeze({
     groupsAround: async (at: Date): Promise<string[]> => {
       const result = await db.query(
-        `SELECT g.id FROM groups g JOIN seasons s ON s.group_id = g.id
-          WHERE s.starts_on <= $1::date AND s.ends_on >= $2::date ORDER BY g.id`,
+        `SELECT DISTINCT s.group_id AS id FROM seasons s
+          WHERE s.starts_on <= $1::date AND s.ends_on >= $2::date ORDER BY id`,
         [dateOf(at, 1), dateOf(at, -2)],
       );
       return result.rows.map((row) => GroupRow.parse(row).id);

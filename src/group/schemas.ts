@@ -45,13 +45,38 @@ export const InviteSchema = z.object({
 });
 export type Invite = z.infer<typeof InviteSchema>;
 
+/** Where a season stands on the group's clock (docs/api.md, A season that starts any day). */
+export const SeasonStateSchema = z.enum(['before', 'running', 'ended']);
+export type SeasonState = z.infer<typeof SeasonStateSchema>;
+
 export const SeasonSchema = z.object({
+  /** null from a server older than seasons that start any day: the owner's season actions hide. */
+  id: z.string().min(1).nullable().optional().catch(null),
+  state: SeasonStateSchema.nullable().optional().catch(null),
   startsOn: DaySchema,
   endsOn: DaySchema,
   targets: z.object({ sessions: TargetSchema, dryDays: TargetSchema }),
   forfeit: z.string().nullable(),
 });
 export type Season = z.infer<typeof SeasonSchema>;
+
+/** A season's targets and forfeit: what Group settings' edit sheets change. */
+export type SeasonTerms = Pick<Season, 'targets' | 'forfeit'>;
+
+/** The season to come while the current one is running, with its own targets and forfeit (both
+ * absent from an older server: then Group settings shows only its dates). */
+export const NextSeasonSchema = z.object({
+  id: z.string().min(1),
+  startsOn: DaySchema,
+  endsOn: DaySchema,
+  targets: z
+    .object({ sessions: TargetSchema, dryDays: TargetSchema })
+    .nullable()
+    .optional()
+    .catch(null),
+  forfeit: z.string().nullable().optional().catch(null),
+});
+export type NextSeason = z.infer<typeof NextSeasonSchema>;
 
 /** How hard Auto teases the group in the round-up (docs/api.md, The banter level). */
 export const BANTER_LEVELS = ['gentle', 'banter', 'merciless'] as const;
@@ -66,6 +91,8 @@ export const GroupSchema = z.object({
   /** A group starts at banter; an answer without one reads as that. */
   banter: BanterSchema.catch('banter'),
   season: SeasonSchema,
+  /** The season to come while the current one is running; null (or absent) otherwise. */
+  nextSeason: NextSeasonSchema.nullable().optional().catch(null),
   members: z.array(MemberSchema).max(GROUP_MOST),
   /** The owner's only: null when none is open, absent for a member. */
   invite: InviteSchema.nullable().optional(),
@@ -88,5 +115,11 @@ export const InvitePreviewSchema = z.object({
   people: z.number().int().nonnegative(),
   full: z.boolean(),
   forfeit: z.string().nullable(),
+  /** The season to come while the current one runs (a warm-up's January); absent from an older server. */
+  nextSeason: z
+    .object({ startsOn: DaySchema, endsOn: DaySchema, forfeit: z.string().nullable() })
+    .nullable()
+    .optional()
+    .catch(null),
 });
 export type InvitePreview = z.infer<typeof InvitePreviewSchema>;

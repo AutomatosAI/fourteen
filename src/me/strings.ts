@@ -18,6 +18,6 @@ export const ME_COPY = Object.freeze({
   /** A tile whose figure the person does not share with the group, so the boards do not carry it. */
   notSharing: 'Not sharing',
   settings: 'Settings',
-  settingsSummary: 'Notifications, what the group sees, sign out',
+  settingsSummary: 'Appearance, notifications, privacy, sign out',
   outOfDate: 'Your month as this phone last had it. It updates when you’re back online.',
 });

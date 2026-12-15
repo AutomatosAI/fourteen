@@ -35,7 +35,9 @@ bodies and the answers.
 | `PUT /v1/me/name` | gated | The name the group sees |
 | `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite |
 | `GET /v1/groups/current` | gated | The caller's group as they see it |
-| `PATCH /v1/groups/current` | gated | The owner changes the name, the targets, the forfeit or the banter level |
+| `PATCH /v1/groups/current` | gated | The owner changes the name, a season's targets and forfeit (the current one, or the one `seasonId` names), or the banter level |
+| `POST /v1/groups/current/seasons` | gated | The owner adds a season: a warm-up, or the next one. The same dates sent again by the same owner answer 200 with nothing written |
+| `PUT /v1/groups/current/seasons/{id}/dates` | gated | The owner moves a season that has not started |
 | `POST /v1/groups/current/invite` | gated | The owner makes a new invite; the open one stops |
 | `DELETE /v1/groups/current/invite` | gated | The owner cancels the open invite |
 | `GET /v1/invites/{code}` | gated | What "Join" shows: the group's name, the members' names, the forfeit, whether it is full |
@@ -210,12 +212,18 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `already_in_group` | 409 | Starting or joining a group while in one |
 | `group_full` | 409 | Joining a group of 20 |
 | `session_not_finished` | 409 | A check-in whose `startedAt` plus `minutes` is more than 5 minutes after the server's clock (`CHECK_IN_CLOCK_SKEW_MS`); nothing is kept |
-| `not_in_season` | 409 | A day outside the season, or before the person joined the group |
+| `not_in_season` | 409 | A day outside the current season (and not the last day of the one before, below), or before the person joined the group |
 | `not_doing_dry` | 409 | A dry answer from a person not doing dry days that week |
-| `day_closed` | 409 | A day not open for answers: after noon the next day (group's zone), or not yet begun |
+| `day_closed` | 409 | A day not open for answers: after noon the next day (group's zone), or not yet begun; any day of an earlier season once the current one has begun |
 | `limit_reached` | 429 | Over the per-person limit, the per-address limit, the limit on refused sign-ins, the wrong-code limit, a route's own limit or the reports an hour (below). Sent with `Retry-After` in seconds |
 | `erase_in_progress` | 409 | Any route but `DELETE /v1/me` once the person's delete-all has begun, or `DELETE /v1/me` while another run of it holds it |
 | `member_not_found` | 404 | A `memberId` in a path that is no current member of the caller's group |
+| `season_not_found` | 404 | A season id (in a path, or `seasonId` in a patch) that is none of the caller's group's seasons |
+| `season_overlaps` | 409 | A season's dates that share a day with another of the group's seasons (also when the database refuses it: `seasons_apart`) |
+| `season_waiting` | 409 | A season added while one is to come, that would not come before it or does not start today |
+| `season_started` | 409 | Moving a season whose first day is today or before, on the group's clock |
+| `season_date_passed` | 409 | A season added or moved with a first day before today on the group's clock |
+| `season_ended` | 409 | `PATCH /v1/groups/current` naming a season that has ended and is no longer the current one |
 | `item_not_found` | 404 | A report of an item the caller cannot read, or a private reply Automatos does not find for them |
 | `not_found` | 404 | No such route |
 | `not_ready` | 503 | `/readyz` cannot reach the database |
@@ -399,7 +407,9 @@ status when there was one, and the time taken: never the key, the address or the
 `group.created`, `group.updated`, `group.joined` and `invite.created`, `invite.cancelled` (by the
 group's id), `invite.not_found` (the request id only), and `targets.set`, `dry_day.answered`,
 `check_in.recorded` (with `kind`: `created`, `replaced` or `kept`) and `check_in.deleted` (by the
-person's and the group's ids: never the date, the answer or the session).
+person's and the group's ids: never the date, the answer or the session). A season's events hold
+the group's id (and the person's, for the owner's own changes), never its dates: `season.added`,
+`season.moved` and `season.begun` (its `season` line written).
 
 The chat's events never hold a word of a message, a reply, a memory or a name: `coach.turn` and
 `coach.turn_failed` (the coach and the failure's code), `room.made`, `room.synced` (counts),
@@ -432,7 +442,7 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `consents` | One row per person and wording `version`: `agreed_at` (here), `automatos_recorded_at` (null until Automatos took it) | A version not shaped `YYYY-MM`; Automatos's time before the agreement |
 | `groups` | `id`, `name`, `time_zone` (IANA), `created_at` | A name as for `display_name`; a zone of the wrong shape |
 | `members` | `id` (the `memberId`), `group_id`, `person_id`, `role` (`owner` or `member`), `joined_at`, `left_at` (null: current) | A second current group for a person (`members_one_current_group`); a second owner; a 21st current member (`members_cap` trigger: it locks the group's row and counts) |
-| `seasons` | One a group: `starts_on`, `ends_on`, `sessions_target` and `dry_days_target` (null: proposed), `forfeit` | A season under 2 or over 92 days; a target outside 1 to 1840; a forfeit over 120 characters |
+| `seasons` | A group's seasons: `starts_on`, `ends_on`, `sessions_target` and `dry_days_target` (null: proposed), `forfeit`; `added_at`, when the owner added it (null: the season the group started with; `migrations/1797206400006_fourteen-seasons.sql`), and `added_by`, that owner (an add sent again is matched by it) | A season under 2 or over 92 days; a target outside 1 to 1840; a forfeit over 120 characters; two seasons of a group that share a day (`seasons_apart` trigger: it locks the group's row, then looks, so two adds at once leave one) |
 | `invites` | `code` (the key: never reused), `group_id`, `created_at`, `expires_at`, `cancelled_at` | A code of the wrong shape; a second invite of a group not cancelled (`invites_one_open`) |
 | `member_targets` | One row a member a week: `from_monday`, `sessions_a_week`, `dry`, `set_at` | A `from_monday` that is not a Monday; sessions outside 1 to 7 |
 | `dry_days` | One answer a member a day: `day`, `answer` (`dry` or `drink`), `answered_at` | Another answer; a second row for a day |
@@ -460,19 +470,28 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `pint_presses` (fixes) | `answered`: the presses Auto answered | |
 | `rooms_owed` | A call to a group's room in Automatos still owed: `delete` (the group went with its last member) or `sync` (a member left), the room id, the group (a `sync`'s only), since when, tries, the next try and the last daily error. No person id | An unknown kind; a `delete` with a group or a `sync` without one; a room id of the wrong shape; a second row for one room and kind |
 | `request_marks` | One row a running group post with no coach: a token, the person, when it runs out (two minutes). Several a person at once; delete all waits while one is held | A person who does not exist |
+| `season_on(group, day)` | The function that is THE current season of a group on a day of its clock (the day worked out in the group's zone by the caller): the one holding it, else the earliest to come, else the last that ended. Every query that means "the season" reads it (`src/groups/current-season.ts`) | |
+| `chat_events` (seasons) | A `season` line, keyed by its first day in `day`, naming no member. Crown and round-up lines, and `round_up_asks`, keep their week in `week_monday`, which now holds the first day of the season's week (the Monday, or the season's first day for a short first week), so two seasons sharing a calendar week never share a key | A season line with no day; a second one for a group and day |
 | `reports` | A report: the reporter, the group, the target (`message`, `event` or `private_reply`) and its id, the author (person or coach), the words as they stood, the reason, the note, Automatos's answer, the time | An unknown target or reason; a note over 500 characters; a second report of one item by one person |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
-`reports`, which keeps its words with the reporter and the author set to null.
+`reports`, which keeps its words with the reporter and the author set to null, and `seasons.added_by`,
+set to null (the season stays the group's).
 
 ## Jobs
 
 One timer in `src/main.ts` runs `src/jobs.ts` every minute; each job is safe on two replicas at
 once by a claim in the database, and one's failure never stops the others:
 
-- **The round-up and crowns** (`src/chat/round-up.ts`), as before; a posted round-up is pushed.
+- **Season lines** (`src/groups/season-lines.ts`): a season the owner added gets its `season` line
+  once its first day has begun on the group's clock. The line's unique index is the claim, so two
+  servers write one; the route writes it at once for a season that starts today. Never for the
+  season a group started with.
+- **The round-up and crowns** (`src/chat/round-up.ts`), as before, for every season of a group
+  begun and ended no more than two days ago (a season's last week still gets its crown when the
+  next one has begun); a posted round-up is pushed.
 - **trained_today** (`src/push/jobs.ts`): from 18:00 to 19:00 on a group's clock, on a day of its
-  season, once a day (the `push_days` row is the claim).
+  current season, once a day (the `push_days` row is the claim).
 - **Receipts** (`src/push/jobs.ts`): Expo's tickets about 15 minutes after a push, claimed in the
   database; a token Expo says is not registered is deleted. Pushes and tickets older than two days
   are forgotten.

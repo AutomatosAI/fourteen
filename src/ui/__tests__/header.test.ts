@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { backMove, type BackPlace } from '../../navigation/back';
 import { routes } from '../../navigation/routes';
 import { STUDIO_CONTROLS } from '../../styles/controls';
-import { STYLE_IDS, tokensFor } from '../../styles/tokens';
+import { LOOK_IDS, tokensFor } from '../../styles/tokens';
 import { STYLE_CONTROLS } from '../../styles/tokens/controls';
 import type { HeaderAction, HeaderActions } from '../Header';
 import {
@@ -190,16 +190,16 @@ describe('every button in the bar is a 44 pt target', () => {
     expect(headerKeepsTouch({ ...tightest, gap: tightest.gap - 1 }, STUDIO_CONTROLS)).toBe(false);
   });
 
-  it.each(STYLE_IDS.flatMap((style) => SCHEMES.map((scheme) => [style, scheme] as const)))(
+  it.each(LOOK_IDS.flatMap((look) => SCHEMES.map((scheme) => [look, scheme] as const)))(
     "fits in the template's bar under %s %s",
-    (style, scheme) => {
-      const { spacing } = tokensFor(style, scheme);
+    (look, scheme) => {
+      const { spacing } = tokensFor(look, scheme);
       const room = {
         minHeight: headerMinHeight(HEADER_BAR.minHeight),
         paddingX: spacing[HEADER_BAR.paddingX],
         gap: spacing[HEADER_BAR.gap],
       };
-      expect(headerKeepsTouch(room, STYLE_CONTROLS[style])).toBe(true);
+      expect(headerKeepsTouch(room, STYLE_CONTROLS[tokensFor(look, scheme).style])).toBe(true);
     },
   );
 });

@@ -26,8 +26,8 @@ import {
 } from '../overlay';
 import { tint } from '../paint';
 
-const light = tokensFor('fourteen', 'light');
-const dark = tokensFor('fourteen', 'dark');
+const light = tokensFor('classic', 'light');
+const dark = tokensFor('classic', 'dark');
 
 describe('the sheet', () => {
   it("slides up in the handoff's 220 ms ease, to at most 84 % of the window", () => {

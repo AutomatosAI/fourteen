@@ -90,4 +90,6 @@ export const EVENT_WORDS = {
   crown: (names: readonly string[]): string =>
     names.length === 1 ? `${names[0] ?? ''} won the crown.` : `${namesInWords(names)} shared the crown.`,
   roundUp: "The week's round-up was posted.",
+  // No date: a coach is given no date and no number (FR-12).
+  season: 'A new season began.',
 } as const;
