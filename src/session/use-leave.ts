@@ -30,6 +30,7 @@ export function leaveFor(provider: AuthProvider): Leave {
     storagePersistent: isStoragePersistent,
     cancelScheduled: cancelReminder,
     unregisterPush: appPushRegistration.unregister,
+    pushStays: appPushRegistration.stayed,
   });
   LEAVES.set(provider, made);
   return made;

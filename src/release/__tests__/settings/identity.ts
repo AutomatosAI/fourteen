@@ -3,9 +3,9 @@
 // fails its audit until the value here changes with it. Where an audit reads a value from app.json
 // itself (the outside-link test reads the scheme here, the bundle id there), it is not repeated.
 //
-// null is a value Fourteen does not have yet: no site or legal pages, no universal links, no EAS
-// project and no App Store Connect app. Each is listed in TEMPLATE.md, 'Owed before a device
-// build', and the audit that reads it pins its absence until it arrives.
+// null is a value Fourteen does not have yet: no App Store Connect app. It is listed in
+// TEMPLATE.md, 'Owed before a device build', and the audit that reads it pins its absence until it
+// arrives.
 
 import { frozen } from './types';
 
@@ -21,10 +21,10 @@ export const APP_IDENTITY = frozen({
   /** The iOS bundle id and the Android package: one id on both stores. */
   bundleId: 'com.automatos.fourteen',
   /** The EAS link and the App Store Connect ids (public identifiers, not secrets). The Apple team
-   * is the one the template's builds sign with; the rest is owed (TEMPLATE.md). */
+   * is the one the template's builds sign with; the App Store Connect app is owed (TEMPLATE.md). */
   eas: {
-    owner: null,
-    projectId: null,
+    owner: 'gerard161',
+    projectId: '2cb9b908-8684-4016-a3e5-316442c2244e',
     appleTeamId: 'KGVA9933BG',
     ascAppId: null,
   },

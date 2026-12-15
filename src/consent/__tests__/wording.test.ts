@@ -10,17 +10,18 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { CONSENT_COPY, CONSENT_VERSION } from '../strings';
+import { AI_COMPANIES, CONSENT_COPY, CONSENT_VERSION } from '../strings';
 import { coachesLine, consentSections, listInWords, policyLine, wordingText } from '../wording';
 
 /**
- * Every version of the wording, by its digest. Append only. '2027-01' was recorded again twice,
- * before anyone had agreed to it (nothing is released): when the policy line joined the wording,
- * and when "Our servers keep" gained the phone's notification address and a report (PRD-001 6.12).
+ * Every version of the wording, by its digest. Append only. '2027-01' was recorded again three
+ * times, before anyone had agreed to it (nothing is released): when the policy line joined the
+ * wording, when "Our servers keep" gained the phone's notification address and a report (PRD-001
+ * 6.12), and when the AI companies were named.
  * After the first release any change of words is a new version, never a new digest for an old one.
  */
 const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
-  '2027-01': 'ce4bed711304d10b4c5c581d2d489a6a31f3d89711d12676423f3f0624da12b4',
+  '2027-01': 'f8cada4015b55a19af7e2231cf670954a310d2485dceb635a7dc519b35771839',
 });
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -61,6 +62,15 @@ describe('the wording and its version', () => {
 
   it('counts the AI companies as wording: a new list is a new version', () => {
     expect(digest(wordingText(['A company']))).not.toBe(digest(wordingText([])));
+  });
+
+  it('names the companies the privacy policy names (server/src/legal/words.ts)', () => {
+    const policy = readFileSync(
+      path.resolve(__dirname, '../../../server/src/legal/words.ts'),
+      'utf8',
+    );
+    expect(AI_COMPANIES.length).toBeGreaterThan(0);
+    for (const company of AI_COMPANIES) expect(policy).toContain(company);
   });
 
   it('gives each version one digest, and no two versions the same words', () => {

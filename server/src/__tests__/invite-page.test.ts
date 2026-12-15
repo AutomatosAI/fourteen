@@ -4,7 +4,8 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { escapeHtml, INVITE_PAGE_CSP, invitePageOf } from '../routes/invite-page.js';
+import { INVITE_PAGE_CSP, invitePageOf } from '../routes/invite-page.js';
+import { escapeHtml } from '../routes/page.js';
 import { MESSAGES } from '../strings.js';
 import { errorOf, harness } from './support/harness.js';
 import { consented, inviteCodeIn, startGroup } from './support/people.js';

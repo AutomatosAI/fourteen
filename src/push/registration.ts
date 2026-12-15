@@ -1,7 +1,7 @@
 // The phone's push registration (US-116), pure over its ports so it is tested without a phone. With
 // the person's permission and the app's EAS project id, the phone's Expo push token is sent to the
 // server (PUT /v1/me/push-token), once for each token and session's client, and again when the
-// token changes. With no project id (the project is not linked yet), or no permission, nothing is
+// token changes. With no project id in the config, or no permission, nothing is
 // asked of the phone and nothing is sent; nothing is said to the person either way. On the one
 // leave path (src/session/leave.ts) the token is taken back (DELETE /v1/me/push-token) before the
 // phone is cleared: best effort, bounded in time, a failure logged by its class only, and never a
@@ -12,7 +12,10 @@
 // server has already dropped every token, so the registration is only forgotten (forget). A
 // registration still on its way when the person leaves is not kept: one that had not been sent is
 // not sent, and one that lands after the leaving is taken back the same way (the server, else the
-// phone), so the token never stays bound to an account that left this phone.
+// phone), so the token never stays bound to an account that left this phone. From the moment a
+// session starts to leave its client registers nothing more (the app coming back to the front, or
+// the token changing, while the rest of the leaving runs); when the provider could not sign the
+// person out they are still signed in, and the leave path opens it again (stayed).
 
 import type { ApiClient } from '../api/client';
 import { logger } from '../lib/logger';
@@ -42,6 +45,8 @@ export type PushRegistration = Readonly<{
   unregister: () => Promise<void>;
   /** Forgets the token without a call (the server dropped it: delete-all). */
   forget: () => void;
+  /** The leaving stopped and the person is still signed in: their client may register again. */
+  stayed: () => void;
 }>;
 
 type Sent = Readonly<{ client: ApiClient; token: string }>;
@@ -108,12 +113,22 @@ export function createPushRegistration(
   let sent: Sent | null = null;
   /** Counts the leavings: a registration that began before one belongs to the session that left. */
   let leavings = 0;
+  /** The session's client that last asked, and the one whose session is leaving. */
+  let asking: ApiClient | null = null;
+  let leftBy: ApiClient | null = null;
+  const beginLeaving = () => {
+    sent = null;
+    leavings += 1;
+    leftBy = asking;
+  };
   /** A registration that landed after its person left: undone, and sent afresh next time. */
   const undo = async (late: Sent) => {
     if (sent !== null && sent.token === late.token) sent = null;
     if (!(await takenBack(late, timeoutMs))) await dropOnPhone(ports, timeoutMs);
   };
   const register = async (client: ApiClient) => {
+    if (client === leftBy) return;
+    asking = client;
     const began = leavings;
     const token = await tokenToSend(ports);
     if (token === null || began !== leavings) return;
@@ -130,14 +145,12 @@ export function createPushRegistration(
   };
   const unregister = async () => {
     const leaving = sent;
-    sent = null;
-    leavings += 1;
+    beginLeaving();
     if (leaving !== null && (await takenBack(leaving, timeoutMs))) return;
     await dropOnPhone(ports, timeoutMs);
   };
-  const forget = () => {
-    sent = null;
-    leavings += 1;
+  const stayed = () => {
+    leftBy = null;
   };
-  return Object.freeze({ register, unregister, forget });
+  return Object.freeze({ register, unregister, forget: beginLeaving, stayed });
 }

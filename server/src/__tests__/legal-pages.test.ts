@@ -1,0 +1,81 @@
+// GET /privacy and GET /terms: open to anyone, static, behind the same strict policy as the invite
+// page, and true to what the app and the server do (the days, the alcohol line, the contact).
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { PRIVACY, TERMS, type LegalPage } from '../legal/words.js';
+import { LEGAL_PAGE_CSP, legalPageOf } from '../routes/legal-pages.js';
+import { escapeHtml } from '../routes/page.js';
+import { harness } from './support/harness.js';
+import { testDb, type TestDb } from './support/pglite-db.js';
+
+let db: TestDb;
+
+beforeAll(async () => {
+  db = await testDb();
+});
+afterAll(() => db.close());
+
+const wordsOf = (page: LegalPage): string => page.sections.flatMap(({ heading, lines }) => [heading, ...lines]).join('\n');
+
+describe.each([
+  ['/privacy', PRIVACY],
+  ['/terms', TERMS],
+] as const)('GET %s', (url, page) => {
+  it('answers the whole page with no sign-in, behind a strict policy', async () => {
+    const h = await harness(db);
+    const answer = await h.request({ method: 'GET', url });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(answer.headers['content-security-policy']).toBe(LEGAL_PAGE_CSP);
+    expect(LEGAL_PAGE_CSP).toMatch(/^default-src 'none'; style-src 'sha256-[A-Za-z0-9+/=]+'/);
+    expect(LEGAL_PAGE_CSP).not.toContain('unsafe');
+    expect(answer.headers['x-frame-options']).toBe('DENY');
+    expect(answer.headers['referrer-policy']).toBe('no-referrer');
+    expect(answer.headers['set-cookie']).toBeUndefined();
+    expect(answer.payload).toBe(legalPageOf(page));
+    expect(answer.payload.toLowerCase()).not.toContain('<script');
+    expect(answer.payload).not.toMatch(/https?:\/\//);
+    for (const { heading, lines } of page.sections) {
+      for (const words of [heading, ...lines]) expect(answer.payload).toContain(escapeHtml(words));
+    }
+    expect(answer.payload).toContain(`href="mailto:${page.contact}"`);
+  });
+
+  it('is limited per address as the other open routes are', async () => {
+    const h = await harness(db, { tuning: { addressPerWindow: 2, addressWindowMs: 60_000 } });
+    const statuses = [];
+    for (let i = 0; i < 3; i += 1) statuses.push((await h.request({ method: 'GET', url })).statusCode);
+    expect(statuses).toEqual([200, 200, 429]);
+  });
+});
+
+describe('the words', () => {
+  it('the privacy policy says what is kept for how long, and what never leaves the phone', () => {
+    const words = wordsOf(PRIVACY);
+    expect(words).toContain('what the coaches remember: up to 90 days.');
+    expect(words).toContain('A report keeps the words that were reported for up to 90 days');
+    expect(words).toContain('Your weight. It is never sent to us.');
+    expect(words).toContain('18 and over');
+  });
+
+  it('the privacy policy says what the AI company is given from the group and the pint button', () => {
+    const words = wordsOf(PRIVACY);
+    expect(words).toContain('A press of the pint button is sent to Auto as a message from you');
+    expect(words).toContain('the recent group chat, the names the group sees, the latest check-ins');
+  });
+
+  it('the privacy policy says what a delete leaves', () => {
+    const words = wordsOf(PRIVACY);
+    expect(words).toContain('What other people and the coaches wrote in the group stays, even where it names you.');
+    expect(words).toContain('a scrambled form of your sign-in id');
+  });
+
+  it('the terms carry the alcohol line word for word, and say the coaches are AI', () => {
+    const words = wordsOf(TERMS);
+    expect(words).toContain(
+      'This is for cutting out social drinking. If you drink heavily most days, talk to a doctor before you stop: stopping suddenly can be dangerous.',
+    );
+    expect(words).toContain('Auto, Trainer and Chef are AI, not people.');
+  });
+});

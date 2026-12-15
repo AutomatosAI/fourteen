@@ -21,6 +21,7 @@ import { requestLine } from './http/request-line.js';
 import { wrongCodeLimit } from './http/wrong-code-limit.js';
 import { healthz, readyz } from './routes/health.js';
 import { invitePage } from './routes/invite-page.js';
+import { privacyPage, termsPage } from './routes/legal-pages.js';
 import { v1Routes, type V1Route } from './routes/v1.js';
 
 function limitsOf(deps: AppDeps) {
@@ -89,6 +90,8 @@ export function createApp(deps: AppDeps): express.Express {
   app.get('/healthz', limits.open, healthz);
   app.get('/readyz', limits.open, readyz(deps));
   app.get('/j/:code', limits.open, invitePage);
+  app.get('/privacy', limits.open, privacyPage);
+  app.get('/terms', limits.open, termsPage);
   for (const route of v1Routes(deps)) mount(app, route, chainOf(deps, limits, route));
 
   app.use(unmatched);

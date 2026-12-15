@@ -67,6 +67,8 @@ export type ClearUserDataDeps = {
    * cleared: best effort, it settles on its own within a few seconds and never throws.
    */
   readonly unregisterPush?: () => Promise<void>;
+  /** Sign out stopped and the person is still signed in: the phone may register for pushes again. */
+  readonly pushStays?: () => void;
 };
 
 export type Leave = {
@@ -160,8 +162,13 @@ function classOf(error: unknown): string {
  */
 export async function clearUserData(deps: ClearUserDataDeps): Promise<void> {
   await unregisterPush(deps);
-  await clearQueryCache(deps.queryClient, deps.persister);
-  await deps.provider.signOut();
+  try {
+    await clearQueryCache(deps.queryClient, deps.persister);
+    await deps.provider.signOut();
+  } catch (error) {
+    deps.pushStays?.();
+    throw error;
+  }
   await clearPersonData(deps);
 }
 

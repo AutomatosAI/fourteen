@@ -8,6 +8,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { fakeServer, refused } from '../../onboarding/__tests__/fake-server';
+import { APP_IDENTITY } from '../../release/__tests__/settings/identity';
 import { readNotifications, saveNotifications } from '../api';
 import { projectIdOf } from '../project-id';
 import { clockOf, minutesOf, moved, quietOn } from '../quiet-hours';
@@ -109,18 +110,18 @@ describe('the EAS project id', () => {
     );
   });
 
-  it('is none when the config has none: the project is not linked yet', () => {
+  it('is none when the config has none', () => {
     for (const config of [null, undefined, {}, { extra: {} }, { extra: { eas: {} } }]) {
       expect(projectIdOf(config)).toBeNull();
     }
     expect(projectIdOf({ extra: { eas: { projectId: '  ' } } })).toBeNull();
   });
 
-  it('app.json has none today, so the app registers nothing', () => {
+  it('app.json has the linked project’s, so a phone with permission registers', () => {
     const app = JSON.parse(readFileSync(path.resolve(__dirname, '../../../app.json'), 'utf8')) as {
       expo: unknown;
     };
-    expect(projectIdOf(app.expo)).toBeNull();
+    expect(projectIdOf(app.expo)).toBe(APP_IDENTITY.eas.projectId);
   });
 
   it('comes from the app’s config at run time and is never a literal in the code', () => {

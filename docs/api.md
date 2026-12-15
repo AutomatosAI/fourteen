@@ -784,6 +784,10 @@ A coach's private reply:
 
 A report is read by the person named to read them; nobody in the group is told. A report is kept 90 days unless the server is set otherwise, then deleted.
 
+## Not under `/v1`: the privacy policy and the terms
+
+`GET /privacy` and `GET /terms` are two static pages, with no sign-in, that the app links to from Welcome and the consent step. They are sent as the invite page below is: no script, no cookie, nothing loaded from anywhere else, a strict Content-Security-Policy, and limited per address.
+
 ## Not under `/v1`: the invite link
 
 `GET /j/{code}` is the page the link opens in a browser, for a phone where the link did not open the app. It needs no sign-in, shows the code and one link that opens the app (`fourteen://join/{code}`), and never says whether the code is good. No script, no cookie, and nothing loaded from anywhere else.

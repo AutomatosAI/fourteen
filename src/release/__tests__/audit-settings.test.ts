@@ -94,7 +94,7 @@ const ownValue = (name: string) =>
   );
 
 /** The identity's values no audit spells itself: each is read from settings/identity.ts. */
-// A value Fourteen does not have yet (null: no site, links, EAS project or App Store Connect app)
+// A value Fourteen does not have yet (null: no site, links or App Store Connect app)
 // has nothing to spell, and joins this list when it arrives.
 const IDENTITY_VALUES: readonly string[] = (
   [
