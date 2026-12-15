@@ -14,7 +14,8 @@
 //   before the delete is refused and makes no new person;
 // - the person's row goes, and with it everything that hangs off it (ON DELETE CASCADE): consent,
 //   coach threads, leases and turns, memberships and what hangs off them, push tokens, the push log
-//   and tickets, blocks both ways and bans, their book (book_items) and their cheers. A report keeps
+//   and tickets, blocks both ways and bans, their book (book_items), the receipts of their drafts
+//   (draft_receipts) and their cheers (and that a cheer of theirs was pushed). A report keeps
 //   its words; its reporter and author go (ON DELETE SET NULL).
 
 import { z } from 'zod';
@@ -99,6 +100,9 @@ function stateOf(rows: readonly unknown[]): EraseState | null {
 async function tombstones(tx: Queryable, memberIds: readonly string[], at: Date): Promise<void> {
   // Cheers on their lines go with the lines; their own cheers go with their memberships (CASCADE).
   await tx.query('DELETE FROM cheers WHERE event_id IN (SELECT id FROM chat_events WHERE member_id = ANY($1::uuid[]))', [[...memberIds]]);
+  await tx.query('DELETE FROM cheers_pushed WHERE event_id IN (SELECT id FROM chat_events WHERE member_id = ANY($1::uuid[]))', [
+    [...memberIds],
+  ]);
   await tx.query(
     `UPDATE chat_events SET type = 'left', member_id = NULL, day = NULL, data = '{}', removed_at = coalesce(removed_at, $2),
             seq = ${NEXT_SEQ}

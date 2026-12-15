@@ -1,12 +1,15 @@
 // POST /v1/workouts/drafts and /v1/recipes/drafts: a coach's draft. What is sent (the coach's agent,
 // the shape in fixed words, the person's words as quoted data, a conversation of its own), what comes
 // back (the JSON taken out of a fence or words around it and checked), the one ask again, 502
-// draft_failed, the turn's limits (one at a time, counted once a draft), and logs with no words.
+// draft_failed, the turn's limits (one at a time, counted once a draft), and logs with no words. The
+// whole draft ends inside the turn's lease, an answer is read up to 64 KB, a delete all stops it
+// before the ask again, and an answered draft leaves the receipt that lets the book name its coach.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { RecordedCall } from '../automatos/__tests__/support/fake-core.js';
 import { RECIPE, WORKOUT } from '../book/__tests__/support/fixtures.js';
+import { ASK_AGAIN_MIN_MS, DRAFT_DEADLINE_MS } from '../drafts/deadline.js';
 import type { PersonId } from '../people/ids.js';
 import { errorOf, harness, TEST_AGENTS, type Harness } from './support/harness.js';
 import { consented, type Someone } from './support/people.js';
@@ -138,6 +141,77 @@ describe('a workout draft', () => {
       expect(errorOf(await draft(h, sam, payload)).code).toBe('invalid_request');
     }
     expect(chatCalls(h)).toHaveLength(0);
+  });
+});
+
+describe('the draft’s time, size and end', () => {
+  const unreadable = (chatId: string): string[] => [`d:${JSON.stringify({ type: 'chat-id', chatId, messageId: REPLY_ID })}`, '0:"Not a draft."'];
+
+  it('asks no more once too little of its deadline is left: 502 draft_failed after one call', async () => {
+    const h = await harness(db);
+    const sam = await consented(h, 'Sam');
+    const start = h.clock.now.getTime();
+    h.core.world.chatLines = () => {
+      h.clock.now = new Date(start + DRAFT_DEADLINE_MS - ASK_AGAIN_MIN_MS + 1000);
+      return unreadable('chat-late');
+    };
+    const answer = await draft(h, sam);
+    expect(answer.statusCode).toBe(502);
+    expect(errorOf(answer).code).toBe('draft_failed');
+    expect(chatCalls(h)).toHaveLength(1);
+  });
+
+  it('cuts a stream still running at its deadline, inside the turn’s lease: 502 automatos_unavailable', async () => {
+    const h = await harness(db);
+    const sam = await consented(h, 'Sam');
+    h.core.world.chatLines = () => {
+      h.clock.now = new Date(h.clock.now.getTime() + DRAFT_DEADLINE_MS);
+      return [`d:${JSON.stringify({ type: 'chat-id', chatId: 'chat-slow', messageId: REPLY_ID })}`, `0:${JSON.stringify(JSON.stringify(WORKOUT))}`];
+    };
+    const answer = await draft(h, sam);
+    expect(answer.statusCode).toBe(502);
+    expect(errorOf(answer).code).toBe('automatos_unavailable');
+    expect(chatCalls(h)).toHaveLength(1);
+    expect((await db.query('SELECT 1 FROM draft_receipts')).rows).toHaveLength(0);
+  });
+
+  it('reads no answer over 64 KB as a draft, and asks once more', async () => {
+    const h = await harness(db);
+    const sam = await consented(h, 'Sam');
+    answers(h, `${JSON.stringify(WORKOUT)}${' '.repeat(70_000)}`, JSON.stringify(WORKOUT));
+    const answer = await draft(h, sam);
+    expect(answer.statusCode).toBe(200);
+    expect(chatCalls(h)).toHaveLength(2);
+    expect(sentText(chatCalls(h)[1])).toContain('longer than 65536 bytes');
+  });
+
+  it('stops before the ask again once the person’s delete all has begun: 409 erase_in_progress', async () => {
+    const h = await harness(db);
+    const sam = await consented(h, 'Sam');
+    let marked: Promise<unknown> = Promise.resolve();
+    h.core.world.chatLines = () => {
+      marked = db.query('UPDATE people SET erasing_at = $2 WHERE id = $1', [sam.id, h.clock.now]);
+      return unreadable('chat-erase');
+    };
+    const answer = await draft(h, sam);
+    await marked;
+    expect(answer.statusCode).toBe(409);
+    expect(errorOf(answer).code).toBe('erase_in_progress');
+    expect(chatCalls(h)).toHaveLength(1);
+  });
+
+  it('leaves a receipt with no words, so the book keeps the draft as the coach’s and an edit of it as nobody’s', async () => {
+    const h = await harness(db, { tuning: { writeBurst: 200 } });
+    const sam = await consented(h, 'Sam');
+    answers(h, JSON.stringify(WORKOUT));
+    expect((await draft(h, sam)).statusCode).toBe(200);
+    const receipts = await db.query('SELECT row_to_json(r)::text AS row FROM draft_receipts r');
+    expect(receipts.rows).toHaveLength(1);
+    expect(JSON.stringify(receipts.rows)).not.toContain(WORKOUT.title);
+    expect((await db.query('SELECT person_id, coach, kind FROM draft_receipts')).rows).toEqual([{ person_id: sam.id, coach: 'trainer', kind: 'workout' }]);
+    const keep = (content: object) => h.request({ method: 'POST', url: '/v1/book', headers: sam.headers, payload: { content, by: 'trainer' } });
+    expect((await keep(WORKOUT)).json<{ item: { by: string | null } }>().item.by).toBe('trainer');
+    expect((await keep({ ...WORKOUT, minutes: 25 })).json<{ item: { by: string | null } }>().item.by).toBeNull();
   });
 });
 

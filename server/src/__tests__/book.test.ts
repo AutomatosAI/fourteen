@@ -1,12 +1,17 @@
 // The book (docs/api.md, "The book"): a person's own workouts and recipes, the group's (what its
 // members shared), its line in the chat, taking an item out (the one who added it, or the owner), a
 // copy, the cap of 100, and every way an item leaves the group's book: unsharing, deleting it,
-// leaving, being removed and a block, with copies others saved staying, with no name on them.
+// leaving, being removed and a block, with copies others saved staying, with no name on them. Who
+// wrote it (`by`) is a claim the server checks against its receipts of the coaches' drafts; content
+// over its size is a 400 in words, never the database's refusal.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RECIPE, WORKOUT } from '../book/__tests__/support/fixtures.js';
+import { bookContent, CONTENT_MAX_BYTES, contentBytesOf, type Content } from '../book/content.js';
 import { BOOK_MAX } from '../book/store.js';
+import { DAY_MS } from '../chat/coach-store.js';
+import { MESSAGES } from '../strings.js';
 import type { PersonId } from '../people/ids.js';
 import { block, leave, memberIdOf, removeMember, report, timeline, type TimelineItem } from './support/actions.js';
 import { errorOf, harness, type Harness } from './support/harness.js';
@@ -39,7 +44,15 @@ async function bookOf(h: Harness, who: Someone): Promise<Book> {
   return answer.json<Book>();
 }
 
+/** The receipt the server keeps when the coach answers the person's draft of this content. */
+async function witnessed(h: Harness, who: Someone, content: object, coach: 'trainer' | 'chef'): Promise<void> {
+  await h.deps.chat.receipts.keep(who.id as PersonId, coach, bookContent.parse(content), h.clock.now);
+}
+
+/** An item kept; one the person says a coach wrote is a draft the coach did write (its receipt kept
+ * first), so these tests are about the book and not about the check of `by` (below). */
 async function added(h: Harness, who: Someone, content: object = WORKOUT, by: string | null = 'trainer'): Promise<Item> {
+  if (by === 'trainer' || by === 'chef') await witnessed(h, who, content, by);
   const answer = await h.request({ method: 'POST', url: '/v1/book', headers: who.headers, payload: { content, by } });
   expect(answer.statusCode).toBe(201);
   return answer.json<{ item: Item }>().item;
@@ -47,6 +60,20 @@ async function added(h: Harness, who: Someone, content: object = WORKOUT, by: st
 
 const share = (h: Harness, who: Someone, id: string, method: 'PUT' | 'DELETE' = 'PUT') =>
   h.request({ method, url: `/v1/book/${id}/share`, headers: who.headers });
+
+/** A recipe inside every field's limit whose compact JSON fits the request's 16 KB, but whose jsonb
+ * text (a space after every colon and comma) is over the table's 16,384 bytes. */
+function justOverTheTable(): object {
+  const wide = '\u6F22';
+  const ingredients = Array.from({ length: 25 }, () => ({ item: wide.repeat(60), amount: wide.repeat(30) }));
+  const steps = Array.from({ length: 10 }, () => wide.repeat(280));
+  for (let extra = 1; extra <= 560; extra += 1) {
+    const tail = 'x'.repeat(extra);
+    const content = { ...RECIPE, ingredients, steps: [...steps, tail.slice(0, 280), ...(extra > 280 ? [tail.slice(280)] : [])] };
+    if (contentBytesOf(content) > CONTENT_MAX_BYTES) return content;
+  }
+  throw new Error('No such recipe.');
+}
 
 const bookLines = (items: readonly TimelineItem[]): TimelineItem[] => items.filter((item) => item.type === 'book');
 
@@ -90,6 +117,65 @@ describe('a person’s own book', () => {
     expect((await h.request({ method: 'DELETE', url: `/v1/book/${item.id}`, headers: sam.headers })).statusCode).toBe(204);
     expect((await bookOf(h, sam)).mine).toHaveLength(0);
     expect(errorOf(await h.request({ method: 'DELETE', url: '/v1/book/nope', headers: sam.headers })).code).toBe('invalid_request');
+  });
+
+  it('refuses content the request limit lets through but the table cannot hold: a 400 in words, never a 500', async () => {
+    const h = await harness(db, TUNING);
+    const sam = await consented(h, 'Sam');
+    const content = justOverTheTable();
+    const body = { content, by: null };
+    expect(Buffer.byteLength(JSON.stringify(body))).toBeLessThanOrEqual(16 * 1024);
+    const printed = await db.query('SELECT octet_length($1::jsonb::text) AS bytes', [JSON.stringify(content)]);
+    expect((printed.rows[0] as { bytes: number }).bytes).toBeGreaterThan(CONTENT_MAX_BYTES);
+    const refused = await h.request({ method: 'POST', url: '/v1/book', headers: sam.headers, payload: body });
+    expect(refused.statusCode).toBe(400);
+    expect(errorOf(refused)).toMatchObject({ code: 'invalid_request', message: MESSAGES.contentTooLong });
+    expect((await bookOf(h, sam)).mine).toEqual([]);
+  });
+
+  it('counts a content’s bytes as Postgres prints its jsonb', async () => {
+    for (const content of [justOverTheTable(), RECIPE, WORKOUT, { ...RECIPE, steps: ['Heat the oven to 200\u00B0C, "fan".'] }]) {
+      const printed = await db.query('SELECT octet_length($1::jsonb::text) AS bytes', [JSON.stringify(content)]);
+      expect(contentBytesOf(content as Content)).toBe((printed.rows[0] as { bytes: number }).bytes);
+    }
+  });
+});
+
+describe('who wrote it (`by`): a claim the server checks', () => {
+  const post = (h: Harness, who: Someone, content: object, by: string | null) =>
+    h.request({ method: 'POST', url: '/v1/book', headers: who.headers, payload: { content, by } });
+  const byOf = async (h: Harness, who: Someone, content: object, by: string | null): Promise<string | null> => {
+    const answer = await post(h, who, content, by);
+    expect(answer.statusCode).toBe(201);
+    return answer.json<{ item: Item }>().item.by;
+  };
+
+  it('keeps a coach only for content that coach drafted for the person in the last day; anything else is kept as null', async () => {
+    const h = await harness(db, TUNING);
+    const sam = await consented(h, 'Sam');
+    const bob = await consented(h, 'Bob');
+    expect(await byOf(h, sam, WORKOUT, 'trainer')).toBeNull();
+    expect(await byOf(h, sam, RECIPE, 'app')).toBeNull();
+    await witnessed(h, sam, WORKOUT, 'trainer');
+    expect(await byOf(h, sam, WORKOUT, 'chef')).toBeNull();
+    expect(await byOf(h, bob, WORKOUT, 'trainer')).toBeNull();
+    expect(await byOf(h, sam, { ...WORKOUT, title: 'My own legs' }, 'trainer')).toBeNull();
+    expect(await byOf(h, sam, { ...WORKOUT, title: `  ${WORKOUT.title} ` }, 'trainer')).toBe('trainer');
+    expect(await byOf(h, sam, WORKOUT, null)).toBeNull();
+    setClock(h, new Date(h.clock.now.getTime() + DAY_MS + 1000).toISOString());
+    expect(await byOf(h, sam, WORKOUT, 'trainer')).toBeNull();
+    expect((await db.query('SELECT 1 FROM draft_receipts')).rows).toHaveLength(1);
+    await h.jobs();
+    expect((await db.query('SELECT 1 FROM draft_receipts')).rows).toHaveLength(0);
+  });
+
+  it('names no coach in a report of words a person labelled as the coach’s', async () => {
+    const h = await harness(db, TUNING);
+    const { bob, ana } = await three(h);
+    const item = (await post(h, bob, { ...RECIPE, title: 'Chef says hello' }, 'chef')).json<{ item: Item }>().item;
+    await share(h, bob, item.id);
+    expect((await report(h, ana, { target: { type: 'book', id: item.id }, reason: 'inaccurate' })).statusCode).toBe(201);
+    expect((await db.query('SELECT author_person_id, author_coach FROM reports')).rows).toEqual([{ author_person_id: bob.id, author_coach: null }]);
   });
 });
 
@@ -166,6 +252,20 @@ describe('the group’s book', () => {
     await h.request({ method: 'DELETE', url: `/v1/book/${item.id}`, headers: sam.headers });
     expect((await bookOf(h, bob)).group).toEqual([]);
     expect(bookLines((await timeline(h, bob)).items)).toEqual([]);
+  });
+
+  it('takes the line back on a delete even when the item no longer says it is shared', async () => {
+    const h = await harness(db, TUNING);
+    const { sam, bob } = await three(h);
+    const item = await added(h, sam);
+    await share(h, sam, item.id);
+    const page = await timeline(h, bob);
+    const line = bookLines(page.items)[0];
+    // What a delete met when a share wrote its line between the delete's first read and its lock.
+    await db.query('UPDATE book_items SET shared_member_id = NULL, shared_at = NULL WHERE id = $1', [item.id]);
+    expect((await h.request({ method: 'DELETE', url: `/v1/book/${item.id}`, headers: sam.headers })).statusCode).toBe(204);
+    expect((await timeline(h, bob, `?after=${page.after ?? ''}`)).gone).toContain(line?.id);
+    expect((await db.query("SELECT data ->> 'title' AS title FROM chat_events WHERE type = 'book' AND removed_at IS NULL")).rows).toEqual([]);
   });
 });
 

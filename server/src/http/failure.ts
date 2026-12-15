@@ -29,6 +29,8 @@ export const signInUnavailable = (): Failure => new Failure(502, 'server_error',
 export const internalError = (): Failure => new Failure(500, 'server_error', MESSAGES.serverError);
 /** A request body that does not match its route's schema. The message never repeats it. */
 export const invalidRequest = (): Failure => new Failure(400, 'invalid_request', MESSAGES.badBody);
+/** A workout or recipe over its size: the same code, in words the person can act on. */
+export const contentTooLong = (): Failure => new Failure(400, 'invalid_request', MESSAGES.contentTooLong);
 export const consentRequired = (): Failure => new Failure(403, 'consent_required', MESSAGES.consentRequired);
 export const consentVersionStale = (): Failure => new Failure(409, 'consent_version_stale', MESSAGES.consentStale);
 export const ownerOnly = (): Failure => new Failure(403, 'owner_only', MESSAGES.ownerOnly);

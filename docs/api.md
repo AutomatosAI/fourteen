@@ -676,6 +676,8 @@ A workout and a recipe are held by one schema on each side (`server/src/book/con
 
 `minutes` 5 to 240; `serves` 1 to 12; `ingredients` 1 to 25, `item` 1 to 60, `amount` null or 1 to 30; `steps` 1 to 12 of 1 to 280; `note` null or 1 to 200.
 
+A workout or recipe is at most 16,384 bytes as the server stores it (its JSON with a space after each `:` and `,`); one over is `400 invalid_request` with the message "That's too long to keep. Make it shorter and try again." No text in one may name calories or a body measure, and a workout names no weight to lift; the server looks for those words with invisible characters (zero-width spaces, soft hyphens and the like) taken out and full-width letters read as ordinary ones.
+
 ### `POST /v1/workouts/drafts`, `POST /v1/recipes/drafts`
 
 Trainer drafts a workout, Chef a recipe. No group is needed.
@@ -683,7 +685,9 @@ Trainer drafts a workout, Chef a recipe. No group is needed.
 - Workout: `{ "minutes": 15|20|30|45|60, "kit": "none"|"band"|"dumbbells"|"gym", "focus": "full_body"|"legs"|"upper_body"|"core"|"cardio"|"mobility", "note": null }` (`note` up to 300 characters), or `{ "text" }` (1 to 4,000: a coach's reply to lay out).
 - Recipe: `{ "minutes": 15|30|45|60, "serves": 1..12, "have": null, "avoid": null }` (each up to 300), or `{ "text" }`.
 - `200 { "draft": <workout or recipe>, "replyId" }`. `replyId` names the coach's answer as Automatos saved it, for a report (`{ "coach", "replyId" }`, [Report](#report)), or `null`.
-- A draft is a coach turn: it takes the one-at-a-time place (`409 turn_in_progress`) and counts once towards the turns a day (`429 limit_reached`). The server asks the coach's agent in a conversation of its own, never the person's thread, and keeps no id of it; the person's words go in as quoted data. It reads the JSON out of the answer and checks it with the schema; when it does not fit, it asks once more, in the same conversation, saying what was wrong. Then `502 draft_failed`. A refusal from Automatos is `503 automatos_busy` or `502 automatos_unavailable`, and so is an error in its stream. Nothing is kept.
+- A draft is a coach turn: it takes the one-at-a-time place (`409 turn_in_progress`) and counts once towards the turns a day (`429 limit_reached`). The server asks the coach's agent in a conversation of its own, never the person's thread, and keeps no id of it; the person's words go in as quoted data. It reads the JSON out of the answer (an answer over 64 KB is not read as a draft) and checks it with the schema; when it does not fit, it asks once more, in the same conversation, saying what was wrong. Then `502 draft_failed`. A refusal from Automatos is `503 automatos_busy` or `502 automatos_unavailable`, and so is an error in its stream.
+- The whole draft, both asks, ends within 4 minutes, inside the one-at-a-time place's 5: a stream still running then is cut (`502 automatos_unavailable`), and the server asks once more only with a minute or more left (else `502 draft_failed`). Once the person's delete-all has begun it does not ask again: `409 erase_in_progress`.
+- No word of the draft is kept. The server keeps a receipt for a day: the person, the coach, the kind and a hash of the content, so the book can tell a coach's draft from words labelled as one (below). Delete-all deletes it.
 
 ## The book
 
@@ -691,6 +695,7 @@ An item: `{ "id", "content": <workout or recipe>, "by": "trainer" | "chef" | "ap
 
 - `GET /v1/book` → `{ "mine": [item], "group": [item] }`. `mine` newest first; `group` the items current members shared, latest shared first, less those of a person the caller blocked or who blocked the caller. `group` is `[]` with no group.
 - `POST /v1/book` `{ "content", "by" }` → `201 { "item" }`. At most 100 a person: `409 book_full`.
+- `by` is a claim the server checks, never taken on trust. The item is kept as `"trainer"` or `"chef"` only when that coach drafted this same content for this person in the last day (the server's receipt, [Drafts](#post-v1workoutsdrafts-post-v1recipesdrafts)); the content is compared after the schema's tidying, so spacing does not matter, but any edit does. Anything else is kept with `by` `null`, and so is `"app"`, which the server cannot prove. The claim is never refused: the answer's `item.by` says what was kept. A report names the coach only for an item kept so.
 - `DELETE /v1/book/{id}` → `204` (also when the person has no such item). A shared one leaves the group's book and its line is taken back.
 - `PUT /v1/book/{id}/share` → `204`, the person's own item into their group's book, with a `book` line. `404 no_group`; `404 item_not_found` for one that is not theirs.
 - `DELETE /v1/book/{id}/share` → `204`: the one who added it, or the group's owner, takes it out; its line is taken back (a poll lists it in `gone`). Another member is `403 owner_only`; one not in the caller's book or their group's as they see it is `404 item_not_found`.
@@ -721,10 +726,10 @@ Worked out from check-ins alone, a session's start on the group's clock, in the 
 - `you` is the caller's own progress (`null` for `everyone_trains`); `done` counts up to `target`.
 - `group` is set for `everyone_trains` only: the members who share check-ins and have days in the week (`target`), and how many of them have trained (`done`).
 - `doneBy`: who has done it (for `everyone_trains`, the counted members who have trained). Another member shows only while they share check-ins and neither of the two blocked the other; the caller always sees themselves.
-- `canSwap` is `true` only for the owner, while nobody has done it and it has not been swapped this week.
+- `canSwap` is `true` only for the owner, while nobody who shares check-ins has done it and it has not been swapped this week. A member who keeps check-ins private never holds it back (so the owner cannot learn that they did it); after a swap their own line follows the new kind.
 - `challengesDone` counts this season's weeks where the caller did it (for `everyone_trains`: the group did it and the caller trained that week).
 
-`POST /v1/groups/current/challenge/swap` → `200` with Today's answer: the next kind on the list that the week can have and is not last week's. `403 owner_only`; `409 challenge_settled` when the week has none, someone has done it, or it was swapped already this week. The `challenge_set` line changes in place; nothing is pushed.
+`POST /v1/groups/current/challenge/swap` → `200` with Today's answer: the next kind on the list that the week can have and is not last week's. `403 owner_only`; `409 challenge_settled` when the week has none, someone who shares check-ins has done it, or it was swapped already this week. The `challenge_set` line changes in place; nothing is pushed.
 
 A `challenge_done` line is written for each member who does it, and one with no member when the group does `everyone_trains`, after a check-in is written or taken back and by the server's job each minute; one that is no longer true is taken back.
 
@@ -732,7 +737,7 @@ A `challenge_done` line is written for each member who does it, and one with no 
 
 `PUT` and `DELETE /v1/groups/current/chat/events/{id}/cheer` → `204`: one cheer a member a line, taken back with `DELETE`. A line takes cheers when it is a `check_in`, a `plan`, a `book` line or a `challenge_done` with a `member`. One's own line is `400 invalid_request`; a line the caller cannot see, of a person the caller blocked or who blocked the caller, or that takes no cheers, is `404 not_found`.
 
-The line carries `"cheers": { "count", "you", "by": [member] }`, oldest cheer first. A cheer by a person the reader blocked, or who blocked the reader, is not shown or counted to them. A cheer or its taking back brings the line again in the next poll. The one whose line it is gets a `cheer` push.
+The line carries `"cheers": { "count", "you", "by": [member] }`, oldest cheer first. A cheer by a person the reader blocked, or who blocked the reader, is not shown or counted to them. A cheer or its taking back brings the line again in the next poll. The one whose line it is gets a `cheer` push for a member's first cheer of that line only: a cheer taken back and given again is never pushed again.
 
 ## Plans
 
@@ -818,7 +823,7 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 | `round_up`      | "Auto has posted this week's round-up."                                                                    | every member, once Auto's round-up is posted                                                                                                                                                         |
 | `trained_today` | "{n} of {total} have trained today. You're one of the {rest}." With one left: "You're the one who hasn't." | at 18:00 on the group's clock, once a day on a day of the season, each member who shares check-ins and has none today, when at least one has trained. `total` counts the members who share check-ins |
 | `challenge_set` | "This week's challenge is up."                                                                             | every member, when the week's challenge is set (not on a swap)                                                                                                                                       |
-| `cheer`         | "{Name} cheered you on."                                                                                   | the one whose line was cheered, at most one `cheer` push in any 60 minutes                                                                                                                           |
+| `cheer`         | "{Name} cheered you on."                                                                                   | the one whose line was cheered, once a cheerer and line ever, at most one `cheer` push in any 60 minutes                                                                                             |
 | `plan`          | "{Name} is training tomorrow. Are you in?"                                                                 | every other member, for the first plan of tomorrow in the group, by a member who shares check-ins                                                                                                    |
 
 `{type}` is the check-in's type in words (`run` is "a run", as the app says it); a coach is named "Auto", "Trainer" or "Chef".
@@ -863,7 +868,7 @@ Open before consent and with no group. `204` when everything is deleted. The ste
 1. The server marks that the delete has begun. From then on every other route answers the person `409 erase_in_progress` (the app shows "Deleting your data" and offers the same call again), and nothing is pushed to them or about them.
 2. Automatos erases the person: their memories, their private conversations (a draft's conversation, whose id the server never keeps, included: Automatos erases by person), the words of their messages in the group chat (each message shows `removed`), their place in the room and their consent record. `502 automatos_unavailable` or `503 automatos_busy` when it could not. While a request of the person's that began before step 1 is still running (a coach turn, a group post, a pint button's turn, a forget-all or a `POST /v1/consent`), this step waits: the call answers `503 automatos_busy` with `Retry-After` (at most 5 seconds) and erases nothing yet, because that request could still write a memory, a conversation or a consent record in Automatos after the erase, and it would stay. The same call carries on once it has finished, and so does the server's own job (below).
 3. Their Clerk account is deleted. `502 server_error` when Clerk could not be reached.
-4. The server deletes its own record: their membership as leaving does (so the group gets a new owner, or goes), then the person and everything that hangs off them: consent, coach threads, their book, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
+4. The server deletes its own record: their membership as leaving does (so the group gets a new owner, or goes), then the person and everything that hangs off them: consent, coach threads, their book and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
 
 **What delete all leaves.** A report keeps the words it was made about until the report's own time is up (90 days unless the server is set otherwise). If the person made a report, it stays with no reporter. If a report is about a message they wrote, their id goes from it and the words they wrote stay in it until then. Nothing else of theirs is kept by the server, apart from the hash above for its hour: each of their event lines stays only as an empty row with no member and no data, so a poll can drop it. What other members, or a coach, wrote in the group chat stays as it was, even where it names them.
 

@@ -115,18 +115,32 @@ async function putLine(tx: Queryable, ask: LineAsk, held: z.infer<typeof DoneRow
   );
 }
 
+type DoneLine = z.infer<typeof DoneRow>;
+type Changes = Readonly<{ puts: readonly (readonly [string | null, DoneLine | undefined])[]; takes: readonly DoneLine[] }>;
+
+/** What must change for the lines held to say who has done it now: nothing, mostly. */
+function changesOf(held: readonly DoneLine[], kind: ChallengeKind, done: DoneLines): Changes {
+  const wanted: readonly (string | null)[] = [...done.members, ...(done.group ? [null] : [])];
+  const puts = wanted.flatMap((memberId) => {
+    const line = held.find((one) => one.member_id === memberId);
+    return line !== undefined && !line.removed && line.kind === kind ? [] : [[memberId, line] as const];
+  });
+  return { puts, takes: held.filter((one) => !one.removed && !wanted.includes(one.member_id)) };
+}
+
+const isNone = (changes: Changes): boolean => changes.puts.length === 0 && changes.takes.length === 0;
+
+/** Puts the week's lines right. The minute's job calls this for every group with a challenge, so
+ * the lines are first compared with a plain read, and a transaction (with the group's lines lock) is
+ * opened only when one must change; inside it they are read and compared again. */
 async function syncDone(db: Db, groupId: string, weekStartsOn: string, kind: ChallengeKind, done: DoneLines, at: Date): Promise<void> {
+  if (isNone(changesOf(await doneLinesOf(db, groupId, weekStartsOn), kind, done))) return;
   await db.transaction(async (tx) => {
     await lockLines(tx, groupId);
-    const held = await doneLinesOf(tx, groupId, weekStartsOn);
-    const wanted: readonly (string | null)[] = [...done.members, ...(done.group ? [null] : [])];
+    const changes = changesOf(await doneLinesOf(tx, groupId, weekStartsOn), kind, done);
     const data = JSON.stringify({ kind });
-    for (const memberId of wanted) {
-      const line = held.find((one) => one.member_id === memberId);
-      if (line !== undefined && !line.removed && line.kind === kind) continue;
-      await putLine(tx, { groupId, weekStartsOn, memberId, data, at }, line);
-    }
-    for (const line of held.filter((one) => !one.removed && !wanted.includes(one.member_id))) await takeBack(tx, line.id, at);
+    for (const [memberId, line] of changes.puts) await putLine(tx, { groupId, weekStartsOn, memberId, data, at }, line);
+    for (const line of changes.takes) await takeBack(tx, line.id, at);
   });
 }
 

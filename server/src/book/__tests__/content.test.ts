@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { bookContent, draftContent } from '../content.js';
+import { bookContent, CONTENT_MAX_BYTES, contentHashOf, draftContent, isTooLong } from '../content.js';
 import { RECIPE, WORKOUT } from './support/fixtures.js';
 
 const withMove = (move: object) => ({ ...WORKOUT, parts: [{ part: 'main', rounds: 1, moves: [move] }] });
@@ -76,6 +76,45 @@ describe('R9', () => {
     expect(bookContent.safeParse(withMove({ ...MOVE, name: 'Goblet squat 12 kg' })).success).toBe(false);
     expect(bookContent.safeParse(withMove({ ...MOVE, note: 'Use 20lbs.' })).success).toBe(false);
     expect(bookContent.safeParse({ ...RECIPE, ingredients: [{ item: 'chicken thighs', amount: '1 kg' }] }).success).toBe(true);
+  });
+
+  it('finds the words behind invisible characters and in full-width letters, and "kcals"', () => {
+    expect(bookContent.safeParse({ ...RECIPE, note: 'About 400 cal\u200Bories a portion.' }).success).toBe(false);
+    expect(bookContent.safeParse({ ...RECIPE, note: 'About 400 calo\u00ADries.' }).success).toBe(false);
+    expect(bookContent.safeParse({ ...RECIPE, note: 'Only 300 \uFF4B\uFF43\uFF41\uFF4C.' }).success).toBe(false);
+    expect(bookContent.safeParse({ ...RECIPE, note: 'Around 300 kcals.' }).success).toBe(false);
+    expect(bookContent.safeParse({ ...RECIPE, steps: ['Good for weight\u2060 loss.'] }).success).toBe(false);
+    expect(bookContent.safeParse(withMove({ ...MOVE, name: 'Goblet squat 12 \uFF4B\uFF47' })).success).toBe(false);
+    expect(bookContent.safeParse({ ...RECIPE, note: 'Serve with a zero\u200Bwidth smile.' }).success).toBe(true);
+  });
+});
+
+describe('the size', () => {
+  const WIDE = '\u6F22';
+  const big = (steps: number): object => ({
+    ...RECIPE,
+    ingredients: Array.from({ length: 25 }, () => ({ item: WIDE.repeat(60), amount: WIDE.repeat(30) })),
+    steps: Array.from({ length: steps }, () => WIDE.repeat(280)),
+  });
+
+  it(`refuses one over ${CONTENT_MAX_BYTES} bytes as the database prints it, within every field's limit`, () => {
+    const over = bookContent.safeParse(big(12));
+    expect(over.success).toBe(false);
+    expect(!over.success && isTooLong(over.error)).toBe(true);
+    expect(bookContent.safeParse(big(4)).success).toBe(true);
+    const otherwise = bookContent.safeParse({ ...RECIPE, minutes: 1 });
+    expect(otherwise.success).toBe(false);
+    expect(otherwise.error !== undefined && isTooLong(otherwise.error)).toBe(false);
+  });
+});
+
+describe('the hash', () => {
+  it('is the same for a draft and the same content kept, whatever the key order or spacing', () => {
+    const draft = draftContent.parse({ ...RECIPE, chef: 'yes' });
+    const reordered = Object.fromEntries(Object.entries({ ...RECIPE, title: `  ${RECIPE.title}  ` }).reverse());
+    const kept = bookContent.parse(reordered);
+    expect(contentHashOf(kept)).toBe(contentHashOf(draft));
+    expect(contentHashOf(bookContent.parse({ ...RECIPE, title: 'Another' }))).not.toBe(contentHashOf(draft));
   });
 });
 

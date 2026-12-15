@@ -3,7 +3,7 @@
 // the database: the round-up's line (chat/round-up.ts), a receipt's claim and the day's trained_today
 // row (push/jobs.ts), an erase's claim (people/erase.ts), an owed room call's claim
 // (groups/room-work.ts), the week's challenge row (challenges/week.ts); deleting old reports, old
-// plans (plans/store.ts), or the hashes of erased accounts past their time (people/erased.ts), twice
+// plans (plans/store.ts), drafts' receipts past a day (drafts/receipts.ts), or the hashes of erased accounts past their time (people/erased.ts), twice
 // deletes nothing more. One job's failure never stops the others.
 
 import { runChallenges } from './challenges/week.js';
@@ -39,6 +39,7 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['trained-today', () => pushTrainedToday(deps, now)],
     ['challenges', () => runChallenges(deps, now)],
     ['plans', () => deleteOldPlans(deps, now)],
+    ['draft-receipts', () => deps.chat.receipts.deleteOld(now).then(() => undefined)],
     ['receipts', () => readReceipts(deps, now)],
     ['reports', () => deleteOldReports(deps, now)],
     ['erases', () => finishErases(deps, now)],

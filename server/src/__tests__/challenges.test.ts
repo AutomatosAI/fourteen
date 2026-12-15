@@ -1,11 +1,15 @@
 // The week's challenge through the routes and the jobs (docs/api.md, "The week's challenge"): set at
 // 08:00 on the week's first day (once, on two servers), none in a week of fewer than five days, the
 // push, Today's `challenge` and `challengesDone`, the `challenge_done` lines put right after a
-// check-in and taken back with it, sharing and blocks, and the owner's one swap a week.
+// check-in and taken back with it, sharing and blocks, and the owner's one swap a week, which a
+// member who keeps check-ins private never holds back. The minute's sync writes only when a line
+// must change.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ChallengeKind } from '../challenges/kinds.js';
+import { createChallengeStore } from '../challenges/store.js';
+import type { Db, Queryable } from '../people/db.js';
 import { block, groupOf, memberIdOf, pushedTo, putSharing, putToken, timeline, tokenFor, type TimelineItem } from './support/actions.js';
 import { errorOf, harness, type Harness } from './support/harness.js';
 import type { Someone } from './support/people.js';
@@ -202,6 +206,24 @@ describe('the swap', () => {
     expect(h.expo.sent.filter((message) => message.body.includes('challenge'))).toEqual([]);
   });
 
+  it('is not held back by a member who keeps check-ins private, and puts that member’s own line right', async () => {
+    const h = await harness(db, TUNING);
+    const { sam, ana, groupId } = await three(h, '2027-01-05T10:00:00Z');
+    await setKind(h, groupId, 'long_one');
+    await putSharing(h, ana, { checkIns: false, dryDays: true, tellOnCheckIn: true });
+    await trains(h, ana, '2027-01-05T08:00:00Z', 75);
+    expect((await today(h, ana)).challenge).toMatchObject({ you: { met: true } });
+    expect((await today(h, sam)).challenge).toMatchObject({ doneBy: [], canSwap: true });
+    const swapped = await swap(h, sam);
+    expect(swapped.statusCode).toBe(200);
+    expect(swapped.json<Today>().challenge?.kind).toBe('four_days');
+    expect((await today(h, ana)).challenge).toMatchObject({ kind: 'four_days', you: { done: 1, target: 4, met: false } });
+    const anas = await db.query("SELECT data ->> 'kind' AS kind, removed_at IS NOT NULL AS removed FROM chat_events WHERE type = 'challenge_done' AND member_id = $1", [
+      await memberIdOf(h, ana),
+    ]);
+    expect(anas.rows).toEqual([{ kind: 'long_one', removed: true }]);
+  });
+
   it('is refused once someone has done it', async () => {
     const h = await harness(db, TUNING);
     const { sam, bob, groupId } = await three(h, '2027-01-05T10:00:00Z');
@@ -210,5 +232,33 @@ describe('the swap', () => {
     const refused = await swap(h, sam);
     expect(refused.statusCode).toBe(409);
     expect(errorOf(refused).code).toBe('challenge_settled');
+  });
+});
+
+describe('the minute’s sync', () => {
+  it('opens no transaction (and takes no lock) when the lines already say who has done it', async () => {
+    const h = await harness(db, TUNING);
+    const { bob, groupId } = await three(h, '2027-01-05T10:00:00Z');
+    await setKind(h, groupId, 'long_one');
+    let opened = 0;
+    const counting: Db = {
+      query: (text: string, params?: readonly unknown[]) => db.query(text, params),
+      transaction: <T>(work: (tx: Queryable) => Promise<T>): Promise<T> => {
+        opened += 1;
+        return db.transaction(work);
+      },
+      close: () => Promise.resolve(),
+    };
+    const store = createChallengeStore(counting);
+    const bobDone = { members: [await memberIdOf(h, bob)], group: false };
+    await store.syncDone(groupId, MONDAY, 'long_one', { members: [], group: false }, h.clock.now);
+    expect(opened).toBe(0);
+    await store.syncDone(groupId, MONDAY, 'long_one', bobDone, h.clock.now);
+    expect(opened).toBe(1);
+    await store.syncDone(groupId, MONDAY, 'long_one', bobDone, h.clock.now);
+    expect(opened).toBe(1);
+    await store.syncDone(groupId, MONDAY, 'long_one', { members: [], group: false }, h.clock.now);
+    expect(opened).toBe(2);
+    expect((await db.query("SELECT removed_at IS NOT NULL AS removed FROM chat_events WHERE type = 'challenge_done'")).rows).toEqual([{ removed: true }]);
   });
 });

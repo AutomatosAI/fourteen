@@ -3,8 +3,9 @@
 // `doneBy` only while they share check-ins and neither of the two blocked the other. The group's
 // challenge (everyone_trains) lists the counted members who have trained.
 //
-// `canSwap` is true only for the group's owner, while nobody has done it, it has not been swapped
-// this week and there is a kind to swap to.
+// `canSwap` is true only for the group's owner, while nobody who shares check-ins has done it (a
+// member who keeps theirs private never shows through it: challenges/score.ts isSettledForGroup), it
+// has not been swapped this week and there is a kind to swap to.
 
 import type { View } from '../chat/visible.js';
 import type { AppDeps } from '../deps.js';
@@ -16,7 +17,7 @@ import type { PersonRecord } from '../scoring/person.js';
 import { currentWeekOf, weeksSoFar, type Week } from '../scoring/weeks.js';
 import type { ChallengeKind } from './kinds.js';
 import { swapKind } from './pick.js';
-import { countedForGroup, isGroupKind, isSettled, personProgressOf, sessionsIn, weekDoneOf, type Progress } from './score.js';
+import { countedForGroup, isGroupKind, isSettledForGroup, personProgressOf, sessionsIn, weekDoneOf, type Progress } from './score.js';
 import type { Challenge } from './store.js';
 import { challengeWeekOf, previousKindOf } from './week.js';
 
@@ -59,7 +60,7 @@ async function canSwapOf(deps: ViewDeps, state: GroupState, challenge: Challenge
   const owner = state.members.find((member) => member.memberId === viewer.memberId)?.role === 'owner';
   const week = challengeWeekOf(state, localNowOf(input.now, input.zone));
   if (!owner || challenge.swapped || week === null || week.startsOn !== challenge.weekStartsOn) return false;
-  if (isSettled(weekDoneOf(challenge.kind, input.people, input.zone, week))) return false;
+  if (isSettledForGroup(challenge.kind, input.people, input.zone, week)) return false;
   return swapKind(challenge.kind, week, await previousKindOf(deps, state, week)) !== null;
 }
 

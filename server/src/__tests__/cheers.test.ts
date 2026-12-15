@@ -90,9 +90,10 @@ describe('a cheer', () => {
 });
 
 describe('the cheer push', () => {
-  it('tells the one whose line it is, at most once in any hour', async () => {
+  it('tells the one whose line it is, at most once in any hour, and once a cheerer and line ever', async () => {
     const h = await harness(db, TUNING);
     const { sam, ana, lineId } = await three(h);
+    const lou = await joinsNow(h, sam, 'Lou');
     await cheer(h, ana, lineId);
     await h.idle();
     expect(pushedTo(h, BOB)).toEqual(['Ana cheered you on.']);
@@ -104,7 +105,25 @@ describe('the cheer push', () => {
     await cheer(h, sam, lineId, 'DELETE');
     await cheer(h, sam, lineId);
     await h.idle();
-    expect(pushedTo(h, BOB)).toEqual(['Ana cheered you on.', 'Sam cheered you on.']);
+    expect(pushedTo(h, BOB)).toHaveLength(1);
+    await cheer(h, lou, lineId);
+    await h.idle();
+    expect(pushedTo(h, BOB)).toEqual(['Ana cheered you on.', 'Lou cheered you on.']);
+  });
+
+  it('never pushes a cheer taken back and given again, however long after', async () => {
+    const h = await harness(db, TUNING);
+    const { ana, lineId } = await three(h);
+    await cheer(h, ana, lineId);
+    await h.idle();
+    for (let round = 0; round < 3; round += 1) {
+      later(h, 61);
+      expect((await cheer(h, ana, lineId, 'DELETE')).statusCode).toBe(204);
+      expect((await cheer(h, ana, lineId)).statusCode).toBe(204);
+      await h.idle();
+    }
+    expect(pushedTo(h, BOB)).toEqual(['Ana cheered you on.']);
+    expect(await cheersOn(h, ana, lineId)).toMatchObject({ count: 1, you: true });
   });
 
   it('is held back by mute and quiet hours; after a block there is no cheer to push', async () => {

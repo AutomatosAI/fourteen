@@ -5,9 +5,16 @@ import { describe, expect, it } from 'vitest';
 
 import { RECIPE, WORKOUT } from '../../book/__tests__/support/fixtures.js';
 import { againWords, firstWords } from '../asks.js';
-import { jsonIn, readDraft } from '../read.js';
+import { ANSWER_MAX_BYTES, jsonIn, readDraft } from '../read.js';
 
 const json = JSON.stringify(WORKOUT);
+
+describe('the size of an answer', () => {
+  it(`reads nothing over ${ANSWER_MAX_BYTES} bytes, before any parse`, () => {
+    expect(readDraft('workout', `${json}${' '.repeat(ANSWER_MAX_BYTES)}`)).toEqual({ ok: false, problems: [`it was longer than ${ANSWER_MAX_BYTES} bytes`] });
+    expect(readDraft('workout', `${json}${' '.repeat(ANSWER_MAX_BYTES - json.length)}`).ok).toBe(true);
+  });
+});
 
 describe('the JSON in an answer', () => {
   it('is read bare, in a fence, or with words around it', () => {

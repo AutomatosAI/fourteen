@@ -2,6 +2,7 @@
 // or words around it are common), parsed, and checked with the book's schema (book/content.ts), which
 // puts every text on one line and refuses calories, body measures and weights to lift. What was
 // wrong is said in the schema's own words, never the answer's, so the ask again repeats none of it.
+// An answer over ANSWER_MAX_BYTES is not parsed at all: a draft is a few kilobytes.
 
 import type { z } from 'zod';
 
@@ -13,6 +14,10 @@ export type DraftRead = Readonly<{ ok: true; content: Content }> | Readonly<{ ok
 const FENCE = /```(?:json)?\s*([\s\S]*?)```/iu;
 const PROBLEMS_MAX = 8;
 const PROBLEM_MAX_CHARS = 160;
+/** The most of an answer that is read (routes/drafts.ts stops reading the stream past it). */
+export const ANSWER_MAX_BYTES = 64 * 1024;
+
+export const isOverLong = (answer: string): boolean => Buffer.byteLength(answer, 'utf8') > ANSWER_MAX_BYTES;
 
 function parsed(text: string): unknown {
   try {
@@ -43,6 +48,7 @@ function problemsOf(error: z.ZodError): string[] {
 
 /** The answer as a draft of `kind`, or what was wrong with it. */
 export function readDraft(kind: DraftKind, answer: string): DraftRead {
+  if (isOverLong(answer)) return { ok: false, problems: [`it was longer than ${ANSWER_MAX_BYTES} bytes`] };
   const value = jsonIn(answer);
   if (value === undefined) return { ok: false, problems: ['it was not one JSON object'] };
   const checked = draftContent.safeParse(value);

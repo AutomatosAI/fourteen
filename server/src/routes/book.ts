@@ -8,19 +8,25 @@
 // POST   /v1/book/{id}/copy       a copy of one in the group's book, as the person's own → 201 { item }.
 //
 // An item that is not the person's own or in their group's book as they see it is 404
-// item_not_found. Content is checked with the same schema as a coach's draft (book/content.ts). No
-// title or word is logged: a line holds the person, the group and the kind.
+// item_not_found. Content is checked with the same schema as a coach's draft (book/content.ts); one
+// over its size is 400 invalid_request with words that say so. No title or word is logged: a line
+// holds the person, the group and the kind.
+//
+// `by` is a claim the server checks: an item is kept as Trainer's or Chef's only when the server
+// answered that coach's draft of the same content to the same person in the last day (a receipt:
+// drafts/receipts.ts). Otherwise, an edited draft or `app` included, it is kept with `by` null; the
+// claim is never refused. A copy keeps the `by` of the item it copies, which was checked so.
 
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 
-import { bookContent } from '../book/content.js';
-import { WRITERS } from '../book/store.js';
+import { bookContent, isTooLong, type Content } from '../book/content.js';
+import { WRITERS, type Writer } from '../book/store.js';
 import { groupBookFor, itemViewOf, type BookDeps } from '../book/view.js';
 import type { AppDeps } from '../deps.js';
-import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
-import { bookFull, bookItemNotFound, invalidRequest, ownerOnly } from '../http/failure.js';
+import { bookFull, bookItemNotFound, contentTooLong, invalidRequest, ownerOnly } from '../http/failure.js';
+import type { PersonId } from '../people/ids.js';
 import { requestIdOf } from '../http/request-id.js';
 import { membershipOrRefuse, mineOrRefuse } from './groups.js';
 
@@ -34,6 +40,20 @@ const addBody = z.strictObject({
     .optional()
     .transform((value) => value ?? null),
 });
+
+/** The body, or 400: in the size's own words when that is what is wrong. */
+function addBodyOf(req: Request): z.output<typeof addBody> {
+  const parsed = addBody.safeParse(req.body as unknown);
+  if (parsed.success) return parsed.data;
+  throw isTooLong(parsed.error) ? contentTooLong() : invalidRequest();
+}
+
+/** The writer kept: a coach only when the server holds its receipt of that coach's draft of this
+ * content for the person; anything else, `app` included, is null. */
+async function provenWriterOf(deps: Deps, personId: PersonId, content: Content, claimed: Writer | null, at: Date): Promise<Writer | null> {
+  if (claimed !== 'trainer' && claimed !== 'chef') return null;
+  return (await deps.chat.receipts.holds(personId, claimed, content, at)) ? claimed : null;
+}
 
 function idOf(req: Request): string {
   const parsed = z.uuid().safeParse(req.params.id);
@@ -56,9 +76,11 @@ export function getBook(deps: Deps) {
 
 export function postBook(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
-    const body = bodyOf(addBody, req);
+    const body = addBodyOf(req);
     const person = personOf(res);
-    const item = await deps.chat.book.add(person.id, body.content, body.by, deps.now());
+    const at = deps.now();
+    const by = await provenWriterOf(deps, person.id, body.content, body.by, at);
+    const item = await deps.chat.book.add(person.id, body.content, by, at);
     if (item === null) throw bookFull();
     deps.log.info('book.added', { person: person.id, kind: item.content.kind, requestId: requestIdOf(res) });
     res.status(201).json({ item: itemViewOf(item, null) });

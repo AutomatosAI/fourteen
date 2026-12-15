@@ -6,6 +6,14 @@
 //
 // The book takes a body strictly (a field the contract does not name is 400); a draft from a model is
 // read with the same rules, its extra fields dropped, so a coach adding a field is not a failure.
+// The whole content is at most CONTENT_MAX_BYTES as the database keeps it (jsonb's text), the
+// limit the table checks, so a long one is a 400 and never the database's refusal.
+//
+// The R9 words are looked for in each text with invisible format characters (\p{Cf}: zero-width
+// spaces and joiners, soft hyphens) taken out and compatibility forms folded (NFKC: full-width
+// letters), so "cal\u200Bories" or "ｋｃａｌ" are found too. The text kept is the text sent.
+
+import { createHash } from 'node:crypto';
 
 import { z } from 'zod';
 
@@ -15,7 +23,7 @@ export const PARTS = ['warm_up', 'main', 'cool_down'] as const;
 
 /** Words that never appear in a workout or a recipe (R9): calories and body measures. */
 const BODY_WORDS =
-  /\b(calories?|kcal|kilocalories?|kilojoules?|kj|bmi|body ?fat|body mass|waist size|weigh-?ins?|lose weight|weight loss|fat loss|burn fat)\b/iu;
+  /\b(calories?|kcals?|kilocalories?|kilojoules?|kj|bmi|body ?fat|body mass|waist size|weigh-?ins?|lose weight|weight loss|fat loss|burn fat)\b/iu;
 /** A weight to lift, in a workout. */
 const LIFT_WEIGHT = /\d\s*(kg|kgs|kilos?|kilograms?|lbs?|pounds?)\b/iu;
 
@@ -99,13 +107,50 @@ export function textsOf(content: Content): string[] {
   return [content.title, ...content.kit, ...moves];
 }
 
+/** The most a content may be, in bytes of the text the database keeps (book_items_content_size). */
+export const CONTENT_MAX_BYTES = 16_384;
+const TOO_LONG = `is too long to keep: at most ${CONTENT_MAX_BYTES} bytes`;
+
+/** A text as the R9 test reads it: format characters out, compatibility forms folded. */
+const foldedOf = (text: string): string => text.replace(/\p{Cf}/gu, '').normalize('NFKC');
+
 /** Why the content breaks R9, or null. */
 export function r9Refusal(content: Content): string | null {
-  const texts = textsOf(content);
+  const texts = textsOf(content).map(foldedOf);
   if (texts.some((text) => BODY_WORDS.test(text))) return 'must not mention calories, weight loss or any body measure';
   if (content.kind === 'workout' && texts.some((text) => LIFT_WEIGHT.test(text))) return 'must not give a weight to lift';
   return null;
 }
+
+/** The value as Postgres prints a jsonb (`{"a": 1, "b": [1, 2]}`): keys in any order give the same
+ * length, which is all the size check needs. */
+function jsonbTextOf(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(jsonbTextOf).join(', ')}]`;
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.entries(value).map(([key, one]) => `${JSON.stringify(key)}: ${jsonbTextOf(one)}`).join(', ')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/** The content's size in bytes, as the database's check counts it. */
+export const contentBytesOf = (content: Content): number => Buffer.byteLength(jsonbTextOf(content), 'utf8');
+
+/** Whether a failed parse failed on the size alone among its problems. */
+export const isTooLong = (error: z.ZodError): boolean => error.issues.some((issue) => issue.message === TOO_LONG);
+
+/** The same value with every object's keys in order, as JSON: one text for one content. */
+function canonicalOf(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalOf).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalOf((value as Record<string, unknown>)[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/** A hash of the content as the schema leaves it (each text on one line, nulls filled in, extra
+ * fields gone): a draft and the same content kept in the book hash alike. */
+export const contentHashOf = (content: Content): string => createHash('sha256').update(canonicalOf(content)).digest('hex');
 
 function contentOf(object: Make) {
   return z.discriminatedUnion('kind', [workoutOf(object), recipeOf(object)]);
@@ -118,14 +163,15 @@ export type Content = z.output<typeof looseContent>;
 export type Workout = Extract<Content, { kind: 'workout' }>;
 export type Recipe = Extract<Content, { kind: 'recipe' }>;
 
-const withR9 = <S extends z.ZodType<Content>>(schema: S) =>
+const withRules = <S extends z.ZodType<Content>>(schema: S) =>
   schema.superRefine((content, context) => {
     const refusal = r9Refusal(content);
     if (refusal !== null) context.addIssue({ code: 'custom', message: refusal, path: [] });
+    if (contentBytesOf(content) > CONTENT_MAX_BYTES) context.addIssue({ code: 'custom', message: TOO_LONG, path: [] });
   });
 
 /** A book item's content as a person sends it: strict. */
-export const bookContent = withR9(strictContent);
+export const bookContent = withRules(strictContent);
 
 /** A coach's draft: the same rules, its extra fields dropped. */
-export const draftContent = withR9(looseContent);
+export const draftContent = withRules(looseContent);

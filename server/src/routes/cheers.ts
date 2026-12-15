@@ -6,8 +6,9 @@
 // A line takes cheers when it is a check-in, a challenge done by a member, a plan or a book line
 // (cheers/view.ts). A line the caller cannot see (chat/visible.ts), of a person the caller blocked or
 // who blocked them, or that takes no cheers, is 404 not_found; one's own line is 400
-// invalid_request. A new cheer is pushed to the one whose line it is (push/rules.ts: at most one
-// `cheer` push in any hour, behind mute, quiet hours, blocks and the day's cap). A change moves the
+// invalid_request. A member's first cheer of a line is pushed to the one whose line it is, once ever
+// (a cheer taken back and given again pushes nothing: cheers/store.ts), and push/rules.ts holds it
+// to at most one `cheer` push in any hour, behind mute, quiet hours, blocks and the day's cap. A change moves the
 // line to a new seq, so the next poll shows it with its count. The log holds the person and the
 // group only.
 
@@ -50,11 +51,14 @@ function seesToCheer(reader: Reader, line: EventLine): boolean {
 export function putCheer(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const { reader, state, memberId, line } = await cheerableOrRefuse(deps, req, res);
-    const added = await deps.chat.cheers.cheer(reader.groupId, line.id, memberId, deps.now());
-    if (added) {
+    const cheered = await deps.chat.cheers.cheer(reader.groupId, line.id, memberId, deps.now());
+    if (cheered !== 'none') {
       deps.log.info('cheer.set', { person: reader.personId, group: reader.groupId, requestId: requestIdOf(res) });
       const to = state.members.find((member) => member.memberId === line.memberId)?.personId;
-      if (to !== undefined) pushLater(deps, { kind: 'cheer', groupId: reader.groupId, by: reader.personId, to, itemId: line.id });
+      // Pushed once a cheerer and line, ever: a cheer taken back and given again pushes nothing.
+      if (to !== undefined && cheered === 'first') {
+        pushLater(deps, { kind: 'cheer', groupId: reader.groupId, by: reader.personId, to, itemId: line.id });
+      }
     }
     res.status(204).end();
   };

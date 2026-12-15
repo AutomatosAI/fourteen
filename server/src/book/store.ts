@@ -41,7 +41,7 @@ export interface BookStore {
   itemOf(id: string): Promise<BookItem | null>;
   /** Keeps an item for the person: it, or null when they hold BOOK_MAX already. */
   add(personId: PersonId, content: Content, by: Writer | null, at: Date): Promise<BookItem | null>;
-  /** Deletes the person's item, taking its line back when it was shared. */
+  /** Deletes the person's item and takes back any line it has, shared or being shared. */
   remove(personId: PersonId, id: string, at: Date): Promise<void>;
   /** Shares the person's item in the member's group. Throws MembershipEnded when the member has left. */
   share(ask: Readonly<{ id: string; personId: PersonId; groupId: string; memberId: string; at: Date }>): Promise<Shared>;
@@ -109,18 +109,33 @@ export async function takeBookLineBack(tx: Queryable, id: string, at: Date): Pro
 
 const GroupRow = z.object({ group_id: z.string() });
 
+/** Every group the item's line is in or could be written in now: the one it is shared in, the one its
+ * line shows in, and the person's own (a share there may be under way). */
+async function lineGroupsOf(tx: Queryable, personId: PersonId, id: string): Promise<string[]> {
+  const found = await tx.query(
+    `SELECT m.group_id FROM book_items b JOIN members m ON m.id = b.shared_member_id WHERE b.id = $1 AND b.person_id = $2
+     UNION SELECT e.group_id FROM chat_events e WHERE e.type = 'book' AND e.data ->> 'itemId' = $1::text
+       AND EXISTS (SELECT 1 FROM book_items b WHERE b.id = $1 AND b.person_id = $2)
+     UNION SELECT group_id FROM members WHERE person_id = $2 AND left_at IS NULL`,
+    [id, personId],
+  );
+  return [...new Set(found.rows.map((row) => GroupRow.parse(row).group_id))].sort();
+}
+
+/** Deletes the item, then takes its line back whatever the item said about sharing: a share that
+ * ended just before the delete has written a line the item's row did not show at the first read.
+ * The groups' lines are locked first, in order, as a share takes them before the item's row; a line
+ * found in a group not locked yet (the person moved group meanwhile) has its group locked then. */
 async function remove(db: Db, personId: PersonId, id: string, at: Date): Promise<void> {
   await db.transaction(async (tx) => {
-    const group = await tx.query(
-      `SELECT m.group_id FROM book_items b JOIN members m ON m.id = b.shared_member_id WHERE b.id = $1 AND b.person_id = $2`,
-      [id, personId],
-    );
-    const shared = GroupRow.safeParse(group.rows[0]);
-    if (shared.success) {
-      await lockLines(tx, shared.data.group_id);
-      await takeBookLineBack(tx, id, at);
-    }
-    await tx.query('DELETE FROM book_items WHERE id = $1 AND person_id = $2', [id, personId]);
+    const locked = await lineGroupsOf(tx, personId, id);
+    for (const groupId of locked) await lockLines(tx, groupId);
+    const deleted = await tx.query('DELETE FROM book_items WHERE id = $1 AND person_id = $2 RETURNING id', [id, personId]);
+    if (deleted.rows.length === 0) return;
+    const lines = await tx.query(`SELECT group_id FROM chat_events WHERE type = 'book' AND data ->> 'itemId' = $1::text`, [id]);
+    const later = lines.rows.map((row) => GroupRow.parse(row).group_id).filter((groupId) => !locked.includes(groupId));
+    for (const groupId of [...new Set(later)].sort()) await lockLines(tx, groupId);
+    await takeBookLineBack(tx, id, at);
   });
 }
 

@@ -149,3 +149,9 @@ export function weekDoneOf(kind: ChallengeKind, people: readonly PersonRecord[],
 export function isSettled(done: WeekDone): boolean {
   return done.members.length > 0 || done.group?.met === true;
 }
+
+/** Settled as the group may know it: only members who share their check-ins count, so the owner's
+ * swap (and `canSwap`) tells nobody that a member who keeps their check-ins to themselves did it. */
+export function isSettledForGroup(kind: ChallengeKind, people: readonly PersonRecord[], zone: string, span: Span): boolean {
+  return isSettled(weekDoneOf(kind, people.filter((person) => sharesOf(person).checkIns), zone, span));
+}

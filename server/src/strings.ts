@@ -76,6 +76,7 @@ export const MESSAGES = {
   reportLimit: "That's a lot of reports. Try again later.",
   draftFailed: "The coach couldn't lay that out. Ask again.",
   bookFull: 'Your book is full: it holds 100. Take one out first.',
+  contentTooLong: "That's too long to keep. Make it shorter and try again.",
   bookItemNotFound: "That isn't in your book or your group's.",
   challengeSettled: "This week's challenge can't be swapped now: someone has done it, or it was swapped already.",
 } as const;

@@ -11,6 +11,7 @@ import {
   countedForGroup,
   groupProgressOf,
   isSettled,
+  isSettledForGroup,
   personProgressOf,
   sessionsIn,
   weekDoneOf,
@@ -198,5 +199,13 @@ describe('settled', () => {
     expect(isSettled({ members: ['a'], group: null })).toBe(true);
     expect(isSettled({ members: [], group: { done: 1, target: 2, met: false } })).toBe(false);
     expect(isSettled({ members: [], group: { done: 2, target: 2, met: true } })).toBe(true);
+  });
+
+  it('as the group may know it: a member who keeps check-ins private never settles it', () => {
+    const long: readonly Session[] = [['2027-01-12', '2027-01-12T18:00:00Z', 75, 'run']];
+    const quiet = personOf('b', long, { shares: { checkIns: false, dryDays: true } });
+    expect(isSettledForGroup('long_one', [personOf('a', []), quiet], LISBON, WEEK)).toBe(false);
+    expect(isSettledForGroup('long_one', [personOf('a', long), quiet], LISBON, WEEK)).toBe(true);
+    expect(weekDoneOf('long_one', [quiet], LISBON, WEEK).members).toEqual(['b']);
   });
 });

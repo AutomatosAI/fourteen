@@ -19,7 +19,7 @@ import type { PersonRecord } from '../scoring/person.js';
 import { currentWeekOf, seasonStateOf, weeksOf, type Week } from '../scoring/weeks.js';
 import type { ChallengeKind } from './kinds.js';
 import { pickKind, swapKind, takesChallenge } from './pick.js';
-import { isSettled, weekDoneOf } from './score.js';
+import { isSettledForGroup, weekDoneOf } from './score.js';
 import type { Challenge } from './store.js';
 
 export type WeekDeps = Pick<AppDeps, 'chat' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'later'>;
@@ -105,14 +105,15 @@ export async function runChallenges(deps: WeekDeps, now: Date): Promise<void> {
 
 export type Swap = 'swapped' | 'settled';
 
-/** The owner's swap of this week's challenge: once a week, while nobody has done it. */
+/** The owner's swap of this week's challenge: once a week, while nobody who shares check-ins has done
+ * it. Every member's line is put right for the new kind after it, a private member's too. */
 export async function swapChallenge(deps: WeekDeps, state: GroupState, at: Date): Promise<Swap> {
   const local = localNowOf(at, state.timeZone);
   const week = challengeWeekOf(state, local);
   const challenge = week === null ? null : await deps.chat.challenges.challengeOn(state.id, week.startsOn);
   if (week === null || challenge === null || challenge.swapped) return 'settled';
   const { people } = await groupInputOf(deps, state, at);
-  if (isSettled(weekDoneOf(challenge.kind, people, state.timeZone, week))) return 'settled';
+  if (isSettledForGroup(challenge.kind, people, state.timeZone, week)) return 'settled';
   const to = swapKind(challenge.kind, week, await previousKindOf(deps, state, week));
   if (to === null || !(await deps.chat.challenges.swap(state.id, week.startsOn, challenge.kind, to))) return 'settled';
   deps.log.info('challenge.swapped', { group: state.id, kind: to });

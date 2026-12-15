@@ -1,9 +1,10 @@
 // The chat's stores, made together from one database, with PRD-002's (the book, the week's
-// challenge, cheers and plans), which hang off the group's timeline too.
+// challenge, cheers and plans, and the drafts' receipts), which hang off the group's timeline too.
 
 import { createBookStore, type BookStore } from '../book/store.js';
 import { createChallengeStore, type ChallengeStore } from '../challenges/store.js';
 import { createCheerStore, type CheerStore } from '../cheers/store.js';
+import { createDraftReceiptStore, type DraftReceiptStore } from '../drafts/receipts.js';
 import type { Db } from '../people/db.js';
 import { createPlanStore, type PlanStore } from '../plans/store.js';
 import { createCoachStore, type CoachStore } from './coach-store.js';
@@ -24,6 +25,7 @@ export type ChatStores = Readonly<{
   challenges: ChallengeStore;
   cheers: CheerStore;
   plans: PlanStore;
+  receipts: DraftReceiptStore;
 }>;
 
 export function createChatStores(db: Db): ChatStores {
@@ -38,5 +40,6 @@ export function createChatStores(db: Db): ChatStores {
     challenges: createChallengeStore(db),
     cheers: createCheerStore(db),
     plans: createPlanStore(db),
+    receipts: createDraftReceiptStore(db),
   });
 }

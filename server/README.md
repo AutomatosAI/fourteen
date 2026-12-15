@@ -156,22 +156,41 @@ rules (no calories, no body measure, no weight to lift, general guidance only, n
 or lasting pain but to see a doctor or physiotherapist) are fixed words; the person's words go in
 as quoted data. The answer is untrusted: the JSON is taken out of a fence or words around it,
 parsed and checked with `src/book/content.ts`, the schema the book holds; what was wrong goes back
-in the schema's words only. Twice wrong is 502 `draft_failed`. Nothing is kept.
+in the schema's words only. Twice wrong is 502 `draft_failed`. The whole draft ends by one deadline
+a minute inside the lease (`src/drafts/deadline.ts`): a stream still running then is cut, the ask
+again is made only with a minute left and never once delete all has begun, and an answer is read up
+to 64 KB. No word is kept: an answered draft leaves a receipt in `draft_receipts` (person, coach,
+kind, a hash of the content, when; `src/drafts/receipts.ts`), deleted after a day by the jobs and
+with the person.
+
+The schema (`src/book/content.ts`) also holds the content to the 16,384 bytes the table checks,
+counted as Postgres prints jsonb (a space after each colon and comma), so an item over it is a 400
+in words and never the database's refusal; and it looks for the R9 words with format characters
+(`\p{Cf}`) taken out and compatibility forms folded (NFKC).
 
 **The book** (`src/book/`): `book_items`, a person's own; sharing sets the membership it is shared
 under and writes the `book` line in one transaction under the group's lines lock, then the member's
 row. Taking an item out, deleting it, leaving, removal and delete all take the line back (its title
-emptied, its cheers deleted); copies are the copier's own rows and stay.
+emptied, its cheers deleted); copies are the copier's own rows and stay. A delete locks the lines of
+every group the item's line is or could be in (where it is shared, where its line is, the person's
+own) before the item's row, as a share does, and takes any line of the item back after it, so a
+share that ended just before leaves no line. `by` is a claim the server checks: a coach is kept only
+when a receipt of that coach's draft of the same content for the person is under a day old;
+anything else, `app` included, is kept as null, never refused.
 
 **The week's challenge** (`src/challenges/`): pure scoring (`score.ts`) and a pick fixed by the
 group and the week (`pick.ts`); the `challenges` row is the claim. The `challenge_done` lines are
-put right after each check-in written or taken back and by the minute's job. A week is keyed by
+put right after each check-in written or taken back and by the minute's job, which compares them
+with a plain read first and opens a transaction (and takes the group's lines lock) only when one
+must change. Settled, for the owner's swap and `canSwap`, counts only members who share check-ins
+(`isSettledForGroup`), so a private member never shows through it. A week is keyed by
 its first day in its season (the Monday, or the season's first day), as the crown and round-up
 are; the week before is the season's week before, and a season's first week has none. The season
 is read only through the group's state (`GroupState.season`) and `src/scoring/weeks.ts`.
 
 **Cheers and plans** (`src/cheers/`, `src/plans/`): a cheer is a row in `cheers` and moves its line
-to a new seq; a plan is its `plan` line, one a member a day. Both are cut per reader as the lines
+to a new seq; a member's first cheer of a line is marked in `cheers_pushed` and only that one is
+pushed, so a cheer taken back and given again pushes nothing more; a plan is its `plan` line, one a member a day. Both are cut per reader as the lines
 are: blocks either way, and the `checkIns` switch for plans.
 
 **The round-up** (`src/chat/round-up.ts`) runs every minute, with the clock passed in: for each
@@ -511,9 +530,11 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `reports` | A report: the reporter, the group, the target (`message`, `event` or `private_reply`) and its id, the author (person or coach), the words as they stood, the reason, the note, Automatos's answer, the time | An unknown target or reason; a note over 500 characters; a second report of one item by one person |
 | `chat_events` (PRD-002) | The `book`, `plan`, `challenge_set` and `challenge_done` lines (`migrations/1797292800000_fourteen-every-day-lines.sql`); `season` is also a known type, for the seasons work | A challenge line with no week; a plan with no day; a member line of these types with no member, but a challenge's |
 | `pushes`, `push_days`, `reports` (PRD-002) | The `challenge_set`, `cheer` and `plan` kinds; the `plan` once-a-day claim; the `book` report target | |
-| `book_items` | A person's workouts and recipes (`migrations/1797292800001_fourteen-book.sql`): `kind`, `content` (the checked JSON), `written_by`, `created_at`, and the membership it is shared under, with when (null: not shared) | Content over 16 KB; an unknown kind or writer; a share with no time; a second `book` line for one item |
+| `book_items` | A person's workouts and recipes (`migrations/1797292800001_fourteen-book.sql`): `kind`, `content` (the checked JSON), `written_by` (a coach only when a draft receipt proves it), `created_at`, and the membership it is shared under, with when (null: not shared) | Content over 16 KB; an unknown kind or writer; a share with no time; a second `book` line for one item |
 | `challenges` | One a group a week (`migrations/1797292800002_fourteen-challenges.sql`): `week_monday` (the week's first day in its season, the key the crown and round-up use), `kind`, `swapped`, `set_at`. No person | An unknown kind; a second `challenge_set` line a week, or a second `challenge_done` a member a week |
+| `draft_receipts` | The server's witness of a coach's draft (`migrations/1797292800001_fourteen-book.sql`): person, coach, kind, a SHA-256 of the content, when. No word. Deleted after a day | An unknown coach or kind; a hash that is not 64 hex characters |
 | `cheers` | One a member a line (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member, when | A second cheer of one line by one member; a second `plan` line a member a day |
+| `cheers_pushed` | That a member's cheer of a line was pushed, once ever (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member. Goes with the line and the membership | A second mark of one line by one member |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
 `reports`, which keeps its words with the reporter and the author set to null.
@@ -542,6 +563,7 @@ once by a claim in the database, and one's failure never stops the others:
   `challenge_set` push; the `challenges` row is the claim. Then each group's `challenge_done` lines
   for the weeks whose check-ins can still change are put right.
 - **Old plans**: plans for days more than 7 days ago (UTC) become tombstones, their cheers deleted.
+- **Drafts' receipts**: receipts in `draft_receipts` more than a day old are deleted.
 
 ## Push
 
