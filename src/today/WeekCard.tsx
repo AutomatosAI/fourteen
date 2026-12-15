@@ -8,7 +8,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useWhoSees } from '../sharing/use-who-sees';
-import { useTokens } from '../styles/theme';
+import { useRoles, useTokens } from '../styles/theme';
 import { Button, Card, Divider, Text } from '../ui';
 import { checkInActions } from './check-in';
 import { DotNumber } from './DotNumber';
@@ -100,12 +100,13 @@ function CheckInAction(props: WeekCardProps) {
 
 export function WeekCard(props: WeekCardProps) {
   const { spacing } = useTokens();
+  const { weekCard } = useRoles();
   const { today, week } = props;
   const doing = today.dry.doing;
   const seen = useWhoSees();
   const labels = gridLabels(doing, seen('today.week.days.dry'), seen('today.week.days.session'));
   return (
-    <Card>
+    <Card style={{ backgroundColor: weekCard }}>
       <View style={{ gap: spacing.space3 }}>
         <View style={[styles.row, styles.between, { gap: spacing.space3 }]}>
           <Text variant="title" level={4} accessibilityRole="header">

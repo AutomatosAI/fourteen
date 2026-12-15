@@ -7,14 +7,16 @@ import { Stack } from 'expo-router';
 
 import { AppGate } from '../../src/app-state/AppGate';
 import { OnboardingGate } from '../../src/onboarding/OnboardingGate';
+import { useStackOptions } from '../../src/styles/ground/use-ground';
 
 const SCREEN_OPTIONS = Object.freeze({ headerShown: false });
 
 export default function AppLayout() {
+  const options = useStackOptions(SCREEN_OPTIONS);
   return (
     <AppGate>
       <OnboardingGate>
-        <Stack screenOptions={SCREEN_OPTIONS} />
+        <Stack screenOptions={options} />
       </OnboardingGate>
     </AppGate>
   );

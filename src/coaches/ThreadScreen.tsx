@@ -37,7 +37,9 @@ const REPORT_ACTIONS = Object.freeze([{ name: REPORT_ACTION, label: REPORT_COPY.
 
 /** A coach's reply; with an id, "Report this" on a long press and as its accessibility action. */
 function CoachReply({ row, name, coach, onReport }: CoachReplyProps) {
-  const bubble = <CoachBubble name={name} text={row.text} time={row.time} end={row.end} />;
+  const bubble = (
+    <CoachBubble name={name} coach={coach} text={row.text} time={row.time} end={row.end} />
+  );
   const target = replyReportOf(row, coach);
   if (target === null) return bubble;
   return (

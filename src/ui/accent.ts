@@ -4,7 +4,7 @@
 // So text, a glyph, a rule or a dot "in the accent" is drawn in `accent` where that reads on the
 // palette's page and on its cards, and in `primary`, the palette's strong ink, where it does not. Every shared
 // place that paints the accent as a foreground reads it here. A ground in the accent, with its
-// own accentForeground on it (the count badge), keeps `colours.accent`.
+// own accentForeground on it, keeps `colours.accent`.
 //   Each candidate is measured as it is drawn: a ground over the page, the mark over that, with
 // any alpha a token carries (src/styles/tokens/colour-read.ts). A candidate, a ground or a page
 // that cannot be read reads as nothing, so it is skipped and the lookup never throws, whatever an

@@ -2,7 +2,7 @@
 // expo-secure-store under the app's registry lists: the store's key, and Clerk's items written
 // through it), the encrypted store and the install marker's own file (memory stores), and the
 // query cache persisted into the store. The store holds the person's entries and the phone's own
-// choice (Light / Dark / System). A test file that imports this mocks expo-secure-store first.
+// choices (Light / Dark / System, and the look). A test file that imports this mocks expo-secure-store first.
 
 import { persistQueryClientSave } from '@tanstack/react-query-persist-client';
 
@@ -18,6 +18,7 @@ import { createSecureKeyRegistry } from '../../../lib/secure-keys';
 import { INSTALL_MARKER_KEY, INSTALL_MARKER_VALUE } from '../../../session/config';
 import { memoryStorage } from '../../../storage/encrypted-storage';
 import { CLERK_CLIENT_ITEM, LISTED_KEYS, STORAGE_KEY_ITEM } from '../../../storage/secure-registry';
+import { LOOK_STORAGE_KEY } from '../../../styles/look-choice';
 import { THEME_CHOICE_STORAGE_KEY } from '../../../styles/theme-choice';
 
 /** A key Clerk might ask its token cache for besides its client item: known only to the index. */
@@ -27,8 +28,11 @@ export const STORE_KEY = 'A'.repeat(32);
 /** A person's entry in the encrypted store beside the query cache (a later wave's data). */
 export const PERSON_ENTRY = 'fourteen.person-entry';
 
-/** The phone's own choices: Light / Dark / System. */
-export const PHONE_ENTRIES: readonly string[] = Object.freeze([THEME_CHOICE_STORAGE_KEY]);
+/** The phone's own choices: Light / Dark / System, and the look. */
+export const PHONE_ENTRIES: readonly string[] = Object.freeze([
+  THEME_CHOICE_STORAGE_KEY,
+  LOOK_STORAGE_KEY,
+]);
 
 /** The keychain: the store's key, the registry over it. */
 export function keychainOf(initial: Record<string, string> = {}) {

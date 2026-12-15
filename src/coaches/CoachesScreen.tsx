@@ -12,6 +12,7 @@ import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
 import { Card, Chip, Header, ListRow, Screen, Text } from '../ui';
+import { COACH_INK } from './Bubbles';
 import { COACHES, threadPath, type Coach } from './coaches';
 import { COACH_LINE, COACH_NAME, COACHES_COPY } from './strings';
 
@@ -26,7 +27,7 @@ function CoachRow({ coach }: { readonly coach: Coach }) {
       <View style={[styles.row, { gap: spacing.space3 }]}>
         <View style={[styles.grow, { gap: spacing.space1 }]}>
           <View style={[styles.row, { gap: spacing.space2 }]}>
-            <Text variant="title" level={4}>
+            <Text variant="title" level={4} ink={COACH_INK[coach]}>
               {name}
             </Text>
             <Chip label={COACHES_COPY.ai} tone="accent" />

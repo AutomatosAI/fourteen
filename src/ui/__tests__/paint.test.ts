@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { tokensFor } from '../../styles/tokens';
 import { MIN_TOUCH, hitSlopFor, joinLabel, paint, stackedSlop, tint, touchRoom } from '../paint';
 
-const { colours } = tokensFor('fourteen', 'light');
+const { colours } = tokensFor('classic', 'light');
 
 describe('paint', () => {
   it('reads a token, and passes transparent through', () => {

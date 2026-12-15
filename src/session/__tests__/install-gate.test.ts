@@ -104,10 +104,12 @@ describe('the install gate', () => {
     const opens = ROOT_LAYOUT.indexOf('<InstallGate>');
     const closes = ROOT_LAYOUT.indexOf('</InstallGate>');
     expect(opens).toBeGreaterThan(0);
-    for (const inside of ['ThemeProvider', 'QueryRoot', 'AuthRoot', 'Stack']) {
+    // the router's stack is RootStack, which reads the theme: mounted inside the gate too
+    for (const inside of ['ThemeProvider', 'QueryRoot', 'AuthRoot', 'RootStack']) {
       expect(ROOT_LAYOUT.indexOf(`<${inside}`)).toBeGreaterThan(opens);
-      expect(ROOT_LAYOUT.lastIndexOf(inside)).toBeLessThan(closes);
+      expect(ROOT_LAYOUT.lastIndexOf(`<${inside}`)).toBeLessThan(closes);
     }
+    expect(ROOT_LAYOUT).toMatch(/function RootStack\(\) \{\s*return <Stack /);
   });
 
   it("the app's check opens the marker's own plain MMKV file and uses the app's registry", () => {

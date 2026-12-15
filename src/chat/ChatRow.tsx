@@ -123,7 +123,13 @@ export function ChatRow({ row, onRetry, onActions }: ChatRowProps) {
           label={CHAT_COPY.messageLabel(coachName(row.coach), row.text, row.time)}
           onActions={onActions}
         >
-          <CoachBubble name={coachName(row.coach)} text={row.text} time={row.time} end={row.end} />
+          <CoachBubble
+            name={coachName(row.coach)}
+            coach={row.coach}
+            text={row.text}
+            time={row.time}
+            end={row.end}
+          />
         </WithActions>
       );
     case 'pending':
