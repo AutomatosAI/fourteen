@@ -3,13 +3,15 @@
 // carries exactly the usage strings docs/release/ios-usage-keys.json records, each one honest. Both
 // are read from the evaluated config (expo config --type introspect: every plugin's mods applied),
 // so a permission or a key a config plugin adds fails here, not in review; every installed
-// library's own AndroidManifest.xml is held to the same list. Fourteen reads no photos: neither the
-// picker nor the media library is installed. Gradle dependencies and remote CocoaPods are not in
+// library's own AndroidManifest.xml is held to the same list. Fourteen reads no photo library: a
+// photo comes from the camera (after its ask) or the system picker (no library permission), from
+// one file, with no metadata (US-209); the media library is not installed. Gradle dependencies and remote CocoaPods are not in
 // node_modules: the built APK and an IPA scan check them (owed with the first device build).
 
 import { describe, expect, it } from 'vitest';
 
 import { APP_IDENTITY } from './settings/identity';
+import { PICKER_CALLERS } from './settings/permissions';
 import { sectionStartingWith, tableWithColumns } from './support/markdown';
 import {
   declaredPackages,
@@ -89,6 +91,18 @@ describe('the permission records parse (KR12)', () => {
   it('android-permissions.json fits its schema, which refuses an unknown field', () => {
     const extra = { ...android, allowed: [{ ...android.allowed[0], maxSdk: 28 }] };
     expect(androidPermissionsSchema.safeParse(extra).success).toBe(false);
+  });
+
+  it.each([
+    ['android.permission.CAMERA', true],
+    ['android.permission.health.READ_STEPS', true],
+    ['com.google.android.c2dm.permission.RECEIVE', true],
+    ['android.permission.other.READ', false],
+    ['CAMERA', false],
+    ['com.example.permission.lower', false],
+  ])('takes %s as a permission name: %s', (name, taken) => {
+    const named = { ...android, allowed: [{ ...android.allowed[0], name }] };
+    expect(androidPermissionsSchema.safeParse(named).success).toBe(taken);
   });
 
   it('ios-usage-keys.json fits its schema, which refuses an unknown field or a bare empty needs', () => {
@@ -208,9 +222,9 @@ describe('the iOS usage strings (R07, ITMS-90683)', () => {
   });
 });
 
-// The template attached photos through the system picker; Fourteen reads no photos, so neither
-// photo library module may arrive unseen.
-describe('no photo access (R08)', () => {
+// A photo (US-209) comes from the camera or the system picker, through one file, with no metadata;
+// the photo library itself is never read, so the media library may not arrive unseen.
+describe('photos come from the camera or the system picker, without metadata (R08)', () => {
   it('no product file passes legacy: true or exif: true', () => {
     const offenders = product
       .filter(({ text }) => /\b(legacy|exif)\s*:\s*true\b/.test(text))
@@ -218,10 +232,28 @@ describe('no photo access (R08)', () => {
     expect(offenders).toEqual([]);
   });
 
-  it.each([PICKER, MEDIA_LIBRARY])('%s is neither declared nor installed', (name) => {
+  it(`only ${PICKER_CALLERS.entries.join(', ')} imports ${PICKER} as a value`, () => {
+    const importsPicker = (text: string) =>
+      [...text.matchAll(new RegExp(`import\\s+(type\\s+)?[^;]*?from\\s+'${PICKER}'`, 'g'))].some(
+        ([, typeOnly]) => typeOnly === undefined,
+      ) || new RegExp(`(require|import)\\(\\s*'${PICKER}'\\s*\\)`).test(text);
+    const callers = product.filter(({ text }) => importsPicker(text)).map(({ file }) => file);
+    expect(callers).toEqual(PICKER_CALLERS.entries);
+  });
+
+  it('the picker asks for no metadata, no editing and one photo, from the system picker', () => {
+    const picker = readRepoFile(PICKER_CALLERS.entries[0] ?? '');
+    expect(picker).toMatch(/\bexif: false\b/);
+    expect(picker).toMatch(/\ballowsMultipleSelection: false\b/);
+    expect(picker).not.toMatch(/\blegacy\b/);
+    expect(picker).not.toMatch(/\bbase64\b/);
+    expect(picker).not.toMatch(/MediaLibrary|requestMediaLibraryPermissionsAsync/);
+  });
+
+  it(`${MEDIA_LIBRARY} is neither declared nor installed`, () => {
     const names = [...declaredPackages(readPackageJson()), ...lockPackages(readLock())].flatMap(
       (entry) => entry.names,
     );
-    expect(names).not.toContain(name);
+    expect(names).not.toContain(MEDIA_LIBRARY);
   });
 });

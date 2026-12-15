@@ -17,6 +17,10 @@ const kit = vi.hoisted(() => ({
   requestAuthorization: vi.fn(async (_: unknown) => true),
   queryWorkoutSamples: vi.fn(async (_: unknown) => [] as unknown[]),
   queryQuantitySamples: vi.fn(async (_: string, __: unknown) => [] as unknown[]),
+  queryCategorySamples: vi.fn(async (_: string, __: unknown) => [] as unknown[]),
+  queryStatisticsCollectionForQuantity: vi.fn(
+    async (_: string, __: unknown, ___: unknown, ____: unknown, _____: unknown) => [] as unknown[],
+  ),
 }));
 
 const connect = vi.hoisted(() => ({
@@ -27,6 +31,9 @@ const connect = vi.hoisted(() => ({
     async () => [{ accessType: 'read', recordType: 'ExerciseSession' }] as unknown[],
   ),
   readRecords: vi.fn(async (_: string, __: unknown) => ({ records: [] as unknown[] })),
+  aggregateRecord: vi.fn(
+    async (_: unknown) => ({ COUNT_TOTAL: 0, DISTANCE: { inMeters: 0 } }) as unknown,
+  ),
   openHealthConnectSettings: vi.fn(),
 }));
 
@@ -35,6 +42,8 @@ vi.mock('@kingstinct/react-native-healthkit', () => ({
   requestAuthorization: kit.requestAuthorization,
   queryWorkoutSamples: kit.queryWorkoutSamples,
   queryQuantitySamples: kit.queryQuantitySamples,
+  queryCategorySamples: kit.queryCategorySamples,
+  queryStatisticsCollectionForQuantity: kit.queryStatisticsCollectionForQuantity,
 }));
 
 vi.mock('react-native-health-connect', () => ({
@@ -48,6 +57,7 @@ vi.mock('react-native-health-connect', () => ({
   requestPermission: connect.requestPermission,
   getGrantedPermissions: connect.getGrantedPermissions,
   readRecords: connect.readRecords,
+  aggregateRecord: connect.aggregateRecord,
   openHealthConnectSettings: connect.openHealthConnectSettings,
 }));
 
@@ -74,6 +84,10 @@ describe('one interface on both phones', () => {
       expect(await port.workouts(START, END), name).toEqual([]);
       expect(await port.weights(START, END), name).toEqual([]);
       expect(() => port.openSettings(), name).not.toThrow();
+      expect(await port.requestKind('sleep'), name).toBe('granted');
+      expect(await port.stepsByDay([]), name).toEqual([]);
+      expect(await port.sleepSpans(START, END), name).toEqual([]);
+      expect(await port.restingHeart(START, END), name).toEqual([]);
     }
   });
 });

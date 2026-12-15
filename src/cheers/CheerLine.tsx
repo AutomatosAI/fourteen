@@ -1,5 +1,6 @@
 // An event line about a friend with its cheer (PRD-002 US-207): the app's line, then "Cheer" with
 // how many (selected once the person has cheered) and who. VoiceOver hears "Cheer, 3, selected".
+// A check-in with a photo draws its cheer under the photo (CheerUnder, src/chat/ChatRow.tsx).
 
 import { StyleSheet, View } from 'react-native';
 
@@ -21,8 +22,18 @@ export type CheerLineProps = Readonly<{
 export function CheerLine({ text, time, cheer, onCheer }: CheerLineProps) {
   const { spacing } = useTokens();
   return (
-    <View style={[styles.centre, { gap: spacing.space1 }]}>
+    <View style={{ gap: spacing.space1 }}>
       <FixedLine text={text} time={time} />
+      <CheerUnder cheer={cheer} onCheer={onCheer} />
+    </View>
+  );
+}
+
+/** "Cheer" with how many, and who, under a line or a check-in's photo. */
+export function CheerUnder({ cheer, onCheer }: Pick<CheerLineProps, 'cheer' | 'onCheer'>) {
+  const { spacing } = useTokens();
+  return (
+    <View style={[styles.centre, { gap: spacing.space1 }]}>
       <Pill
         label={CHEER_COPY.cheer}
         selected={cheer.you}

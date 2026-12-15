@@ -4,7 +4,8 @@
 // kept, and once Automatos has taken the record it is not asked again.
 //
 //   200 { agreed: true, version }  both are on record
-//   409 consent_version_stale      `version` is not the current wording
+//   409 consent_version_stale      `version` is not a wording the gate takes (GATE_CONSENT_VERSIONS:
+//                                  an app one wording behind still agrees to its own)
 //   502 automatos_unavailable      the server's record is kept; the same call finishes it
 //   503 automatos_busy             another consent call for the person is still running
 //   409 erase_in_progress          the person's delete all began after the erase guard let this in
@@ -20,7 +21,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 
 import { AutomatosError } from '../automatos/index.js';
-import { CURRENT_CONSENT_VERSION } from '../consent/store.js';
+import { GATE_CONSENT_VERSIONS } from '../consent/store.js';
 import type { AppDeps } from '../deps.js';
 import { clerkUserOf } from '../http/auth.js';
 import { bodyOf } from '../http/body.js';
@@ -54,7 +55,7 @@ async function recordInAutomatos(deps: Deps, res: Response, personId: PersonId):
 export function postConsent(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const { version } = bodyOf(ConsentBody, req);
-    if (version !== CURRENT_CONSENT_VERSION) throw consentVersionStale();
+    if (!GATE_CONSENT_VERSIONS.includes(version)) throw consentVersionStale();
     const { person, created } = await deps.store.findOrCreatePerson(clerkUserOf(res));
     if (created) deps.log.info('person.created', { person: person.id, requestId: requestIdOf(res) });
     const record = await deps.consents.agree(person.id, version, deps.now());

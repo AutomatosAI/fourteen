@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { localDateOf } from '../lib/local-day';
+import { StepsLine } from '../health-more/StepsLine';
 import { FollowUpCard } from '../pint/FollowUpCard';
 import { PintBar } from '../pint/PintBar';
 import { PLACE_COPY } from '../places/strings';
@@ -103,6 +104,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
       )}
       <EveryDayCards today={today} now={now} readAt={readAt} />
       <GroupTodayCard today={today} />
+      <StepsLine />
       <TodayAsks today={today} now={now} fresh={fresh} freshAt={freshAt} />
       <CheckInSheet
         visible={checkingIn}

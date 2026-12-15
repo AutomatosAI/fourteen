@@ -9,7 +9,7 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { permission } from '../reminders/native';
+import { makeAndroidChannels, permission } from '../reminders/native';
 import { projectIdOf } from './project-id';
 import { createPushRegistration } from './registration';
 
@@ -17,7 +17,11 @@ import { createPushRegistration } from './registration';
 export const appPushRegistration = createPushRegistration({
   projectId: () => projectIdOf(Constants.expoConfig),
   permission,
-  expoToken: async (projectId) => (await Notifications.getExpoPushTokenAsync({ projectId })).data,
+  // the group's channel first: Android drops a push that names a channel the phone has not made
+  expoToken: async (projectId) => {
+    await makeAndroidChannels();
+    return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  },
   dropDeviceToken: () => Notifications.unregisterForNotificationsAsync(),
   platform: Platform.OS === 'android' ? 'android' : 'ios',
 });

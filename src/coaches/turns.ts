@@ -5,7 +5,9 @@
 // end written into the thread the phone keeps (thread.ts). A text is screened before it is sent
 // (checkBeforeSend): a hit sends nothing, shows the card, and the text stays in the box. A refusal
 // before the stream is answered to the caller, and the text stays in the box too. Work that ends
-// after the person left (src/session/generation.ts) writes nothing. Pure over its ports
+// after the person left (src/session/generation.ts) writes nothing. A picture to Chef (US-209) is
+// uploaded only once the words have passed the screen, then named on the turn and kept (by its id)
+// on the person's message. Pure over its ports
 // (use-thread.ts wires the app's store and client).
 
 import type { StreamingResponse } from '../api/transport-types';
@@ -14,6 +16,7 @@ import { memoryStore, type MemoryStore } from '../lib/memory-store';
 import { checkBeforeSend, type SendTopic } from '../safety/gate';
 import type { Live } from '../session/generation';
 import { COACHES, type Coach } from './coaches';
+import type { PhotoRef } from '../photos/schemas';
 import { applyFrame, STARTING, type Reply } from './reply';
 import { readCoachStream } from './stream';
 import { appendThread, entryOfReply, type ThreadEntry } from './thread';
@@ -55,8 +58,8 @@ export type TurnDeps = Readonly<{
 export type StartTurn = Readonly<{
   coach: Coach;
   personId: string;
-  /** Opens the stream: a private turn or a pint press. */
-  open: () => Promise<StreamingResponse>;
+  /** Opens the stream: a private turn (naming its picture's id, if any) or a pint press. */
+  open: (photoId?: string) => Promise<StreamingResponse>;
   /** What the thread keeps once the stream has opened: the person's message, or the pint line. */
   opening: ThreadEntry;
   /** A pint press: its first reply gets the quick replies. */
@@ -118,22 +121,35 @@ async function startTurn(store: Store, deps: TurnDeps, input: StartTurn): Promis
   return { kind: 'sent' };
 }
 
+/** A message to send: its words, and the picture's upload when one goes (Chef, US-209). */
+export type SendInput = Omit<StartTurn, 'opening' | 'pint'> &
+  Readonly<{ text: string; photo?: () => Promise<PhotoRef> }>;
+
 export function createTurns(deps: TurnDeps) {
   const store = memoryStore<AllTurns>(allIdle());
   const stamp = () => deps.now().toISOString();
 
-  /** The person's own message: screened first, then sent as a private turn. */
-  function send(
-    input: Omit<StartTurn, 'opening' | 'pint'> & Readonly<{ text: string }>,
-  ): Promise<SendResult> {
+  /** The person's own message: screened first, its picture uploaded, then sent as a private turn. */
+  async function send(input: SendInput): Promise<SendResult> {
     const check = checkBeforeSend(input.text);
     if (!check.ok) {
       const card: Passing = { kind: 'safety', topic: check.topic, at: stamp() };
       change(store, input.coach, (turn) => ({ ...turn, passing: [...turn.passing, card] }));
-      return Promise.resolve({ kind: 'screened', topic: check.topic });
+      return { kind: 'screened', topic: check.topic };
     }
-    const opening: ThreadEntry = { kind: 'person', text: input.text.trim(), at: stamp() };
-    return startTurn(store, deps, { ...input, opening });
+    if (store.get()[input.coach].reply !== null) return { kind: 'busy' };
+    let photo: PhotoRef | undefined;
+    try {
+      photo = input.photo === undefined ? undefined : await input.photo();
+    } catch (error) {
+      return { kind: 'refused', error };
+    }
+    const text = input.text.trim();
+    const opening: ThreadEntry =
+      photo === undefined
+        ? { kind: 'person', text, at: stamp() }
+        : { kind: 'person', text, at: stamp(), photo };
+    return startTurn(store, deps, { ...input, open: () => input.open(photo?.id), opening });
   }
 
   /** The pint button's press: the fixed line, then Auto's reply with the quick replies. */

@@ -7,7 +7,9 @@
 // stream's `end` named offers "Report this" (a long press, or its accessibility action), which
 // opens the report sheet for that reply (src/reports); a reply with no id offers nothing. A
 // finished reply of Trainer's offers "Make it a workout", and one of Chef's "Make it a recipe"
-// (PRD-002): the ask screen opens with the reply's screened words and asks at once (src/book).
+// (PRD-002): the ask screen opens with the reply's screened words and asks at once (src/book). The
+// box is ThreadComposer.tsx: in Chef's thread, Add a photo while the server lets Chef read one
+// (US-209); the picture goes with the words, and the thread keeps its id and shows it.
 
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -17,12 +19,18 @@ import { ChatFrame } from './ChatFrame';
 
 import { routes } from '../navigation/routes';
 import { SafetyCard } from '../safety/SafetyCard';
+import type { PhotoDraft } from '../photos/draft';
+import { photoLabel } from '../photos/labels';
+import { PhotoThumb } from '../photos/PhotoThumb';
+import { usePhotoDraft } from '../photos/use-photo-draft';
 import { useTokens } from '../styles/theme';
-import { Button, Header, Pill, Text, useAnnounce } from '../ui';
+import { Button, Header, Pill, Text } from '../ui';
 import { CoachBubble, DayLine, FixedLine, OwnBubble } from './Bubbles';
 import type { Coach } from './coaches';
-import { Composer } from './Composer';
+import { draftKey } from '../chat/drafts';
+import { useDraft } from '../chat/use-draft';
 import { refusalOf, type Refusal } from './refusals';
+import { ThreadComposer } from './ThreadComposer';
 import { COACH_NAME, THREAD_COPY } from './strings';
 import { layOutOf, replyReportOf, threadRows, type ThreadRow } from './thread-view';
 import { holdReply } from '../book/from-reply';
@@ -104,8 +112,14 @@ function Row({ row, name, coach, onQuick, onReport }: RowProps) {
   switch (row.kind) {
     case 'day':
       return <DayLine label={row.label} />;
-    case 'person':
-      return <OwnBubble text={row.text} time={row.time} />;
+    case 'person': {
+      const { photo } = row;
+      const media =
+        photo === undefined ? undefined : (
+          <PhotoThumb photo={photo} label={photoLabel(photo.alt, { name: null, you: true })} />
+        );
+      return <OwnBubble text={row.text} time={row.time} media={media} />;
+    }
     case 'coach':
       return <CoachReply row={row} name={name} coach={coach} onReport={onReport} />;
     case 'tapped':
@@ -135,32 +149,41 @@ type RowProps = {
 
 function useSend(coach: Coach) {
   const thread = useCoachThread(coach);
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(draftKey({ kind: 'coach', coach }));
   const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [draft, setDraft] = usePhotoDraft();
+  const [sending, setSending] = useState(false);
   const name = COACH_NAME[coach];
-  const settle = (result: SendResult, sent: string) => {
+  const settle = (result: SendResult, sent: string, sentDraft: PhotoDraft | null) => {
+    setSending(false);
     if (result.kind === 'sent') setText((current) => (current === sent ? '' : current));
+    if (result.kind === 'sent' && sentDraft !== null) {
+      setDraft((current) => (current === sentDraft ? null : current));
+    }
     if (result.kind === 'refused') setRefusal(refusalOf(result.error, name));
     if (result.kind === 'busy')
       setRefusal({ words: THREAD_COPY.stillAnswering(name), tryAgain: false });
   };
   const send = (words: string) => {
     setRefusal(null);
-    void thread.send(words).then((result) => settle(result, words));
+    setSending(draft !== null);
+    const sentDraft = draft;
+    void thread
+      .send(words, sentDraft ?? undefined)
+      .then((result) => settle(result, words, sentDraft));
   };
-  return { thread, text, setText, refusal, send, name };
+  return { thread, text, setText, refusal, send, name, draft, setDraft, sending };
 }
 
 export function ThreadScreen({ coach }: { readonly coach: Coach }) {
   const { spacing } = useTokens();
-  const { thread, text, setText, refusal, send, name } = useSend(coach);
+  const { thread, text, setText, refusal, send, name, draft, setDraft, sending } = useSend(coach);
   const scroll = useRef<ScrollView>(null);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => setNow(new Date()), [thread.entries, thread.turn]);
   const rows = threadRows({ ...thread.turn, entries: thread.entries, now });
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
-  useAnnounce(refusal?.words, refusal !== null);
-  const busy = thread.turn.reply !== null || !thread.ready;
+  const busy = thread.turn.reply !== null || !thread.ready || sending;
   return (
     <ChatFrame>
       <Header title={name} backFallback={routes.coaches} />
@@ -196,30 +219,18 @@ export function ThreadScreen({ coach }: { readonly coach: Coach }) {
         target={reporting ?? NO_REPORT}
         onClose={() => setReporting(null)}
       />
-      <Composer
-        placeholder={THREAD_COPY.messageTo(name)}
-        value={text}
+      <ThreadComposer
+        coach={coach}
+        name={name}
+        text={text}
         onChangeText={setText}
-        onSend={() => send(text)}
+        onSend={send}
         busy={busy}
-      >
-        {refusal === null ? null : (
-          <View style={{ gap: spacing.space2 }} accessibilityLiveRegion="polite">
-            <Text level={LINE_LEVEL} tone="danger">
-              {refusal.words}
-            </Text>
-            {refusal.tryAgain ? (
-              <Button
-                label={THREAD_COPY.tryAgain}
-                variant="outline"
-                size="sm"
-                onPress={() => send(text)}
-                disabled={text.trim() === ''}
-              />
-            ) : null}
-          </View>
-        )}
-      </Composer>
+        refusal={refusal}
+        draft={draft}
+        onDraft={setDraft}
+        sending={sending}
+      />
     </ChatFrame>
   );
 }

@@ -30,6 +30,9 @@ bodies and the answers.
 | `GET /readyz` | (no sign-in) | 200 `{status: "ready"}` when the database answers; 503 `not_ready` when it does not |
 | `GET /j/{code}` | (no sign-in) | The invite link's page: a static page with the code and a `fourteen://join/{code}` link. Never looks the code up |
 | `GET /privacy`, `GET /terms` | (no sign-in) | The privacy policy and the terms, two static pages the app links to. The words are `src/legal/words.ts`: a change to what is kept, who handles it or for how long changes them too |
+| `GET /delete-account` | (no sign-in) | How to delete an account, in the app or by email, and what is deleted and kept: the page the store listing links to. The words are `src/legal/delete-account.ts`, true to delete all (below); the in-app labels are held equal to the app's strings files by its test |
+| `GET /.well-known/assetlinks.json` | (no sign-in) | Android App Links: the app `com.automatos.fourteen` may open this host's links, signed with a certificate in `ANDROID_CERT_SHA256` (none listed when unset). `application/json`, no redirect |
+| `GET /.well-known/apple-app-site-association` | (no sign-in) | iOS universal links: the app `KGVA9933BG.com.automatos.fourteen` opens `/j/*`. `application/json`, no redirect. The ids are `src/routes/app-links.ts`'s, held equal to `app.json` and `eas.json` |
 | `GET /v1/me` | open | The person (made on their first call): id, display name, consent, group, targets |
 | `POST /v1/consent` | open | Records the agreement here, then in Automatos (below) |
 | `PUT /v1/me/name` | gated | The name the group sees |
@@ -83,6 +86,12 @@ bodies and the answers.
 | `DELETE /v1/groups/current/chat/events/{id}/cheer` | gated | Takes the cheer back |
 | `PUT /v1/plans/{date}` | gated | The person is in for a session today or tomorrow |
 | `DELETE /v1/plans/{date}` | gated | Takes the plan back |
+| `POST /v1/photos` | gated, photos | Takes a JPEG (raw bytes, `Idempotency-Key`), strips its metadata and keeps it (`src/photos/upload.ts`) |
+| `GET /v1/photos/{id}` | gated | The picture, to its person or a member of its group who may see it (`src/photos/access.ts`) |
+| `DELETE /v1/photos/{id}` | gated | Its person deletes it, wherever it is |
+| `POST /v1/groups/current/chat/photos` | gated, photos | A photo line in the group's chat |
+| `PUT /v1/check-ins/{date}/photo` | gated, photos | The picture on the person's check-in for an open day |
+| `DELETE /v1/check-ins/{date}/photo` | gated | Takes it off |
 
 Anything else is 404 `not_found`.
 
@@ -103,8 +112,11 @@ stops the run there (502 or 503); the same call carries on. A job finishes an er
 step is done (the phone can no longer call) or that was begun 10 minutes ago.
 
 **The consent gate** (`src/http/consent-gate.ts`): every gated route answers 403
-`consent_required` until the current wording (`CURRENT_CONSENT_VERSION`, `2027-01`, in
-`src/consent/store.ts`) is on record here AND Automatos has taken the record. `src/routes/v1.ts` is
+`consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01` and the
+current `2027-02`, in `src/consent/store.ts`) is on record here AND Automatos has taken the record.
+The routes marked "photos" also need `PHOTOS_CONSENT_VERSION` (`2027-02`, the wording that names
+photos) on record in both places: 403 `photos_consent_required` (`src/photos/consent.ts`), so a
+person who agreed to `2027-01` keeps everything else. `src/routes/v1.ts` is
 the one table of `/v1` routes, each marked gated or open; `src/__tests__/consent-gate.test.ts`
 walks `route-manifest.json` and calls every route, and `route-manifest.test.ts` holds the file
 equal to the router.
@@ -262,6 +274,12 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `invalid_request` | 400 | The body is not JSON, is over 16 KB, cannot be read, does not match its route, or has a field the route does not name; or the path has a broken `%`-escape. The message never repeats it |
 | `unauthorized` | 401 | No bearer token, a malformed one, one with a bad `kid`, one Clerk does not accept (wrong signature, expired, another authorized party), one that is not an active session's, one that lives over an hour, or one made before its account deleted its data. Sent with `WWW-Authenticate: Bearer` |
 | `consent_required` | 403 | A gated route before the person has agreed to the current wording here and in Automatos |
+| `photos_consent_required` | 403 | A route that takes a photo before the person has agreed to the wording that names photos |
+| `photo_too_large` | 413 | An upload over 2 MiB (counted while it is read) or with a side over 4,096 pixels |
+| `photo_not_supported` | 415 | An upload that is not a JPEG by its first bytes, or cannot be read |
+| `photo_not_found` | 404 | A photo the caller may not see or use, whatever the reason |
+| `check_in_not_found` | 404 | A picture for a day with no check-in |
+| `picture_refused` | 422 | Automatos would not take a picture sent to a coach (its 413 or 422); one plain sentence |
 | `owner_only` | 403 | A group change by a member who is not its owner |
 | `no_group` | 404 | A group route for a person in none |
 | `invite_not_found` | 404 | A code that never existed, has expired, was cancelled or was replaced |
@@ -341,8 +359,9 @@ library, then tries again. The key-id limit's own 502 does not start the pause.
 - **Per person**, on every signed-in route: a burst of 30 requests, one coming back every 2
   seconds, kept per Clerk user (`src/http/person-limit.ts`). Every person will share one Automatos
   server key and one Clerk secret key, so one person's loop must not spend everyone's.
-- **Per address**, on the open routes (`/healthz`, `/readyz`, `/j/{code}`): 60 requests a minute
-  from one address (`src/http/address-limit.ts`).
+- **Per address**, on the open routes (`/healthz`, `/readyz`, `/j/{code}`, the three legal pages
+  and the two `/.well-known` files): 60 requests a minute from one address
+  (`src/http/address-limit.ts`).
 - **Wrong invite codes**, on `GET /v1/invites/{code}` and `POST /v1/invites/{code}/join`
   (`src/http/wrong-code-limit.ts`): 10 answers of 404 `invite_not_found` to one person, or 30 to
   one address, in 15 minutes, and every code is answered 429 until the window ends, a good one
@@ -395,8 +414,9 @@ least recently is forgotten; `src/windows.ts`). The route limits' numbers are in
   `Retry-After`). A forget-all is one at a time a person too. Group posts: a burst of 20, one
   coming back every 3 seconds, per person, on top of the per-person limit.
 - **Writes** to the sharing, notification, push-token, leave, remove, block, report and
-  delete-all routes: one bucket a person, a burst of 10, one coming back every 6 seconds, on top of
-  the per-person limit. **Reports**: `REPORTS_PER_HOUR` a person in any hour, counted in the
+  delete-all routes, and the photo routes but the read: one bucket a person, a burst of 10, one
+  coming back every 6 seconds, on top of the per-person limit. **Uploads**: 30 photos or 40 MiB a
+  person in any 24 hours, counted in the database (`photo_uploads`; 429 with `Retry-After`). **Reports**: `REPORTS_PER_HOUR` a person in any hour, counted in the
   database (429 with `Retry-After`).
 
 ## Settings
@@ -425,7 +445,9 @@ go in the host's settings.
 | `EXPO_ACCESS_TOKEN` | no | Expo's access token, sent as the bearer when the project requires one. A secret: never logged |
 | `REPORTS_WEBHOOK_URL` | no | The named contact's https address: each new report posts `{reportId, kind, reason, time}` to it. A secret: never logged. Not set: the report is kept and logged |
 | `REPORTS_PER_HOUR` | no | A person's reports in any hour, 1 to 1000. Default 10 |
-| `REPORT_RETENTION_DAYS` | no | Days a report is kept, 1 to 3650. Default 90 |
+| `REPORT_RETENTION_DAYS` | no | Days a report is kept, 1 to 3650. Default 90. The privacy policy and the delete-account page say 90: change them together |
+| `COACH_PHOTOS` | no | `on` or `off`. Default off. On: Chef's private thread takes a food photo, and a group post that mentions a coach takes one, sent to Automatos as a picture (`src/photos/coach-picture.ts`). Off: no coach is ever sent a picture. `GET /v1/me` tells the app (`capabilities.chefPhotos`) |
+| `ANDROID_CERT_SHA256` | no | The Android app's signing certificates' SHA-256, comma-separated, 1 to 4: each 32 bytes as hex pairs joined by colons (`AB:CD:…`), in either case, colons optional; kept upper-case, a repeat once. List both the EAS upload key's and Google Play's app signing key's (they differ). Not set: `/.well-known/assetlinks.json` lists none, so Android opens invite links in the browser |
 
 **Automatos's address, key and retention are required** because every route but two waits on
 consent, and consent is recorded in Automatos. Nothing calls Automatos at start: the first call is
@@ -495,6 +517,10 @@ draft: `draft.made` (the coach, `kind`: `workout` or `recipe`, `count`: the asks
 (`kind`: the kind or the stream's error code), `book.added`, `book.copied` (`kind`), `book.deleted`,
 `book.shared`, `book.unshared`, `challenge.set` and `challenge.swapped` (the group, `kind`),
 `cheer.set`, `cheer.removed`, `plan.set`, `plan.removed` and `plans.deleted` (a count).
+
+Photos' events hold ids, kinds and counts only, never a byte, an alt text or a caption:
+`photo.uploaded`, `photo.attached` (`kind`: `chat` or `check_in`), `photo.deleted` and
+`photos.expired` (a count).
 
 ## Migrations
 
@@ -569,7 +595,12 @@ once by a claim in the database, and one's failure never stops the others:
 - **Receipts** (`src/push/jobs.ts`): Expo's tickets about 15 minutes after a push, claimed in the
   database; a token Expo says is not registered is deleted. Pushes and tickets older than two days
   are forgotten.
-- **Report retention**: reports older than `REPORT_RETENTION_DAYS` are deleted.
+- **Report retention**: reports older than `REPORT_RETENTION_DAYS` are deleted, with the copy of
+  a reported picture (`report_pictures`).
+- **Photos** (`src/photos/jobs.ts`): a photo 90 days old is deleted with its line, and one never
+  used 24 hours after its upload; the upload counts older than a day are forgotten. A picture's
+  bytes (`photo_blobs`, behind the `PhotoBlobs` port in `src/photos/blobs.ts`) go with its row, by
+  a trigger.
 - **Erases** (`src/people/erase.ts`): finishes a delete-all the server owns (above), once no lease
   or request mark of the person's is held.
 - **Owed room calls** (`src/groups/room-work.ts`): a room's delete or sync that failed when a member
@@ -589,29 +620,17 @@ once by a claim in the database, and one's failure never stops the others:
 `src/push/`: Expo's push service by `fetch` (`expo.ts`, no SDK), the rules (`rules.ts`), the send
 (`send.ts`) and the jobs. A push is sent after the route has answered; a failure is logged by its
 kind and dropped. The title is the group's name, the body fixed words (`words.ts`), `data` is
-`{kind, groupId, id?}`. The rules and the cap of 12 a person a day are in `docs/api.md`, "Push".
+`{kind, groupId, id?}`. Every message also carries `channelId: "group"` (`PUSH_CHANNEL_ID`: Android
+shows a push only through a channel the phone has made, and the app makes this one) and
+`priority: "high"` (Expo's default already on iOS; on Android it wakes a sleeping phone). iPhone
+and Android tokens are one path: the same message, and `DeviceNotRegistered` drops either. The
+rules and the cap of 12 a person a day are in `docs/api.md`, "Push".
 
 ## Reading a report
 
-A report is in the `reports` table; the webhook (when set) sends only its id. The named contact
-reads it with:
-
-```sql
-SELECT r.id, r.reported_at, r.target, r.target_id, r.reason, r.note, r.words,
-       r.author_coach, author.display_name AS author_name, reporter.display_name AS reporter_name,
-       g.name AS group_name, r.automatos_status
-  FROM reports r
-  LEFT JOIN people author ON author.id = r.author_person_id
-  LEFT JOIN people reporter ON reporter.id = r.reporter_id
-  LEFT JOIN groups g ON g.id = r.group_id
- WHERE r.id = '<reportId>';
-```
-
-A `private_reply` report keeps no words: Automatos holds the report of it (its own report route,
-for the person), and `automatos_status` says it took it. Reports are deleted after
-`REPORT_RETENTION_DAYS`.
-
-Dates are read as text (`::text`), never turned into a JavaScript Date in the server's time zone.
+The named contact reads a report, and a reported picture, from the database by hand:
+[docs/reading-a-report.md](docs/reading-a-report.md) has the exact SQL, and a server test runs it.
+Reports are deleted after `REPORT_RETENTION_DAYS`, with their pictures.
 
 ## Checks
 

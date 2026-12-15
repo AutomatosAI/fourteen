@@ -37,6 +37,8 @@ export const routes = Object.freeze({
   inviteLink: '/invite',
   /** An invite link with no good code in it (C-Edge That link goes nowhere). */
   linkNowhere: '/link-goes-nowhere',
+  /** Your health data: where Health Connect's privacy link opens (plugins/with-health-privacy.js). */
+  healthPrivacy: '/health-privacy',
   /** The five tabs, in the bar's order (src/places/tabs.ts). */
   today: '/today',
   group: '/group',

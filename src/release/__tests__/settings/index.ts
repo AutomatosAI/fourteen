@@ -13,6 +13,7 @@ import * as auditImports from './audit-imports';
 import * as contrast from './contrast';
 import * as dependencyAudit from './dependency-audit';
 import * as namedStates from './named-states';
+import * as permissions from './permissions';
 import * as releaseLicences from './release-licences';
 import * as secureStoreAudit from './secure-store-audit';
 import * as storeCopy from './store-copy';
@@ -70,4 +71,5 @@ export const ALLOWED_LISTS: readonly AllowedList[] = frozen([
   each('named-states', 'OWED', namedStates.OWED),
   each('named-states', 'NOT_IN_THIS_APP', namedStates.NOT_IN_THIS_APP),
   each('audit-imports', 'ALLOWED_PACKAGES', auditImports.ALLOWED_PACKAGES),
+  plain('permissions', 'PICKER_CALLERS', permissions.PICKER_CALLERS),
 ]);

@@ -1,18 +1,18 @@
 {
   "about": "The framework symbols scripts/release/scan-ipa.mjs looks for in a built Fourteen binary (US-021h, R07, KR12), each with the Info.plist key(s) App Store processing requires when a binary references it (ITMS-90683: an earlier app's first upload bounced for PHAsset without NSPhotoLibraryUsageDescription), and why. A referenced symbol needs every key in keys, each a non-empty string in the app's Info.plist; a forbidden symbol fails the scan whatever the plist holds. doc is the name docs/native-modules.md 'Symbols and usage keys' and docs/release/ios-usage-keys.json use when it differs from the bytes searched for. scripts/__tests__/release-scan-ipa.test.ts keeps this list in step with both.",
-  "reviewed": "2026-12-13",
+  "reviewed": "2026-12-15",
   "symbols": [
     {
       "symbol": "PHAsset",
       "framework": "Photos",
       "keys": ["NSPhotoLibraryUsageDescription"],
-      "reason": "Reads photo library items; expo-file-system (through expo) references it. Fourteen never asks."
+      "reason": "Reads photo library items; expo-file-system (through expo), expo-image-picker and expo-image-manipulator reference it. Fourteen never asks: a photo is chosen in the system picker, which needs no library access."
     },
     {
       "symbol": "PHPhotoLibrary",
       "framework": "Photos",
       "keys": ["NSPhotoLibraryUsageDescription"],
-      "reason": "Photo library authorisation and changes; expo-file-system (through expo) references it. Fourteen never asks."
+      "reason": "Photo library authorisation and changes; expo-file-system (through expo) and expo-image-picker reference it. Fourteen never asks."
     },
     {
       "symbol": "UIImageWriteToSavedPhotosAlbum",
@@ -25,13 +25,13 @@
       "doc": "PHAccessLevel.addOnly",
       "framework": "Photos",
       "keys": ["NSPhotoLibraryAddUsageDescription"],
-      "reason": "Add-only photo library access (an image picker's write-only requester; Fourteen bundles none). An enum case: compiled code holds its value, not its name, so a byte search rarely sees it and a miss proves nothing."
+      "reason": "Add-only photo library access: expo-image-picker's write-only requester, which Fourteen never calls. An enum case: compiled code holds its value, not its name, so a byte search rarely sees it and a miss proves nothing."
     },
     {
       "symbol": "AVCaptureDevice",
       "framework": "AVFoundation",
       "keys": ["NSCameraUsageDescription", "NSMicrophoneUsageDescription"],
-      "reason": "Camera and microphone capture. No bundled module references it in Fourteen. One class serves video and audio, and a byte search cannot tell which a binary uses, so both keys."
+      "reason": "Camera and microphone capture. expo-image-picker references it for the camera (US-209: a photo for the group or Chef, asked for when chosen); nothing records sound. One class serves video and audio, and a byte search cannot tell which a binary uses, so both keys: the microphone's is a notice."
     },
     {
       "symbol": "requestRecordPermission",

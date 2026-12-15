@@ -11,8 +11,8 @@ export type TransportRequest = {
   readonly url: string;
   readonly method: HttpMethod;
   readonly headers: Readonly<Record<string, string>>;
-  /** A JSON string, or FormData passed through untouched (multipart). */
-  readonly body?: string | FormData;
+  /** A JSON string, FormData passed through untouched (multipart), or bytes (a re-encoded photo). */
+  readonly body?: string | FormData | Uint8Array<ArrayBuffer>;
   readonly signal: AbortSignal;
 };
 

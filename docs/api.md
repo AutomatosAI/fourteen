@@ -10,7 +10,7 @@ Rules for every route under `/v1`:
 - An error is `{ "error": { "code", "message", "requestId" } }`, as `server/README.md` has it. `code` is what the app switches on; `message` is for a log, never shown.
 - A body that is not JSON, does not match its route, or has a field this page does not name is `400 invalid_request`.
 - A path that cannot be decoded (a broken `%`-escape, such as `/j/%ZZ`) is `400 invalid_request`.
-- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to the current wording.
+- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to a wording the server still takes (`2027-01` or `2027-02`). The routes that take a photo ([Photos](#photos)) also need the wording that names photos (`2027-02`): `403 photos_consent_required` until then.
 - Times are ISO 8601 in UTC. Dates are `YYYY-MM-DD` in the group's time zone.
 - No request carries a weight, in kilos or as a percent (PRD-001 D11).
 - Another member is named by a `memberId` made for that group. A person's product id (`fourteen:…`) is never sent to anyone but that person.
@@ -26,20 +26,21 @@ The person for this session, made on their first call.
 {
   "id": "fourteen:…",
   "displayName": "Sam",
-  "consent": { "agreed": true, "version": "2027-01", "current": "2027-01" },
+  "consent": { "agreed": true, "version": "2027-02", "current": "2027-02", "photos": true },
   "group": { "id": "…", "name": "Sunday League", "role": "owner" },
-  "targets": { "sessionsAWeek": 3, "dry": true }
+  "targets": { "sessionsAWeek": 3, "dry": true },
+  "capabilities": { "chefPhotos": false }
 }
 ```
 
-`displayName` is `null` until set. `consent.agreed` is true only when the current wording is on record on the server **and** in Automatos. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `group` is `null` when the person is in none. `targets` is the person's latest targets in their current group (`PUT /v1/me/targets`), or `null` until set or while in no group.
+`displayName` is `null` until set. `consent.agreed` is true only when a wording the server still takes (`2027-01` or `2027-02`) is on record on the server **and** in Automatos. `consent.photos` is true when the wording that names photos (`2027-02`) is on record in both places: a person who agreed only to `2027-01` uses everything as before, and is asked for the new wording before their first photo. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `group` is `null` when the person is in none. `targets` is the person's latest targets in their current group (`PUT /v1/me/targets`), or `null` until set or while in no group. `capabilities.chefPhotos` is the server setting `COACH_PHOTOS` (off unless set): while it is false the app offers no photo to a coach. An app older than these two fields ignores them.
 
 ### `POST /v1/consent`
 
-Body `{ "version": "2027-01" }`. Records that the person agreed to that wording: on the server first, then in Automatos (the end user's consent record, with the product's retention). Safe to send twice.
+Body `{ "version": "2027-02" }`. Records that the person agreed to that wording (`2027-01` is still taken, from an older app): on the server first, then in Automatos (the end user's consent record, with the product's retention). Safe to send twice.
 
 - `200 { "agreed": true, "version": "2027-01" }` when both are on record.
-- `409 consent_version_stale` when `version` is not the server's current one: the app shows the wording again.
+- `409 consent_version_stale` when `version` is neither `2027-01` nor `2027-02`: the app shows the wording again. An app built before `2027-02` never sends `2027-01` to a new person: it reads `consent.current` (`2027-02`), sees its own wording is behind, and shows "Update the app to carry on" with no Agree. A person who agreed to `2027-01` on it carries on as before (`agreed` stays true), with no photos.
 - `502 automatos_unavailable` when the server's record was kept and Automatos did not take it: the app offers "Try again", and the same call finishes it.
 - `503 automatos_busy` with `Retry-After` while another `POST /v1/consent` of the person is still recording the consent in Automatos: the server's record is kept, and the same call finishes it.
 - `400 invalid_request` when `version` is missing or not a string.
@@ -248,6 +249,7 @@ Everything the Today place shows, worked out by the server.
   "date": "2027-01-17",
   "season": { "state": "running", "startsOn": "2027-01-01", "endsOn": "2027-01-31" },
   "checkInDays": ["2027-01-16", "2027-01-17"],
+  "checkInPhoto": null,
   "dry": {
     "doing": true,
     "today": { "date": "2027-01-17", "answer": null, "answeredAt": null },
@@ -282,7 +284,13 @@ Everything the Today place shows, worked out by the server.
   },
   "challengesDone": 1,
   "plans": {
-    "today": [{ "member": { "memberId": "…", "displayName": "Bob", "you": false }, "part": "evening", "type": "run" }],
+    "today": [
+      {
+        "member": { "memberId": "…", "displayName": "Bob", "you": false },
+        "part": "evening",
+        "type": "run"
+      }
+    ],
     "tomorrow": []
   }
 }
@@ -291,6 +299,7 @@ Everything the Today place shows, worked out by the server.
 - `season` is the current season ([Groups](#groups)), and every figure here is of that season only: a warm-up's answers are not in January's.
 - `season.state`: `before` (today is before `startsOn`), `running` or `ended` (today is after `endsOn`). Before the season, `week` is `null` and `dry.today` is `null`. Once it has ended, `dry.today` is `null` and `week` is the season's last week, still as it stands until it is final. On the day after the season, `yesterday` is its last day (open until noon, then `open: false`, as any yesterday); from the day after that it is `null`. Between two seasons the same holds while the next is `before`: `yesterday` is the last day of the one that ended.
 - `checkInDays` are the dates a check-in from the person is taken for at this moment, oldest first: yesterday while it is open (until noon on the group's clock) and one of the person's days, then today when it is one of the person's days. So on the day after the season it is the season's last day until noon; it is empty before the season, after that noon, and for a person with no days. It does not depend on `dry.doing` or `season.state`. The server works it out by the same rule `POST /v1/check-ins` and `DELETE /v1/check-ins/{date}` use for `day_closed` and `not_in_season`, so a date in it is taken and a date outside it is refused (a dry answer follows the same days, while the person is doing dry days).
+- `checkInPhoto` is the picture on the person's own check-in of today (`{ id, alt, width, height }`, [Photos](#photos)), or `null`.
 - `dry.doing` follows the person's targets for the current week (the season's last once it has ended, so a change made after the season does not change it; before the season, this calendar week). `dry.today` is `null` unless today is one of the person's days and they are doing dry days this week; `yesterday` likewise for yesterday (so it is `null` on the person's first day, and on the season's first day).
 - `week` is the person's: their days in it (see the week score below), so `days` lists only those, in date order, and `sessions.target` is their prorated target. It is `null` before the season, and for a person with no days in it (one who joined after the season ended).
 - `dry.seasonDays` is the person's dry answers in the season, in the weeks they were doing dry days.
@@ -415,7 +424,9 @@ A private turn with one coach. No group is needed.
 { "text": "Sore knee after yesterday's run. Swim instead?" }
 ```
 
-- `text`: 1 to 2,000 characters after trimming. Line breaks are allowed. No other field: a body with any other field is `400 invalid_request`.
+- `text`: 1 to 2,000 characters after trimming. Line breaks are allowed.
+- `photoId`: optional, Chef only and only while `COACH_PHOTOS` is on (`capabilities.chefPhotos`): one of the person's own uploads not yet used ([Photos](#photos)). It goes to Chef with this turn as a picture (the stored JPEG, base64, `image/jpeg`); Automatos keeps no bytes of it. Any other coach, or the setting off, is `400 invalid_request`; `403 photos_consent_required`; `404 photo_not_found`; `422 picture_refused` when Automatos would not take the picture (too big, or unreadable to the model), with one plain sentence. The server keeps the photo, for the person alone, for 90 days. Chef never puts a number on a picture: no calories, no portion and no weight.
+- No other field: a body with any other field is `400 invalid_request`.
 - Nothing about the person's group goes into a private turn: no board, no other member's name, no event line.
 
 The server keeps which Automatos conversation carries the person's thread with each coach, so the coach reads the thread so far; it keeps none of the words. If Automatos starts a new conversation (the old one is gone), the server keeps the new one.
@@ -522,6 +533,8 @@ When nothing has been posted in the room since `after`, the server answers from 
   ],
   "replyTo": null,
   "replyHidden": false,
+  "photo": null,
+  "photoGone": false,
   "createdAt": "…"
 }
 ```
@@ -532,24 +545,26 @@ When nothing has been posted in the room since `after`, the server answers from 
 - `removed: true` with `text: null`: the words were erased (their writer was erased, or Automatos's retention took them).
 - `failed: true` with `text: null`: a coach's note that it could not reply. The app shows its own words.
 - `id` is opaque; `replyTo` is another message's `id`. `replyHidden` is `true` when the quoted message is by someone the reader blocked ([Block](#block)).
+- `photo`: `{ "id", "alt", "width", "height" }` when a picture went to the coaches with the message ([Photos](#photos)), read with `GET /v1/photos/{id}`; else `null`. `photoGone` is `true` when one went with it and is no longer kept (deleted, or past its 90 days).
 
 **An event line:** `{ "kind": "event", "id": "…", "type": "check_in", "data": {}, "createdAt": "…" }`. The app owns every event line's words; the server sends data only. A `member` in `data` is `{ "memberId", "displayName", "you" }`, named as the server holds the name now (a member who has left keeps their last one).
 
-| `type`     | `data`                                                           | Written when                                                                                                                      |
-| ---------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `check_in` | `{ "member", "type": "run", "minutes": 42, "source": "health" }` | A person's day gets its check-in. A check-in that takes another's place changes the line, and taking the check-in back removes it |
-| `pint`     | `{ "member" }`                                                   | A press of the pint button with `"tell": "group"`, at most once a member in 30 minutes                                            |
-| `joined`   | `{ "member" }`                                                   | A person joins by invite                                                                                                          |
-| `left`     | `{ "member" }`                                                   | A person leaves, or the owner removes them ([Leaving a group](#leaving-a-group))                                                  |
-| `crown`    | `{ "week": 2, "holders": ["member"] }`                           | A week becomes final (Monday at noon) and gives a crown                                                                           |
-| `round_up` | the week's table ([The Sunday round-up](#the-sunday-round-up))   | Sunday at 19:00, or the season's last day at 19:00                                                                                |
-| `book`     | `{ "member", "kind": "workout", "title", "itemId" }`             | A member shares a workout or a recipe with the group ([The book](#the-book)). Taken back when it is taken out of the book         |
-| `plan`     | `{ "member", "date", "part": "evening", "type": "run" }`         | A member's plan for a day ([Plans](#plans)): one a member a day, changed in place, taken back with the plan                       |
-| `challenge_set`  | `{ "kind" }`                                               | The week's challenge is set ([The week's challenge](#the-weeks-challenge)); changed in place by the owner's swap                 |
-| `challenge_done` | `{ "member" \| null, "kind" }`                            | A member does the week's challenge (`member` `null`: the group did `everyone_trains`). Taken back when a check-in taken back undoes it |
-| `season`   | `{ "startsOn": "2027-01-01", "endsOn": "2027-01-31" }`           | A season the owner added begins (its first day on the group's clock), once a season; never for the season a group started with    |
+| `type`           | `data`                                                                             | Written when                                                                                                                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_in`       | `{ "member", "type": "run", "minutes": 42, "source": "health", "photo": null }`    | A person's day gets its check-in. A check-in that takes another's place changes the line, and taking the check-in back removes it. `photo` is the check-in's picture (`{ "id", "alt", "width", "height" }`) or `null` |
+| `photo`          | `{ "member", "photo": { "id", "alt", "width", "height" }, "caption": "Legs day" }` | A person posts a photo to the chat ([Photos](#photos)); `caption` may be `null`. Deleting the photo takes the line back                                                                                               |
+| `pint`           | `{ "member" }`                                                                     | A press of the pint button with `"tell": "group"`, at most once a member in 30 minutes                                                                                                                                |
+| `joined`         | `{ "member" }`                                                                     | A person joins by invite                                                                                                                                                                                              |
+| `left`           | `{ "member" }`                                                                     | A person leaves, or the owner removes them ([Leaving a group](#leaving-a-group))                                                                                                                                      |
+| `crown`          | `{ "week": 2, "holders": ["member"] }`                                             | A week becomes final (Monday at noon) and gives a crown                                                                                                                                                               |
+| `round_up`       | the week's table ([The Sunday round-up](#the-sunday-round-up))                     | Sunday at 19:00, or the season's last day at 19:00                                                                                                                                                                    |
+| `book`           | `{ "member", "kind": "workout", "title", "itemId" }`                               | A member shares a workout or a recipe with the group ([The book](#the-book)). Taken back when it is taken out of the book                                                                                             |
+| `plan`           | `{ "member", "date", "part": "evening", "type": "run" }`                           | A member's plan for a day ([Plans](#plans)): one a member a day, changed in place, taken back with the plan                                                                                                           |
+| `challenge_set`  | `{ "kind" }`                                                                       | The week's challenge is set ([The week's challenge](#the-weeks-challenge)); changed in place by the owner's swap                                                                                                      |
+| `challenge_done` | `{ "member" \| null, "kind" }`                                                     | A member does the week's challenge (`member` `null`: the group did `everyone_trains`). Taken back when a check-in taken back undoes it                                                                                |
+| `season`         | `{ "startsOn": "2027-01-01", "endsOn": "2027-01-31" }`                             | A season the owner added begins (its first day on the group's clock), once a season; never for the season a group started with                                                                                        |
 
-No event line holds a weight, a place, a route or a heart rate.
+No event line holds a weight, a place, a route or a heart rate. No event line, photo or caption is ever given to a coach. An app older than the `photo` type drops the line (it reads only the types it knows), and ignores `photo` on a check-in.
 
 A line about a friend (`check_in`, `plan`, `book`, and `challenge_done` with a `member`) also carries `"cheers": { "count", "you", "by": [member] }` ([Cheers](#cheers)). An old app drops a line of a type it does not know and reads the fields it knows of the rest.
 
@@ -568,9 +583,10 @@ What each reader sees is worked out per reader, after the page's cursors (`serve
 }
 ```
 
-- `text`: 1 to 2,000 characters after trimming.
+- `text`: 1 to 2,000 characters after trimming; it may be empty when `photoId` is sent.
+- `photoId`, `alt`: optional. Only with a coach mentioned and only while `COACH_PHOTOS` is on: one of the person's own uploads, sent to each mentioned coach as a picture with the post and shown on the message as `photo` ([Photos](#photos)). Otherwise `400 invalid_request` (a photo for the group alone is a photo line). A retry with the same `photoId` never sends it twice.
 - `mentions`: data, never read from the text. A coach by name, each at most once. A member by the `memberId` of a current member of this group, at most 20. Anything else is `400 invalid_request`.
-- `replyTo`: optional, the `id` of a message in this group's timeline (not an event line), or `null`.
+- `replyTo`: optional, the `id` of a message in this group's timeline (not an event line), or `null`. A photo goes with its one message only: a reply to a message a picture went with sends words, never that picture again, even when it mentions a coach.
 
 **With no coach mentioned**, no coach runs: `201 { "item": <message> }`.
 
@@ -604,7 +620,7 @@ It never adds a person's memories, anything from a private turn, a person's own 
 
 The safety gate does not stop a group post: that is the phone's concern.
 
-Refusals: `400 invalid_request`; `404 no_group`; with a coach mentioned, `409 turn_in_progress` and `429 limit_reached`; more than 20 posts in a minute from one person is `429 limit_reached` too; `503 automatos_busy`; `502 automatos_unavailable` when Automatos is down before the message is saved (nothing is kept). Once `saved` has been sent the message is kept, and a failure after it is an `e:` line, then `end`.
+Refusals: `400 invalid_request`; `404 no_group`; with a photo, `403 photos_consent_required`, `404 photo_not_found` and `422 picture_refused`; with a coach mentioned, `409 turn_in_progress` and `429 limit_reached`; more than 20 posts in a minute from one person is `429 limit_reached` too; `503 automatos_busy`; `502 automatos_unavailable` when Automatos is down before the message is saved (nothing is kept). Once `saved` has been sent the message is kept, and a failure after it is an `e:` line, then `end`.
 
 ### The Sunday round-up
 
@@ -702,7 +718,13 @@ A workout and a recipe are held by one schema on each side (`server/src/book/con
   "minutes": 20,
   "kit": ["mat"],
   "parts": [
-    { "part": "main", "rounds": 3, "moves": [{ "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": "Knees over toes." }] }
+    {
+      "part": "main",
+      "rounds": 3,
+      "moves": [
+        { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": "Knees over toes." }
+      ]
+    }
   ]
 }
 ```
@@ -861,17 +883,17 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 
 ### What is pushed
 
-| `kind`          | Body                                                                                                       | Goes to                                                                                                                                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mention`       | "{Name} mentioned you."                                                                                    | each member a post mentions                                                                                                                                                                          |
-| `message`       | "{Name} posted in the group." A coach's reply: "{Coach} posted in the group."                              | every other member, at most one `message` push in any 15 minutes                                                                                                                                     |
-| `check_in`      | "{Name} checked in: {type}, {minutes} min."                                                                | every other member with `friendsCheckIns` on, for a day's first check-in, while the one who checked in has `checkIns` and `tellOnCheckIn` on                                                         |
-| `pint`          | "{Name} is thinking about a pint. Talk them out of it."                                                    | every other member, for a press with `"tell": "group"` that wrote its line                                                                                                                           |
-| `round_up`      | "Auto has posted this week's round-up."                                                                    | every member, once Auto's round-up is posted                                                                                                                                                         |
+| `kind`          | Body                                                                                                       | Goes to                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mention`       | "{Name} mentioned you."                                                                                    | each member a post mentions                                                                                                                                                                                  |
+| `message`       | "{Name} posted in the group." A coach's reply: "{Coach} posted in the group."                              | every other member, at most one `message` push in any 15 minutes                                                                                                                                             |
+| `check_in`      | "{Name} checked in: {type}, {minutes} min."                                                                | every other member with `friendsCheckIns` on, for a day's first check-in, while the one who checked in has `checkIns` and `tellOnCheckIn` on                                                                 |
+| `pint`          | "{Name} is thinking about a pint. Talk them out of it."                                                    | every other member, for a press with `"tell": "group"` that wrote its line                                                                                                                                   |
+| `round_up`      | "Auto has posted this week's round-up."                                                                    | every member, once Auto's round-up is posted                                                                                                                                                                 |
 | `trained_today` | "{n} of {total} have trained today. You're one of the {rest}." With one left: "You're the one who hasn't." | at 18:00 on the group's clock, once a day on a day of the current season, each member who shares check-ins and has none today, when at least one has trained. `total` counts the members who share check-ins |
-| `challenge_set` | "This week's challenge is up."                                                                             | every member, when the week's challenge is set (not on a swap)                                                                                                                                       |
-| `cheer`         | "{Name} cheered you on."                                                                                   | the one whose line was cheered, once a cheerer and line ever, at most one `cheer` push in any 60 minutes                                                                                             |
-| `plan`          | "{Name} is training tomorrow. Are you in?"                                                                 | every other member, for the first plan of tomorrow in the group, by a member who shares check-ins                                                                                                    |
+| `challenge_set` | "This week's challenge is up."                                                                             | every member, when the week's challenge is set (not on a swap)                                                                                                                                               |
+| `cheer`         | "{Name} cheered you on."                                                                                   | the one whose line was cheered, once a cheerer and line ever, at most one `cheer` push in any 60 minutes                                                                                                     |
+| `plan`          | "{Name} is training tomorrow. Are you in?"                                                                 | every other member, for the first plan of tomorrow in the group, by a member who shares check-ins                                                                                                            |
 
 `{type}` is the check-in's type in words (`run` is "a run", as the app says it); a coach is named "Auto", "Trainer" or "Chef".
 
@@ -882,6 +904,11 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 - **Quiet hours:** a push that falls in them is not sent and not kept for later: the timeline has it.
 - **The cap:** at most 12 pushes reach a person in a day (the group's day). Past that nothing is sent that day. A push held back by quiet hours, the mute, a block, the 15 minutes or the 60 minutes does not count.
 - A push is sent after the route has answered: it never holds up an answer or a stream, and a failure to send is logged and dropped. A token Expo says is no longer registered is deleted.
+
+**Android and iPhone.** Both register the same Expo push token (`ExponentPushToken[…]`) and get the same message; a ticket's or a receipt's `DeviceNotRegistered` deletes the token on either, and any other error keeps it. Every message carries two more fields for Android (`server/src/push/expo.ts`):
+
+- `"channelId": "group"` (`PUSH_CHANNEL_ID`). Android shows a push only through a notification channel the phone has made, and drops one that names a channel it has not. The app makes a channel with exactly the id `group` before it registers a token.
+- `"priority": "high"` (`PUSH_PRIORITY`). Expo's default is high on iOS but normal on Android, where a normal message does not wake a sleeping phone and may come late. Every push is a visible notification about the group, so Android is given what iOS already gets.
 
 ## Leaving a group
 
@@ -895,7 +922,7 @@ The owner removes a current member. `204`. `403 owner_only`. `404 member_not_fou
 
 Both do the same to the membership:
 
-- It ends. Its targets, dry answers, check-ins and pint presses are deleted. Its check-in, pint, joined, plan, challenge-done and book lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
+- It ends. Its photos (with their pictures), targets, dry answers, check-ins and pint presses are deleted. Its check-in, pint, joined, plan, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
 - The person is taken out of the group's room in Automatos at once. If that call fails, the server keeps it owed and tries it again, further apart each time, until Automatos takes it; the next post or round-up puts it right too.
 - What they wrote in the group chat stays, under the name they had (delete all is what removes the words).
 - One `left` line says they are no longer in the group. Leaving and being removed write the same line, and it names nobody who removed anyone.
@@ -915,9 +942,9 @@ Open before consent and with no group. `204` when everything is deleted. The ste
 1. The server marks that the delete has begun. From then on every other route answers the person `409 erase_in_progress` (the app shows "Deleting your data" and offers the same call again), and nothing is pushed to them or about them.
 2. Automatos erases the person: their memories, their private conversations (a draft's conversation, whose id the server never keeps, included: Automatos erases by person), the words of their messages in the group chat (each message shows `removed`), their place in the room and their consent record. `502 automatos_unavailable` or `503 automatos_busy` when it could not. While a request of the person's that began before step 1 is still running (a coach turn, a group post, a pint button's turn, a forget-all or a `POST /v1/consent`), this step waits: the call answers `503 automatos_busy` with `Retry-After` (at most 5 seconds) and erases nothing yet, because that request could still write a memory, a conversation or a consent record in Automatos after the erase, and it would stay. The same call carries on once it has finished, and so does the server's own job (below).
 3. Their Clerk account is deleted. `502 server_error` when Clerk could not be reached.
-4. The server deletes its own record: their membership as leaving does (so the group gets a new owner, or goes), then the person and everything that hangs off them: consent, coach threads, their book and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
+4. The server deletes its own record: their membership as leaving does (so the group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
 
-**What delete all leaves.** A report keeps the words it was made about until the report's own time is up (90 days unless the server is set otherwise). If the person made a report, it stays with no reporter. If a report is about a message they wrote, their id goes from it and the words they wrote stay in it until then. Nothing else of theirs is kept by the server, apart from the hash above for its hour: each of their event lines stays only as an empty row with no member and no data, so a poll can drop it. What other members, or a coach, wrote in the group chat stays as it was, even where it names them.
+**What delete all leaves.** A report keeps the words (and the picture) it was made about until the report's own time is up (90 days unless the server is set otherwise). If the person made a report, it stays with no reporter. If a report is about a message they wrote, their id goes from it and the words they wrote stay in it until then. Nothing else of theirs is kept by the server, apart from the hash above for its hour: each of their event lines stays only as an empty row with no member and no data, so a poll can drop it. What other members, or a coach, wrote in the group chat stays as it was, even where it names them.
 
 After the `204`, a session token made before the delete (on this phone or another one signed into the account) is answered `401 unauthorized` on every route, and makes nothing. For that, the server keeps a one-way hash of the Clerk account's id (never the id) for an hour and two minutes, the longest such a token can still be accepted, then deletes it. A Clerk-only delete (a Clerk account the server never saw) keeps the same.
 
@@ -964,7 +991,7 @@ A workout or a recipe in the caller's book or their group's:
 ```
 
 - `reason`: `harmful`, `offensive`, `inaccurate`, `privacy` or `other`. `note`: optional, at most 500 characters.
-- `itemId` is a timeline item's `id`, a member's message, a coach's message or an event line, that the caller can read in their current group (`404 no_group` with no group). One that is not there is `404 item_not_found`. The server keeps the report: who made it, the group, the item, its author, the item's words as they stood, the reason, the note and the time.
+- `itemId` is a timeline item's `id`, a member's message, a coach's message or an event line, that the caller can read in their current group (`404 no_group` with no group). One that is not there is `404 item_not_found`. The server keeps the report: who made it, the group, the item, its author, the item's words as they stood, the reason, the note and the time. For a photo line, a check-in with a picture or a message a picture went with, it keeps a copy of the picture with the report, for the report's life only (deleted with the report, even when the photo went before).
 - `replyId` is the `replyId` of the private turn's `end` frame ([`POST /v1/coaches/{coach}/turns`](#post-v1coachescoachturns)). The server passes the report on to Automatos for that person, and keeps a record with no words. A reply Automatos does not find for that person is `404 item_not_found`; Automatos down is `502 automatos_unavailable`.
 - A book item is one of the caller's own, or one in their group's book as they see it; any other is `404 item_not_found`. The report keeps every text in the item and its writer (`by`, when a coach wrote it).
 - `201 { "reportId": "…" }` for a new report; `200` with the same `reportId` when the person already reported that item.
@@ -972,12 +999,62 @@ A workout or a recipe in the caller's book or their group's:
 
 A report is read by the person named to read them; nobody in the group is told. A report is kept 90 days unless the server is set otherwise, then deleted.
 
-## Not under `/v1`: the privacy policy and the terms
+## Photos
+
+A person adds a photo in two steps: the upload, then where it goes (a photo line in the group's chat, the picture on their check-in, Chef's private thread, or a post that mentions a coach). One photo goes to one place. Photos never score anything and never reach a board. Every route here but the read and the two deletes needs the wording that names photos (`403 photos_consent_required`).
+
+### `POST /v1/photos`
+
+The body is the picture's bytes: a JPEG, at most 2 MiB (2,097,152 bytes), each side at most 4,096 pixels. The phone sends one already made smaller (its long side at most 1,600 pixels) and re-encoded. Header `Idempotency-Key`: 1 to 128 letters, digits or `-`, made by the phone for this photo.
+
+- The kind is read from the first bytes, never from `Content-Type`: anything but a JPEG is `415 photo_not_supported`, and so is a JPEG that cannot be read.
+- The limit is counted while the body is read: past 2 MiB the server stops reading and answers `413 photo_too_large`, and so for a side over 4,096 pixels.
+- The server keeps the picture with every metadata segment taken out (`APP0` to `APP15`, so Exif with its place and time, XMP and IPTC, and comments): only what draws the picture is kept.
+- `201 { "photo": { "id", "width", "height" } }`; the same `Idempotency-Key` again answers `200` with the same photo and keeps nothing more. Without the header, `400 invalid_request`.
+- A person may upload 30 photos, or 40 MiB, in any 24 hours: `429 limit_reached` with `Retry-After`.
+- A photo not used within a day is deleted.
+
+### `GET /v1/photos/{id}`
+
+The picture: `200` with `Content-Type: image/jpeg`, `Cache-Control: no-store` (nothing between the server and the phone keeps a copy, so a deleted or hidden photo is gone at once), `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'`. Its own person may always read it. Anyone else only when it is a photo line, a check-in's picture or a message's, they are a current member of its group, they have not blocked its person, and (a check-in's) its person shares check-ins ([What the group sees](#what-the-group-sees)). Every other case is `404 photo_not_found`, whatever the reason.
+
+### `DELETE /v1/photos/{id}`
+
+Its own person deletes it, with its picture, wherever it is: a photo line is taken back (a poll lists it in `gone`), a check-in keeps its session and loses the picture, a message shows `photoGone`. `204`; anyone else, or an unknown id, `404 photo_not_found`.
+
+### `POST /v1/groups/current/chat/photos`
+
+Body `{ "photoId": "…", "caption": "Legs day", "alt": "A squat rack" }`. Posts the photo to the group's chat as the server's own `photo` line (no coach sees it). `caption` (at most 500 characters, one or more lines) and `alt` (at most 200, one line) are optional; trimmed, and an empty one is `null`. `201 { "item": <event line> }`; the same photo again answers `200` with the same line. `404 no_group`; `404 photo_not_found` for a photo that is not the person's or is already used.
+
+### `PUT /v1/check-ins/{date}/photo`, `DELETE /v1/check-ins/{date}/photo`
+
+Body `{ "photoId": "…", "alt": "…" }`. Puts the picture on the person's check-in for an open day ([The season's days](#the-seasons-days)), in place of one it had; the check-in's line carries it. `200 { "photo": { "id", "alt", "width", "height" } }`. `404 check_in_not_found` when the day has no check-in; `404 photo_not_found`; `409 day_closed`, `409 not_in_season`. `DELETE` takes it off: `204`. Taking the check-in back deletes its picture; a check-in that takes another's place keeps it.
+
+### How long a photo is kept
+
+A photo is deleted 90 days after it was uploaded, with its line, from the server's own job. It also goes when its person deletes it, when its line or its check-in is taken back, when its person leaves the group, and on delete all. A report keeps a copy of a reported picture for the report's life ([Report](#report)).
+
+### The coaches and pictures (`COACH_PHOTOS`)
+
+Off unless the server is set: then no coach is ever sent a picture, and a photo is only ever a photo line or a check-in's picture. On: Chef's private thread takes a food photo ([`POST /v1/coaches/{coach}/turns`](#post-v1coachescoachturns)), and a group post that mentions a coach takes one ([`POST /v1/groups/current/chat/messages`](#post-v1groupscurrentchatmessages)). Automatos's limits are 2 MB decoded and a JPEG or PNG; the server sends the stored JPEG as it is. When Automatos refuses the picture (`413` or `422`), the answer is `422 picture_refused` with one plain sentence, and nothing was sent.
+
+## Not under `/v1`: the privacy policy, the terms and deleting an account
 
 `GET /privacy` and `GET /terms` are two static pages, with no sign-in, that the app links to from Welcome and the consent step. They are sent as the invite page below is: no script, no cookie, nothing loaded from anywhere else, a strict Content-Security-Policy, and limited per address.
+
+`GET /delete-account` is the third, drawn the same way (`server/src/legal/delete-account.ts`): the page the store listing links to for deleting an account. It names the app and who makes it; gives the steps in the app with the app's own labels (Me, Settings, Delete all my data; a server test reads the app's strings files and fails when one changes); says how to ask without the app (write to the privacy address from the email address the person signs in with); says that signing out or deleting the app deletes nothing; and says what [delete all](#delete-all-my-data) deletes and what it keeps, for how long, with the privacy policy's days. The privacy policy links to it.
 
 ## Not under `/v1`: the invite link
 
 `GET /j/{code}` is the page the link opens in a browser, for a phone where the link did not open the app. It needs no sign-in, shows the code and one link that opens the app (`fourteen://join/{code}`), and never says whether the code is good. No script, no cookie, and nothing loaded from anywhere else.
 
 The code is shown upper-cased, and only when it has a code's shape; otherwise the page asks the person to type the code they were given in the app, with no link. The server never looks the code up for this page. It is sent with a Content-Security-Policy that allows only its own inline style (by hash), with `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`, and is limited per address like the server's other open routes. The link's address is `<INVITE_LINK_BASE_URL>/j/{code}`, a server setting.
+
+## Not under `/v1`: the app-link files
+
+So that an invite link (`<INVITE_LINK_BASE_URL>/j/{code}`) opens the app on a phone that has it, the server answers the two files the platforms read from its host. Both: `200`, `Content-Type: application/json` exactly, no redirect, no sign-in, `X-Content-Type-Options: nosniff`, `Cache-Control: public, max-age=3600` (Apple's CDN and Google's verifier fetch on their own schedules; an hour bounds how long a cache in between serves a list from before a certificate was added), limited per address. The ids are in one file, `server/src/routes/app-links.ts`, and a server test holds them equal to `app.json` and `eas.json`.
+
+- `GET /.well-known/assetlinks.json`: one statement, `delegate_permission/common.handle_all_urls` for `android_app` `com.automatos.fourteen`, with `sha256_cert_fingerprints` from the server setting `ANDROID_CERT_SHA256` (the EAS upload key's and Google Play's app signing key's certificates: they differ, and both are listed). Not set: `[]`, which verifies no app, so links open the page in the browser.
+- `GET /.well-known/apple-app-site-association` (no extension): `{"applinks":{"details":[{"appIDs":["KGVA9933BG.com.automatos.fourteen"],"components":[{"/":"/j/*","comment":"invite links"}]}]}}`. iOS 17 is the app's minimum, so `components` only.
+
+`GET /j/{code}` stays a page, never a redirect: a phone without the app, or one where the link was not verified, gets it as above.

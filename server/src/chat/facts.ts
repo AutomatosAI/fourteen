@@ -98,6 +98,9 @@ export function eventWords(line: EventLine, displayNameOf: (memberId: string | n
       return EVENT_WORDS.roundUp;
     case 'season':
       return EVENT_WORDS.season;
+    case 'photo':
+      // never reached: audience.ts gives a coach no photo line
+      return '';
   }
 }
 

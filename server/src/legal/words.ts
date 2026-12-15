@@ -1,4 +1,5 @@
-// The words of the two legal pages (GET /privacy, GET /terms), as data. Plain text: the page
+// The words of the two legal pages (GET /privacy, GET /terms), as data (GET /delete-account's are
+// legal/delete-account.ts's, in the same shape). Plain text: the page
 // escapes it. They say what the app and this server do today and no more, so a change to what is
 // kept, who handles it or for how long changes these words with it:
 //
@@ -7,11 +8,21 @@
 // - the days are AUTOMATOS_RETENTION_DAYS (Automatos deletes what is older once a day: memories,
 //   private chats and the person's own words in the group) and REPORT_RETENTION_DAYS, both 90 on the
 //   live service: a change to either changes the page;
+// - photos: kept 90 days at most (PHOTO_KEPT_DAYS, src/photos/store.ts), and a coach is sent one
+//   only while COACH_PHOTOS is on (src/photos/coach-picture.ts);
 // - the alcohol line and the group rules are the app's, word for word (src/welcome/strings.ts).
 
 export interface LegalSection {
   heading: string;
   lines: readonly string[];
+  /** Steps to follow in order: a numbered list. */
+  ordered?: boolean;
+}
+
+/** A link to another page of this server, by its path. */
+export interface PageLink {
+  label: string;
+  path: string;
 }
 
 export interface LegalPage {
@@ -20,9 +31,14 @@ export interface LegalPage {
   sections: readonly LegalSection[];
   /** The address the last line gives. */
   contact: string;
+  /** Links to the server's other pages, after the sections. */
+  links?: readonly PageLink[];
 }
 
-const UPDATED = 'Last updated: 15 December 2026';
+/** Where the server serves each page (app.ts). */
+export const LEGAL_PATHS = Object.freeze({ privacy: '/privacy', terms: '/terms', deleteAccount: '/delete-account' });
+
+export const UPDATED = 'Last updated: 15 December 2026';
 
 export const PRIVACY: LegalPage = {
   title: 'Fourteen: privacy policy',
@@ -41,6 +57,8 @@ export const PRIVACY: LegalPage = {
         'Your email, to sign you in. Clerk, our sign-in provider, holds it.',
         'The name your group sees, your group, your targets, your dry-day answers, your check-ins (the kind of session, how long and when) and the scores worked out from them.',
         'What you post in your group, and what you say to Auto, Trainer and Chef.',
+        "The workouts and recipes in your book, the ones you share with your group, the days you say you plan to train, and your cheers.",
+        'Photos you add to your group, to a check-in or for a coach. We take out the hidden details a photo can carry, such as where and when it was taken, before we keep it.',
         'What the coaches remember from your private chats. You can read it and make them forget it in the app.',
         'A press of the pint button, with a line in your group only if you choose to tell them.',
         "Your phone's notification address, if you allow notifications.",
@@ -58,13 +76,15 @@ export const PRIVACY: LegalPage = {
       heading: 'What stays on your phone',
       lines: [
         'Your weight. It is never sent to us.',
+        'Your steps, the distance of a session, your hours asleep and your resting heart rate, if you choose to see them. Fourteen asks for each one on its own, reads it on your phone and shows it only to you.',
+        'The kilos you lifted, the drinks you did not have and the money you kept.',
         'Your workouts as Apple Health or Health Connect holds them. Fourteen reads the kind, the length and the time to make a check-in, and sends only that.',
       ],
     },
     {
       heading: 'What your group sees',
       lines: [
-        'Your name, check-ins, dry days, sessions and score, and what you post. Settings shows what the group sees and lets you turn parts of it off.',
+        'Your name, check-ins, dry days, sessions and score, and what you post, photos included. Settings shows what the group sees and lets you turn parts of it off: a check-in photo is hidden with your check-ins.',
         'Your group never sees your private chats with the coaches.',
       ],
     },
@@ -73,6 +93,7 @@ export const PRIVACY: LegalPage = {
       lines: [
         'The Automatos AI platform runs the coaches, the group chat and what the coaches remember.',
         "Anthropic: its models write the coaches' replies, so it receives what you say to them. A press of the pint button is sent to Auto as a message from you, saying you are thinking about having a drink.",
+        'A photo you send a coach (a food photo for Chef, or one with a group post that asks a coach) goes to Automatos AI and Anthropic with that one message, so the coach can see it. Automatos AI does not keep it. Any other photo you post to your group, and any you add to a check-in, is never sent to a coach.',
         'When someone asks a coach something in the group, and for the Sunday round-up, Anthropic also receives the recent group chat, the names the group sees, the latest check-ins and who leads, holds the crown or met their target that week.',
         'OpenRouter and Google: models that pick out, and later look up, what is worth remembering from your private chats, so they receive those words.',
         'Clerk: sign-in. Railway: the servers and databases.',
@@ -85,16 +106,19 @@ export const PRIVACY: LegalPage = {
       lines: [
         'What you write in the group, your private chats and what the coaches remember: up to 90 days.',
         'Your account, your targets, your dry days, your check-ins and your scores: until you delete your data.',
-        "A report keeps the words that were reported for up to 90 days, even if the person who wrote them deletes their data. A report on a coach's private reply goes to Automatos AI, which keeps it.",
+        'Your workouts and recipes: until you delete them or your data. The days you plan to train: about a week after the day.',
+        'Your photos: up to 90 days, kept privately. You can delete one at any time, and they go when you leave your group or delete your data, the ones you sent Chef too. A photo you never use is deleted within a day. If someone reported a photo, a copy of it stays with the report for up to 90 days, even after the photo is deleted.',
+        "A report keeps the words, or the photo, that were reported for up to 90 days, even if the person who wrote them deletes their data. A report on a coach's private reply goes to Automatos AI, which keeps it.",
         'Backups can hold deleted data for a few months, until they expire.',
       ],
     },
     {
       heading: 'Your rights',
       lines: [
-        'Delete all my data, in Settings, removes your account and everything above except a report and what is still in a backup. What other people and the coaches wrote in the group stays, even where it names you.',
+        'Delete all my data, in Settings, removes your account and everything above except a report and what is still in a backup. What other people and the coaches wrote in the group stays, even where it names you, and so does a copy someone saved of a workout or recipe you shared.',
         'For about an hour after that we keep a scrambled form of your sign-in id, which cannot be turned back into it, so that an old sign-in cannot open the account again.',
         'You can also ask us for a copy of your data, to correct it, or to stop using it. If you are not happy with our answer, you can complain to your data protection authority.',
+        'Without the app, you can ask us to delete your account by writing to the address below from the email address you sign in with. The page on deleting your account, linked below, has the steps.',
       ],
     },
     {
@@ -102,6 +126,7 @@ export const PRIVACY: LegalPage = {
       lines: ['We change this page and its date. If what we do with your data changes, the app asks for your consent again.'],
     },
   ],
+  links: [{ label: 'Delete your account and data', path: LEGAL_PATHS.deleteAccount }],
 };
 
 export const TERMS: LegalPage = {
@@ -144,7 +169,10 @@ export const TERMS: LegalPage = {
     },
     {
       heading: 'What you write',
-      lines: ['It stays yours. You let us store it, show it to your group and pass it to the coaches, so the app works.'],
+      lines: [
+        'It stays yours, photos included. You let us store it, show it to your group and pass it to the coaches, so the app works.',
+        'Only post photos you have the right to share, and never one of someone who has not agreed to it.',
+      ],
     },
     {
       heading: 'Our responsibility',

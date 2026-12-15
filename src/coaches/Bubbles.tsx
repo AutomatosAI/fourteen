@@ -6,7 +6,9 @@
 // screened words it is handed; a failed or cut-off reply says so in the app's one fixed sentence.
 // Colours by meaning (tokens/fourteen-roles.ts): your own bubble in the look's `mine`, a friend's
 // initial on one of the six initials fills, and a coach's name in that coach's colour.
+// A person's bubble may carry a picture above its words (US-209).
 
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { initialOf } from '../lib/words';
@@ -77,9 +79,21 @@ export type OwnBubbleProps = {
   readonly note?: string;
   /** The message it quotes, in words ("Hidden message" for one the reader may not see). */
   readonly quote?: string;
+  /** A picture above the words (US-209); a message of a picture alone has no words. */
+  readonly media?: ReactNode;
 };
 
-export function OwnBubble({ text, time, note, quote }: OwnBubbleProps) {
+/** The words of a bubble; none for a picture sent without words. */
+function Words({ text, ink }: { readonly text: string; readonly ink?: TextRole }) {
+  if (text === '') return null;
+  return (
+    <Text level={LINE_LEVEL} ink={ink}>
+      {text}
+    </Text>
+  );
+}
+
+export function OwnBubble({ text, time, note, quote, media }: OwnBubbleProps) {
   const { radii, spacing, thread } = useTokens();
   const { mine } = useRoles();
   const paint = {
@@ -92,9 +106,8 @@ export function OwnBubble({ text, time, note, quote }: OwnBubbleProps) {
     <View style={[styles.own, { gap: spacing.space1 }]}>
       <View style={[styles.bubble, paint, { gap: spacing.space1 }]}>
         <QuoteLine quote={quote} ink="mineQuiet" />
-        <Text level={LINE_LEVEL} ink="mineForeground">
-          {text}
-        </Text>
+        {media}
+        <Words text={text} ink="mineForeground" />
       </View>
       <Text level={META_LEVEL} tone="subtle">
         {note === undefined ? time : `${time} · ${note}`}
@@ -108,9 +121,11 @@ export type FriendBubbleProps = {
   readonly text: string;
   readonly time: string;
   readonly quote?: string;
+  /** A picture above the words (US-209). */
+  readonly media?: ReactNode;
 };
 
-export function FriendBubble({ name, text, time, quote }: FriendBubbleProps) {
+export function FriendBubble({ name, text, time, quote, media }: FriendBubbleProps) {
   const { colours, radii, spacing } = useTokens();
   const roles = useRoles();
   const disc = { backgroundColor: roles[avatarRole(name)], borderRadius: radii.full };
@@ -132,7 +147,8 @@ export function FriendBubble({ name, text, time, quote }: FriendBubbleProps) {
           {name}
         </Text>
         <QuoteLine quote={quote} />
-        <Text level={LINE_LEVEL}>{text}</Text>
+        {media}
+        <Words text={text} />
         <Text level={META_LEVEL} tone="subtle">
           {time}
         </Text>

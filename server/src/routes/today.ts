@@ -4,7 +4,8 @@
 //
 // GET /v1/today       everything the Today place shows, with the pint button's follow-up, the
 //                     week's challenge, the challenges done this season and who is in today and
-//                     tomorrow (challenges/view.ts, plans/view.ts).
+//                     tomorrow (challenges/view.ts, plans/view.ts), and the picture on the person's
+//                     check-in of today (photos/).
 // GET /v1/me/days     the person's own days, from a date to a date (at most 92 days).
 // GET /v1/boards      every board, the crowns, and the season's end.
 //
@@ -28,6 +29,7 @@ import { membershipOrRefuse } from './groups.js';
 import { contextOrRefuse } from './days.js';
 
 type Deps = Pick<AppDeps, 'groups' | 'days' | 'chat' | 'now' | 'safety'>;
+type TodayDeps = Deps & Pick<AppDeps, 'photos'>;
 
 type Scoring = Readonly<{ input: GroupInput; memberId: string; state: GroupState }>;
 
@@ -71,12 +73,14 @@ export async function groupInputOf(
 }
 
 /** Today's answer for the person (GET /v1/today, and the challenge swap's answer). */
-export async function todayAnswerOf(deps: Deps, person: Person): Promise<Readonly<Record<string, unknown>>> {
+export async function todayAnswerOf(deps: TodayDeps, person: Person): Promise<Readonly<Record<string, unknown>>> {
   const { input, memberId, state } = await scoringOf(deps, person);
-  const pint = await pintFollowUpOf(deps, memberId, localDateOf(input.now, input.zone));
+  const today = localDateOf(input.now, input.zone);
+  const pint = await pintFollowUpOf(deps, memberId, today);
   const viewer = { personId: person.id, memberId, view: await viewFor(deps, state, person.id) };
   return {
     ...todayOf(input, memberId),
+    checkInPhoto: await deps.photos.store.checkInPhoto(memberId, today),
     pint,
     challenge: await challengeTodayOf(deps, state, input, viewer),
     challengesDone: await challengesDoneOf(deps, state, input, viewer),
@@ -84,7 +88,7 @@ export async function todayAnswerOf(deps: Deps, person: Person): Promise<Readonl
   };
 }
 
-export function getToday(deps: Deps) {
+export function getToday(deps: TodayDeps) {
   return async (_req: Request, res: Response): Promise<void> => {
     res.status(200).json(await todayAnswerOf(deps, personOf(res)));
   };

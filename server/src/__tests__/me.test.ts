@@ -34,9 +34,10 @@ describe('GET /v1/me', () => {
     expect(me).toEqual({
       id: me.id,
       displayName: null,
-      consent: { agreed: false, version: null, current: CURRENT_CONSENT_VERSION },
+      consent: { agreed: false, version: null, current: CURRENT_CONSENT_VERSION, photos: false },
       group: null,
       targets: null,
+      capabilities: { chefPhotos: false },
     });
     expect(second.json()).toEqual(me);
     expect(first.payload).not.toContain(clerkUserId);
@@ -52,9 +53,10 @@ describe('GET /v1/me', () => {
     expect(me).toEqual({
       id: sam.id,
       displayName: 'Sam',
-      consent: { agreed: true, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION },
+      consent: { agreed: true, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION, photos: true },
       group: { id: group.id, name: 'Sunday League', role: 'owner' },
       targets: null,
+      capabilities: { chefPhotos: false },
     });
   });
 

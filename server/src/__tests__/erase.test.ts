@@ -17,6 +17,7 @@ import { block, deleteAll, memberIdOf, postMessage, putToken, report, timeline, 
 import type { Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { answerDry, checkIn, joinsNow, seasonGroup, setClock, setTargets } from './support/season.js';
+import { postPhotoLine, uploaded } from '../photos/__tests__/support/photo-calls.js';
 
 let db: TestDb;
 
@@ -47,11 +48,15 @@ const KNOWN_TABLES = [
   'member_targets',
   'members',
   'people',
+  'photo_blobs',
+  'photo_uploads',
+  'photos',
   'pint_presses',
   'push_days',
   'push_tickets',
   'push_tokens',
   'pushes',
+  'report_pictures',
   'reports',
   'request_marks',
   'room_posts',
@@ -85,8 +90,9 @@ async function everyRow(): Promise<Map<string, string[]>> {
 type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: string }>;
 
 /** Sam, Bob and Ana, with Ana in every table: targets, a dry answer, check-ins, a pint, a token, a
- * message, a coach thread, a workout drafted, kept and shared (Sam saves a copy), cheers both ways,
- * a plan, blocks both ways, a report made and one about her, pushes, a round-up and a shared crown. */
+ * message, a photo line and an unused photo, a coach thread, a workout drafted, kept and shared
+ * (Sam saves a copy), cheers both ways, a plan, blocks both ways, a report made and two about her
+ * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown. */
 async function aWeekOfAna(h: Harness): Promise<World> {
   setClock(h, '2027-01-04T06:00:00Z');
   const { sam } = await seasonGroup(h);
@@ -108,6 +114,12 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   expect((await block(h, sam, anaMember)).statusCode).toBe(204);
   expect((await report(h, bob, { itemId: anaPost.id, reason: 'offensive' })).statusCode).toBe(201);
   expect((await report(h, ana, { itemId: samPost.id, reason: 'other', note: 'MARK-ANA-NOTE' })).statusCode).toBe(201);
+  const photo = await uploaded(h, ana);
+  const photoLine = await postPhotoLine(h, ana, { photoId: photo.id, caption: 'MARK-ANA-CAPTION', alt: 'MARK-ANA-ALT' });
+  expect(photoLine.statusCode).toBe(201);
+  const photoLineId = photoLine.json<{ item: { id: string } }>().item.id;
+  expect((await report(h, bob, { itemId: photoLineId, reason: 'privacy' })).statusCode).toBe(201);
+  await uploaded(h, ana);
   setClock(h, '2027-01-05T20:00:00Z');
   for (const who of [sam, bob, ana]) await checkIn(h, who, { startedAt: '2027-01-05T07:00:00Z', minutes: 45, type: 'run', source: 'health' });
   setClock(h, '2027-01-10T19:00:00Z');
@@ -152,7 +164,9 @@ describe('the erase test: delete all leaves no trace', () => {
       'group_bans',
       'groups',
       'invites',
+      'photo_blobs',
       'push_days',
+      'report_pictures',
       'request_marks',
       'rooms_owed',
       'round_up_asks',
@@ -176,6 +190,10 @@ describe('the erase test: delete all leaves no trace', () => {
     const reports = rows.get('reports') ?? [];
     expect(reports.filter((row) => row.includes(ANA_WORDS))).toHaveLength(1);
     expect(reports.filter((row) => row.includes('MARK-ANA-NOTE'))).toHaveLength(1);
+    expect(rows.get('photos')).toEqual([]);
+    expect(rows.get('photo_uploads')).toEqual([]);
+    expect(rows.get('report_pictures')).toHaveLength(1);
+    expect(rows.get('photo_blobs')).toHaveLength(1);
     expect(h.core.world.erased).toEqual([world.ana.id]);
     expect(h.clerkUsers.deleted).toEqual([world.ana.clerkUserId]);
     const kept = (rows.get('erased_accounts') ?? []).map((row) => JSON.parse(row) as { clerk_hash: string });

@@ -12,6 +12,27 @@ Before the first submit of every native build, download its IPA and run
 `node scripts/release/scan-ipa.mjs <ipa>`: it must say PASS (ITMS-90683; the symbols it looks for are
 `scripts/release/usage-symbols.json`, the keys `docs/native-modules.md`, "Symbols and usage keys").
 
+Android has its own runbook, [android.md](android.md): Firebase, Play Console, the keys, the four
+hand-started workflows and the device checks. Before the first upload of every native Android
+build, run `node scripts/release/scan-apk.mjs <app.apk|app.aab>`: it must say PASS.
+
+## Store record
+
+What each store form is answered with, and the files that make each answer true:
+
+- [store-facts.md](store-facts.md): what Fourteen collects, where it goes and why; both stores'
+  forms rest on it.
+- [play-data-safety.md](play-data-safety.md) (Play, Data safety) and
+  [app-store-privacy.md](app-store-privacy.md) (App Store Connect, App Privacy).
+- [review-access.md](review-access.md): Play's App access and Apple's App Review Information.
+- [content-rating.md](content-rating.md): the IARC questionnaire, target audience (18 and over), the
+  AI-generated content answer and Apple's age rating.
+- [health-declaration.md](health-declaration.md): Play's health apps declaration and the Health
+  Connect permissions.
+- [store-listing.md](store-listing.md): names, descriptions, categories and the graphics to make.
+- [delete-requests.md](delete-requests.md): carrying out a delete request sent by email, the one
+  way `/delete-account` offers without the app.
+
 ## First release
 
 A build reaches testers only through a TestFlight group. The one the delivery relies on is an

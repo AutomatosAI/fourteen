@@ -30,6 +30,8 @@ export const CHAT_COPY = Object.freeze({
   quote: (name: string, text: string) => `${name}: ${text}`,
   /** C-10 Group long-press: a friend's message. */
   report: 'Report',
+  /** The person's own message, as VoiceOver names its writer. */
+  you: 'You',
   /** What VoiceOver reads for a message that has actions: "Bob, Who's in for Saturday?, 07:42". */
   messageLabel: (name: string, text: string, time: string) => `${name}, ${text}, ${time}`,
   mentionNote: Object.freeze({ auto: 'Coach · AI', trainer: 'Training · AI', chef: 'Food · AI' }),

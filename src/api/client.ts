@@ -1,6 +1,7 @@
 // The one API client (PRD-001 §4.4, D-ONE-CLIENT): every screen's HTTP goes through it, to Fourteen's
 // own server only. It fills the route's path parameters, sends the bearer (auth-headers.ts),
-// JSON-encodes plain bodies and passes FormData through untouched (multipart), maps every failure
+// JSON-encodes plain bodies and passes FormData through untouched (multipart) and a photo's bytes
+// as they are with their type (and an Idempotency-Key when the call names one), maps every failure
 // to the taxonomy (errors.ts) and parses every JSON response with the caller's zod schema: without
 // a schema the body is discarded, so no unparsed data ever leaves the client. binary() is the one
 // exception, for a body that is not JSON: it hands back the bytes and the response's headers, for
@@ -45,6 +46,9 @@ import type {
   TransportResponse,
 } from './transport-types';
 import { buildUrl, type PathParams, type QueryParams } from './url';
+import { isBytesBody, keyHeader } from './bytes-body';
+
+export type { BytesBody } from './bytes-body';
 
 const CONTENT_TYPE_HEADER = 'Content-Type';
 const LOCATION_HEADER = 'location';
@@ -88,8 +92,10 @@ export type ApiClientOptions = {
 export type CallOptions = {
   readonly params?: PathParams;
   readonly query?: QueryParams;
-  /** A plain value is sent as JSON; FormData is sent as is (multipart). */
+  /** A plain value is sent as JSON; FormData is sent as is (multipart); a BytesBody as its bytes. */
   readonly body?: unknown;
+  /** Sent as Idempotency-Key: letters, digits and '-', 1 to 128 (a UUID made once per photo). */
+  readonly idempotencyKey?: string;
   readonly signal?: AbortSignal;
 };
 
@@ -170,9 +176,17 @@ function expiryLatch(
   };
 }
 
-function encodeBody(body: unknown): { body?: string | FormData; headers: Record<string, string> } {
+type Encoded = {
+  body?: string | FormData | Uint8Array<ArrayBuffer>;
+  headers: Record<string, string>;
+};
+
+function encodeBody(body: unknown): Encoded {
   if (body === undefined) return { headers: {} };
   if (typeof FormData !== 'undefined' && body instanceof FormData) return { body, headers: {} };
+  if (isBytesBody(body)) {
+    return { body: body.bytes, headers: { [CONTENT_TYPE_HEADER]: body.contentType } };
+  }
   return { body: JSON.stringify(body), headers: { [CONTENT_TYPE_HEADER]: JSON_CONTENT_TYPE } };
 }
 
@@ -185,7 +199,11 @@ async function prepare(
 ): Promise<Prepared> {
   const url = buildUrl(ctx.server.apiUrl, route.path, call.params, call.query);
   const encoded = encodeBody(call.body);
-  const headers = { ...encoded.headers, ...buildAuthHeaders(await resolveToken(getToken)) };
+  const headers = {
+    ...encoded.headers,
+    ...keyHeader(call.idempotencyKey),
+    ...buildAuthHeaders(await resolveToken(getToken)),
+  };
   const body = encoded.body === undefined ? {} : { body: encoded.body };
   return { request: { url, method: route.method, headers, ...body } };
 }

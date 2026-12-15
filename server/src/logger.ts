@@ -94,7 +94,11 @@ export type LogEvent =
   | 'cheer.removed'
   | 'plan.set'
   | 'plan.removed'
-  | 'plans.deleted';
+  | 'plans.deleted'
+  | 'photo.uploaded'
+  | 'photo.attached'
+  | 'photo.deleted'
+  | 'photos.expired';
 
 export type LogFields = Readonly<{
   requestId?: string;

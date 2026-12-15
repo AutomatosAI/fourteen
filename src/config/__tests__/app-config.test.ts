@@ -3,7 +3,7 @@
 // The usage strings, the privacy manifest and the permissions are in app-privacy.test.ts.
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -25,6 +25,8 @@ import {
 } from '../../release/__tests__/settings/app-config';
 import { APP_IDENTITY } from '../../release/__tests__/settings/identity';
 import { RUNTIME_FONT_FILES } from '../../styles/fonts';
+import { FOURTEEN_DARK_SOURCE } from '../../styles/tokens/fourteen-source';
+import { RATIONALE_ACTION } from '../../../plugins/with-health-privacy';
 
 const { name: appName, slug, scheme, version, bundleId } = APP_IDENTITY;
 
@@ -127,7 +129,10 @@ describe('app.json plugins: every native module wired in the first build (US-002
 
   // The template's camera, picker, speech, call, video, crash-report and language modules left
   // with their features; what is wired is what Fourteen's code and fonts use. Wave 1's native
-  // batch adds Apple Health, Health Connect and the local notification (docs/native-modules.md).
+  // batch adds Apple Health, Health Connect and the local notification; photos (US-209) add
+  // expo-image-picker (docs/native-modules.md).
+  // In order: the Health privacy plugin comes before react-native-health-connect because a manifest
+  // mod listed earlier runs later, and it must see the library's rationale filter to move it.
   it('wires every module that ships a config plugin, and nothing else', () => {
     expect(pluginNames(plugins)).toEqual([
       'expo-router',
@@ -137,10 +142,23 @@ describe('app.json plugins: every native module wired in the first build (US-002
       'expo-font',
       'expo-build-properties',
       '@kingstinct/react-native-healthkit',
+      './plugins/with-health-privacy',
       'react-native-health-connect',
       'expo-notifications',
+      'expo-image-picker',
       './plugins/with-gradle-memory',
     ]);
+  });
+
+  // The plugin is given app.json's own words: the camera's, and the microphone's notice (its
+  // capture class serves sound too, so Apple wants the key; nothing records any, and app.json
+  // blocks the RECORD_AUDIO a microphone string makes the plugin add). No photo library string:
+  // the system picker needs no library access, and app.json keeps its notice.
+  it('wires expo-image-picker with the camera words and the microphone notice, no library ask', () => {
+    expect(options('expo-image-picker')).toEqual({
+      cameraPermission: infoPlist.NSCameraUsageDescription,
+      microphonePermission: infoPlist.NSMicrophoneUsageDescription,
+    });
   });
 
   // Read only, in the foreground: no background delivery entitlement. Both usage strings live in
@@ -150,8 +168,13 @@ describe('app.json plugins: every native module wired in the first build (US-002
     expect(options('@kingstinct/react-native-healthkit')).toEqual({ background: false });
   });
 
-  it('wires expo-notifications with its defaults: no icon, sound or push setting of its own', () => {
-    expect(plugins).toContain('expo-notifications');
+  // Android draws a notification's small icon from its alpha only: the brand mark's white
+  // silhouette (assets/brand/SOURCES.md), tinted with the crown's colour. No sound of its own.
+  it('wires expo-notifications with the white silhouette icon and the crown’s colour', () => {
+    expect(options('expo-notifications')).toEqual({
+      icon: './assets/brand/notification-icon.png',
+      color: FOURTEEN_DARK_SOURCE['dot-lit'],
+    });
   });
 
   it('never wires Sign in with Apple or a WebView (D-SIGNIN, D-NO-WEBVIEW)', () => {
@@ -162,6 +185,20 @@ describe('app.json plugins: every native module wired in the first build (US-002
   // Health Connect's client library needs API 26 (Android 8.0); React Native's default is 24.
   it('raises Android minSdkVersion to 26 for Health Connect, and no further', () => {
     expect(options('expo-build-properties')).toMatchObject({ android: { minSdkVersion: 26 } });
+  });
+
+  // React Native 0.81.5's own levels. An EAS worker installs platform 37 as "android-37.0", which its
+  // Android Gradle plugin (8.11) cannot find: docs/native-modules.md, "Minimum OS versions".
+  it('compiles Android against the level React Native pins', () => {
+    const pinned = readFileSync('node_modules/react-native/gradle/libs.versions.toml', 'utf8');
+    const level = Number(/^compileSdk = "(\d+)"$/m.exec(pinned)?.[1]);
+    expect(options('expo-build-properties')).toMatchObject({
+      android: {
+        compileSdkVersion: level,
+        targetSdkVersion: level,
+        buildToolsVersion: `${level}.0.0`,
+      },
+    });
   });
 });
 
@@ -251,9 +288,19 @@ type Introspected = {
 
 // `expo config --type introspect` evaluates every plugin's mods without writing ios/ or
 // android/: these are the values prebuild would write into the native project.
+// With a server address to claim invite links on and no Firebase file (app.config.js).
+const INVITE_HOST = 'fourteen.example';
+
 function introspect(): Introspected {
   const cli = requireFromRoot.resolve('expo/bin/cli');
+  const env = {
+    ...process.env,
+    GOOGLE_SERVICES_JSON: undefined,
+    IOS_ASSOCIATED_DOMAINS: undefined,
+    EXPO_PUBLIC_SERVER_URL: `https://${INVITE_HOST}`,
+  };
   const json = execFileSync(process.execPath, [cli, 'config', '--type', 'introspect', '--json'], {
+    env,
     cwd: PROJECT_ROOT,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
@@ -297,12 +344,8 @@ describe('the evaluated native config (expo config --type introspect)', () => {
     expect(ios.infoPlist).not.toHaveProperty('UIBackgroundModes');
   });
 
-  it('the entitlements carry no associated domain', () => {
-    expect(ios.entitlements).not.toHaveProperty('com.apple.developer.associated-domains');
-  });
-
-  // HealthKit (read, no background delivery) and expo-notifications' push environment, which its
-  // plugin adds though the app registers no push token yet (TEMPLATE.md, owed: the capabilities).
+  // HealthKit (read, no background delivery) and expo-notifications' push environment; a server
+  // address alone adds no associated domain (ios-associated-domains.test.ts).
   it('the entitlements are exactly HealthKit and the push environment', () => {
     expect(ios.entitlements).toEqual({
       'aps-environment': 'development',
@@ -310,22 +353,38 @@ describe('the evaluated native config (expo config --type introspect)', () => {
     });
   });
 
-  it('the Android main activity shows Health Connect’s rationale, and the alias its usage', () => {
+  // Health Connect's privacy link opens Your health data, never the first screen: the rationale
+  // and the Android 14 alias reach the plugin's own activity (plugins/with-health-privacy.js).
+  it('Health Connect’s rationale and usage alias open the Health privacy activity only', () => {
     const application = android.manifest.manifest.application[0] as unknown as {
-      activity: { 'intent-filter'?: { action?: { $: Record<string, string> }[] }[] }[];
+      activity: {
+        $: Record<string, string>;
+        'intent-filter'?: { action?: { $: Record<string, string> }[] }[];
+      }[];
       'activity-alias'?: { $: Record<string, string> }[];
     };
-    const actions = application.activity[0]['intent-filter']?.flatMap((filter) =>
-      (filter.action ?? []).map((action) => action.$['android:name']),
-    );
-    expect(actions).toContain('androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE');
-    const aliases = (application['activity-alias'] ?? []).map((alias) => alias.$['android:name']);
-    expect(aliases).toEqual(['ViewPermissionUsageActivity']);
+    const takes = application.activity
+      .filter((activity) =>
+        (activity['intent-filter'] ?? []).some((filter) =>
+          (filter.action ?? []).some((action) => action.$['android:name'] === RATIONALE_ACTION),
+        ),
+      )
+      .map((activity) => activity.$['android:name']);
+    expect(takes).toEqual(['.HealthPrivacyActivity']);
+    const aliases = (application['activity-alias'] ?? []).map((alias) => alias.$);
+    expect(aliases.map((alias) => alias['android:name'])).toEqual(['ViewPermissionUsageActivity']);
+    expect(aliases[0]?.['android:targetActivity']).toBe('.HealthPrivacyActivity');
   });
 
-  it('the Android manifest has no auto-verified filter: only the fourteen scheme opens the app', () => {
+  // One auto-verified filter: the invite page's path on the server's host, which the server's
+  // assetlinks.json proves (server/src/routes/app-links.ts). No other https link opens the app.
+  it('the Android manifest auto-verifies exactly https://<server>/j/ for invite links', () => {
     const filters = android.manifest.manifest.application[0].activity[0]['intent-filter'];
-    expect(filters.filter((filter) => filter.$?.['android:autoVerify'] === 'true')).toEqual([]);
+    const verified = filters.filter((filter) => filter.$?.['android:autoVerify'] === 'true');
+    expect(verified).toHaveLength(1);
+    expect(verified[0]?.data?.map((data) => data.$)).toEqual([
+      { 'android:scheme': 'https', 'android:host': INVITE_HOST, 'android:pathPrefix': '/j/' },
+    ]);
   });
 
   it.each(REQUIRED_KEYS)('Info.plist keeps the app.json string for %s', (key) => {

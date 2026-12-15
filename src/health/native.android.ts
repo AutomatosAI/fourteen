@@ -1,7 +1,8 @@
 // Health Connect on Android (US-106), through react-native-health-connect: read only, the twin of
 // native.ts. It asks to read exercise sessions, and weight only when the person switched weight on
-// (android.permission.health.READ_EXERCISE and READ_WEIGHT, the only two app.json declares), and
-// answers whether each was granted: from the prompt's own answer, and before each read. A phone
+// (android.permission.health.READ_EXERCISE and READ_WEIGHT; US-210's four kinds, each asked for on
+// its own, are src/health-more/android.ts's), and answers whether each was granted: from the
+// prompt's own answer, and before each read. A phone
 // without Health Connect, or with one that needs an update, is told so and offered the check-in by
 // hand (HealthAskScreen). Records become the app's shapes in records.ts; __tests__/ports.test.ts
 // holds it to HealthPort over a fake of the library.
@@ -16,6 +17,7 @@ import {
   SdkAvailabilityStatus,
 } from 'react-native-health-connect';
 
+import { androidMore, MORE_RECORD_TYPE } from '../health-more/android';
 import { logger } from '../lib/logger';
 import { weightFromAndroid, workoutFromAndroid } from './records';
 import type {
@@ -28,9 +30,10 @@ import type {
   Workout,
 } from './types';
 
-const RECORD_TYPE: Readonly<Record<HealthKind, 'ExerciseSession' | 'Weight'>> = Object.freeze({
+const RECORD_TYPE: Readonly<Record<HealthKind, string>> = Object.freeze({
   workouts: 'ExerciseSession',
   weight: 'Weight',
+  ...MORE_RECORD_TYPE,
 });
 
 type Granted = readonly Readonly<{ accessType: string; recordType?: unknown }>[];
@@ -125,4 +128,6 @@ export const healthPort: HealthPort = Object.freeze({
   workouts,
   weights,
   openSettings: () => openHealthConnectSettings(),
+  // US-210: steps, a session's distance, sleep and resting heart rate, shown to the person only
+  ...androidMore(initialised),
 });

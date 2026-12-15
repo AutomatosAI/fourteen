@@ -34,6 +34,15 @@ export const SENDERS: readonly Sender[] = frozen([
     reason: 'a group post goes through posts.post, which screens it and shows the writer the card',
   },
   {
+    call: 'postChatPhoto(',
+    file: 'src/chat/use-chat.ts',
+    through: 'sessionPosts().post(',
+    screen: 'src/chat/posts.ts',
+    reason:
+      'a photo’s caption is the post’s words: the photo line goes from posts.post (and its Try ' +
+      'again), after checkBeforeSend, the card shown to the writer as for any post',
+  },
+  {
     call: 'requestWorkoutDraft(',
     file: 'src/book/use-draft.ts',
     through: 'prepareWorkoutAsk(',

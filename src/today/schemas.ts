@@ -7,6 +7,7 @@ import { z } from 'zod';
 
 import { MemberRefSchema } from '../group/member-ref';
 import { GROUP_MOST } from '../group/schemas';
+import { PhotoRefSchema } from '../photos/schemas';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const DaySchema = z.string().regex(DATE);
@@ -136,6 +137,8 @@ export const TodaySchema = z.object({
   season: z.object({ state: SeasonStateSchema, startsOn: DaySchema, endsOn: DaySchema }),
   /** The dates a check-in from the person is taken for right now, oldest first (docs/api.md). */
   checkInDays: z.array(DaySchema).max(2),
+  /** The picture on the person's check-in of today (US-209); null for none, or a server without it. */
+  checkInPhoto: PhotoRefSchema.nullable().catch(null),
   dry: z.object({
     doing: z.boolean(),
     today: DryDaySchema.nullable(),

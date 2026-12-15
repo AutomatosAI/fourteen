@@ -2,13 +2,17 @@
 // hands the app goes through before expo-router sees it (app/+native-intent.tsx).
 //
 // What the app claims: one scheme (app.json "scheme"), the bundle id, which iOS registers as a
-// scheme too, and no web address yet (no universal links or App Links: TEMPLATE.md, rule 5.2). The
-// table has two rows. The app's root opens home. An invite (US-104), `fourteen://join/{code}` (the
+// scheme too, and the server's invite path, https://<the server's host>/j/..., as an Android App
+// Link and an iOS universal link when the build has the server's address (app.config.js,
+// plugins/build-environment.js; the server proves the claim with its association files). The
+// table has three rows. The app's root opens home. Your health data, `fourteen://health-privacy`,
+// opens its screen (Health Connect's privacy link, plugins/with-health-privacy.js). An invite (US-104), `fourteen://join/{code}` (the
 // app's own schemes only) or the server's own page for it, `https://<the server's host>/j/{code}`
 // (docs/api.md; `:443` names the same host), opens
 // /invite/{CODE}, which keeps the code for Join (pending-invite.ts); a code that cannot be one
-// opens "That link goes nowhere". The https row is read only once the phone hands such a link over,
-// which it does when the app claims the server's address (owed, rule 5.2). The template's table
+// opens "That link goes nowhere". The phone hands the https link over only when the server's host
+// is verified for this build's signing key; otherwise it opens the server's page, whose button
+// carries the fourteen:// link. The template's table
 // also mapped Studio's web links and the pairing link, which went with those features.
 //
 // Every other link opens Lost (app/+not-found.tsx), never the link as it came: left to the router, a
@@ -71,6 +75,12 @@ const SCHEME_NAME = /^([a-z][a-z0-9+.-]*):/i;
 const DEFAULT_HTTPS_PORT = /:443$/;
 /** What the app's own scheme names for an invite: join/{code}, with at most one slash after. */
 const SCHEME_INVITE = /^join\/([^/]+)\/?$/i;
+/**
+ * What the app's own scheme names for Your health data: health-privacy, at most one slash after.
+ * Health Connect's privacy link opens it (plugins/with-health-privacy.js writes the activity that
+ * sends it).
+ */
+const SCHEME_HEALTH_PRIVACY = /^health-privacy\/?$/i;
 /** What the server's invite page names: {host}/j/{code}. */
 const WEB_INVITE = /^([^/]+)\/j\/([^/]+)\/?$/;
 
@@ -78,6 +88,11 @@ const WEB_INVITE = /^([^/]+)\/j\/([^/]+)\/?$/;
 function isOwnLink(link: string): boolean {
   const scheme = SCHEME_NAME.exec(link)?.[1]?.toLowerCase();
   return scheme === undefined || APP_SCHEMES.includes(scheme);
+}
+
+/** fourteen://health-privacy in one of the app's own schemes (never a bare path, never https). */
+function isHealthPrivacyLink(link: string): boolean {
+  return SCHEME_NAME.test(link) && isOwnLink(link) && SCHEME_HEALTH_PRIVACY.test(namedBy(link));
 }
 
 /** The code the server's invite page carries; null for any other https link. */
@@ -124,5 +139,6 @@ export function appPathForOutsideLink(
   if (isRootLink(trimmed)) return routes.home;
   const invite = inviteIn(trimmed, inviteHost.toLowerCase());
   if (invite !== null) return inviteRoute(invite);
+  if (isHealthPrivacyLink(trimmed)) return routes.healthPrivacy;
   return development ? link : OUTSIDE_LINK_LOST;
 }

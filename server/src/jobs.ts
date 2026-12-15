@@ -4,10 +4,12 @@
 // row (push/jobs.ts), an erase's claim (people/erase.ts), an owed room call's claim
 // (groups/room-work.ts), a season's line (groups/season-lines.ts: the line's unique index), the
 // week's challenge row (challenges/week.ts); deleting old reports, old plans (plans/store.ts),
-// drafts' receipts past a day (drafts/receipts.ts) or the hashes of erased accounts past their time
-// (people/erased.ts), twice deletes nothing more. One job's failure never stops the others.
+// drafts' receipts past a day (drafts/receipts.ts), photos past their time (photos/jobs.ts) or the
+// hashes of erased accounts past theirs (people/erased.ts), twice deletes nothing more. One job's
+// failure never stops the others.
 
 import { runChallenges } from './challenges/week.js';
+import { expirePhotos } from './photos/jobs.js';
 import { runRoundUps } from './chat/round-up.js';
 import type { AppDeps } from './deps.js';
 import { errorKindOf } from './logger.js';
@@ -48,6 +50,7 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['erases', () => finishErases(deps, now)],
     ['rooms-owed', () => payOwedRooms(deps, now)],
     ['erased-accounts', () => deps.erasing.forgetErased(now).then(() => undefined)],
+    ['photos', () => expirePhotos(deps, now)],
   ];
   for (const [call, job] of jobs) {
     try {

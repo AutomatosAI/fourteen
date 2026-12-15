@@ -6,7 +6,8 @@
 //                                                         a workout or recipe in the caller's book or
 //                                                         their group's, as they see it
 //
-// A group item is kept here with its words as they stood (safety/find-item.ts finds it); a book item
+// A group item is kept here with its words as they stood (safety/find-item.ts finds it), and its
+// picture when it has one (photos/report-picture.ts), for as long as the report is kept; a book item
 // with every text in it, and its writer when a coach wrote it. A private
 // reply is passed on to Automatos's report route for the person, and kept here with no words. 201
 // with the report's id; 200 with the same id when the person already reported that item. At most
@@ -31,9 +32,10 @@ import { WebhookError, type ReportNotice } from '../safety/webhook.js';
 import { findItem, type ItemDeps } from '../safety/find-item.js';
 import { REPORT_REASONS, type Kept, type NewReport, type ReportTarget } from '../safety/reports-store.js';
 import { groupBookFor, reportWordsOf } from '../book/view.js';
+import { reportedPictureOf } from '../photos/report-picture.js';
 import { inGroupOrRefuse } from './chat.js';
 
-type Deps = ItemDeps & Pick<AppDeps, 'safety' | 'later'>;
+type Deps = ItemDeps & Pick<AppDeps, 'safety' | 'later' | 'photos'>;
 
 const HOUR_MS = 3_600_000;
 const MS_PER_SECOND = 1000;
@@ -60,7 +62,9 @@ async function reportItem(deps: Deps, person: Person, itemId: string, base: Comm
   const group = await inGroupOrRefuse(deps, person);
   const found = await findItem(deps, group.reader, itemId, requestIdOf(res));
   if (found === null) throw itemNotFound();
-  const kept = await deps.safety.reports.add({ ...base, groupId: group.reader.groupId, automatosStatus: null, ...found });
+  const groupId = group.reader.groupId;
+  const picture = await reportedPictureOf(deps, { groupId, target: found.target, targetId: found.targetId });
+  const kept = await deps.safety.reports.add({ ...base, groupId, automatosStatus: null, ...found }, picture);
   return { ...kept, target: found.target };
 }
 

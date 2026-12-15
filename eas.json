@@ -27,10 +27,32 @@
       "environment": "preview",
       "autoIncrement": true
     },
+    "android-apk": {
+      "extends": "testflight",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "play-internal": {
+      "extends": "testflight",
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "play-closed": {
+      "extends": "testflight",
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
     "production": {
       "channel": "production",
       "environment": "production",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {
@@ -40,9 +62,25 @@
         "ascAppId": "6847674096"
       }
     },
+    "play-internal": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "completed"
+      }
+    },
+    "play-closed": {
+      "android": {
+        "track": "alpha",
+        "releaseStatus": "completed"
+      }
+    },
     "production": {
       "ios": {
         "appleTeamId": "KGVA9933BG"
+      },
+      "android": {
+        "track": "production",
+        "releaseStatus": "draft"
       }
     }
   }

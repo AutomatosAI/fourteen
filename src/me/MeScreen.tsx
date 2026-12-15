@@ -16,6 +16,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useBoards } from '../boards/api';
 import { DrinksTile } from '../drinks/DrinksTile';
+import { HealthMoreCards } from '../health-more/HealthMoreCards';
 import { routes } from '../navigation/routes';
 import { useSharing } from '../sharing/use-sharing';
 import { useWhoSees } from '../sharing/use-who-sees';
@@ -26,6 +27,7 @@ import { useTokens } from '../styles/theme';
 import { TARGETS_COPY } from '../targets/strings';
 import { DayStates } from '../today/DayStates';
 import { DAY_STATE_COPY } from '../today/strings';
+import type { Today } from '../today/schemas';
 import { useToday } from '../today/use-today';
 import { WhoSees } from '../today/WhoSees';
 import { Card, Header, ListRow, OutOfDateNote, Screen, Text } from '../ui';
@@ -89,15 +91,27 @@ function Rows() {
   );
 }
 
+/** The season's tiles, with weight and drinks not had, which stay on the phone. */
+function Tiles({ today }: { readonly today: Today | undefined }) {
+  const { spacing } = useTokens();
+  const boards = useBoards();
+  const sharing = useSharing().data;
+  return (
+    <View style={[styles.tiles, { gap: spacing.space3 }]}>
+      {meTiles(today, boards.data, sharing).map((tile) => (
+        <TileView key={tile.key} tile={tile} />
+      ))}
+      {today === undefined ? null : <WeightTile seasonStartsOn={today.season.startsOn} />}
+      {today?.dry.doing === true ? <DrinksTile dryDays={today.dry.seasonDays} /> : null}
+    </View>
+  );
+}
+
 export function MeScreen() {
   const { spacing } = useTokens();
   const router = useRouter();
   const me = useMe().data;
   const today = useToday();
-  const boards = useBoards();
-  const sharing = useSharing().data;
-  const tiles = meTiles(today.data, boards.data, sharing);
-  const seasonStartsOn = today.data?.season.startsOn ?? null;
   return (
     <Screen edges={TAB_SCREEN_EDGES} scroll>
       <Header
@@ -122,16 +136,9 @@ export function MeScreen() {
         ) : (
           <Month today={today.data.date} />
         )}
-        <View style={[styles.tiles, { gap: spacing.space3 }]}>
-          {tiles.map((tile) => (
-            <TileView key={tile.key} tile={tile} />
-          ))}
-          {seasonStartsOn === null ? null : <WeightTile seasonStartsOn={seasonStartsOn} />}
-          {today.data?.dry.doing === true ? (
-            <DrinksTile dryDays={today.data.dry.seasonDays} />
-          ) : null}
-        </View>
+        <Tiles today={today.data} />
         <WeightChoice />
+        <HealthMoreCards season={today.data?.season ?? null} />
         <Rows />
       </View>
     </Screen>

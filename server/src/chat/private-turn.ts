@@ -3,7 +3,7 @@
 // the id of), and the reply comes back as a stream. Nothing about the person's group goes in: no
 // board, no other member's name, no event line. The server keeps none of the words.
 
-import type { AutomatosError, RelayFrame } from '../automatos/index.js';
+import type { AutomatosError, Picture, RelayFrame } from '../automatos/index.js';
 import type { AppDeps } from '../deps.js';
 import { errorKindOf } from '../logger.js';
 import type { PersonId } from '../people/ids.js';
@@ -16,9 +16,15 @@ export type PrivateDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log'
 export type TurnAsk = Readonly<{ personId: PersonId; coach: Coach; requestId: string }>;
 
 /** Opens the turn: its frames, or an AutomatosError before anything is sent. */
-export async function openPrivateTurn(deps: PrivateDeps, ask: TurnAsk, text: string): Promise<AsyncIterable<RelayFrame>> {
+export async function openPrivateTurn(
+  deps: PrivateDeps,
+  ask: TurnAsk,
+  text: string,
+  picture?: Picture,
+): Promise<AsyncIterable<RelayFrame>> {
   const chatId = await deps.chat.coaches.chatIdOf(ask.personId, ask.coach);
-  return deps.automatos.privateTurn({ agentId: agentOf(deps.coaches, ask.coach), personId: ask.personId, text, chatId });
+  const turn = { agentId: agentOf(deps.coaches, ask.coach), personId: ask.personId, text, chatId };
+  return deps.automatos.privateTurn(picture === undefined ? turn : { ...turn, picture });
 }
 
 /** A failure of Automatos, logged by its kind, status and time only. */

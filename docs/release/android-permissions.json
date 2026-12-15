@@ -1,6 +1,6 @@
 {
   "about": "The Android permissions of Fourteen, as data. allowed is exactly the uses-permission set the evaluated Android manifest keeps (npx expo config --type introspect): app.json android.permissions plus what each wired config plugin adds, each with why the app needs it and the module that asks for it. denied is what the build must never keep: the ones app.json android.blockedPermissions removes (tools:node=\"remove\", which also strips them from a library's manifest at merge time) and the ones no module declares. src/release/__tests__/permissions.test.ts holds the evaluated manifest and every installed library's AndroidManifest.xml to this file, so a plugin or library that adds a permission fails CI. Gradle dependencies (clerk-android among them, and ShortcutBadger through expo-notifications, which declares launcher badge permissions) bring manifests that are not in node_modules: only the built APK shows their merged result.",
-  "reviewed": "2026-12-13",
+  "reviewed": "2026-12-15",
   "allowed": [
     {
       "name": "android.permission.INTERNET",
@@ -23,6 +23,31 @@
       "module": "react-native-health-connect (declared in app.json)"
     },
     {
+      "name": "android.permission.health.READ_STEPS",
+      "why": "Reads the day's steps from Health Connect to show the person their steps today and this week (US-210). Read only, asked for on its own in the app's words first; shown only to the person and not sent.",
+      "module": "react-native-health-connect (declared in app.json)"
+    },
+    {
+      "name": "android.permission.health.READ_DISTANCE",
+      "why": "Reads how far a session went from Health Connect, to show the person (US-210). Read only, asked for on its own in the app's words first; shown only to the person and not sent.",
+      "module": "react-native-health-connect (declared in app.json)"
+    },
+    {
+      "name": "android.permission.health.READ_SLEEP",
+      "why": "Reads sleep sessions from Health Connect to show the person their hours asleep, and the last week beside the two weeks before the season (US-210). Read only, asked for on its own first; shown only to the person and not sent.",
+      "module": "react-native-health-connect (declared in app.json)"
+    },
+    {
+      "name": "android.permission.health.READ_RESTING_HEART_RATE",
+      "why": "Reads resting heart rate from Health Connect to show the person, and the last week beside the two weeks before the season (US-210). Read only, asked for on its own first; shown only to the person and not sent.",
+      "module": "react-native-health-connect (declared in app.json)"
+    },
+    {
+      "name": "android.permission.CAMERA",
+      "why": "Takes a photo when the person chooses Take a photo, for the group, a check-in or Chef (US-209); asked for at that moment, with the app's camera words. A photo chosen from the phone goes through the system photo picker, which needs no permission.",
+      "module": "expo-image-picker (its library manifest; also declared in app.json)"
+    },
+    {
       "name": "android.permission.POST_NOTIFICATIONS",
       "why": "Shows the daily \"Dry today?\" question at the time the person chooses (US-108, Android 13 and later), and the group's pushes (US-116: with it the phone's Expo push token is sent to Fourteen's server, once the EAS project is linked); asked for in the app's own words first, one ask for both.",
       "module": "expo-notifications (its library manifest; also declared in app.json)"
@@ -31,12 +56,22 @@
       "name": "android.permission.RECEIVE_BOOT_COMPLETED",
       "why": "Keeps the scheduled daily question after the phone restarts; without it a restart would drop it.",
       "module": "expo-notifications (its library manifest; also declared in app.json)"
+    },
+    {
+      "name": "android.permission.WAKE_LOCK",
+      "why": "Wakes the phone for the moment it takes to receive a push from the group (US-116).",
+      "module": "firebase-messaging, through expo-notifications (also declared in app.json)"
+    },
+    {
+      "name": "com.google.android.c2dm.permission.RECEIVE",
+      "why": "Receives the group's pushes from Google's push service (US-116).",
+      "module": "firebase-messaging, through expo-notifications (also declared in app.json)"
     }
   ],
   "denied": [
     {
       "name": "android.permission.READ_MEDIA_IMAGES",
-      "why": "Fourteen reads no photos. Blocked in app.json."
+      "why": "Fourteen reads no photo library: a photo comes from the camera or the system photo picker, which needs no permission (US-209). Blocked in app.json."
     },
     {
       "name": "android.permission.READ_MEDIA_VIDEO",
@@ -48,15 +83,15 @@
     },
     {
       "name": "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-      "why": "Android 14's partial photo access; Fourteen reads no photos. No module declares it; not blocked in app.json, so the APK check confirms no Gradle dependency adds it."
+      "why": "Android 14's partial photo access; Fourteen reads no photo library (the system photo picker needs none). No module declares it; not blocked in app.json, so the APK check confirms no Gradle dependency adds it."
     },
     {
       "name": "android.permission.READ_EXTERNAL_STORAGE",
-      "why": "expo-file-system declares it; Fourteen reads nothing from shared storage. Blocked in app.json."
+      "why": "expo-file-system and expo-image-picker declare it; Fourteen reads nothing from shared storage (the system photo picker needs none). Blocked in app.json."
     },
     {
       "name": "android.permission.WRITE_EXTERNAL_STORAGE",
-      "why": "expo-file-system and the Expo template declare it; Fourteen writes nothing to shared storage. Blocked in app.json."
+      "why": "expo-file-system, expo-image-picker and the Expo template declare it; Fourteen writes nothing to shared storage. Blocked in app.json."
     },
     {
       "name": "android.permission.ACCESS_FINE_LOCATION",
@@ -103,8 +138,88 @@
       "why": "Fourteen plays no audio in the background; kept blocked so a module added later cannot bring it unseen. Blocked in app.json."
     },
     {
+      "name": "android.permission.RECORD_AUDIO",
+      "why": "Fourteen records no sound and takes no video. expo-image-picker's plugin adds it with any microphone string (iOS needs the microphone notice); blocked in app.json."
+    },
+    {
       "name": "android.permission.REORDER_TASKS",
       "why": "Merged from androidx.test:core, a test library that reaches the release manifest; nothing in the app moves tasks. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.READ_APP_BADGE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.anddoes.launcher.permission.UPDATE_COUNT",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.htc.launcher.permission.READ_SETTINGS",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.htc.launcher.permission.UPDATE_SHORTCUT",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.huawei.android.launcher.permission.CHANGE_BADGE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.huawei.android.launcher.permission.READ_SETTINGS",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.huawei.android.launcher.permission.WRITE_SETTINGS",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.majeur.launcher.permission.UPDATE_BADGE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.oppo.launcher.permission.READ_SETTINGS",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.oppo.launcher.permission.WRITE_SETTINGS",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.sec.android.provider.badge.permission.READ",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.sec.android.provider.badge.permission.WRITE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.sonyericsson.home.permission.BROADCAST_BADGE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.sonymobile.home.permission.PROVIDER_INSERT_BADGE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "me.everything.badger.permission.BADGE_COUNT_READ",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "me.everything.badger.permission.BADGE_COUNT_WRITE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.USE_BIOMETRIC",
+      "why": "androidx.biometric brings it through expo-secure-store; Fourteen asks for no fingerprint or face on Android. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.USE_FINGERPRINT",
+      "why": "androidx.biometric brings it through expo-secure-store; Fourteen asks for no fingerprint or face on Android. Blocked in app.json."
+    },
+    {
+      "name": "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
+      "why": "Google Play's install referrer library brings it through expo-application; Fourteen never asks where an install came from. Blocked in app.json."
     }
   ]
 }

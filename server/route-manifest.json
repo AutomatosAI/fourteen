@@ -51,5 +51,11 @@
   { "method": "PUT", "path": "/v1/groups/current/chat/events/{id}/cheer" },
   { "method": "DELETE", "path": "/v1/groups/current/chat/events/{id}/cheer" },
   { "method": "PUT", "path": "/v1/plans/{date}" },
-  { "method": "DELETE", "path": "/v1/plans/{date}" }
+  { "method": "DELETE", "path": "/v1/plans/{date}" },
+  { "method": "POST", "path": "/v1/photos" },
+  { "method": "GET", "path": "/v1/photos/{id}" },
+  { "method": "DELETE", "path": "/v1/photos/{id}" },
+  { "method": "POST", "path": "/v1/groups/current/chat/photos" },
+  { "method": "PUT", "path": "/v1/check-ins/{date}/photo" },
+  { "method": "DELETE", "path": "/v1/check-ins/{date}/photo" }
 ]

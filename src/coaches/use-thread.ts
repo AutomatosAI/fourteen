@@ -1,7 +1,8 @@
 // The private threads wired to the app: one set of turns in flight for the session (turns.ts, over
 // the encrypted store), made again after a leave so nothing this launch showed reaches the next
 // person, and each screen's view of one coach: the thread as kept, what this launch shows and does
-// not keep, and the reply streaming now.
+// not keep, and the reply streaming now. A picture to Chef (US-209) is uploaded by the turn, after
+// the screen (turns.ts), and its id named on the turn.
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
@@ -9,6 +10,10 @@ import { useApiClient } from '../app-state/session';
 import { useAuthSession } from '../auth/AuthRoot';
 import { currentGeneration, liveNow } from '../session/generation';
 import { appStorage } from '../storage/mmkv';
+import { uploadPhoto } from '../photos/api';
+import { photoOf, uploadedDraft, type PhotoDraft } from '../photos/draft';
+import type { PhotoRef } from '../photos/schemas';
+import type { ApiClient } from '../api/client';
 import { sendTurn } from './api';
 import type { Coach } from './coaches';
 import { readThread, type ThreadEntry } from './thread';
@@ -25,6 +30,13 @@ export function sessionTurns(): Turns {
   return made.turns;
 }
 
+/** A picture uploaded (once, by its key) as the thread keeps it: its id, words and size. */
+async function uploadedRef(client: ApiClient, draft: PhotoDraft): Promise<PhotoRef> {
+  const uploaded = await uploadedDraft(draft, (photo, key) => uploadPhoto(client, photo, key));
+  const { photoId, alt } = photoOf(uploaded);
+  return { id: photoId, alt, width: uploaded.photo.width, height: uploaded.photo.height };
+}
+
 export function useCoachTurn(coach: Coach): CoachTurn {
   const turns = sessionTurns();
   const get = useCallback(() => turns.turn(coach), [turns, coach]);
@@ -34,7 +46,7 @@ export function useCoachTurn(coach: Coach): CoachTurn {
 export type CoachThread = Readonly<{
   entries: readonly ThreadEntry[];
   turn: CoachTurn;
-  send: (text: string) => Promise<SendResult>;
+  send: (text: string, draft?: PhotoDraft) => Promise<SendResult>;
   ready: boolean;
 }>;
 
@@ -49,13 +61,14 @@ export function useCoachThread(coach: Coach): CoachThread {
     return readThread(appStorage(), personId, coach);
   }, [personId, coach, version]);
   const send = useCallback(
-    (text: string): Promise<SendResult> => {
+    (text: string, draft?: PhotoDraft): Promise<SendResult> => {
       if (personId === null) return Promise.resolve({ kind: 'busy' });
       return sessionTurns().send({
         coach,
         personId,
         text,
-        open: () => sendTurn(client, coach, text.trim()),
+        photo: draft === undefined ? undefined : () => uploadedRef(client, draft),
+        open: (photoId) => sendTurn(client, coach, text.trim(), undefined, photoId),
         live: liveNow(),
       });
     },

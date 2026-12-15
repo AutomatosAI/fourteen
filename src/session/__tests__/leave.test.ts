@@ -14,6 +14,7 @@ import {
 } from '../../api/query-client';
 import { queryKeys } from '../../api/query-keys';
 import { keepInvite, pendingInvite, takeInvite } from '../../navigation/pending-invite';
+import { draftOf, keepDraft } from '../../chat/drafts';
 import { memoryStorage, type ListableStorage } from '../../storage/encrypted-storage';
 import { STORAGE_KEY_ITEM } from '../../storage/secure-registry';
 import { LOOK_STORAGE_KEY } from '../../styles/look-choice';
@@ -261,6 +262,19 @@ describe('an invite kept from a link goes with the person', () => {
   });
 });
 
+describe('words typed and not sent go with the person (src/chat/drafts.ts)', () => {
+  it('Sign out and an ended session forget every draft', async () => {
+    const { deps } = await setup();
+    keepDraft('coach:auto', 'half a message');
+    await createLeave(deps).signOut();
+    expect(draftOf('coach:auto')).toBe('');
+    const ended = await setup({ signOutFails: true });
+    keepDraft('group:g1', 'another');
+    await createLeave(ended.deps).endSession();
+    expect(draftOf('group:g1')).toBe('');
+  });
+});
+
 describe('what the phone scheduled goes with the person', () => {
   it('Sign out and an ended session cancel the daily question before the store goes', async () => {
     const { log, deps } = await setup();
@@ -290,6 +304,17 @@ describe('what the phone scheduled goes with the person', () => {
     };
     await clearUserData(failing);
     expect([...storage.keys()].sort()).toEqual(KEPT);
+  });
+
+  it('Sign out and an ended session delete the photos still waiting in the phone’s cache', async () => {
+    const { deps } = await setup();
+    const deleteFiles = vi.fn();
+    await clearUserData({ ...deps, deleteFiles });
+    expect(deleteFiles).toHaveBeenCalledTimes(1);
+    const ended = await setup({ signOutFails: true });
+    const deleteEnded = vi.fn();
+    await endUserSession({ ...ended.deps, deleteFiles: deleteEnded });
+    expect(deleteEnded).toHaveBeenCalledTimes(1);
   });
 });
 

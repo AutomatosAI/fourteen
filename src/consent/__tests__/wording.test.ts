@@ -10,8 +10,22 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { AI_COMPANIES, CONSENT_COPY, CONSENT_VERSION } from '../strings';
-import { coachesLine, consentSections, listInWords, policyLine, wordingText } from '../wording';
+import {
+  AI_COMPANIES,
+  BEFORE_PHOTOS_VERSION,
+  CONSENT_COPY,
+  CONSENT_VERSION,
+  NOTHING_ADDED,
+  PHOTO_LINES,
+} from '../strings';
+import {
+  addedSections,
+  coachesLine,
+  consentSections,
+  listInWords,
+  policyLine,
+  wordingText,
+} from '../wording';
 
 /**
  * Every version of the wording, by its digest. Append only. '2027-01' was recorded again three
@@ -19,16 +33,45 @@ import { coachesLine, consentSections, listInWords, policyLine, wordingText } fr
  * wording, when "Our servers keep" gained the phone's notification address and a report (PRD-001
  * 6.12), and when the AI companies were named.
  * After the first release any change of words is a new version, never a new digest for an old one.
+ * '2027-02' added the three photo lines (US-209) and nothing else; recorded again once, before its
+ * release, when its coaches' line came to name a photo sent with a group post as well as Chef's.
  */
 const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
   '2027-01': 'f8cada4015b55a19af7e2231cf670954a310d2485dceb635a7dc519b35771839',
+  '2027-02': 'd589370cdcf35ef9fa6a85c1c1a970ea2ac1a9735b65a154edc594320c712fa8',
 });
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
 describe('the wording and its version', () => {
   it('is the version docs/api.md names', () => {
-    expect(CONSENT_VERSION).toBe('2027-01');
+    expect(CONSENT_VERSION).toBe('2027-02');
+    expect(BEFORE_PHOTOS_VERSION).toBe('2027-01');
+  });
+
+  it('is 2027-01 word for word plus the photo lines: one who agreed is asked only for those', () => {
+    expect(digest(wordingText(AI_COMPANIES, NOTHING_ADDED))).toBe(
+      WORDING_DIGESTS[BEFORE_PHOTOS_VERSION],
+    );
+    const added = addedSections().flatMap((section) => section.lines);
+    expect(added).toEqual([
+      ...PHOTO_LINES.groupSees,
+      ...PHOTO_LINES.serversKeep,
+      ...PHOTO_LINES.coachesRead,
+    ]);
+    const full = wordingText();
+    for (const line of added) expect(full).toContain(line);
+  });
+
+  it('names photos, the 90 days, deleting one, and a coach taking one through Automatos AI', () => {
+    const added = addedSections()
+      .flatMap((section) => section.lines)
+      .join('\n');
+    expect(added).toContain('Photos you add to Group or to a check-in');
+    expect(added).toContain('90 days at most');
+    expect(added).toContain('delete one at any time');
+    expect(added).toContain('a food photo for Chef, or one with a group post that asks a coach');
+    expect(added).toContain('goes to Automatos AI with that one message');
   });
 
   it('matches the digest recorded for its version: a word changed means a new version', () => {

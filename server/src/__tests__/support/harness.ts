@@ -12,6 +12,8 @@ import { runRoundUps } from '../../chat/round-up.js';
 import { runJobs } from '../../jobs.js';
 import { createLater } from '../../later.js';
 import { createEraseStore } from '../../people/erase-store.js';
+import { createPostgresBlobs } from '../../photos/blobs.js';
+import { createPhotoStore } from '../../photos/store.js';
 import { createPushStore } from '../../push/store.js';
 import { createBlockStore } from '../../safety/blocks-store.js';
 import { createReportStore } from '../../safety/reports-store.js';
@@ -48,7 +50,7 @@ export const TEST_AGENTS = Object.freeze({
   chef: '7d2e1c5a-3f4b-4e8d-9a0c-9f8e7d6c5b43',
 });
 
-export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning'>> &
+export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning' | 'androidCertFingerprints'>> &
   Readonly<{
     store?: Store;
     authorizedParties?: readonly string[];
@@ -56,6 +58,8 @@ export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning'>> &
     /** The stream's waits; a test drives them (no real timer). */
     timers?: Timers;
     streamLimits?: StreamLimits;
+    /** COACH_PHOTOS; off unless set. */
+    coachPhotos?: boolean;
     /** A person's reports an hour (REPORTS_PER_HOUR); 10 unless set. */
     reportsPerHour?: number;
     /** Changes the deps the app is made with: a test puts a step between two of a route's calls. */
@@ -86,6 +90,9 @@ export type Harness = Readonly<{
   clerkUsers: FakeClerkUsers;
   webhook: FakeWebhook;
 }>;
+
+/** The Android app's certificates the test sets; none unless it does. */
+const certificatesOf = (options: HarnessOptions): readonly string[] => options.androidCertFingerprints ?? [];
 
 export const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
 
@@ -145,9 +152,11 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
       reportsPerHour: options.reportsPerHour ?? 10,
       reportRetentionDays: 90,
     },
+    photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: options.coachPhotos === true },
     erasing: createEraseStore(db),
     later: createLater(log),
     inviteLinkBase: INVITE_BASE,
+    androidCertFingerprints: certificatesOf(options),
     log,
     trustRealIp: options.trustRealIp ?? false,
     now: () => clock.now,

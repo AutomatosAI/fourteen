@@ -29,8 +29,20 @@ export type WeightReading = Readonly<{ kg: number; at: Date }>;
 /** What the app asks to read: workouts always, weight only when the person switched it on. */
 export type HealthScope = Readonly<{ weight: boolean }>;
 
+/**
+ * What the app reads only to show the person (US-210: src/health-more): steps, a session's
+ * distance, hours asleep and resting heart rate. Each is asked for on its own; none is sent.
+ */
+export type MoreKind = 'steps' | 'distance' | 'sleep' | 'restingHeart';
+
 /** What the app reads, one kind at a time. */
-export type HealthKind = 'workouts' | 'weight';
+export type HealthKind = 'workouts' | 'weight' | MoreKind;
+
+/** One local day's figure (YYYY-MM-DD on the phone's clock): its steps, or its resting heart rate. */
+export type DayFigure = Readonly<{ day: string; value: number }>;
+
+/** A stretch of time asleep, as the store has it. */
+export type SleepSpan = Readonly<{ from: Date; to: Date }>;
 
 /**
  * How the system's prompt ended: workouts may be read (on an iPhone, the prompt was shown: HealthKit
@@ -55,4 +67,19 @@ export type HealthPort = Readonly<{
   weights: (from: Date, to: Date) => Promise<readonly WeightReading[]>;
   /** Opens the store's own settings, where reading is switched off (Health Connect only). */
   openSettings: () => void;
+}> &
+  MoreReaders;
+
+/** US-210's reads, one kind at a time, each shown to the person only (src/health-more). */
+export type MoreReaders = Readonly<{
+  /** Shows the system's prompt for this one kind; how it ended. */
+  requestKind: (kind: MoreKind) => Promise<ReadAsk>;
+  /** Each of these local days' steps, as the store totals them (one source counted once). */
+  stepsByDay: (days: readonly string[]) => Promise<readonly DayFigure[]>;
+  /** How far a workout went, in metres; null when the store has no distance for it. */
+  sessionDistance: (workout: Workout) => Promise<number | null>;
+  /** The stretches asleep that ended in the range, oldest first. */
+  sleepSpans: (from: Date, to: Date) => Promise<readonly SleepSpan[]>;
+  /** Each local day's resting heart rate in the range (beats a minute), oldest first. */
+  restingHeart: (from: Date, to: Date) => Promise<readonly DayFigure[]>;
 }>;

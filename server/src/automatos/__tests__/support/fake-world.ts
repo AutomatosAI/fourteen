@@ -15,7 +15,7 @@ export type WorldMessage = {
   author: { type: 'end_user' | 'agent'; id: string; name: string | null } | null;
   mentions: { type: 'end_user' | 'agent'; id: string }[];
   replyTo: string | null;
-  parts: ({ type: 'text'; text: string } | { type: 'removed' })[];
+  parts: ({ type: 'text'; text: string } | { type: 'removed' } | { type: 'picture' })[];
   source: { origin: string } | null;
   createdAt: string;
 };
@@ -221,7 +221,13 @@ function turnLines(world: World, room: WorldRoom, agentId: string, asked: WorldM
 }
 
 function post(world: World, room: WorldRoom, route: Route): Response {
-  const body = route.call.body as { endUserId: string; content: string; mentions: WorldMessage['mentions']; replyTo?: string };
+  const body = route.call.body as {
+    endUserId: string;
+    content: string;
+    mentions: WorldMessage['mentions'];
+    replyTo?: string;
+    picture?: unknown;
+  };
   if (!isEndUser(room, body.endUserId)) return json(404, { detail: 'Room not found' });
   const name = room.members.find((one) => one.id === body.endUserId)?.name ?? null;
   const asked = save(world, room, {
@@ -229,7 +235,8 @@ function post(world: World, room: WorldRoom, route: Route): Response {
     author: { type: 'end_user', id: body.endUserId, name },
     mentions: body.mentions,
     replyTo: body.replyTo ?? null,
-    parts: [{ type: 'text', text: body.content }],
+    // core keeps no bytes of a picture: the message shows that one was sent
+    parts: [{ type: 'text', text: body.content }, ...(body.picture === undefined ? [] : [{ type: 'picture' as const }])],
     source: null,
   });
   const agents = body.mentions.filter((one) => one.type === 'agent');

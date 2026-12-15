@@ -9,7 +9,7 @@
 
 import type { AppDeps } from '../deps.js';
 import { localNowOf } from '../scoring/index.js';
-import { PushError, type ExpoMessage, type Ticket } from './expo.js';
+import { PUSH_CHANNEL_ID, PUSH_PRIORITY, PushError, type ExpoMessage, type Ticket } from './expo.js';
 import { aboutOf, itemOf, passesGates, planOf, type Planned, type PushEvent } from './rules.js';
 import type { KeptTicket } from './store.js';
 import type { PushKind } from './words.js';
@@ -39,7 +39,16 @@ async function claimed(deps: PushDeps, planned: readonly Sendable[], day: string
 }
 
 function messagesOf(sendable: readonly Sendable[], title: string, data: Readonly<Record<string, string>>): ExpoMessage[] {
-  return sendable.flatMap((push) => push.tokens.map((to) => ({ to, title, body: push.body, data: { ...data, kind: push.kind } })));
+  return sendable.flatMap((push) =>
+    push.tokens.map((to) => ({
+      to,
+      title,
+      body: push.body,
+      data: { ...data, kind: push.kind },
+      channelId: PUSH_CHANNEL_ID,
+      priority: PUSH_PRIORITY,
+    })),
+  );
 }
 
 async function keep(deps: PushDeps, sendable: readonly Sendable[], tickets: readonly Ticket[], at: Date): Promise<void> {

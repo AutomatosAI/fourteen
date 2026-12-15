@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { coachSchema } from './coaches.js';
 import { PINT_TELLS } from './pint-store.js';
+import { altSchema } from '../photos/words.js';
 
 /** A message's text: 1 to 2,000 characters (code points) after trimming; line breaks allowed. */
 export const TEXT_MAX_CHARS = 2000;
@@ -24,6 +25,12 @@ const messageText = z
 
 export const turnBody = z.strictObject({ text: messageText });
 
+/** A post's text: as messageText, but empty is allowed when a photo goes with it (refined below). */
+const postText = z
+  .string()
+  .transform((value) => value.trim())
+  .refine((value) => [...value].length <= TEXT_MAX_CHARS && !value.includes(NUL));
+
 /** A memory's id as Automatos gives it: letters, digits and '-'. */
 export const memoryIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 
@@ -38,10 +45,14 @@ export type MentionBody = z.infer<typeof mention>;
 
 export const postBody = z
   .strictObject({
-    text: messageText,
+    text: postText,
     mentions: z.array(mention).max(MEMBER_MENTIONS_MAX + 3).optional(),
     replyTo: MESSAGE_ID.nullable().optional(),
+    // a picture for the coaches mentioned (photos/room-picture.ts), and what it shows
+    photoId: z.uuid().optional(),
+    alt: altSchema,
   })
+  .refine(({ text, photoId }) => text.length > 0 || photoId !== undefined)
   .refine(({ mentions = [] }) => {
     const coaches = mentions.flatMap((one) => (one.type === 'coach' ? [one.coach] : []));
     const members = mentions.flatMap((one) => (one.type === 'member' ? [one.memberId] : []));

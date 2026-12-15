@@ -9,9 +9,20 @@ import type { Db, Row } from '../people/db.js';
 import { isPersonId, type PersonId } from '../people/ids.js';
 import type { Person } from '../people/store.js';
 
-/** The wording of what leaves the phone that a person agrees to now. One constant: change it, and
- * everyone is asked again. */
-export const CURRENT_CONSENT_VERSION = '2027-01';
+/** The wording of what leaves the phone that a person agrees to now. */
+export const CURRENT_CONSENT_VERSION = '2027-02';
+
+/** The wording that first named photos (PRD-002 US-209): "2027-01" with three lines added. The
+ * photo routes need it (photos/consent.ts). */
+export const PHOTOS_CONSENT_VERSION = '2027-02';
+
+/**
+ * Every wording the gate takes, oldest first. A wording that only ADDS to the one before (2027-02
+ * adds photos to 2027-01) leaves the older one taken, so a person who agreed to it is not stopped:
+ * they are asked only for what is new, when they first add a photo. A wording that changes or takes
+ * away from what a person agreed to starts a new list here, and everyone is asked again.
+ */
+export const GATE_CONSENT_VERSIONS: readonly string[] = Object.freeze(['2027-01', '2027-02']);
 
 export type ConsentRecord = Readonly<{ version: string; agreedAt: Date; automatosRecordedAt: Date | null }>;
 
@@ -24,8 +35,10 @@ export interface ConsentStore {
   agree(personId: PersonId, version: string, at: Date): Promise<ConsentRecord>;
   /** Marks the record as taken by Automatos at `at`. */
   markRecorded(personId: PersonId, version: string, at: Date): Promise<void>;
-  /** The Clerk user's person and whether they have agreed to `version` in both places. */
-  gate(clerkUserId: ClerkUserId, version: string): Promise<GatedPerson | null>;
+  /** The Clerk user's person and whether they have agreed to one of `versions` in both places. */
+  gate(clerkUserId: ClerkUserId, versions: readonly string[]): Promise<GatedPerson | null>;
+  /** The versions the person has agreed to in both places. */
+  recordedVersions(personId: PersonId): Promise<readonly string[]>;
 }
 
 const ConsentRow = z.object({
@@ -71,13 +84,14 @@ async function agree(db: Db, personId: PersonId, version: string, at: Date): Pro
   return recordOf(row);
 }
 
-async function gate(db: Db, clerkUserId: ClerkUserId, version: string): Promise<GatedPerson | null> {
+async function gate(db: Db, clerkUserId: ClerkUserId, versions: readonly string[]): Promise<GatedPerson | null> {
   const result = await db.query(
-    `SELECT p.id, p.display_name, (c.automatos_recorded_at IS NOT NULL) AS agreed
+    `SELECT p.id, p.display_name,
+            EXISTS (SELECT 1 FROM consents c
+                     WHERE c.person_id = p.id AND c.version = ANY($2::text[]) AND c.automatos_recorded_at IS NOT NULL) AS agreed
        FROM people p
-       LEFT JOIN consents c ON c.person_id = p.id AND c.version = $2
       WHERE p.clerk_user_id = $1`,
-    [clerkUserId, version],
+    [clerkUserId, [...versions]],
   );
   const [row] = result.rows;
   if (row === undefined) return null;
@@ -97,6 +111,13 @@ export function createConsentStore(db: Db): ConsentStore {
         [personId, version, at],
       );
     },
-    gate: (clerkUserId: ClerkUserId, version: string) => gate(db, clerkUserId, version),
+    gate: (clerkUserId: ClerkUserId, versions: readonly string[]) => gate(db, clerkUserId, versions),
+    recordedVersions: async (personId: PersonId): Promise<readonly string[]> => {
+      const result = await db.query(
+        'SELECT version FROM consents WHERE person_id = $1 AND automatos_recorded_at IS NOT NULL ORDER BY version',
+        [personId],
+      );
+      return result.rows.map((row) => z.object({ version: z.string() }).parse(row).version);
+    },
   });
 }

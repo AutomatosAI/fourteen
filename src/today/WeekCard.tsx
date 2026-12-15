@@ -3,7 +3,8 @@
 // way to check in by hand, or to take today's check-in back. Which shows comes from Today's
 // checkInDays only (check-in.ts checkInActions): Check in while a day takes a check-in and has none,
 // Take back while today takes one. The score, the week by day and the streak each say who sees
-// them, from the person's switches (src/sharing/use-who-sees.ts).
+// them, from the person's switches (src/sharing/use-who-sees.ts). While today takes its check-in,
+// a photo can go on it or come off it (CheckInPhotoRow.tsx, US-209).
 
 import { StyleSheet, View } from 'react-native';
 
@@ -11,6 +12,7 @@ import { useWhoSees } from '../sharing/use-who-sees';
 import { useRoles, useTokens } from '../styles/theme';
 import { Button, Card, Divider, Text } from '../ui';
 import { checkInActions } from './check-in';
+import { CheckInPhotoRow } from './CheckInPhotoRow';
 import { DotNumber } from './DotNumber';
 import type { Today, Week } from './schemas';
 import { STREAK_COPY, WEEK_COPY } from './strings';
@@ -90,6 +92,9 @@ function CheckInAction(props: WeekCardProps) {
             />
           ) : null}
         </View>
+      ) : null}
+      {actions.takeBack ? (
+        <CheckInPhotoRow date={props.today.date} has={props.today.checkInPhoto !== null} />
       ) : null}
       {actions.checkIn ? (
         <Button label={WEEK_COPY.checkIn} variant="outline" onPress={props.onCheckIn} fullWidth />

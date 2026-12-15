@@ -5,25 +5,41 @@
 // With a coach named, each coach's reply streams in its own bubble (post-stream.ts), until the
 // timeline holds the reply's item. The text is screened first (checkBeforeSend): in the group the
 // post still goes, and the safety card is shown to the writer only. Work that ends after the
-// person left (src/session/generation.ts) changes nothing. Pure over its ports (use-chat.ts wires
-// the client).
+// person left (src/session/generation.ts) changes nothing. A post with a photo (US-209) uploads it
+// first (once: its Idempotency-Key and, once answered, its id are kept on the pending post), then
+// goes as the server's photo line with the words as its caption (POST chat/photos: the same
+// photoId again answers the same line), or, to a coach who reads pictures, on the message itself;
+// so Try again never posts a photo twice. Pure over its ports (use-chat.ts wires the client).
 
 import { memoryStore, type MemoryStore } from '../lib/memory-store';
 import { checkBeforeSend, type SendTopic } from '../safety/gate';
 import type { Live } from '../session/generation';
 import { readCoachStream } from '../coaches/stream';
+import { photoOf, uploadedDraft, type PhotoDraft, type Upload } from '../photos/draft';
 import type { NewPost, PostAnswer } from './api';
+import type { NewPhotoPost } from './photo-api';
 import { applyPostFrame, POSTING, type CoachTurn, type PostState } from './post-stream';
-import type { Mention, Message } from './schemas';
+import type { ChatItem, Mention } from './schemas';
 import type { LiveTurn, Pending } from './view';
 
+/** A post's photo: the draft (uploaded once), and whether it rides the message to a coach. */
+export type PostPhoto = Readonly<{ draft: PhotoDraft; toCoach: boolean }>;
+
 /** A post not yet in the timeline, with what Try again sends. */
-export type PendingPost = Pending & Readonly<{ mentions: readonly Mention[] }>;
+export type PendingPost = Pending & Readonly<{ mentions: readonly Mention[]; photo?: PostPhoto }>;
+
+/** How a photo goes: uploaded, then as the server's photo line. */
+export type PhotoPorts = Readonly<{
+  upload: Upload;
+  sendPhoto: (post: NewPhotoPost) => Promise<ChatItem>;
+  /** The post with this draft is sent: its preview file can go (photos/files.ts). */
+  posted?: (draft: PhotoDraft) => void;
+}>;
 
 export type PostsState = Readonly<{
   pending: readonly PendingPost[];
   /** The person's posts as the server saved them, until a page brings them. */
-  saved: readonly Message[];
+  saved: readonly ChatItem[];
   live: readonly LiveTurn[];
   /** The safety card for the writer's last post when it tripped; a later post that does not clears it. */
   safety: SendTopic | null;
@@ -54,7 +70,7 @@ export type PostsDeps = Readonly<{
 }>;
 
 /** The post is the server's now: out of pending, into saved. */
-export function settled(state: PostsState, localId: string, saved: Message): PostsState {
+export function settled(state: PostsState, localId: string, saved: ChatItem): PostsState {
   return {
     ...state,
     pending: state.pending.filter((post) => post.localId !== localId),
@@ -68,6 +84,18 @@ export function notSent(state: PostsState, localId: string): PostsState {
     ...state,
     pending: state.pending.map((post) =>
       post.localId === localId ? { ...post, failed: true } : post,
+    ),
+  };
+}
+
+/** The post's photo as the server now has it: a retry sends its id and never uploads again. */
+export function withUploaded(state: PostsState, localId: string, draft: PhotoDraft): PostsState {
+  return {
+    ...state,
+    pending: state.pending.map((post) =>
+      post.localId === localId && post.photo !== undefined
+        ? { ...post, photo: { ...post.photo, draft } }
+        : post,
     ),
   };
 }
@@ -147,27 +175,63 @@ async function readAnswer(
   if (live() && !kept) store.update((state) => notSent(state, localId));
 }
 
+/** A post's words as a photo's caption: null for none. */
+const captionOf = (text: string) => (text === '' ? null : text);
+
+/** Sends the post: its photo uploaded first (once, kept on the post), then the line or the message. */
+async function sendOnce(
+  store: MemoryStore<PostsState>,
+  entry: PendingPost,
+  send: Send,
+  photos?: PhotoPorts,
+): Promise<PostAnswer> {
+  const words = { text: entry.text, mentions: entry.mentions, replyTo: null };
+  if (entry.photo === undefined || photos === undefined) return send(words);
+  const draft = await uploadedDraft(entry.photo.draft, photos.upload);
+  store.update((state) => withUploaded(state, entry.localId, draft));
+  const picture = photoOf(draft);
+  if (entry.photo.toCoach) return send({ ...words, photo: picture });
+  const item = await photos.sendPhoto({ ...picture, caption: captionOf(entry.text) });
+  return { kind: 'posted', item };
+}
+
+export type PostInput = Readonly<{
+  text: string;
+  mentions: readonly Mention[];
+  send: Send;
+  live: Live;
+  photo?: PostPhoto;
+  photos?: PhotoPorts;
+}>;
+
+/** A pending post's photo, and the preview its row draws (the redrawn file, never the original). */
+const pictureOf = (photo: PostPhoto) => ({ photo, previewUri: photo.draft.photo.previewUri });
+
 export function createPosts(deps: PostsDeps) {
   const store = memoryStore<PostsState>(NO_POSTS);
 
-  async function run(entry: PendingPost, send: Send, live: Live): Promise<PostResult> {
+  async function run(
+    entry: PendingPost,
+    send: Send,
+    live: Live,
+    photos?: PhotoPorts,
+  ): Promise<PostResult> {
     let answer: PostAnswer;
     try {
-      answer = await send({ text: entry.text, mentions: entry.mentions, replyTo: null });
+      answer = await sendOnce(store, entry, send, photos);
     } catch (error) {
       if (!live()) return { kind: 'left' };
       store.update((state) => notSent(state, entry.localId));
       return { kind: 'notSent', error };
     }
+    if (entry.photo !== undefined) photos?.posted?.(entry.photo.draft);
     if (!live()) return { kind: 'left' };
     void readAnswer(store, entry.localId, answer, live, deps.now ?? Date.now);
     return { kind: 'posted' };
   }
 
   /** The person's post: screened (the card for them alone), shown as sending, then sent. */
-  function post(
-    input: Readonly<{ text: string; mentions: readonly Mention[]; send: Send; live: Live }>,
-  ): Promise<PostResult> {
+  function post(input: PostInput): Promise<PostResult> {
     const text = input.text.trim();
     const check = checkBeforeSend(text);
     const entry: PendingPost = {
@@ -175,17 +239,23 @@ export function createPosts(deps: PostsDeps) {
       text,
       mentions: input.mentions,
       failed: false,
+      ...(input.photo === undefined ? {} : pictureOf(input.photo)),
     };
     store.update((state) => withNewPost(state, entry, check.ok ? null : check.topic));
-    return run(entry, input.send, input.live);
+    return run(entry, input.send, input.live, input.photos);
   }
 
-  /** Try again on a post that was not sent: the same text and mentions. */
-  function retry(localId: string, send: Send, live: Live): Promise<PostResult> | null {
+  /** Try again on a post that was not sent: the same text, mentions and photo (never uploaded twice). */
+  function retry(
+    localId: string,
+    send: Send,
+    live: Live,
+    photos?: PhotoPorts,
+  ): Promise<PostResult> | null {
     const entry = store.get().pending.find((each) => each.localId === localId && each.failed);
     if (entry === undefined) return null;
     store.update((state) => retried(state, localId));
-    return run({ ...entry, failed: false }, send, live);
+    return run({ ...entry, failed: false }, send, live, photos);
   }
 
   return Object.freeze({ state: store.get, subscribe: store.subscribe, post, retry });

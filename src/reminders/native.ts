@@ -1,8 +1,9 @@
 // The daily dry question on the phone (US-108), through expo-notifications: the permission, the
 // system's prompt, and the one scheduled notification (by its own identifier, so a change replaces
 // it and Sign out removes it). Local only: no push token is asked for or registered here (that is
-// src/push, which shares this module's permission). Android shows it in its own channel, made
-// before the system's prompt (Android 13 shows the prompt only once a channel exists). A
+// src/push, which shares this module's permission). Android shows it in its own channel; that
+// channel and the group's pushes' one (src/push/channels.ts) are made before the system's prompt
+// (Android 13 shows the prompt only once a channel exists) and before the push token. A
 // notification that comes while the app is open shows as a banner, but for a push about the group
 // whose chat is on screen (src/push/on-screen.ts). schedule.ts holds the rules, and the screens pass
 // its plan here; __tests__/native.test.ts holds the scheduling over a fake of the library. A plan
@@ -12,13 +13,13 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { logger } from '../lib/logger';
+import { ANDROID_CHANNELS, DRY_QUESTION_CHANNEL_ID } from '../push/channels';
 import { chatOnScreen, showsBanner } from '../push/on-screen';
 import { ALWAYS_LIVE, type Live } from '../session/generation';
 import type { Permission, ReminderPlan } from './schedule';
 import { REMINDER_COPY } from './strings';
 
 const REMINDER_ID = 'fourteen.dry-question';
-const CHANNEL_ID = 'dry-question';
 
 const classOf = (error: unknown) => (error instanceof Error ? error.name : typeof error);
 
@@ -53,12 +54,18 @@ export function showWhileOpen(): void {
   });
 }
 
-async function channel(): Promise<void> {
+/** Makes every channel the app shows notifications in (Android only; making one again is safe). */
+export async function makeAndroidChannels(): Promise<void> {
   if (Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: REMINDER_COPY.channel,
-    importance: Notifications.AndroidImportance.DEFAULT,
-  });
+  for (const { id, name, importance } of ANDROID_CHANNELS) {
+    await Notifications.setNotificationChannelAsync(id, {
+      name,
+      importance:
+        importance === 'high'
+          ? Notifications.AndroidImportance.HIGH
+          : Notifications.AndroidImportance.DEFAULT,
+    });
+  }
 }
 
 export async function permission(): Promise<Permission> {
@@ -74,7 +81,7 @@ export async function permission(): Promise<Permission> {
 /** The system's prompt; what the phone says after it. */
 export async function askPermission(): Promise<Permission> {
   try {
-    await channel();
+    await makeAndroidChannels();
     await Notifications.requestPermissionsAsync({
       ios: { allowAlert: true, allowSound: true, allowBadge: false },
     });
@@ -89,7 +96,7 @@ export async function applyPlan(plan: ReminderPlan, live: Live = ALWAYS_LIVE): P
   try {
     await Notifications.cancelScheduledNotificationAsync(REMINDER_ID);
     if (plan.kind === 'none' || !live()) return;
-    await channel();
+    await makeAndroidChannels();
     if (!live()) return;
     await Notifications.scheduleNotificationAsync({
       identifier: REMINDER_ID,
@@ -98,7 +105,7 @@ export async function applyPlan(plan: ReminderPlan, live: Live = ALWAYS_LIVE): P
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
         hour: plan.hour,
         minute: plan.minute,
-        channelId: CHANNEL_ID,
+        channelId: DRY_QUESTION_CHANNEL_ID,
       },
     });
   } catch (error) {

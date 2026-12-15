@@ -1,11 +1,12 @@
 # Pull request check on EAS Workflows: says on the PR what a delivery started by hand after
 # merging it would be (testflight.yml runs only by hand: nothing ships on a merge), an
-# over-the-air update or a native iOS build, so a native build never surprises us.
+# over-the-air update or a native build (iOS, Android), so a native build never surprises us.
 # Cheap: a fingerprint and a lookup, never a build or an update. Pull requests from forks do
 # not trigger EAS Workflows runs.
 #
-# Same lookup as testflight.yml (iOS fingerprint, profile testflight, environment preview),
-# except it does not wait for a build that is still in progress.
+# Same lookups as testflight.yml (iOS fingerprint, profile testflight) and android-apk.yml
+# (Android fingerprint, profile android-apk), both in environment preview, except they do not wait
+# for a build that is still in progress.
 name: PR check
 
 on:
@@ -52,3 +53,34 @@ jobs:
         **Fourteen: after this PR is merged, a delivery started by hand would need a native iOS build.**
 
         No finished EAS build of the testflight profile has its iOS fingerprint `${{ needs.fingerprint.outputs.ios_fingerprint_hash }}`: the PR changes something native (a native dependency, a config plugin, app.json), or a build with this fingerprint is still in progress. Nothing ships on the merge itself. When the TestFlight workflow is next started by hand, it builds iOS (one of the month's iOS builds) and sends it to TestFlight. Batch native changes into one PR where you can.
+
+  get_android_build:
+    name: Find an android-apk build with this fingerprint
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: android
+      profile: android-apk
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+
+  comment_android_ota:
+    name: 'Comment: Android, an over-the-air update'
+    needs: [fingerprint, get_android_build]
+    if: ${{ needs.get_android_build.outputs.build_id }}
+    type: github-comment
+    params:
+      payload: |
+        **Fourteen on Android: after this PR is merged, a delivery started by hand would be an over-the-air update.**
+
+        Its Android fingerprint `${{ needs.fingerprint.outputs.android_fingerprint_hash }}` matches EAS build ${{ needs.get_android_build.outputs.app_build_version }} of the android-apk profile (`${{ needs.get_android_build.outputs.build_id }}`). Nothing ships on the merge itself.
+
+  comment_android_native:
+    name: 'Comment: Android needs a native build'
+    needs: [fingerprint, get_android_build]
+    if: ${{ !needs.get_android_build.outputs.build_id }}
+    type: github-comment
+    params:
+      payload: |
+        **Fourteen on Android: after this PR is merged, a delivery started by hand would need a native Android build.**
+
+        No finished EAS build of the android-apk profile has its Android fingerprint `${{ needs.fingerprint.outputs.android_fingerprint_hash }}`, or one is still in progress. Nothing ships on the merge itself. The Android workflows (android-apk.yml, play-internal.yml, play-closed.yml, play-production.yml) build when they are next started by hand.

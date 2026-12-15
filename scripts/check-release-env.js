@@ -5,8 +5,9 @@
 // no Clerk key or no server address compiles fine and ships a sign-in screen that
 // cannot sign anyone in — exactly what App Review rejects as incomplete.
 //
-// production: missing must-haves FAIL the build. preview and testflight: they warn only, so a
-// device-pass build can still be made against test keys.
+// production: missing must-haves FAIL the build. preview and the testers' profiles (testflight,
+// android-apk, play-internal, play-closed): they warn only, so a device-pass build can still be
+// made against test keys.
 //
 // One thing fails every checked profile: a server address that is set but is not a bare https
 // address. The app refuses it the moment it starts (src/lib/env.ts isServerAddress, the same rule
@@ -18,13 +19,14 @@
 // by the way its value begins. The message names the variable and what it looks like, never the
 // value or any part of it.
 //
-// One thing fails a store-signed build (production, and testflight, which reaches real people
-// through TestFlight) and warns in preview: an empty list of the AI companies the agents run on
+// One thing fails a build that reaches people (production, and the testers' profiles, which
+// reach real people through TestFlight, an install link or a Play testing track) and warns in
+// preview: an empty list of the AI companies the agents run on
 // (src/consent/ai-companies.json). The consent step names them (PRD-001 6.12); the agents' models
 // are set by the owner on Automatos, so the list is filled by hand before the first build anyone
 // agrees to.
 //
-// It also runs in the update job (.eas/workflows/testflight.yml publish_update), which exports a
+// It also runs in the update jobs (publish_update in .eas/workflows/), which export a
 // bundle with no build and so no build hook. An update job sets no EAS_BUILD_PROFILE, so the
 // profile is taken from the first argument when one is given. Node's built-ins only: the hook
 // needs no install.
@@ -123,8 +125,13 @@ const NEVER_IN_A_PAGE = /[@\\\s]/;
 
 /** The consent step's list of AI companies (src/consent/ai-companies.json). */
 const AI_COMPANIES_FILE = require.resolve('../src/consent/ai-companies.json');
+/**
+ * The testers' build profiles (eas.json): TestFlight, the Android APK by link and the two Play
+ * testing tracks. Their builds reach real people, on test keys.
+ */
+const TESTER_PROFILES = ['testflight', 'android-apk', 'play-internal', 'play-closed'];
 /** The profiles whose builds reach people who agree to the consent wording. */
-const CONSENT_PROFILES = new Set(['production', 'testflight']);
+const CONSENT_PROFILES = new Set(['production', ...TESTER_PROFILES]);
 
 /** The one address a build is given (src/lib/env.ts holds it to the same form at launch). */
 const SERVER_ADDRESSES = ['EXPO_PUBLIC_SERVER_URL'];
@@ -140,11 +147,11 @@ const IPV6_LITERAL = /^\[[0-9a-f:.]+\]$/;
 
 const STRICT_PROFILES = new Set(['production']);
 /**
- * The profiles whose builds reach people (production, testflight): there the privacy policy and
- * Terms addresses are required, missing or blank, as the AI companies are (checkConsentNames).
+ * The profiles whose builds reach people (production and the testers'): there the privacy policy
+ * and Terms addresses are required, missing or blank, as the AI companies are (checkConsentNames).
  */
-const PAGES_REQUIRED_PROFILES = new Set(['production', 'testflight']);
-const CHECKED_PROFILES = new Set(['production', 'preview', 'testflight']);
+const PAGES_REQUIRED_PROFILES = new Set(['production', ...TESTER_PROFILES]);
+const CHECKED_PROFILES = new Set(['production', 'preview', ...TESTER_PROFILES]);
 
 function requiredProblems(env, item, strict) {
   const value = (env[item.name] ?? '').trim();
@@ -352,6 +359,7 @@ module.exports = {
   profileFrom,
   readAiCompanies,
   PUBLIC_TOKEN_NAMES,
+  TESTER_PROFILES,
 };
 
 if (require.main === module) main();

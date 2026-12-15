@@ -16,7 +16,7 @@ import { challengeSettled } from '../http/failure.js';
 import { ownedOrRefuse } from './groups.js';
 import { todayAnswerOf } from './today.js';
 
-type Deps = Pick<AppDeps, 'chat' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'later' | 'safety'>;
+type Deps = Pick<AppDeps, 'chat' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'later' | 'safety' | 'photos'>;
 
 export function postChallengeSwap(deps: Deps) {
   return async (_req: Request, res: Response): Promise<void> => {

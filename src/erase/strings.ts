@@ -17,9 +17,11 @@ export const ERASE_COPY = Object.freeze({
     'What the coaches remember about you',
     'Your private chats with the coaches',
     'The words of your messages in the group',
+    'Your photos, your workouts and recipes, your plans and your cheers',
   ]),
   staysHeading: 'What stays',
-  stays: 'If someone reported a message you wrote, the report keeps those words for up to 90 days.',
+  stays:
+    'If someone reported a message or a photo of yours, the report keeps it for up to 90 days.',
   phone: 'This phone is cleared too, and you’re back at the start.',
   confirmLabel: `Type ${CONFIRM_WORD} to confirm`,
   confirmHelper: 'This can’t be undone.',
