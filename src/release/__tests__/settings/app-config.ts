@@ -51,50 +51,79 @@ export const UNREFERENCED_KEYS: readonly string[] = Object.freeze([
 const permissions = (names: readonly string[]): readonly string[] =>
   Object.freeze(names.map((name) => `android.permission.${name}`));
 
-export const ANDROID_PERMISSIONS: readonly string[] = permissions([
-  'INTERNET',
-  'ACCESS_NETWORK_STATE',
-  // Health Connect, read only (US-106): workouts, and weight when it is on (US-109)
-  'health.READ_EXERCISE',
-  'health.READ_WEIGHT',
-  // Health Connect, read only and shown to the person only (US-210), each asked for on its own
-  'health.READ_STEPS',
-  'health.READ_DISTANCE',
-  'health.READ_SLEEP',
-  'health.READ_RESTING_HEART_RATE',
-  // the camera, when the person chooses to take a photo for the group or Chef (US-209):
-  // expo-image-picker's own manifest declares it; asked for at that moment
-  'CAMERA',
-  // expo-notifications' own manifest declares both; listed here so the app's manifest says so:
-  // the daily dry question (US-108), kept through a restart
-  'POST_NOTIFICATIONS',
-  'RECEIVE_BOOT_COMPLETED',
+export const ANDROID_PERMISSIONS: readonly string[] = Object.freeze([
+  ...permissions([
+    'INTERNET',
+    'ACCESS_NETWORK_STATE',
+    // Health Connect, read only (US-106): workouts, and weight when it is on (US-109)
+    'health.READ_EXERCISE',
+    'health.READ_WEIGHT',
+    // Health Connect, read only and shown to the person only (US-210), each asked for on its own
+    'health.READ_STEPS',
+    'health.READ_DISTANCE',
+    'health.READ_SLEEP',
+    'health.READ_RESTING_HEART_RATE',
+    // the camera, when the person chooses to take a photo for the group or Chef (US-209):
+    // expo-image-picker's own manifest declares it; asked for at that moment
+    'CAMERA',
+    // expo-notifications' own manifest declares both; listed here so the app's manifest says so:
+    // the daily dry question (US-108), kept through a restart
+    'POST_NOTIFICATIONS',
+    'RECEIVE_BOOT_COMPLETED',
+    // firebase-messaging, through expo-notifications: the group's pushes (US-116)
+    'WAKE_LOCK',
+  ]),
+  'com.google.android.c2dm.permission.RECEIVE',
 ]);
 
-export const ANDROID_BLOCKED: readonly string[] = permissions([
-  'SYSTEM_ALERT_WINDOW',
-  'FOREGROUND_SERVICE',
-  'READ_EXTERNAL_STORAGE',
-  'READ_MEDIA_IMAGES',
-  'READ_MEDIA_VIDEO',
-  'READ_MEDIA_AUDIO',
-  'ACCESS_FINE_LOCATION',
-  'ACCESS_COARSE_LOCATION',
-  'ACCESS_BACKGROUND_LOCATION',
-  'READ_CONTACTS',
-  'WRITE_CONTACTS',
-  // no background audio; kept blocked so a module added later cannot bring it unseen
-  'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
-  // androidx.test:core reaches the release merge with it; nothing moves tasks
-  'REORDER_TASKS',
-  // expo-file-system's library manifest and the Expo template declare it; Fourteen writes nothing
-  // to shared storage
-  'WRITE_EXTERNAL_STORAGE',
-  // the Expo template declares it; Fourteen has no haptics
-  'VIBRATE',
-  // expo-image-picker's plugin adds it with any microphone string; Fourteen records no sound and
-  // takes no video, so it is blocked
-  'RECORD_AUDIO',
+export const ANDROID_BLOCKED: readonly string[] = Object.freeze([
+  ...permissions([
+    'SYSTEM_ALERT_WINDOW',
+    'FOREGROUND_SERVICE',
+    'READ_EXTERNAL_STORAGE',
+    'READ_MEDIA_IMAGES',
+    'READ_MEDIA_VIDEO',
+    'READ_MEDIA_AUDIO',
+    'ACCESS_FINE_LOCATION',
+    'ACCESS_COARSE_LOCATION',
+    'ACCESS_BACKGROUND_LOCATION',
+    'READ_CONTACTS',
+    'WRITE_CONTACTS',
+    // no background audio; kept blocked so a module added later cannot bring it unseen
+    'FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+    // androidx.test:core reaches the release merge with it; nothing moves tasks
+    'REORDER_TASKS',
+    // expo-file-system's library manifest and the Expo template declare it; Fourteen writes nothing
+    // to shared storage
+    'WRITE_EXTERNAL_STORAGE',
+    // the Expo template declares it; Fourteen has no haptics
+    'VIBRATE',
+    // expo-image-picker's plugin adds it with any microphone string; Fourteen records no sound and
+    // takes no video, so it is blocked
+    'RECORD_AUDIO',
+    // ShortcutBadger, through expo-notifications: Fourteen draws no count on its icon
+    'READ_APP_BADGE',
+  ]),
+  'com.anddoes.launcher.permission.UPDATE_COUNT',
+  'com.htc.launcher.permission.READ_SETTINGS',
+  'com.htc.launcher.permission.UPDATE_SHORTCUT',
+  'com.huawei.android.launcher.permission.CHANGE_BADGE',
+  'com.huawei.android.launcher.permission.READ_SETTINGS',
+  'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+  'com.majeur.launcher.permission.UPDATE_BADGE',
+  'com.oppo.launcher.permission.READ_SETTINGS',
+  'com.oppo.launcher.permission.WRITE_SETTINGS',
+  'com.sec.android.provider.badge.permission.READ',
+  'com.sec.android.provider.badge.permission.WRITE',
+  'com.sonyericsson.home.permission.BROADCAST_BADGE',
+  'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+  'me.everything.badger.permission.BADGE_COUNT_READ',
+  'me.everything.badger.permission.BADGE_COUNT_WRITE',
+  // androidx.biometric, through expo-secure-store: Fourteen asks for no fingerprint or face
+  'android.permission.USE_BIOMETRIC',
+  'android.permission.USE_FINGERPRINT',
+  // Google Play's install referrer, through expo-application: never asked for
+  'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
 ]);
 
 // ITMS-91053: the privacy manifest. What Fourteen collects is the sign-in account (Clerk: the

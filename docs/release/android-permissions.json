@@ -56,6 +56,16 @@
       "name": "android.permission.RECEIVE_BOOT_COMPLETED",
       "why": "Keeps the scheduled daily question after the phone restarts; without it a restart would drop it.",
       "module": "expo-notifications (its library manifest; also declared in app.json)"
+    },
+    {
+      "name": "android.permission.WAKE_LOCK",
+      "why": "Wakes the phone for the moment it takes to receive a push from the group (US-116).",
+      "module": "firebase-messaging, through expo-notifications (also declared in app.json)"
+    },
+    {
+      "name": "com.google.android.c2dm.permission.RECEIVE",
+      "why": "Receives the group's pushes from Google's push service (US-116).",
+      "module": "firebase-messaging, through expo-notifications (also declared in app.json)"
     }
   ],
   "denied": [
@@ -134,6 +144,82 @@
     {
       "name": "android.permission.REORDER_TASKS",
       "why": "Merged from androidx.test:core, a test library that reaches the release manifest; nothing in the app moves tasks. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.READ_APP_BADGE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.anddoes.launcher.permission.UPDATE_COUNT",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.htc.launcher.permission.READ_SETTINGS",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.htc.launcher.permission.UPDATE_SHORTCUT",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.huawei.android.launcher.permission.CHANGE_BADGE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.huawei.android.launcher.permission.READ_SETTINGS",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.huawei.android.launcher.permission.WRITE_SETTINGS",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.majeur.launcher.permission.UPDATE_BADGE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.oppo.launcher.permission.READ_SETTINGS",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.oppo.launcher.permission.WRITE_SETTINGS",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.sec.android.provider.badge.permission.READ",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.sec.android.provider.badge.permission.WRITE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.sonyericsson.home.permission.BROADCAST_BADGE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "com.sonymobile.home.permission.PROVIDER_INSERT_BADGE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "me.everything.badger.permission.BADGE_COUNT_READ",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "me.everything.badger.permission.BADGE_COUNT_WRITE",
+      "why": "A count on the app's icon: ShortcutBadger brings it through expo-notifications, and Fourteen draws no count. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.USE_BIOMETRIC",
+      "why": "androidx.biometric brings it through expo-secure-store; Fourteen asks for no fingerprint or face on Android. Blocked in app.json."
+    },
+    {
+      "name": "android.permission.USE_FINGERPRINT",
+      "why": "androidx.biometric brings it through expo-secure-store; Fourteen asks for no fingerprint or face on Android. Blocked in app.json."
+    },
+    {
+      "name": "com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE",
+      "why": "Google Play's install referrer library brings it through expo-application; Fourteen never asks where an install came from. Blocked in app.json."
     }
   ]
 }

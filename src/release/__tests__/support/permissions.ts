@@ -22,8 +22,14 @@ export const LIBRARY_MANIFEST = 'android/src/main/AndroidManifest.xml';
 
 const text = z.string().trim().min(1);
 // Health Connect's permissions sit in Android's own `health.` namespace
-// (android.permission.health.READ_EXERCISE); no other namespace is a permission name
-const permissionName = z.string().regex(/^android\.permission\.(health\.)?[A-Z0-9_]+$/);
+// (android.permission.health.READ_EXERCISE); no other namespace is one of Android's own names. A
+// Gradle dependency also brings permissions other owners define
+// (com.google.android.c2dm.permission.RECEIVE), which only a built APK shows.
+const ANDROIDS_OWN = /^android\.permission\.(health\.)?[A-Z0-9_]+$/;
+const ANOTHER_OWNERS = /^(?!android\.)[a-z]\w*(\.[a-z]\w*)+\.permission\.[A-Z0-9_]+$/;
+const permissionName = z
+  .string()
+  .refine((name) => ANDROIDS_OWN.test(name) || ANOTHER_OWNERS.test(name), 'not a permission name');
 const reviewed = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const androidPermissionsSchema = z

@@ -93,6 +93,18 @@ describe('the permission records parse (KR12)', () => {
     expect(androidPermissionsSchema.safeParse(extra).success).toBe(false);
   });
 
+  it.each([
+    ['android.permission.CAMERA', true],
+    ['android.permission.health.READ_STEPS', true],
+    ['com.google.android.c2dm.permission.RECEIVE', true],
+    ['android.permission.other.READ', false],
+    ['CAMERA', false],
+    ['com.example.permission.lower', false],
+  ])('takes %s as a permission name: %s', (name, taken) => {
+    const named = { ...android, allowed: [{ ...android.allowed[0], name }] };
+    expect(androidPermissionsSchema.safeParse(named).success).toBe(taken);
+  });
+
   it('ios-usage-keys.json fits its schema, which refuses an unknown field or a bare empty needs', () => {
     const extra = { ...ios, keys: [{ ...ios.keys[0], plugin: 'x' }] };
     expect(iosUsageKeysSchema.safeParse(extra).success).toBe(false);

@@ -63,8 +63,8 @@ iOS build number is.
    Android build has this fingerprint yet).
 4. **Scan.** Download the APK from the build's page on expo.dev and run
    `node scripts/release/scan-apk.mjs <app.apk>` from a checkout of the same commit. It must say
-   PASS. Read the permissions it lists against [android-permissions.json](android-permissions.json):
-   a permission ShortcutBadger brings (launcher badges) is blocked in `app.json` or recorded there.
+   PASS. A permission it does not know came with a library: block it in `app.json` or record it, with
+   its reason, in [android-permissions.json](android-permissions.json).
 5. **Invite links on the APK (optional for testers).** The same `npx eas-cli credentials` screen
    shows the keystore's SHA-256 fingerprint. Put it in the server's `ANDROID_CERT_SHA256` and
    redeploy the server. Check `https://<server>/.well-known/assetlinks.json` lists it.

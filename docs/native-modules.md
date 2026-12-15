@@ -98,7 +98,8 @@ phone, the local evening question, Copy code and the invite card.
   `aps-environment` (`development`) to the entitlements, which needs the Push Notifications capability on the App ID (TEMPLATE.md, owed).
   Pushes add no entitlement, usage key or permission: they use the ones listed here. Its library
   manifest declares `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`; through Gradle it brings
-  ShortcutBadger, whose launcher badge permissions only the built APK shows.
+  ShortcutBadger, whose launcher badge permissions are blocked (the app draws no count), and
+  `firebase-messaging`, which needs `WAKE_LOCK` and `c2dm.permission.RECEIVE`.
 - **`expo-clipboard` 8.0.8**: Copy code. No plugin; its manifest adds a file provider.
 - **`expo-keep-awake` 15.0.8**, through `expo` (a dependency of `expo` 54, autolinked with it, as
   `expo-file-system` is; not in `package.json`, so the fingerprint did not move): the workout
@@ -291,19 +292,21 @@ declared reasons are not exactly this union, so a dependency bump that adds a re
 `tools:node="remove"`, which also strips the permission from a library's manifest at merge time.
 `docs/release/android-permissions.json` holds the same lists as data, with a reason for each.
 
-| Declared                         | Why                                                                                    |
-| -------------------------------- | -------------------------------------------------------------------------------------- |
-| `INTERNET`                       | the server and Clerk                                                                   |
-| `ACCESS_NETWORK_STATE`           | connectivity checks in `expo-updates` and React Native                                 |
-| `health.READ_EXERCISE`           | Health Connect: finished workouts, to check in (US-106)                                |
-| `health.READ_WEIGHT`             | Health Connect: weight, only with weight on (US-109)                                   |
-| `health.READ_STEPS`              | Health Connect: steps today and this week, shown to the person only (US-210)           |
-| `health.READ_DISTANCE`           | Health Connect: how far a session went, shown to the person only (US-210)              |
-| `health.READ_SLEEP`              | Health Connect: hours asleep, shown to the person only (US-210)                        |
-| `health.READ_RESTING_HEART_RATE` | Health Connect: resting heart rate, shown to the person only (US-210)                  |
-| `POST_NOTIFICATIONS`             | the daily question (US-108); `expo-notifications` declares it too                      |
-| `RECEIVE_BOOT_COMPLETED`         | keeps the daily question through a restart; `expo-notifications` declares it too       |
-| `CAMERA`                         | Take a photo, when the person chooses it (US-209); `expo-image-picker` declares it too |
+| Declared                                     | Why                                                                                    |
+| -------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `INTERNET`                                   | the server and Clerk                                                                   |
+| `ACCESS_NETWORK_STATE`                       | connectivity checks in `expo-updates` and React Native                                 |
+| `health.READ_EXERCISE`                       | Health Connect: finished workouts, to check in (US-106)                                |
+| `health.READ_WEIGHT`                         | Health Connect: weight, only with weight on (US-109)                                   |
+| `health.READ_STEPS`                          | Health Connect: steps today and this week, shown to the person only (US-210)           |
+| `health.READ_DISTANCE`                       | Health Connect: how far a session went, shown to the person only (US-210)              |
+| `health.READ_SLEEP`                          | Health Connect: hours asleep, shown to the person only (US-210)                        |
+| `health.READ_RESTING_HEART_RATE`             | Health Connect: resting heart rate, shown to the person only (US-210)                  |
+| `POST_NOTIFICATIONS`                         | the daily question (US-108); `expo-notifications` declares it too                      |
+| `RECEIVE_BOOT_COMPLETED`                     | keeps the daily question through a restart; `expo-notifications` declares it too       |
+| `CAMERA`                                     | Take a photo, when the person chooses it (US-209); `expo-image-picker` declares it too |
+| `WAKE_LOCK`                                  | wakes the phone to receive a push (US-116); `firebase-messaging`                       |
+| `com.google.android.c2dm.permission.RECEIVE` | receives the group's pushes (US-116); `firebase-messaging`                             |
 
 Health Connect's write permissions are not declared, and the app never asks for them. US-210's four (steps, distance, sleep, resting heart rate) are asked for one at a time, each after the app's own words on Me (`src/health-more`); what they read is shown only to the person and never sent. Health Connect lets an app read only the 30 days before the person granted it access, so on Android "Since you stopped" shows nothing when access was granted more than 30 days after the two weeks before the season.
 
@@ -311,8 +314,10 @@ Blocked: `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_
 `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`,
 `READ_MEDIA_AUDIO`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`,
 `READ_CONTACTS`, `WRITE_CONTACTS`, `REORDER_TASKS`, `VIBRATE` and `RECORD_AUDIO`: the app uses
-none of them, and Gradle dependencies bring manifests this repository cannot inspect before the
-first Android build. A photo chosen from the phone comes through the system photo picker, which
+none of them. Nineteen more were found by `scripts/release/scan-apk.mjs` in the first APK (15 December
+2026), brought by Gradle dependencies, and are blocked too: sixteen icon-badge permissions
+(ShortcutBadger), `USE_BIOMETRIC` and `USE_FINGERPRINT` (androidx.biometric, through
+`expo-secure-store`) and Google Play's install referrer (through `expo-application`). A photo chosen from the phone comes through the system photo picker, which
 needs no `READ_MEDIA_*` or storage permission.
 
 `android.allowBackup` is `false`: Android's auto backup takes none of the app's data.
