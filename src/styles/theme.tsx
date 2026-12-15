@@ -1,6 +1,6 @@
 // The theme for the whole app (PRD-001 §4.6, D59): ThemeProvider holds the phone's Light / Dark /
-// System choice (System unless one is kept: nothing in the app offers the choice yet) and hands
-// every screen its tokens through useTokens(). System follows the phone's appearance
+// System choice (System unless one is kept; Settings' Appearance sets it) and hands every screen
+// its tokens through useTokens(). System follows the phone's appearance
 // (useColorScheme re-renders on a change); a fixed choice is also set on the windows
 // (Appearance.setColorScheme) so the keyboard, alerts and pickers match the app. The choice lives
 // in the encrypted MMKV store; the logic is in theme-choice.ts with its tests. The style is
