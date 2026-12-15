@@ -16,12 +16,16 @@ reminder and the invite card; and the coaches (Auto, Trainer, Chef) in private t
 chat with mentions and the Sunday round-up, the pint button, What Auto knows, and the safety gate
 that screens what is sent and shown (`docs/safety.md`); pushes from the group (with the person's
 permission), choosing what the group sees, muting a group, leaving a group and removing a person,
-reporting a message or a coach's reply and blocking a person, and deleting all your data. The rest
-of the features come in later waves.
+reporting a message or a coach's reply and blocking a person, and deleting all your data. Every
+day (PRD-002): workouts you can follow one move at a time and recipes, from the app, Trainer and
+Chef, kept in your own book or the group's; the week's challenge; cheers and who's training; and
+the drinks not had and money kept, worked out on the phone. The rest of the features come in later
+waves.
 
 ## Where things are
 
 - `docs/prd/PRD-001-FOURTEEN.md`: what the product is, its rules and its stories, wave by wave.
+- `docs/prd/PRD-002-EVERY-DAY.md`: the every-day features that come after the first release.
 - `docs/design/`: the design's tokens and vectors, and how its step names map onto the app's.
 - `docs/persona/`: the personas of the three agents (Auto, Trainer, Chef), as they are given to
   Automatos.

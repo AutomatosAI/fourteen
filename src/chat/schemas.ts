@@ -1,18 +1,23 @@
 // The group chat's answers (docs/api.md, The group chat), read with zod. An item this version
-// cannot read (a new event type, a broken field) is dropped, never the whole page. A coach's words
+// cannot read (a new event type, a broken field) is dropped, never the whole page. Every-day
+// lines (PRD-002): `challenge_set`, `challenge_done`, `plan` and `book` (its title screened as a
+// coach's words are, since a coach may have written it), each with its `cheers` when it takes them. A coach's words
 // are screened as they are parsed (src/safety/screen.ts screenReply, whole: the message is
 // complete): one that trips keeps no text at all and is marked held, so no unscreened coach text
 // exists past this file, in memory or in the persisted cache.
 
 import { z } from 'zod';
 
+import { screenedLine } from '../book/screen-content';
+import { CheersSchema } from '../cheers/schemas';
 import { CoachSchema } from '../coaches/coaches';
+import { MemberRefSchema, type MemberRef } from '../group/member-ref';
 import { screenReply } from '../safety/screen';
-import { CheckInTypeSchema } from '../today/schemas';
+import { isOneLine } from '../lib/typed-names';
+import { ChallengeKindSchema, CheckInTypeSchema, PlanPartSchema } from '../today/schemas';
 
 const ID_MOST = 200;
 const TEXT_MOST = 20_000;
-const NAME_MOST = 200;
 const PEOPLE_MOST = 20;
 /** A page holds at most 100 (docs/api.md `limit`); a poll that says `more` asks again. */
 const ITEMS_MOST = 100;
@@ -24,12 +29,7 @@ const Stamp = z.string().datetime({ offset: true });
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const Count = z.number().int().nonnegative();
 
-export const MemberRefSchema = z.object({
-  memberId: Id,
-  displayName: z.string().min(1).max(NAME_MOST),
-  you: z.boolean(),
-});
-export type MemberRef = z.infer<typeof MemberRefSchema>;
+export { MemberRefSchema, type MemberRef };
 
 const AuthorSchema = z
   .discriminatedUnion('type', [
@@ -72,8 +72,24 @@ export const MessageSchema = RawMessageSchema.transform((message) => {
 });
 export type Message = z.infer<typeof MessageSchema>;
 
+/** A line's cheers (US-207): absent or broken reads as none. */
+const LineCheers = CheersSchema.nullable().optional().catch(null);
+
 const Event = <T extends string, D extends z.ZodTypeAny>(type: T, data: D) =>
-  z.object({ kind: z.literal('event'), id: Id, type: z.literal(type), data, createdAt: Stamp });
+  z.object({
+    kind: z.literal('event'),
+    id: Id,
+    type: z.literal(type),
+    data,
+    createdAt: Stamp,
+    cheers: LineCheers,
+  });
+
+/** A book line's title, screened (US-121): null when it is held back or not one line. */
+const BookTitle = z
+  .string()
+  .max(TEXT_MOST)
+  .transform((title) => (isOneLine(title) ? screenedLine(title) : null));
 
 export const RoundUpPersonSchema = z.object({
   member: MemberRefSchema,
@@ -115,6 +131,29 @@ export const EventSchema = z.discriminatedUnion('type', [
     z.object({ week: z.number().int().min(1), holders: z.array(MemberRefSchema).max(PEOPLE_MOST) }),
   ),
   Event('round_up', RoundUpSchema),
+  Event('challenge_set', z.object({ kind: ChallengeKindSchema })),
+  Event(
+    'challenge_done',
+    z.object({ member: MemberRefSchema.nullable(), kind: ChallengeKindSchema }),
+  ),
+  Event(
+    'plan',
+    z.object({
+      member: MemberRefSchema,
+      date: Day,
+      part: PlanPartSchema,
+      type: CheckInTypeSchema.nullable().catch(null),
+    }),
+  ),
+  Event(
+    'book',
+    z.object({
+      member: MemberRefSchema,
+      kind: z.enum(['workout', 'recipe']),
+      title: BookTitle,
+      itemId: Id,
+    }),
+  ),
 ]);
 export type ChatEvent = z.infer<typeof EventSchema>;
 

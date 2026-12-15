@@ -26,6 +26,7 @@ describe('Me’s tiles, labelled by the switches', () => {
       streak: 'you',
       dryDays: 'group',
       sessions: 'group',
+      challenges: 'you',
     });
   });
 
@@ -58,6 +59,7 @@ describe('Me’s tiles, labelled by the switches', () => {
       streak: 'you',
       dryDays: 'group',
       sessions: 'group',
+      challenges: 'you',
     });
   });
 });

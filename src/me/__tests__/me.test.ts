@@ -69,13 +69,15 @@ describe('the tiles', () => {
       ['streak', 'Dry streak', 'you'],
       ['dryDays', 'Dry days this month', 'group'],
       ['sessions', 'Sessions this month', 'group'],
+      ['challenges', 'Challenges done', 'you'],
     ]);
     expect(tiles[2]?.value).toBe('9');
+    expect(tiles[3]?.value).toBe('0');
   });
 
   it('shows a person not doing dry days no streak and no dry days', () => {
     const tiles = meTiles(today({ dry: { doing: false } }), boards());
-    expect(tiles.map((tile) => tile.key)).toEqual(['sessions']);
+    expect(tiles.map((tile) => tile.key)).toEqual(['sessions', 'challenges']);
   });
 
   it('draws nothing until there is a season', () => {

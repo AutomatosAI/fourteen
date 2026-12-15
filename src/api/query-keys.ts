@@ -4,7 +4,7 @@
 // the rest) went with the features that read them. Fourteen's: the person (me), their group, what
 // an invite code names, Today, the boards, the person's own days (Me's month), what Auto knows
 // (the person's memories), the group chat's newest page, and their settings: what the group
-// sees, their notifications and the people they blocked.
+// sees, their notifications and the people they blocked, and the book (workouts and recipes).
 
 import type { QueryKey } from '@tanstack/react-query';
 
@@ -31,6 +31,8 @@ export const queryKeys = Object.freeze({
   notifications: () => ['notifications'] as const,
   /** GET /v1/blocks: the people the person blocked who are in their group now (src/blocks). */
   blocks: () => ['blocks'] as const,
+  /** GET /v1/book: the person's own workouts and recipes and the group's book (src/book). */
+  book: () => ['book'] as const,
 });
 
 type Segment = string;
@@ -46,7 +48,8 @@ export type KeyFamilyName =
   | 'chat'
   | 'sharing'
   | 'notifications'
-  | 'blocks';
+  | 'blocks'
+  | 'book';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -67,7 +70,8 @@ type KeyFamily = {
  * person, their consent and their group are read afresh on every launch: the onboarding gate must
  * never decide on a saved answer. What Auto knows is the person's alone and is never kept. The
  * person's settings (sharing, notifications, blocks) are read afresh too: a switch must never
- * show a saved state the server no longer holds.
+ * show a saved state the server no longer holds. The book is kept, so a saved workout can be
+ * followed at a gym with no signal; its words are screened when parsed (src/book/schemas.ts).
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -81,6 +85,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   sharing: { pattern: ['sharing'], persist: false },
   notifications: { pattern: ['notifications'], persist: false },
   blocks: { pattern: ['blocks'], persist: false },
+  book: { pattern: ['book'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];

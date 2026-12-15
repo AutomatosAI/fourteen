@@ -71,6 +71,19 @@ export function forfeitProblem(typed: string): ForfeitProblem {
   return NOT_ON_ONE_LINE.test(forfeit) || REORDERS_TEXT.test(forfeit) ? 'characters' : null;
 }
 
+/**
+ * One line of text as the forfeit's rule has it (PRD-002: every text of a workout or a recipe):
+ * no control characters, no line or paragraph breaks and none of the marks that reorder text.
+ */
+export function isOneLine(text: string): boolean {
+  return !NOT_ON_ONE_LINE.test(text) && !REORDERS_TEXT.test(text);
+}
+
+/** How many characters (code points) a text holds, as the server counts them. */
+export function charactersOf(text: string): number {
+  return charactersIn(text);
+}
+
 /** The forfeit as sent: tidied; empty is no forfeit (null). */
 export function forfeitToSend(typed: string): string | null {
   const forfeit = tidy(typed);

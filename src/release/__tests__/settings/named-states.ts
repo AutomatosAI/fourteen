@@ -95,6 +95,7 @@ export const OUT_OF_DATE_LINES: readonly Pick<Shown, 'file' | 'reads'>[] = froze
   { file: 'src/today/TodayScreen.tsx', reads: 'OUT_OF_DATE_COPY.holds' },
   { file: 'src/boards/BoardsScreen.tsx', reads: 'BOARDS_COPY.outOfDate' },
   { file: 'src/me/MeScreen.tsx', reads: 'ME_COPY.outOfDate' },
+  { file: 'src/book/BookScreen.tsx', reads: 'BOOK_COPY.outOfDate' },
 ]);
 
 /** A screen or sheet that can hold older data and does not draw the line yet, and why it waits. */

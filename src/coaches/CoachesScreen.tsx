@@ -1,11 +1,16 @@
 // Coaches (C-14; US-113): the line, a row for each coach with its AI chip and its one line, opening
 // the private thread, and "What Auto knows about me" with its count, read from the same answer the
 // memories screen shows (use-memories.ts). A count not yet read, or that did not load, is not drawn.
+// Under the coaches, Workouts and Recipes (PRD-002 US-204, US-205): the person's own, the group's
+// and the ones that come with the app (src/book).
 
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import CookingPot from 'lucide-react-native/icons/cooking-pot';
+import Dumbbell from 'lucide-react-native/icons/dumbbell';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { BOOK_COPY } from '../book/strings';
 import { useMemories } from '../memories/use-memories';
 import { routes } from '../navigation/routes';
 import { PLACE_COPY } from '../places/strings';
@@ -56,6 +61,20 @@ export function CoachesScreen() {
         {COACHES.map((coach) => (
           <CoachRow key={coach} coach={coach} />
         ))}
+        <Card padding="space2">
+          <ListRow
+            title={BOOK_COPY.workouts}
+            summary={BOOK_COPY.workoutsLine}
+            icon={Dumbbell}
+            onPress={() => router.push(routes.workouts)}
+          />
+          <ListRow
+            title={BOOK_COPY.recipes}
+            summary={BOOK_COPY.recipesLine}
+            icon={CookingPot}
+            onPress={() => router.push(routes.recipes)}
+          />
+        </Card>
         <ListRow
           title={COACHES_COPY.knows}
           summary={count === undefined ? undefined : COACHES_COPY.things(count)}
