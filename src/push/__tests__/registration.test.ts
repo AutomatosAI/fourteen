@@ -255,8 +255,10 @@ describe('a registration still on its way when the person leaves', () => {
     landing.open();
     await registering;
     expect(transport.calls.map((call) => call.method)).toEqual(['PUT', 'DELETE']);
-    // nothing is held as sent: the next person's shell registers the phone again
-    await registration.register(client);
+    // nothing is held as sent: the next person's shell, with its own client, registers again
+    await registration.register(
+      createApiClient({ server: SERVER, getToken: async () => 'n', transport }),
+    );
     expect(transport.calls.map((call) => call.method)).toEqual(['PUT', 'DELETE', 'PUT']);
   });
 
@@ -282,6 +284,40 @@ describe('a registration still on its way when the person leaves', () => {
     landing.open();
     await registering;
     expect(dropped).toBe(1);
+  });
+});
+
+describe('a session that is leaving registers nothing more', () => {
+  it('a return to the front while the rest of the leaving runs sends nothing', async () => {
+    const server = fakeServer({ [PUT]: OK, [DELETE]: OK });
+    const registration = createPushRegistration(ports());
+    await registration.register(server.client);
+    const leaving = registration.unregister();
+    await registration.register(server.client); // the app came back while DELETE was on its way
+    await leaving;
+    await registration.register(server.client); // and again, before the provider signed out
+    expect(server.calls()).toEqual([PUT, DELETE]);
+  });
+
+  it('nor after a delete-all, and the next session’s client registers', async () => {
+    const first = fakeServer({ [PUT]: OK });
+    const next = fakeServer({ [PUT]: OK });
+    const registration = createPushRegistration(ports());
+    await registration.register(first.client);
+    registration.forget();
+    await registration.register(first.client);
+    await registration.register(next.client);
+    expect([first.calls(), next.calls()]).toEqual([[PUT], [PUT]]);
+  });
+
+  it('registers again when the sign-out stopped and the person is still signed in', async () => {
+    const server = fakeServer({ [PUT]: OK, [DELETE]: OK });
+    const registration = createPushRegistration(ports());
+    await registration.register(server.client);
+    await registration.unregister();
+    registration.stayed();
+    await registration.register(server.client);
+    expect(server.calls()).toEqual([PUT, DELETE, PUT]);
   });
 });
 
@@ -311,6 +347,24 @@ describe('the one leave path takes the token back first', () => {
       const log: string[] = [];
       await leave(deps(log, async () => void log.push('push')));
       expect(log).toEqual(['push', 'cache', 'provider']);
+    }
+  });
+
+  it('says the person stayed only when Sign out stopped, never for an ended session', async () => {
+    const offline = { signOut: async () => Promise.reject(new Error('offline')) };
+    for (const [leave, provider, stays] of [
+      [clearUserData, offline, 1],
+      [endUserSession, offline, 0],
+      [clearUserData, { signOut: async () => undefined }, 0],
+    ] as const) {
+      let stayed = 0;
+      const pushStays = () => {
+        stayed += 1;
+      };
+      await leave({ ...deps([], async () => undefined), provider, pushStays }).catch(
+        () => undefined,
+      );
+      expect(stayed).toBe(stays);
     }
   });
 
