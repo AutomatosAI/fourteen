@@ -55,6 +55,7 @@ describe('the newest page', () => {
       type: 'run',
       minutes: 42,
       source: 'manual',
+      cheers: { count: 0, you: false, by: [] },
     });
     expect(page.messages).toBe('ok');
     expect(page.before).toBeNull();

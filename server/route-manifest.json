@@ -36,5 +36,18 @@
   { "method": "GET", "path": "/v1/blocks" },
   { "method": "PUT", "path": "/v1/blocks/{memberId}" },
   { "method": "DELETE", "path": "/v1/blocks/{memberId}" },
-  { "method": "POST", "path": "/v1/reports" }
+  { "method": "POST", "path": "/v1/reports" },
+  { "method": "POST", "path": "/v1/workouts/drafts" },
+  { "method": "POST", "path": "/v1/recipes/drafts" },
+  { "method": "GET", "path": "/v1/book" },
+  { "method": "POST", "path": "/v1/book" },
+  { "method": "DELETE", "path": "/v1/book/{id}" },
+  { "method": "PUT", "path": "/v1/book/{id}/share" },
+  { "method": "DELETE", "path": "/v1/book/{id}/share" },
+  { "method": "POST", "path": "/v1/book/{id}/copy" },
+  { "method": "POST", "path": "/v1/groups/current/challenge/swap" },
+  { "method": "PUT", "path": "/v1/groups/current/chat/events/{id}/cheer" },
+  { "method": "DELETE", "path": "/v1/groups/current/chat/events/{id}/cheer" },
+  { "method": "PUT", "path": "/v1/plans/{date}" },
+  { "method": "DELETE", "path": "/v1/plans/{date}" }
 ]

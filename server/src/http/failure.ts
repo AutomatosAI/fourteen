@@ -71,6 +71,15 @@ export const reportUnavailable = (): Failure => new Failure(502, 'automatos_unav
 /** The person's reports an hour are used up; `seconds` until one is free again. */
 export const reportLimitReached = (seconds: number): Failure => new Failure(429, 'limit_reached', MESSAGES.reportLimit, seconds);
 
+/** A coach's answer that would not read as a workout or a recipe, twice. */
+export const draftFailed = (): Failure => new Failure(502, 'draft_failed', MESSAGES.draftFailed);
+/** The person's book holds BOOK_MAX already. */
+export const bookFull = (): Failure => new Failure(409, 'book_full', MESSAGES.bookFull);
+/** A book item that is not the person's own or in their group's book. */
+export const bookItemNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.bookItemNotFound);
+/** The week's challenge was done, swapped already, or there is none. */
+export const challengeSettled = (): Failure => new Failure(409, 'challenge_settled', MESSAGES.challengeSettled);
+
 export type Envelope = Readonly<{ error: Readonly<{ code: ErrorCode; message: string; requestId: string }> }>;
 
 export function envelopeOf(failure: Failure, requestId: string): Envelope {

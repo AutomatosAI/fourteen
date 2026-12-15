@@ -90,4 +90,9 @@ export const EVENT_WORDS = {
   crown: (names: readonly string[]): string =>
     names.length === 1 ? `${names[0] ?? ''} won the crown.` : `${namesInWords(names)} shared the crown.`,
   roundUp: "The week's round-up was posted.",
+  book: (name: string, kind: 'workout' | 'recipe'): string => `${name} added a ${kind} to the group's book.`,
+  plan: (name: string): string => `${name} is in for a session.`,
+  challengeSet: "This week's challenge was set.",
+  challengeDone: (name: string): string => `${name} did this week's challenge.`,
+  challengeDoneByGroup: "The whole group did this week's challenge.",
 } as const;

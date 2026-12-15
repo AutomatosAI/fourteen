@@ -72,7 +72,7 @@ const LineRow = z.object({
   removed_at: z.date().nullable(),
 });
 
-const COLUMNS = 'id, seq::text AS seq, group_id, member_id, type, data, created_at, removed_at';
+export const COLUMNS = 'id, seq::text AS seq, group_id, member_id, type, data, created_at, removed_at';
 export const NEXT_SEQ = "nextval(pg_get_serial_sequence('chat_events', 'seq'))";
 
 /**
@@ -86,7 +86,8 @@ export async function lockLines(q: Queryable, groupId: string): Promise<void> {
   await q.query(LOCK_LINES, [groupId]);
 }
 
-function lineOf(row: unknown): EventLine | null {
+/** A row of chat_events as a line, or null when it holds something this server cannot read. */
+export function lineOf(row: unknown): EventLine | null {
   const parsed = LineRow.parse(row);
   const typed = eventDataOf(parsed.type, parsed.data);
   if (typed === null) return null;
@@ -165,11 +166,14 @@ async function removeCheckInLine(db: Db, memberId: string, day: string, at: Date
     const groupId = z.object({ group_id: z.string() }).safeParse(group.rows[0]);
     if (!groupId.success) return;
     await lockLines(tx, groupId.data.group_id);
-    await tx.query(
+    const taken = await tx.query(
       `UPDATE chat_events SET removed_at = $3, seq = ${NEXT_SEQ}
-        WHERE member_id = $1 AND day = $2 AND type = 'check_in' AND removed_at IS NULL`,
+        WHERE member_id = $1 AND day = $2 AND type = 'check_in' AND removed_at IS NULL RETURNING id`,
       [memberId, day, at],
     );
+    // A line taken back takes its cheers with it (cheers/store.ts).
+    const ids = taken.rows.map((row) => IdRow.parse(row).id);
+    if (ids.length > 0) await tx.query('DELETE FROM cheers WHERE event_id = ANY($1::uuid[])', [ids]);
   });
 }
 

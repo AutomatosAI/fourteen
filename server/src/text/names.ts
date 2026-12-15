@@ -63,8 +63,20 @@ export function isGroupName(value: string): boolean {
 }
 
 export function isForfeit(value: string): boolean {
+  return isOneLine(value, FORFEIT_MAX_CHARS);
+}
+
+/** The forfeit's one-line rule at another length: 1 to `max` characters with no control character,
+ * line or paragraph break or bidirectional override. The book's texts follow it (book/content.ts). */
+export function isOneLine(value: string, max: number): boolean {
   const length = charsIn(value);
-  return length >= 1 && length <= FORFEIT_MAX_CHARS && !FORBIDDEN_IN_TEXT.test(value);
+  return length >= 1 && length <= max && !FORBIDDEN_IN_TEXT.test(value);
+}
+
+/** Text put on one line: every control character, line or paragraph break and bidirectional
+ * override made a space, runs of white space made one, trimmed and in NFC. */
+export function oneLineOf(value: string): string {
+  return value.replace(new RegExp(FORBIDDEN_IN_TEXT.source, 'gu'), ' ').replace(/\s+/gu, ' ').trim().normalize('NFC');
 }
 
 /** A display name as Automatos takes it: the curly apostrophe sent as a straight one. */

@@ -67,7 +67,20 @@ bodies and the answers.
 | `GET /v1/blocks` | gated | The people the caller blocked who are in their group |
 | `PUT /v1/blocks/{memberId}` | gated | Blocks the person who holds that membership |
 | `DELETE /v1/blocks/{memberId}` | gated | Unblocks them |
-| `POST /v1/reports` | gated | Reports a group chat item (kept here) or a coach's private reply (passed on to Automatos) |
+| `POST /v1/reports` | gated | Reports a group chat item or a book item (kept here) or a coach's private reply (passed on to Automatos) |
+| `POST /v1/workouts/drafts` | gated | Trainer drafts a workout: a coach turn in a conversation of its own, read with the book's schema (below) |
+| `POST /v1/recipes/drafts` | gated | Chef drafts a recipe, the same way |
+| `GET /v1/book` | gated | The person's own workouts and recipes, and their group's book |
+| `POST /v1/book` | gated | Keeps a workout or a recipe (at most 100 a person) |
+| `DELETE /v1/book/{id}` | gated | Deletes one of the person's own, and its line when shared |
+| `PUT /v1/book/{id}/share` | gated | Shares the person's own item with their group, with a `book` line |
+| `DELETE /v1/book/{id}/share` | gated | Takes an item out of the group's book: the one who added it, or the owner |
+| `POST /v1/book/{id}/copy` | gated | Saves a copy of one in the group's book as the person's own |
+| `POST /v1/groups/current/challenge/swap` | gated | The owner swaps the week's challenge, once a week, while nobody has done it |
+| `PUT /v1/groups/current/chat/events/{id}/cheer` | gated | Cheers a line about a friend |
+| `DELETE /v1/groups/current/chat/events/{id}/cheer` | gated | Takes the cheer back |
+| `PUT /v1/plans/{date}` | gated | The person is in for a session today or tomorrow |
+| `DELETE /v1/plans/{date}` | gated | Takes the plan back |
 
 Anything else is 404 `not_found`.
 
@@ -134,6 +147,32 @@ counter on the group's room), or for 5 minutes after a coach's stream ran out of
 members share one read per change (`src/chat/shared-reads.ts`). Event lines are read through one
 function (`eventLinesOf`, `src/chat/events-store.ts`); what each reader may see (sharing, blocks)
 is cut per reader after the cursors (`src/chat/visible.ts`), so a page may be short.
+
+**Drafts** (`src/routes/drafts.ts`, `src/drafts/`): a draft takes the person's turn lease and counts
+once towards their turns a day. The coach's agent is asked in a conversation of its own (the first
+ask starts one, the one ask again continues it); its id is never kept, so the person's thread is
+untouched, and delete all's erase in Automatos (by person) takes it with the rest. The shape and the
+rules (no calories, no body measure, no weight to lift, general guidance only, nothing for a sharp
+or lasting pain but to see a doctor or physiotherapist) are fixed words; the person's words go in
+as quoted data. The answer is untrusted: the JSON is taken out of a fence or words around it,
+parsed and checked with `src/book/content.ts`, the schema the book holds; what was wrong goes back
+in the schema's words only. Twice wrong is 502 `draft_failed`. Nothing is kept.
+
+**The book** (`src/book/`): `book_items`, a person's own; sharing sets the membership it is shared
+under and writes the `book` line in one transaction under the group's lines lock, then the member's
+row. Taking an item out, deleting it, leaving, removal and delete all take the line back (its title
+emptied, its cheers deleted); copies are the copier's own rows and stay.
+
+**The week's challenge** (`src/challenges/`): pure scoring (`score.ts`) and a pick fixed by the
+group and the week (`pick.ts`); the `challenges` row is the claim. The `challenge_done` lines are
+put right after each check-in written or taken back and by the minute's job. A week is keyed by
+its first day in its season (the Monday, or the season's first day), as the crown and round-up
+are; the week before is the season's week before, and a season's first week has none. The season
+is read only through the group's state (`GroupState.season`) and `src/scoring/weeks.ts`.
+
+**Cheers and plans** (`src/cheers/`, `src/plans/`): a cheer is a row in `cheers` and moves its line
+to a new seq; a plan is its `plan` line, one a member a day. Both are cut per reader as the lines
+are: blocks either way, and the `checkIns` switch for plans.
 
 **The round-up** (`src/chat/round-up.ts`) runs every minute, with the clock passed in: for each
 group whose week is due (Sunday at 19:00 in its zone, or the season's last day), the `round_up`
@@ -216,7 +255,10 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `limit_reached` | 429 | Over the per-person limit, the per-address limit, the limit on refused sign-ins, the wrong-code limit, a route's own limit or the reports an hour (below). Sent with `Retry-After` in seconds |
 | `erase_in_progress` | 409 | Any route but `DELETE /v1/me` once the person's delete-all has begun, or `DELETE /v1/me` while another run of it holds it |
 | `member_not_found` | 404 | A `memberId` in a path that is no current member of the caller's group |
-| `item_not_found` | 404 | A report of an item the caller cannot read, or a private reply Automatos does not find for them |
+| `item_not_found` | 404 | A report of an item the caller cannot read, or a private reply Automatos does not find for them; a book item that is not the caller's own or in their group's book as they see it |
+| `book_full` | 409 | `POST /v1/book` or a copy when the person holds 100 items |
+| `challenge_settled` | 409 | A swap when the week has no challenge, someone has done it, or it was swapped already |
+| `draft_failed` | 502 | A coach's draft that did not fit the schema twice |
 | `not_found` | 404 | No such route |
 | `not_ready` | 503 | `/readyz` cannot reach the database |
 | `automatos_unavailable` | 502 | Automatos did not take a call the route needed (the consent record, the erase, a report); what the server keeps is kept |
@@ -419,6 +461,12 @@ group, the kind, the count of messages), `push.failed` (`kind`), `push.token_dro
 `block.removed`, `report.received` (`kind`: the target), `report.webhook_failed` (`kind`, status:
 never the address), `reports.deleted` (a count) and `later.failed` (work after an answer).
 
+PRD-002 part B's events hold ids, kinds and counts only, never a title, a note or a word of a
+draft: `draft.made` (the coach, `kind`: `workout` or `recipe`, `count`: the asks), `draft.failed`
+(`kind`: the kind or the stream's error code), `book.added`, `book.copied` (`kind`), `book.deleted`,
+`book.shared`, `book.unshared`, `challenge.set` and `challenge.swapped` (the group, `kind`),
+`cheer.set`, `cheer.removed`, `plan.set`, `plan.removed` and `plans.deleted` (a count).
+
 ## Migrations
 
 `migrations/*.sql`, applied by `node-pg-migrate` on every boot before the server listens
@@ -454,13 +502,18 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `push_tokens` | Expo push tokens: the person, the platform, when registered | A token that is not an Expo push token's shape; an unknown platform |
 | `pushes` | What was pushed to a person: the kind, the group's day, the time. Never words. Kept two days | An unknown kind |
 | `push_tickets` | Expo's ticket for each push to a token, until its receipt is read | A ticket id of the wrong shape |
-| `push_days` | The claim for a group's once-a-day push (`trained_today`) | |
+| `push_days` | The claim for a group's once-a-day push (`trained_today`, and `plan` for a day's first plan) | |
 | `erased_accounts` | For an account whose data was deleted: a SHA-256 of its Clerk user id (never the id), until no token made before the delete can still be accepted (an hour and two minutes), so such a token is answered 401 and makes no person | A hash of the wrong shape |
 | `chat_events`, `room_posts` (fixes) | An index on `member_id` each (`migrations/1797206400005_fourteen-wave-one-fixes.sql`, as are the rest below) | |
 | `pint_presses` (fixes) | `answered`: the presses Auto answered | |
 | `rooms_owed` | A call to a group's room in Automatos still owed: `delete` (the group went with its last member) or `sync` (a member left), the room id, the group (a `sync`'s only), since when, tries, the next try and the last daily error. No person id | An unknown kind; a `delete` with a group or a `sync` without one; a room id of the wrong shape; a second row for one room and kind |
 | `request_marks` | One row a running group post with no coach: a token, the person, when it runs out (two minutes). Several a person at once; delete all waits while one is held | A person who does not exist |
 | `reports` | A report: the reporter, the group, the target (`message`, `event` or `private_reply`) and its id, the author (person or coach), the words as they stood, the reason, the note, Automatos's answer, the time | An unknown target or reason; a note over 500 characters; a second report of one item by one person |
+| `chat_events` (PRD-002) | The `book`, `plan`, `challenge_set` and `challenge_done` lines (`migrations/1797292800000_fourteen-every-day-lines.sql`); `season` is also a known type, for the seasons work | A challenge line with no week; a plan with no day; a member line of these types with no member, but a challenge's |
+| `pushes`, `push_days`, `reports` (PRD-002) | The `challenge_set`, `cheer` and `plan` kinds; the `plan` once-a-day claim; the `book` report target | |
+| `book_items` | A person's workouts and recipes (`migrations/1797292800001_fourteen-book.sql`): `kind`, `content` (the checked JSON), `written_by`, `created_at`, and the membership it is shared under, with when (null: not shared) | Content over 16 KB; an unknown kind or writer; a share with no time; a second `book` line for one item |
+| `challenges` | One a group a week (`migrations/1797292800002_fourteen-challenges.sql`): `week_monday` (the week's first day in its season, the key the crown and round-up use), `kind`, `swapped`, `set_at`. No person | An unknown kind; a second `challenge_set` line a week, or a second `challenge_done` a member a week |
+| `cheers` | One a member a line (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member, when | A second cheer of one line by one member; a second `plan` line a member a day |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
 `reports`, which keeps its words with the reporter and the author set to null.
@@ -484,6 +537,11 @@ once by a claim in the database, and one's failure never stops the others:
   then up to an hour), until Automatos takes it (a delete's 404 is done). One owed for 7 days is
   logged as an error (`room.owed_overdue`) once a day; none is dropped.
 - **Erased accounts**: the hashes in `erased_accounts` past their time are deleted.
+- **The week's challenge** (`src/challenges/week.ts`): from 08:00 on a week's first day in the
+  season (a week of five days or more), the week's row and its `challenge_set` line, then the
+  `challenge_set` push; the `challenges` row is the claim. Then each group's `challenge_done` lines
+  for the weeks whose check-ins can still change are put right.
+- **Old plans**: plans for days more than 7 days ago (UTC) become tombstones, their cheers deleted.
 
 ## Push
 

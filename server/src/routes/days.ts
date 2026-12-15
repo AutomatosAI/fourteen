@@ -15,7 +15,8 @@
 //
 // A check-in writes the group's check_in event line (chat/events-store.ts); a health check-in that
 // takes a manual one's place changes it, and taking the check-in back removes it. A day's first
-// check-in is pushed to the group after the answer (push/send.ts).
+// check-in is pushed to the group after the answer (push/send.ts). After a check-in is written or
+// taken back, the week's challenge lines are put right (challenges/week.ts).
 
 import type { Request, Response } from 'express';
 
@@ -29,6 +30,7 @@ import type { DayContext } from '../days/store.js';
 import { checkInBody, dateSchema, dryDayBody, targetsBody } from '../days/schemas.js';
 import { dayRefusalOf, joinedOnOf, localDateOf, localNowOf, mondayOf, targetsIn, type DayRefusal } from '../scoring/index.js';
 import { pushLater } from '../push/send.js';
+import { syncChallengesLater } from '../challenges/week.js';
 
 type Deps = Pick<AppDeps, 'days' | 'chat' | 'groups' | 'push' | 'log' | 'now' | 'later'>;
 
@@ -125,6 +127,7 @@ export function postCheckIn(deps: Deps) {
     if (outcome === 'created' && lineId !== null) {
       pushLater(deps, { kind: 'check_in', groupId: context.groupId, by: person.id, type: checkIn.type, minutes: checkIn.minutes, itemId: lineId });
     }
+    syncChallengesLater(deps, context.groupId);
   };
 }
 
@@ -139,5 +142,6 @@ export function deleteCheckIn(deps: Deps) {
     await deps.chat.events.removeCheckInLine(context.memberId, date, at);
     deps.log.info('check_in.deleted', { person: person.id, group: context.groupId, requestId: requestIdOf(res) });
     res.status(204).end();
+    syncChallengesLater(deps, context.groupId);
   };
 }

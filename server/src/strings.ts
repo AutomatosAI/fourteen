@@ -25,6 +25,9 @@ export const ERROR_CODES = [
   'item_not_found',
   'not_found',
   'not_ready',
+  'draft_failed',
+  'book_full',
+  'challenge_settled',
   'automatos_unavailable',
   'automatos_busy',
   'server_error',
@@ -71,6 +74,10 @@ export const MESSAGES = {
   itemNotFound: "That isn't in your group's chat.",
   reportUnavailable: "The report couldn't be passed on yet. Try again in a moment.",
   reportLimit: "That's a lot of reports. Try again later.",
+  draftFailed: "The coach couldn't lay that out. Ask again.",
+  bookFull: 'Your book is full: it holds 100. Take one out first.',
+  bookItemNotFound: "That isn't in your book or your group's.",
+  challengeSettled: "This week's challenge can't be swapped now: someone has done it, or it was swapped already.",
 } as const;
 
 /** The invite page (GET /j/{code}), opened in a browser. Plain text: the page escapes it. */

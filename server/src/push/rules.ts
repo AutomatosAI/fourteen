@@ -7,7 +7,8 @@
 //   push for that reply;
 // - not to a person who has not agreed to the current wording, or whose delete-all has begun;
 // - not from a group the person muted (every kind);
-// - nothing about a person to someone who blocked them (a blocked person's mention included);
+// - nothing about a person to someone who blocked them (a blocked person's mention included), and a
+//   cheer or a plan not to someone the person blocked either (they cannot see the line);
 // - not in the person's quiet hours, on the group's clock.
 // None of these counts towards the day's cap.
 
@@ -24,7 +25,10 @@ export type PushEvent =
   | Readonly<{ kind: 'check_in'; groupId: string; by: PersonId; type: CheckInType; minutes: number; itemId: string }>
   | Readonly<{ kind: 'pint'; groupId: string; by: PersonId; itemId: string }>
   | Readonly<{ kind: 'round_up'; groupId: string }>
-  | Readonly<{ kind: 'trained_today'; groupId: string; trained: number; total: number; to: readonly PersonId[] }>;
+  | Readonly<{ kind: 'trained_today'; groupId: string; trained: number; total: number; to: readonly PersonId[] }>
+  | Readonly<{ kind: 'challenge_set'; groupId: string; itemId: string }>
+  | Readonly<{ kind: 'cheer'; groupId: string; by: PersonId; to: PersonId; itemId: string }>
+  | Readonly<{ kind: 'plan'; groupId: string; by: PersonId; itemId: string }>;
 
 export type Planned = Readonly<{ personId: PersonId; kind: PushKind; body: string }>;
 
@@ -34,6 +38,8 @@ export function aboutOf(event: PushEvent): PersonId | null {
     case 'post':
     case 'check_in':
     case 'pint':
+    case 'cheer':
+    case 'plan':
       return event.by;
     default:
       return null;
@@ -71,6 +77,21 @@ function postPlan(event: Extract<PushEvent, { kind: 'post' }>, state: GroupState
   );
 }
 
+/** A cheer goes to the one whose line it is; a plan to the others, unless the planner keeps their
+ * check-ins to themselves. Neither reaches someone the person blocked. */
+function everyDayPlan(event: Extract<PushEvent, { kind: 'cheer' | 'plan' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
+  const by = state.members.find((member) => member.personId === event.by);
+  if (by === undefined) return [];
+  const open = others(listeners, event.by).filter((listener) => !listener.blockedByAbout);
+  if (event.kind === 'cheer') {
+    const body = PUSH_WORDS.cheer(by.displayName);
+    return open.filter((listener) => listener.personId === event.to).map((listener) => ({ personId: listener.personId, kind: 'cheer', body }));
+  }
+  if (!by.sharing.checkIns) return [];
+  const body = PUSH_WORDS.plan(by.displayName);
+  return open.map((listener) => ({ personId: listener.personId, kind: 'plan', body }));
+}
+
 /** Each push the event makes, before the gates. */
 export function planOf(event: PushEvent, state: GroupState, listeners: readonly Listener[]): Planned[] {
   switch (event.kind) {
@@ -94,6 +115,11 @@ export function planOf(event: PushEvent, state: GroupState, listeners: readonly 
         .filter((listener) => event.to.includes(listener.personId))
         .map((listener) => ({ personId: listener.personId, kind: 'trained_today', body }));
     }
+    case 'challenge_set':
+      return listeners.map((listener) => ({ personId: listener.personId, kind: 'challenge_set', body: PUSH_WORDS.challengeSet }));
+    case 'cheer':
+    case 'plan':
+      return everyDayPlan(event, state, listeners);
   }
 }
 

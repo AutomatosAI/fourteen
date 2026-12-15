@@ -8,6 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { json } from '../automatos/__tests__/support/fake-core.js';
+import { WORKOUT } from '../book/__tests__/support/fixtures.js';
 import type { ClerkUserId } from '../clerk/index.js';
 import { CURRENT_CONSENT_VERSION } from '../consent/store.js';
 import { clerkHashOf, ERASED_KEPT_MS } from '../people/erased.js';
@@ -27,7 +28,10 @@ afterAll(() => db.close());
 /** Every table the migrations make. A new one fails the erase test until it is added here and checked. */
 const KNOWN_TABLES = [
   'blocks',
+  'book_items',
+  'challenges',
   'check_ins',
+  'cheers',
   'chat_events',
   'coach_threads',
   'coach_turns',
@@ -79,8 +83,8 @@ async function everyRow(): Promise<Map<string, string[]>> {
 type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: string }>;
 
 /** Sam, Bob and Ana, with Ana in every table: targets, a dry answer, check-ins, a pint, a token, a
- * message, a coach thread, blocks both ways, a report made and one about her, pushes, a round-up
- * and a shared crown. */
+ * message, a coach thread, a workout drafted, kept and shared (Sam saves a copy), cheers both ways,
+ * a plan, blocks both ways, a report made and one about her, pushes, a round-up and a shared crown. */
 async function aWeekOfAna(h: Harness): Promise<World> {
   setClock(h, '2027-01-04T06:00:00Z');
   const { sam } = await seasonGroup(h);
@@ -95,6 +99,7 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   for (const who of [sam, ana]) await checkIn(h, who, { startedAt: '2027-01-04T18:00:00Z', minutes: 30, type: 'yoga', source: 'manual' });
   await h.request({ method: 'POST', url: '/v1/pint', headers: ana.headers, payload: { tell: 'group' } });
   await h.request({ method: 'POST', url: '/v1/coaches/trainer/turns', headers: ana.headers, payload: { text: 'Knees?' } });
+  await everyDayOfAna(h, sam, ana);
   const anaPost = (await postMessage(h, ana, { text: ANA_WORDS })).json<{ item: { id: string } }>().item;
   const samPost = (await postMessage(h, sam, { text: 'Good effort all.', replyTo: anaPost.id })).json<{ item: { id: string } }>().item;
   expect((await block(h, ana, bobMember)).statusCode).toBe(204);
@@ -111,6 +116,26 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   return { sam, bob, ana, anaMember };
 }
 
+/** Ana's part B: a draft (its conversation never kept here, erased in Automatos by her id), a
+ * workout kept and shared and saved by Sam, a cheer each way and a plan for tomorrow. */
+async function everyDayOfAna(h: Harness, sam: Someone, ana: Someone): Promise<void> {
+  const chat = h.core.world.chatLines;
+  h.core.world.chatLines = () => ['d:{"type":"chat-id","chatId":"chat-draft-ana"}', `0:${JSON.stringify(JSON.stringify(WORKOUT))}`];
+  const drafted = await h.request({ method: 'POST', url: '/v1/workouts/drafts', headers: ana.headers, payload: { text: 'Legs, please.' } });
+  h.core.world.chatLines = chat;
+  expect(drafted.statusCode).toBe(200);
+  const kept = await h.request({ method: 'POST', url: '/v1/book', headers: ana.headers, payload: { content: WORKOUT, by: 'trainer' } });
+  const itemId = kept.json<{ item: { id: string } }>().item.id;
+  expect((await h.request({ method: 'PUT', url: `/v1/book/${itemId}/share`, headers: ana.headers })).statusCode).toBe(204);
+  expect((await h.request({ method: 'POST', url: `/v1/book/${itemId}/copy`, headers: sam.headers })).statusCode).toBe(201);
+  const checkIns = (await timeline(h, sam)).items.filter((item) => item.type === 'check_in');
+  for (const line of checkIns) {
+    const by = (line.data?.member as { you: boolean }).you ? ana : sam;
+    expect((await h.request({ method: 'PUT', url: `/v1/groups/current/chat/events/${line.id}/cheer`, headers: by.headers })).statusCode).toBe(204);
+  }
+  expect((await h.request({ method: 'PUT', url: '/v1/plans/2027-01-05', headers: ana.headers, payload: { part: 'morning', type: 'run' } })).statusCode).toBe(204);
+}
+
 const ofAna = (world: World): string[] => [world.ana.id, world.ana.clerkUserId, world.anaMember];
 
 describe('the erase test: delete all leaves no trace', () => {
@@ -119,7 +144,19 @@ describe('the erase test: delete all leaves no trace', () => {
     const world = await aWeekOfAna(h);
     const rows = await everyRow();
     const holding = [...rows].filter(([, table]) => table.some((row) => ofAna(world).some((id) => row.includes(id)))).map(([name]) => name);
-    const neverHers = ['erased_accounts', 'group_bans', 'groups', 'invites', 'push_days', 'request_marks', 'rooms_owed', 'round_up_asks', 'seasons', 'turn_leases'];
+    const neverHers = [
+      'challenges',
+      'erased_accounts',
+      'group_bans',
+      'groups',
+      'invites',
+      'push_days',
+      'request_marks',
+      'rooms_owed',
+      'round_up_asks',
+      'seasons',
+      'turn_leases',
+    ];
     expect(holding.sort()).toEqual(KNOWN_TABLES.filter((table) => !neverHers.includes(table)).sort());
   });
 
@@ -144,6 +181,8 @@ describe('the erase test: delete all leaves no trace', () => {
     const lines = await timeline(h, world.sam);
     expect(JSON.stringify(lines)).not.toContain(world.anaMember);
     expect(JSON.stringify(lines)).not.toContain(ANA_WORDS);
+    const book = await h.request({ method: 'GET', url: '/v1/book', headers: world.sam.headers });
+    expect(book.json()).toEqual({ mine: [expect.objectContaining({ content: WORKOUT, by: 'trainer', addedBy: null, shared: false })], group: [] });
   });
 
   it('runs the steps in order: the mark, Automatos, Clerk, then the rows', async () => {
