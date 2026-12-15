@@ -60,6 +60,8 @@ failing and the job retries every minute; the server's log shows `erase.failed` 
 
 - A report **about** a message they wrote keeps the message's words; its `author_person_id` becomes
   empty when their row goes (`ON DELETE SET NULL`).
+- A report **about** a photo of theirs keeps a copy of the picture (`report_pictures`), which goes when
+  the report does.
 - A report **they made** keeps the reported words, the reason and their note; its `reporter_id`
   becomes empty the same way.
 - Each report is deleted by the server's job `REPORT_RETENTION_DAYS` days after it was made (90 by

@@ -240,6 +240,17 @@ three buttons where marked, in light and in dark, unless it says otherwise.
 - In Health Connect, Fourteen's "Read privacy policy" link (and Settings, Privacy, "Permission
   usage" on Android 14 and later) opens "Your health data", not Today.
 - A workout of 20 minutes or more is checked in once.
+- On Me, each of steps, distance, sleep and resting heart rate has its own "Show ..." ask, then
+  Health Connect's own screen for that one record type; saying no to one leaves the others as
+  they were. Nothing from them reaches the server.
+
+**Photos**
+
+- "Take a photo" asks for the camera at that moment, with the app's words; refusing it says where
+  to allow it and leaves "Choose one" working.
+- "Choose one" opens Android's photo picker and asks for no permission; the app sees only the photo
+  picked. Neither `READ_MEDIA_IMAGES` nor `READ_MEDIA_VIDEO` shows in the app's permissions.
+- A photo reaches the group chat, or today's check-in, and "Delete photo" takes it back.
 
 **Sign-in and leaving**
 

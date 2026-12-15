@@ -78,6 +78,8 @@ export const DELETE_ACCOUNT: LegalPage = {
         `Your ${APP_NAME} account and your sign-in, with your email.`,
         'Your name, your place in your group, your targets, your dry-day answers, your check-ins, your presses of the pint button, and the scores worked out from them.',
         'Your private chats with the coaches, and what they remember about you.',
+        'Your photos: the ones in your group, on your check-ins and the ones you sent a coach.',
+        "Your workouts and recipes, in your book and in your group's, the days you said you plan to train, and your cheers.",
         'The words of your messages in the group chat: each one shows as removed.',
         "Your consent, your notification and sharing settings, your phone's notification address, and blocks you made or that were made of you.",
         'If you owned your group, the member who joined first after you becomes its owner; if you were the last member, the group goes too.',
@@ -87,9 +89,10 @@ export const DELETE_ACCOUNT: LegalPage = {
     {
       heading: 'What is kept, and for how long',
       lines: [
-        `A report: if someone reported a message you wrote, the report keeps those words for up to ${REPORT_KEPT_DAYS} days, no longer linked to your account. A report you made is kept for up to ${REPORT_KEPT_DAYS} days, no longer linked to your account either. Both count from the day the report was made.`,
+        `A report: if someone reported a message you wrote or a photo you shared, the report keeps those words, or a copy of the photo, for up to ${REPORT_KEPT_DAYS} days, no longer linked to your account. A report you made is kept for up to ${REPORT_KEPT_DAYS} days, no longer linked to your account either. Both count from the day the report was made.`,
         "A report on a coach's private reply goes to Automatos AI, which keeps it.",
         'What other people and the coaches wrote in the group chat stays, even where it names you.',
+        'A copy someone else saved of a workout or recipe you shared stays in their book.',
         'For about an hour, a scrambled form of your sign-in id, which cannot be turned back into it, so that an old sign-in cannot open the account again.',
         'Backups can hold deleted data for a few months, until they expire.',
       ],
@@ -99,6 +102,7 @@ export const DELETE_ACCOUNT: LegalPage = {
       lines: [
         `Your weight never left your phone, and ${APP_NAME} never wrote to Apple Health or Health Connect. ${L.row} in the app clears what ${APP_NAME} kept on the phone, your weight included; what Apple Health or Health Connect holds stays there, for you to keep or delete.`,
         'From a workout, only its kind, its length and its time were sent to us, as a check-in, and that is deleted with the rest.',
+        'Your steps, distances, sleep and resting heart rate, the kilos you lifted, the drinks you did not have and the money you kept were never sent to us.',
       ],
     },
   ],

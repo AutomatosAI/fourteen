@@ -58,6 +58,8 @@ describe('the words', () => {
     expect(words).toContain('Your photos: up to 90 days, kept privately.');
     expect(words).toContain('such as where and when it was taken, before we keep it');
     expect(words).toContain('Your weight. It is never sent to us.');
+    expect(words).toContain('Your steps, the distance of a session, your hours asleep and your resting heart rate');
+    expect(words).toContain('The kilos you lifted, the drinks you did not have and the money you kept.');
     expect(words).toContain('18 and over');
   });
 
@@ -66,7 +68,7 @@ describe('the words', () => {
     expect(words).toContain('A press of the pint button is sent to Auto as a message from you');
     expect(words).toContain('the recent group chat, the names the group sees, the latest check-ins');
     expect(words).toContain('goes to Automatos AI and Anthropic with that one message');
-    expect(words).toContain('A photo you post to your group, or add to a check-in, is never sent to a coach.');
+    expect(words).toContain('Any other photo you post to your group, and any you add to a check-in, is never sent to a coach.');
   });
 
   it('the privacy policy says what a delete leaves', () => {

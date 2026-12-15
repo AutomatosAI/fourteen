@@ -63,7 +63,7 @@ So that a reviewer sees the boards, the chat and the round-up with something in 
 Any other information:
 
 ```text
-Sign-in is by email code only; there is no password. On the first screen tap "Get started", then "Continue". Type the address above and tap "Send code". Type the code <code: in Play Console only> and tap "Continue". "What goes where" lists what leaves the phone and the AI companies; tap "Agree and continue". Type a name. Tap "I have a code" and type <invite code: in Play Console only> to join a review group of made-up people (if the code has expired, tap "Start a group" instead). Set your targets. Health Connect: the app asks next; you may tap "Not now". Fourteen sells nothing and shows no ads. It is for adults, 18 and over.
+Sign-in is by email code only; there is no password. On the first screen tap "Get started", then "Continue". Type the address above and tap "Send code". Type the code <code: in Play Console only> and tap "Continue". "What goes where" lists what leaves the phone and the AI companies; tap "Agree and continue". Type a name. Tap "I have a code" and type <invite code: in Play Console only> to join a review group of made-up people (if the code has expired, tap "Start a group" instead). Set your targets. Health Connect: the app asks next; you may tap "Not now". Photos: in the Group chat tap "Add a photo", then "Take a photo" (the camera asks first) or "Choose one" (the system photo picker, which asks for nothing). A photo can also go on a check-in. It goes to a coach only if the server's photo-to-coach setting is on. More from Health Connect (steps, distance, sleep, resting heart rate) is on Me, each asked for on its own and shown only to you. Fourteen sells nothing and shows no ads. It is for adults, 18 and over.
 ```
 
 ## Apple: App Review Information
@@ -93,32 +93,39 @@ Where things are:
 
 AI: every coach message carries the caption "Written by AI". Long-press any coach message, in a private chat or in the group, for "Report this"; long-press a friend's message for "Report" and "Block". Reports go to us, not to the group. Messages are screened on the phone before sending and coach replies before showing; a held reply shows "That reply was held back."
 
-Apple Health: after Your targets the app explains what it reads (workouts: the type, how long and when; weight only if switched on) before the system's prompt. You may tap "Not now". Weight stays on the phone.
+Apple Health: after Your targets the app explains what it reads (workouts: the type, how long and when; weight only if switched on) before the system's prompt. You may tap "Not now". Weight stays on the phone. On Me, steps, distance, sleep and resting heart rate are each asked for on their own, read on the phone and shown only to the person; none is sent.
+
+Photos: in the Group chat tap "Add a photo", then "Take a photo" (the camera asks first, with its reason) or "Choose one" (the system picker: the app sees only the photo picked and asks for no library access). A photo can also go on a check-in. A photo is a group photo, a check-in's picture, or, only if the server's photo-to-coach setting is on, a picture sent to Chef or with a post that asks a coach. Long-press a friend's photo for "Report"; long-press your own for "Delete photo". Photos are kept 90 days at most. The consent text names photos; a person who agreed before is asked once more before their first photo.
 
 Fourteen is not medical advice and sells nothing. It is for adults, 18 and over, in private groups joined by invite.
 ```
 
 ## Where each feature is (both stores)
 
-| Feature            | How to reach it                                                                                                     | Source                                                                |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Consent            | After the first sign-in, before anything else; "Agree and continue"                                                 | `src/onboarding/gate.ts`; `src/consent/strings.ts`                    |
-| Start a group      | Start or join > Start a group (three steps: name, season and forfeit, targets), then the invite                     | `src/group/strings.ts`; `app/(app)/start/`                            |
-| Join by code       | Start or join > I have a code (six characters)                                                                      | `src/group/strings.ts`; `app/(app)/join.tsx`                          |
-| The coaches        | The Coaches place; in the group, @ a coach                                                                          | `src/coaches/strings.ts`; `src/chat/strings.ts`                       |
-| Report this        | Long-press a coach's message (private thread or group): "Report this"; a friend's message: "Report", "Block {Name}" | `src/coaches/ThreadScreen.tsx`; `src/chat/actions.ts`; `src/reports/` |
-| The pint button    | Today: "Thinking about a drink?"                                                                                    | `src/pint/strings.ts`                                                 |
-| Delete all my data | Me > Settings > Delete all my data (last row), type `delete`                                                        | `src/erase/strings.ts`; `server/src/legal/delete-account.ts`          |
-| The Health ask     | After Your targets the first time; later from Today's card or Settings > Health                                     | `app/(app)/health.tsx`; `src/health/strings.ts`                       |
-| Notifications ask  | Today: "Ask me each evening?" or "Hear from your group?", then the system prompt                                    | `src/reminders/strings.ts`                                            |
-| The AI notice      | "Written by AI · {time}" under every coach message; the Coaches place: "Three AI coaches, one to one."              | `src/coaches/strings.ts`; TEMPLATE.md rule 9.1                        |
-| The safety gate    | Before a message is sent and before a coach reply is shown                                                          | `docs/safety.md`                                                      |
+| Feature            | How to reach it                                                                                                                                                | Source                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Consent            | After the first sign-in, before anything else; "Agree and continue"                                                                                            | `src/onboarding/gate.ts`; `src/consent/strings.ts`                                  |
+| Start a group      | Start or join > Start a group (three steps: name, season and forfeit, targets), then the invite                                                                | `src/group/strings.ts`; `app/(app)/start/`                                          |
+| Join by code       | Start or join > I have a code (six characters)                                                                                                                 | `src/group/strings.ts`; `app/(app)/join.tsx`                                        |
+| The coaches        | The Coaches place; in the group, @ a coach                                                                                                                     | `src/coaches/strings.ts`; `src/chat/strings.ts`                                     |
+| Report this        | Long-press a coach's message (private thread or group): "Report this"; a friend's message: "Report", "Block {Name}"                                            | `src/coaches/ThreadScreen.tsx`; `src/chat/actions.ts`; `src/reports/`               |
+| The pint button    | Today: "Thinking about a drink?"                                                                                                                               | `src/pint/strings.ts`                                                               |
+| Delete all my data | Me > Settings > Delete all my data (last row), type `delete`                                                                                                   | `src/erase/strings.ts`; `server/src/legal/delete-account.ts`                        |
+| Photos             | The Group chat: "Add a photo" > "Take a photo" or "Choose one"; Today's check-in: "Add to check-in"; Chef's thread only while the server setting is on         | `src/photos/strings.ts`; `src/chat/ChatScreen.tsx`; `src/today/CheckInPhotoRow.tsx` |
+| More from Health   | Me: "From Health Connect" or "From Apple Health", each of steps, distance, sleep and resting heart rate with its own "Show ..." button, then the system prompt | `src/health-more/strings.ts`; `src/health-more/HealthMoreCards.tsx`                 |
+| The Health ask     | After Your targets the first time; later from Today's card or Settings > Health                                                                                | `app/(app)/health.tsx`; `src/health/strings.ts`                                     |
+| Notifications ask  | Today: "Ask me each evening?" or "Hear from your group?", then the system prompt                                                                               | `src/reminders/strings.ts`                                                          |
+| The AI notice      | "Written by AI · {time}" under every coach message; the Coaches place: "Three AI coaches, one to one."                                                         | `src/coaches/strings.ts`; TEMPLATE.md rule 9.1                                      |
+| The safety gate    | Before a message is sent and before a coach reply is shown                                                                                                     | `docs/safety.md`                                                                    |
 
 ## Android differences for Play's reviewer
 
 - **Health Connect.** On Android 14 and later it is part of the system; on Android 9 to 13 it is an
-  app from Google Play. Without it the app says "Health Connect isn’t on this phone" and offers the
+  app from Google Play. Steps, distance, sleep and resting heart rate are four more reads, each with
+  its own prompt. Without it the app says "Health Connect isn’t on this phone" and offers the
   check-in by hand (`src/health/strings.ts` `HEALTH_MISSING_COPY`). The app needs Android 8.0 (API 26) or later (`app.json` `minSdkVersion`).
+- **Camera.** "Take a photo" asks for the camera permission at that moment. "Choose one" opens
+  Android's photo picker and asks for nothing (`READ_MEDIA_IMAGES` is blocked).
 - **Notifications** need Android 13's permission; the app asks in its own words first. Group pushes
   on Android also need the Firebase credentials still owed (TEMPLATE.md); the daily question is
   local and works without them.

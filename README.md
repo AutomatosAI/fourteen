@@ -19,7 +19,7 @@ permission), choosing what the group sees, muting a group, leaving a group and r
 reporting a message or a coach's reply and blocking a person, and deleting all your data. Every
 day (PRD-002): workouts you can follow one move at a time and recipes, from the app, Trainer and
 Chef, kept in your own book or the group's; the week's challenge; cheers and who's training; and
-the drinks not had and money kept, worked out on the phone. The rest of the features come in later
+the drinks not had and money kept, worked out on the phone; photos for the group, a check-in or a coach (a coach is sent one only when the server's setting is on); and steps, distance, sleep and resting heart rate read on the phone, never sent. The rest of the features come in later
 waves.
 
 ## Where things are

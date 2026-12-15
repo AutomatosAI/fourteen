@@ -117,8 +117,8 @@ describe('the words', () => {
 
   it('keep for the days the privacy policy gives, and say what never reached the server', () => {
     expect(REPORT_KEPT_DAYS).toBe(DEFAULT_REPORT_RETENTION_DAYS);
-    expect(wordsOf(PRIVACY)).toContain(`A report keeps the words that were reported for up to ${REPORT_KEPT_DAYS} days`);
-    expect(words).toContain(`the report keeps those words for up to ${REPORT_KEPT_DAYS} days`);
+    expect(wordsOf(PRIVACY)).toContain(`A report keeps the words, or the photo, that were reported for up to ${REPORT_KEPT_DAYS} days`);
+    expect(words).toContain(`the report keeps those words, or a copy of the photo, for up to ${REPORT_KEPT_DAYS} days`);
     const days = (text: string): string[] => [...text.matchAll(/(\d+) days/g)].map((match) => match[1] ?? '');
     for (const count of days(words)) expect(days(wordsOf(PRIVACY))).toContain(count);
     expect(words).toContain('For about an hour, a scrambled form of your sign-in id');

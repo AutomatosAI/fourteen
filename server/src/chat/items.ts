@@ -131,11 +131,27 @@ function everyDayView(line: EveryDayLine, roster: Roster): Readonly<Record<strin
   }
 }
 
+type RoundUpLine = Extract<EventLine, Readonly<{ type: 'round_up' }>>;
+
+function roundUpView(line: RoundUpLine, roster: Roster): Readonly<Record<string, unknown>> {
+  const { monday: _monday, ...week } = line.data.week;
+  const people = line.data.people.map(({ memberId, ...row }) => ({ member: roster.member(memberId), ...row }));
+  return { week, people, bars: line.data.bars };
+}
+
+type CheckInLine = Extract<EventLine, Readonly<{ type: 'check_in' }>>;
+
+const checkInView = (line: CheckInLine, roster: Roster): Readonly<Record<string, unknown>> => ({
+  member: roster.member(line.memberId),
+  ...line.data,
+  photo: line.data.photo ?? null,
+});
+
 function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string, unknown>> {
   if (isEveryDayLine(line)) return everyDayView(line, roster);
   switch (line.type) {
     case 'check_in':
-      return { member: roster.member(line.memberId), ...line.data, photo: line.data.photo ?? null };
+      return checkInView(line, roster);
     case 'photo':
       return { member: roster.member(line.memberId), photo: line.data.photo, caption: line.data.caption };
     case 'pint':
@@ -144,11 +160,8 @@ function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string,
       return { member: roster.member(line.memberId) };
     case 'crown':
       return { week: line.data.week, holders: line.data.holders.map((memberId) => roster.member(memberId)) };
-    case 'round_up': {
-      const { monday: _monday, ...week } = line.data.week;
-      const people = line.data.people.map(({ memberId, ...row }) => ({ member: roster.member(memberId), ...row }));
-      return { week, people, bars: line.data.bars };
-    }
+    case 'round_up':
+      return roundUpView(line, roster);
     case 'season':
       return { startsOn: line.data.startsOn, endsOn: line.data.endsOn };
   }

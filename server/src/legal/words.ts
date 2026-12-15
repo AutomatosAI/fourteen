@@ -57,6 +57,7 @@ export const PRIVACY: LegalPage = {
         'Your email, to sign you in. Clerk, our sign-in provider, holds it.',
         'The name your group sees, your group, your targets, your dry-day answers, your check-ins (the kind of session, how long and when) and the scores worked out from them.',
         'What you post in your group, and what you say to Auto, Trainer and Chef.',
+        "The workouts and recipes in your book, the ones you share with your group, the days you say you plan to train, and your cheers.",
         'Photos you add to your group, to a check-in or for a coach. We take out the hidden details a photo can carry, such as where and when it was taken, before we keep it.',
         'What the coaches remember from your private chats. You can read it and make them forget it in the app.',
         'A press of the pint button, with a line in your group only if you choose to tell them.',
@@ -75,6 +76,8 @@ export const PRIVACY: LegalPage = {
       heading: 'What stays on your phone',
       lines: [
         'Your weight. It is never sent to us.',
+        'Your steps, the distance of a session, your hours asleep and your resting heart rate, if you choose to see them. Fourteen asks for each one on its own, reads it on your phone and shows it only to you.',
+        'The kilos you lifted, the drinks you did not have and the money you kept.',
         'Your workouts as Apple Health or Health Connect holds them. Fourteen reads the kind, the length and the time to make a check-in, and sends only that.',
       ],
     },
@@ -90,7 +93,7 @@ export const PRIVACY: LegalPage = {
       lines: [
         'The Automatos AI platform runs the coaches, the group chat and what the coaches remember.',
         "Anthropic: its models write the coaches' replies, so it receives what you say to them. A press of the pint button is sent to Auto as a message from you, saying you are thinking about having a drink.",
-        'A photo you send a coach (a food photo for Chef, or one with a group post that asks a coach) goes to Automatos AI and Anthropic with that one message, so the coach can see it. Automatos AI does not keep it. A photo you post to your group, or add to a check-in, is never sent to a coach.',
+        'A photo you send a coach (a food photo for Chef, or one with a group post that asks a coach) goes to Automatos AI and Anthropic with that one message, so the coach can see it. Automatos AI does not keep it. Any other photo you post to your group, and any you add to a check-in, is never sent to a coach.',
         'When someone asks a coach something in the group, and for the Sunday round-up, Anthropic also receives the recent group chat, the names the group sees, the latest check-ins and who leads, holds the crown or met their target that week.',
         'OpenRouter and Google: models that pick out, and later look up, what is worth remembering from your private chats, so they receive those words.',
         'Clerk: sign-in. Railway: the servers and databases.',
@@ -103,6 +106,7 @@ export const PRIVACY: LegalPage = {
       lines: [
         'What you write in the group, your private chats and what the coaches remember: up to 90 days.',
         'Your account, your targets, your dry days, your check-ins and your scores: until you delete your data.',
+        'Your workouts and recipes: until you delete them or your data. The days you plan to train: about a week after the day.',
         'Your photos: up to 90 days, kept privately. You can delete one at any time, and they go when you leave your group or delete your data, the ones you sent Chef too. A photo you never use is deleted within a day. If someone reported a photo, a copy of it stays with the report for up to 90 days, even after the photo is deleted.',
         "A report keeps the words, or the photo, that were reported for up to 90 days, even if the person who wrote them deletes their data. A report on a coach's private reply goes to Automatos AI, which keeps it.",
         'Backups can hold deleted data for a few months, until they expire.',
@@ -111,7 +115,7 @@ export const PRIVACY: LegalPage = {
     {
       heading: 'Your rights',
       lines: [
-        'Delete all my data, in Settings, removes your account and everything above except a report and what is still in a backup. What other people and the coaches wrote in the group stays, even where it names you.',
+        'Delete all my data, in Settings, removes your account and everything above except a report and what is still in a backup. What other people and the coaches wrote in the group stays, even where it names you, and so does a copy someone saved of a workout or recipe you shared.',
         'For about an hour after that we keep a scrambled form of your sign-in id, which cannot be turned back into it, so that an old sign-in cannot open the account again.',
         'You can also ask us for a copy of your data, to correct it, or to stop using it. If you are not happy with our answer, you can complain to your data protection authority.',
         'Without the app, you can ask us to delete your account by writing to the address below from the email address you sign in with. The page on deleting your account, linked below, has the steps.',

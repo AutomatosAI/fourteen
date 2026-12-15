@@ -315,11 +315,11 @@ describe('permissions', () => {
   });
 
   it('fails a permission on neither list, and says how to settle it', async () => {
-    const uses = [...ALLOWED, 'android.permission.CAMERA'];
+    const uses = [...ALLOWED, 'android.permission.BLUETOOTH_CONNECT'];
     const result = await scan(withValues(apk({ manifest: manifest({ uses }) })));
     expect(result.code).toBe(1);
     expect(result.out).toContain(
-      '  android.permission.CAMERA: not on the allowed list: block it in app.json or add it to android-permissions.json with its reason',
+      '  android.permission.BLUETOOTH_CONNECT: not on the allowed list: block it in app.json or add it to android-permissions.json with its reason',
     );
   });
 
