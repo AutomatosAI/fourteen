@@ -1,17 +1,25 @@
 // The contrast test's settings (src/styles/__tests__/contrast.test.ts, rule 10.4): the palettes it
-// measures, every text colour of the token shape with the grounds the primitives draw it on, and
-// the pairs that read under AA today, each with what it measures and why it stands. An app that
-// adds a palette, or a role beside the shared ones (rule 1.2), names it here.
+// measures (every look, light and dark), every text colour of the token shape with the grounds the
+// primitives draw it on, and the pairs that read under AA today, each with what it measures and
+// why it stands. An app that adds a palette, or a role beside the shared ones (rule 1.2), names it
+// here: the app's own roles' pairs are ROLE_TEXT_ON and ROLE_MARKS
+// (src/styles/__tests__/role-contrast.test.ts).
 
 import type { TextOnGrounds } from '../../../styles/contrast';
-import { STYLE_IDS, tokensFor, type Tokens } from '../../../styles/tokens';
+import {
+  LOOK_IDS,
+  tokensFor,
+  type ColourName,
+  type FourteenRoleName,
+  type Tokens,
+} from '../../../styles/tokens';
 import { frozen } from './types';
 
 const SCHEMES = ['light', 'dark'] as const;
 
-/** Every built-in palette once: Fourteen light and Fourteen dark. */
+/** Every built-in palette once: each look, light and dark. */
 export const CONTRAST_PALETTES: readonly Tokens[] = Object.freeze([
-  ...new Set(STYLE_IDS.flatMap((style) => SCHEMES.map((scheme) => tokensFor(style, scheme)))),
+  ...new Set(LOOK_IDS.flatMap((look) => SCHEMES.map((scheme) => tokensFor(look, scheme)))),
 ]);
 
 /** Each text colour and the grounds the primitives draw it on (src/ui/variants.ts TEXT_TONES). */
@@ -41,7 +49,61 @@ export const TEXT_ON: readonly TextOnGrounds[] = frozen([
 
 export type Known = { readonly pair: string; readonly ratio: number; readonly why: string };
 
-// Every pair in both of Fourteen's palettes reads at AA today (the design file's values,
-// src/styles/tokens/fourteen-source.ts), so nothing is listed. A pair added here carries what it
+// Every pair in every look's palettes reads at AA today (Classic's are the design file's values,
+// src/styles/tokens/fourteen-source.ts; the coloured looks' colours were adjusted where a pair
+// did not, listed in each look's file), so nothing is listed. A pair added here carries what it
 // measures and why it stands; the test fails on a listed pair that reads at AA.
 export const KNOWN: readonly Known[] = frozen([]);
+
+/** A colour of the shape or one of the app's own roles (the names never overlap: the test says so). */
+export type PaintName = ColourName | FourteenRoleName;
+
+/**
+ * A ground as it is drawn: one paint, or a paint over another (your row's fill over the page or a
+ * card; a "You" chip's accent at 10 % over your row is measured by the test itself).
+ */
+export type Ground = PaintName | readonly [top: PaintName, under: PaintName];
+
+export type RolePairs = readonly (readonly [ink: PaintName, grounds: readonly Ground[]])[];
+
+/** Your own row sits on the page (Boards) and on a card (the season's end). */
+const YOUR_ROW: readonly Ground[] = [
+  ['yourRow', 'background'],
+  ['yourRow', 'card'],
+];
+
+/** Words in the app's own roles, and words on its own fills, at AA (4.5 to 1). */
+export const ROLE_TEXT_ON: RolePairs = frozen([
+  // Yes on "Dry today?"
+  ['dryForeground', ['dry']],
+  // your own bubble's words and a quoted line in it
+  ['mineForeground', ['mine']],
+  ['mineQuiet', ['mine']],
+  // a coach's name on its bubble (the thread's agent fill) and on the Coaches card
+  ['coachAuto', ['agent', 'card']],
+  ['coachTrainer', ['agent', 'card']],
+  ['coachChef', ['agent', 'card']],
+  // the week card's words, and the ghost button's ink on it
+  ['foreground', ['weekCard', ...YOUR_ROW]],
+  ['mutedForeground', ['weekCard', ...YOUR_ROW]],
+  // the crown's words on your row (the accent tone, drawn in primary)
+  ['primary', YOUR_ROW],
+  // an initial on each of the six fills
+  ['avatarForeground', ['avatar1', 'avatar2', 'avatar3', 'avatar4', 'avatar5', 'avatar6']],
+]);
+
+/** The app's own marks (a dot, a square, a bar's segment, the crown), at 3 to 1. */
+export const ROLE_MARKS: RolePairs = frozen([
+  ['dry', ['background', 'card', 'weekCard']],
+  ['session', ['background', 'card', 'weekCard']],
+  ['dotLit', ['weekCard']],
+  ['crown', ['background', 'card', ...YOUR_ROW]],
+]);
+
+/** A dark look's page, card and raised fill each stand apart (not Classic's, the design's own). */
+export const DARK_STEP = 1.2;
+export const DARK_STEPS: readonly (readonly [PaintName, PaintName])[] = frozen([
+  ['card', 'background'],
+  ['secondary', 'card'],
+  ['agent', 'card'],
+]);

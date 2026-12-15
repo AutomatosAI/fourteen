@@ -1,5 +1,6 @@
-// Fourteen's palette pair, `fourteen` light and dark, filling the one token shape (types.ts) from
-// the design's token file (fourteen-source.ts). Every shared role the file names maps to the
+// Fourteen's palettes, each look light and dark, filling the one token shape (types.ts) from the
+// design file's names: Classic's are the design's token file (fourteen-source.ts), the coloured
+// looks' are their palettes under the same names (looks.ts). Every shared role the file names maps to the
 // shape's role of the same name. The shape has roles the file does not name (Studio's resolved
 // shorthands, its Command Centre and thread roles): each is filled by meaning from the nearest
 // role the file does name, listed in FILLED_BY_MEANING and in TEMPLATE.md. The file's extra roles
@@ -16,10 +17,12 @@ import {
   type FourteenSourceName,
   type ShadowStep,
 } from './fourteen-source';
+import { LOOK_SOURCES, perLook } from './looks';
 import type {
   ColourName,
   ColourScheme,
   Colours,
+  LookId,
   Radii,
   ShadowLayer,
   ShadowName,
@@ -102,6 +105,7 @@ function mapFrom(
   return Object.fromEntries(Object.entries(filled).map(([role, fill]) => [role, fill.from]));
 }
 
+/** Classic's colours: the design file's, exactly. */
 export const FOURTEEN_COLOURS: Readonly<Record<ColourScheme, Colours>> = Object.freeze({
   light: colours(FOURTEEN_LIGHT_SOURCE),
   dark: colours(FOURTEEN_DARK_SOURCE),
@@ -177,30 +181,39 @@ function thread(source: FourteenSource): ThreadPaint {
   });
 }
 
+/** Classic's thread paint. */
 export const FOURTEEN_THREAD: Readonly<Record<ColourScheme, ThreadPaint>> = Object.freeze({
   light: thread(FOURTEEN_LIGHT_SOURCE),
   dark: thread(FOURTEEN_DARK_SOURCE),
 });
 
-function fourteen(scheme: ColourScheme): Tokens {
+/** Every look's colours, per scheme (Classic's are FOURTEEN_COLOURS, the same objects). */
+export const LOOK_COLOURS = perLook((look, scheme) =>
+  look === 'classic' ? FOURTEEN_COLOURS[scheme] : colours(LOOK_SOURCES[look][scheme]),
+);
+
+const LOOK_THREAD = perLook((look, scheme) =>
+  look === 'classic' ? FOURTEEN_THREAD[scheme] : thread(LOOK_SOURCES[look][scheme]),
+);
+
+/** The shadows are the file's for every look: only the colours change from look to look. */
+function fourteen(look: LookId, scheme: ColourScheme): Tokens {
   return Object.freeze({
     style: 'fourteen',
+    look,
     scheme,
-    colours: FOURTEEN_COLOURS[scheme],
+    colours: LOOK_COLOURS[look][scheme],
     radii: FOURTEEN_RADII,
     spacing: FOURTEEN_SPACING,
     shadows: FOURTEEN_SHADOWS[scheme],
     type: FOURTEEN_TYPE,
-    thread: FOURTEEN_THREAD[scheme],
+    thread: LOOK_THREAD[look][scheme],
   });
 }
 
-const FOURTEEN_TOKENS: Readonly<Record<ColourScheme, Tokens>> = Object.freeze({
-  light: fourteen('light'),
-  dark: fourteen('dark'),
-});
+const LOOK_TOKENS = perLook(fourteen);
 
-/** Fourteen light or dark: the same object for the same scheme, so memoised styles hold. */
-export function fourteenTokens(scheme: ColourScheme): Tokens {
-  return FOURTEEN_TOKENS[scheme];
+/** A look light or dark: the same object for the same look and scheme, so memoised styles hold. */
+export function lookTokens(look: LookId, scheme: ColourScheme): Tokens {
+  return LOOK_TOKENS[look][scheme];
 }

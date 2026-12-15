@@ -4,19 +4,33 @@
 // root (Fourteen's own Clerk application). The cache's persister attaches in the signed-in gate
 // (app/(app)/_layout.tsx), keyed to the person signed in, because the saved cache belongs to one
 // person (src/app-state/query-root.tsx). The template also started crash reporting, swept the voice
-// cache and slotted its style sync and edge screens here; Fourteen has none of them.
+// cache and slotted its style sync and edge screens here; Fourteen has none of them. The launch
+// screen stays up until the theme has set the root view to the chosen look's page
+// (src/styles/theme.tsx), and the stack's own ground is that page too, so no frame shows another.
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { QueryRoot } from '../src/app-state/query-root';
 import { AuthRoot } from '../src/auth/AuthRoot';
+import { logger } from '../src/lib/logger';
 import { InstallGate } from '../src/session/InstallGate';
+import { useStackOptions } from '../src/styles/ground/use-ground';
 import { ThemeProvider } from '../src/styles/theme';
 import { ToastProvider } from '../src/ui';
 
 const SCREEN_OPTIONS = Object.freeze({ headerShown: false });
+
+SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
+  logger.warn('[ground] could not hold the launch screen', error);
+});
+
+/** The root stack, on the look's page (inside the theme). */
+function RootStack() {
+  return <Stack screenOptions={useStackOptions(SCREEN_OPTIONS)} />;
+}
 
 export default function RootLayout() {
   return (
@@ -27,7 +41,7 @@ export default function RootLayout() {
             <ToastProvider>
               <QueryRoot>
                 <AuthRoot>
-                  <Stack screenOptions={SCREEN_OPTIONS} />
+                  <RootStack />
                 </AuthRoot>
               </QueryRoot>
             </ToastProvider>

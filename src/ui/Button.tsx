@@ -4,7 +4,8 @@
 // dress gives its radius, least height (Play's and HUD's 44, HUD's 46 inside a panel), label face,
 // case and tracking, and its paints (Play's accent, cream and line; HUD's accent and accent line);
 // a screen may ask for more height (the edge screens' 48 pt actions). The sizes are the style's
-// (useStyle().controls, rule 3.5): Studio's 30 and 40 unless a style's list says otherwise.
+// (useStyle().controls, rule 3.5): Studio's 30 and 40 unless a style's list says otherwise. A
+// `fill` paints it in one of the app's own roles instead (role-paint.ts: Yes in the dry colour).
 
 import type { LucideIcon } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
@@ -14,12 +15,15 @@ import { useStyle } from '../styles/theme';
 import { Text } from './Text';
 import { buttonHeight, controlLabel, dressedButtonPaint } from './dressed';
 import { ICON_STROKE, hitSlopFor } from './paint';
+import { roleButtonPaint, type ButtonFill } from './role-paint';
 import type { ButtonSize, ButtonVariant } from './variants';
 
 export type ButtonProps = {
   readonly label: string;
   readonly onPress: () => void;
   readonly variant?: ButtonVariant;
+  /** Filled in one of the app's own roles, over the variant's paint (Yes: 'dry'). */
+  readonly fill?: ButtonFill;
   readonly size?: ButtonSize;
   readonly icon?: LucideIcon;
   readonly disabled?: boolean;
@@ -36,6 +40,7 @@ export function Button({
   label,
   onPress,
   variant = 'primary',
+  fill,
   size = 'md',
   icon: Icon,
   disabled = false,
@@ -53,6 +58,10 @@ export function Button({
   const height = Math.max(buttonHeight(dress, metrics.height, inPanel), minHeight);
   const labelFace = controlLabel(style, dress, metrics.level);
   const inactive = disabled || busy;
+  const paintOf = (pressed: boolean) =>
+    fill === undefined
+      ? dressedButtonPaint(dress, variant, { pressed, disabled })
+      : roleButtonPaint(style.roles, fill, { pressed, disabled });
   return (
     <Pressable
       onPress={onPress}
@@ -63,7 +72,7 @@ export function Button({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy }}
       style={({ pressed }) => {
-        const tone = dressedButtonPaint(dress, variant, { pressed, disabled });
+        const tone = paintOf(pressed);
         return [
           styles.button,
           {
@@ -81,7 +90,7 @@ export function Button({
       }}
     >
       {({ pressed }) => {
-        const { color } = dressedButtonPaint(dress, variant, { pressed, disabled });
+        const { color } = paintOf(pressed);
         return (
           <>
             {busy ? (

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { monthAndYear } from '../lib/calendar';
 import { CALENDAR_COPY } from '../lib/strings';
-import { useTokens } from '../styles/theme';
+import { useRoles, useTokens } from '../styles/theme';
 import { Card, Text } from '../ui';
 import { WhoSees, type Seen } from '../today/WhoSees';
 import type { MonthCell } from './month';
@@ -21,6 +21,7 @@ const CELL_PAD = 2;
 
 function Day({ cell }: { readonly cell: Extract<MonthCell, { kind: 'day' }> }) {
   const { colours, spacing, radii } = useTokens();
+  const { dry, session } = useRoles();
   return (
     <View accessible accessibilityLabel={cell.label} style={[styles.cell, { gap: spacing.space1 }]}>
       <View
@@ -36,11 +37,9 @@ function Day({ cell }: { readonly cell: Extract<MonthCell, { kind: 'day' }> }) {
       </View>
       <View style={[styles.marks, { gap: spacing.space1 }]}>
         {cell.dry ? (
-          <View
-            style={[styles.mark, { borderRadius: MARK / 2, backgroundColor: colours.foreground }]}
-          />
+          <View style={[styles.mark, { borderRadius: MARK / 2, backgroundColor: dry }]} />
         ) : null}
-        {cell.session ? <View style={[styles.mark, { backgroundColor: colours.accent }]} /> : null}
+        {cell.session ? <View style={[styles.mark, { backgroundColor: session }]} /> : null}
       </View>
     </View>
   );
@@ -48,13 +47,14 @@ function Day({ cell }: { readonly cell: Extract<MonthCell, { kind: 'day' }> }) {
 
 function Legend() {
   const { colours, spacing } = useTokens();
+  const { dry, session } = useRoles();
   const items = [
     {
       key: 'dry',
       words: ME_COPY.legendDry,
-      mark: { borderRadius: MARK / 2, backgroundColor: colours.foreground },
+      mark: { borderRadius: MARK / 2, backgroundColor: dry },
     },
-    { key: 'session', words: ME_COPY.legendSession, mark: { backgroundColor: colours.accent } },
+    { key: 'session', words: ME_COPY.legendSession, mark: { backgroundColor: session } },
     {
       key: 'today',
       words: ME_COPY.legendToday,

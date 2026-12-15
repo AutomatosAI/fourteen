@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../../core/web/lib/look-kit/contrast';
 import { TEXT_ON } from '../../release/__tests__/settings/contrast';
 import { LEAST_FONT_SCALE_CAP } from '../../release/__tests__/support/a11y';
-import { STYLE_IDS, tokensFor, type Tokens } from '../../styles/tokens';
+import { LOOK_IDS, tokensFor, type Tokens } from '../../styles/tokens';
 import { MIN_TEXT_SIZE, TYPE_SPECS } from '../../styles/type';
 import { MARK_CONTRAST } from '../accent';
 import { MIN_TOUCH } from '../paint';
@@ -286,7 +286,7 @@ describe('a tab is a touch target, and grows with its word', () => {
 describe("the template's bar reads in every palette (rule 10.4)", () => {
   const SCHEMES = ['light', 'dark'] as const;
   const PALETTES: readonly Tokens[] = [
-    ...new Set(STYLE_IDS.flatMap((style) => SCHEMES.map((scheme) => tokensFor(style, scheme)))),
+    ...new Set(LOOK_IDS.flatMap((look) => SCHEMES.map((scheme) => tokensFor(look, scheme)))),
   ];
   const { ground } = TAB_BAR_CHROME;
 
@@ -298,7 +298,7 @@ describe("the template's bar reads in every palette (rule 10.4)", () => {
     }
   });
 
-  it.each(PALETTES.map((tokens) => [`${tokens.style} ${tokens.scheme}`, tokens] as const))(
+  it.each(PALETTES.map((tokens) => [`${tokens.look} ${tokens.scheme}`, tokens] as const))(
     '%s: the icon and the mark read on the bar, selected or not',
     (_name, tokens) => {
       for (const selected of [true, false]) {

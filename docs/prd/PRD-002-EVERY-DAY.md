@@ -16,17 +16,17 @@ Two things made the first run feel empty.
 
 ## 2. What we add
 
-| #   | Story                                   | Part |
-| --- | --------------------------------------- | ---- |
-| 1   | A season that starts any day            | A    |
-| 2   | Appearance, and a dark look with colour | A    |
-| 3   | Workouts you can follow                 | B    |
-| 4   | Recipes, and the group's book           | B    |
-| 5   | The week's challenge                    | B    |
-| 6   | Cheers, and who's training tomorrow     | B    |
-| 7   | Drinks not had, money kept              | B    |
-| 8   | Photos                                  | C    |
-| 9   | More from Health                        | C    |
+| #   | Story                               | Part |
+| --- | ----------------------------------- | ---- |
+| 1   | A season that starts any day        | A    |
+| 2   | Appearance, and looks you can pick  | A    |
+| 3   | Workouts you can follow             | B    |
+| 4   | Recipes, and the group's book       | B    |
+| 5   | The week's challenge                | B    |
+| 6   | Cheers, and who's training tomorrow | B    |
+| 7   | Drinks not had, money kept          | B    |
+| 8   | Photos                              | C    |
+| 9   | More from Health                    | C    |
 
 ## 3. Rules that hold for all of it
 
@@ -73,14 +73,18 @@ Settings gains **Appearance**: System, Light, Dark. It is kept on this phone thr
 
 - [ ] The choice repaints the app at once and survives a restart
 
-### US-203: A dark look with colour
+### US-203: Looks you can pick
 
-The first look is black, white and one orange, and orange is only on training. Before a season nothing on screen has a colour. The palette gains a colour with a meaning for each thing the app counts. Every screen reads roles, so this is a change of tokens, plus the few places that must name the right role.
+The first look is black, white and one orange, and orange is only on training. The dark look read as plain black and white. Three coloured looks were drawn beside it and all three are kept, so the person chooses. Settings > Appearance gains four looks under System / Light / Dark, each with light and dark: **Night match** (navy; the default, also for a phone with nothing stored or a value it does not know), **Racing green**, **Late licence** (plum) and **Classic** (the first look, unchanged). Each coloured look gives a colour with a meaning to each thing the app counts. Every screen reads roles, so this is a change of tokens, plus the few places that must name the right role (`src/styles/tokens/fourteen-roles.ts`).
 
-- [ ] Dry days have their own colour, sessions keep orange, the crown its own, each coach its own, and people's initials are told apart by colour
-- [ ] In dark, the page, a card and a raised card are told apart without reading a border
-- [ ] Every text pair is 4.5 to 1 or better and every graphic pair 3 to 1 or better, in both schemes, held by the contrast tests
-- [ ] Nothing is said by colour alone: each mark keeps its shape or its word
+- [x] Dry days have their own colour, sessions keep orange, the crown its own, each coach its own, and people's initials are told apart by colour (six fills)
+- [x] In dark, the page, a card and a raised card are told apart without reading a border (1.2 to 1 or more in each coloured look, held by a test; Classic is the design's own)
+- [x] Every text pair is 4.5 to 1 or better and every graphic pair 3 to 1 or better, in every look and both schemes, held by the contrast tests (`src/styles/__tests__/contrast.test.ts`, `role-contrast.test.ts`); the colours moved from the drawing to get there are listed in each look's file
+- [x] Nothing is said by colour alone: each mark keeps its shape or its word
+- [x] The look is picked from four small drawings, each painted in that look, with a ring and a tick on the one picked; a radio group to VoiceOver
+- [x] The look applies at once, is kept on the phone beside the theme choice, stays through a sign-out and is never sent
+- [x] The first frame after the launch screen, the status bar and the navigators' grounds are the chosen look
+- [ ] Checked on a phone, every look in light and dark, at the largest text size
 
 ## 5. Part B
 
