@@ -36,6 +36,8 @@ export async function currentGroup(client: ApiClient): Promise<Group> {
 
 /** A number is the owner's own and stays; null goes back to the proposed one. */
 export type GroupChange = Readonly<{
+  /** The season the targets and forfeit change: the current one when left out. */
+  seasonId?: string;
   targets?: Readonly<{ sessions?: number | null; dryDays?: number | null }>;
   forfeit?: string | null;
   banter?: Banter;

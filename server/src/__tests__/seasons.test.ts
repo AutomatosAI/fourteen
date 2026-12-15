@@ -55,7 +55,12 @@ describe('a warm-up', () => {
     const group = answer.json<{ group: GroupView }>().group;
     expect(group.season).toMatchObject({ ...WARM_UP, state: 'running', forfeit: null });
     expect(group.season.targets).toEqual({ sessions: { value: 8, proposed: true }, dryDays: { value: 19, proposed: true } });
-    expect(group.nextSeason).toEqual({ id: before.season.id, ...JANUARY });
+    expect(group.nextSeason).toEqual({
+      id: before.season.id,
+      ...JANUARY,
+      targets: { sessions: { value: 13, proposed: true }, dryDays: { value: 31, proposed: true } },
+      forfeit: GROUP_BODY.forfeit,
+    });
     expect(await seasonLines()).toEqual([{ day: '2026-12-13', data: WARM_UP }]);
     expect(logged(h, 'season.added')).toHaveLength(1);
     expect(logged(h, 'season.begun')).toHaveLength(1);
@@ -88,7 +93,7 @@ describe('POST /v1/groups/current/seasons', () => {
     expect(errorOf(await addSeason(h, ana, WARM_UP))).toMatchObject({ code: 'owner_only' });
     expect((await addSeason(h, ana, WARM_UP)).statusCode).toBe(403);
     const yesterday = await addSeason(h, sam, { startsOn: '2026-12-12', endsOn: '2026-12-31' });
-    expect([yesterday.statusCode, errorOf(yesterday).code]).toEqual([400, 'invalid_request']);
+    expect([yesterday.statusCode, errorOf(yesterday).code]).toEqual([409, 'season_date_passed']);
     const overlapping = await addSeason(h, sam, { startsOn: '2026-12-13', endsOn: '2027-01-01' });
     expect([overlapping.statusCode, errorOf(overlapping).code]).toEqual([409, 'season_overlaps']);
     for (const payload of [
@@ -176,7 +181,7 @@ describe('PUT /v1/groups/current/seasons/{id}/dates', () => {
     const overlapping = await moveSeason(h, sam, january, { startsOn: '2027-01-03', endsOn: '2027-01-31' });
     expect([overlapping.statusCode, errorOf(overlapping).code]).toEqual([409, 'season_overlaps']);
     const early = await moveSeason(h, sam, january, { startsOn: '2026-12-01', endsOn: '2026-12-12' });
-    expect(errorOf(early).code).toBe('invalid_request');
+    expect(errorOf(early).code).toBe('season_date_passed');
     for (const id of ['00000000-0000-4000-8000-000000000000', 'january']) {
       const missing = await moveSeason(h, sam, id, { startsOn: '2027-01-04', endsOn: '2027-01-31' });
       expect([missing.statusCode, errorOf(missing).code]).toEqual([404, 'season_not_found']);

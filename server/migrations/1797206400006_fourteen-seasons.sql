@@ -4,7 +4,8 @@
 -- seasons: no longer one a group (the unique key on group_id goes). added_at is when the owner added
 --   the season to a group that already had one (POST /v1/groups/current/seasons); null for the
 --   season the group was started with, so every season there is today keeps null and gets no
---   `season` line.
+--   `season` line. added_by is the owner who added it (null for the first, and once that person
+--   has deleted their data): a retried add of the same dates by the same owner is the same season.
 -- seasons_apart: two seasons of one group never share a day. The trigger takes the group's row
 --   lock (as members_cap does) before it looks, so two owners' taps racing are refused by the
 --   database whatever the code above does: the second waits for the first, then sees its row.
@@ -24,6 +25,7 @@
 
 ALTER TABLE seasons DROP CONSTRAINT seasons_group_id_key;
 ALTER TABLE seasons ADD COLUMN added_at timestamptz;
+ALTER TABLE seasons ADD COLUMN added_by text REFERENCES people (id) ON DELETE SET NULL;
 CREATE INDEX seasons_by_group ON seasons (group_id, starts_on);
 
 CREATE FUNCTION seasons_apart() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -78,5 +80,6 @@ DROP TRIGGER seasons_apart ON seasons;
 DROP FUNCTION seasons_apart();
 DROP INDEX seasons_by_group;
 DELETE FROM seasons WHERE added_at IS NOT NULL;
+ALTER TABLE seasons DROP COLUMN added_by;
 ALTER TABLE seasons DROP COLUMN added_at;
 ALTER TABLE seasons ADD CONSTRAINT seasons_group_id_key UNIQUE (group_id);

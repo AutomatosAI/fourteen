@@ -10,6 +10,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { MIGRATIONS_DIR } from '../migrate.js';
+import { newPersonId } from '../people/ids.js';
 import { testDb, upSqlOf, type TestDb } from './support/pglite-db.js';
 
 let db: TestDb;
@@ -83,6 +84,18 @@ describe('the season line', () => {
     await expect(seasonLine(g, null)).rejects.toMatchObject({ code: '23514' });
     await seasonLine(g, '2027-02-01');
     expect((await db.query("SELECT member_id FROM chat_events WHERE type = 'season'")).rows).toEqual([{ member_id: null }, { member_id: null }]);
+  });
+});
+
+describe('added_by', () => {
+  it('names the owner who added a season, and goes null when that person is deleted', async () => {
+    const g = await group();
+    const personId = newPersonId();
+    await db.query('INSERT INTO people (id, clerk_user_id) VALUES ($1, $2)', [personId, 'user_added1']);
+    const id = await season(g, '2026-12-13', '2026-12-31', AT);
+    await db.query('UPDATE seasons SET added_by = $2 WHERE id = $1', [id, personId]);
+    await db.query('DELETE FROM people WHERE id = $1', [personId]);
+    expect((await db.query('SELECT added_by FROM seasons WHERE id = $1', [id])).rows).toEqual([{ added_by: null }]);
   });
 });
 

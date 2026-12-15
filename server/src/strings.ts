@@ -23,6 +23,8 @@ export const ERROR_CODES = [
   'season_waiting',
   'season_started',
   'season_not_found',
+  'season_date_passed',
+  'season_ended',
   'limit_reached',
   'erase_in_progress',
   'member_not_found',
@@ -79,6 +81,8 @@ export const MESSAGES = {
   seasonWaiting: 'A season is already to come. Change its dates, or add the next one once it has started.',
   seasonStarted: 'That season has started, so its dates stay as they are.',
   seasonNotFound: "That season isn't one of your group's.",
+  seasonDatePassed: "That first day has gone by on the group's clock. Pick the dates again.",
+  seasonEnded: 'That season has ended, so it stays as it was.',
 } as const;
 
 /** The invite page (GET /j/{code}), opened in a browser. Plain text: the page escapes it. */

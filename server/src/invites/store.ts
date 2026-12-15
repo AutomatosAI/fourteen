@@ -22,7 +22,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import { joinedLine } from '../chat/events-store.js';
-import { seasonsOf } from '../groups/current-season.js';
+import { nextOf, seasonsOf } from '../groups/current-season.js';
 import { MEMBER_ORDER } from '../groups/order.js';
 import { GroupRefusal, refusalOf } from '../groups/refusal.js';
 import { GROUP_MAX_PEOPLE } from '../groups/season.js';
@@ -41,6 +41,8 @@ export type InvitePreview = Readonly<{
   memberNames: readonly string[];
   people: number;
   forfeit: string | null;
+  /** The season to come while the current one runs (a warm-up's January): its dates and forfeit. */
+  nextSeason: Readonly<{ startsOn: string; endsOn: string; forfeit: string | null }> | null;
 }>;
 
 /** How many times a new code is picked when the one picked is taken. */
@@ -129,14 +131,17 @@ async function preview(db: Db, code: InviteCode, personId: PersonId, at: Date): 
   const [row] = result.rows;
   if (row === undefined) return null;
   const parsed = PreviewRow.parse(row);
-  // The forfeit is the current season's on the group's clock (groups/current-season.ts).
+  // The forfeit is the current season's on the group's clock (groups/current-season.ts); the next
+  // season's is shown too while one is to come.
   const seasons = await seasonsOf(db, parsed.group_id, localDateOf(at, parsed.time_zone));
+  const next = nextOf(seasons);
   return {
     groupName: parsed.group_name,
     ownerName: parsed.owner_name,
     memberNames: parsed.member_names,
     people: parsed.member_names.length,
     forfeit: seasons.current.forfeit,
+    nextSeason: next === null ? null : { startsOn: next.startsOn, endsOn: next.endsOn, forfeit: next.forfeit },
   };
 }
 

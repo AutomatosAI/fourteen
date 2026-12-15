@@ -98,7 +98,16 @@ Starts a group. The caller becomes its owner.
       },
       "forfeit": "Last place cooks dinner on 1 February."
     },
-    "nextSeason": { "id": "…", "startsOn": "2027-02-01", "endsOn": "2027-02-28" },
+    "nextSeason": {
+      "id": "…",
+      "startsOn": "2027-02-01",
+      "endsOn": "2027-02-28",
+      "targets": {
+        "sessions": { "value": 60, "proposed": false },
+        "dryDays": { "value": 140, "proposed": true }
+      },
+      "forfeit": null
+    },
     "members": [
       { "memberId": "…", "displayName": "Sam", "role": "owner", "joinedAt": "…", "you": true }
     ],
@@ -108,32 +117,34 @@ Starts a group. The caller becomes its owner.
 }
 ```
 
-`season` is the current season, with its `id` and its `state` on the group's clock: `before`, `running` or `ended`, as in Today. `nextSeason` is the season to come while the current one is running, else `null` (while the current one is `before` it is itself the one to come). An app older than this field reads the answer as before: nothing it read has changed shape.
+`season` is the current season, with its `id` and its `state` on the group's clock: `before`, `running` or `ended`, as in Today. `nextSeason` is the season to come while the current one is running, with its own `targets` and `forfeit` (as `season`'s; every member sees them), else `null` (while the current one is `before` it is itself the one to come). An app older than this field reads the answer as before: nothing it read has changed shape.
 
 `role` is the caller's. `members` are the current members, earliest first (so the owner, who started the group, is first; the owner first again on a tie); `you` marks the caller. `invite` is the open invite, for every member, so any of them can share it; `null` when none is open. Only the owner makes or cancels one (below). `nextOwner` is, for the owner, the `memberId` of the member who would become owner if they left now ([Leaving a group](#leaving-a-group)), `null` when they are the only member, and `null` for everyone else. `404 no_group` when the person is in none.
 
 ### `PATCH /v1/groups/current`
 
-The owner changes `name`, `targets` (a number, or `null` to go back to the proposed one), `forfeit` or `banter` ([The banter level](#the-banter-level)). Any subset, by the rules of `POST /v1/groups`; a field left out is unchanged, and `targets` may name one of the two. `targets` and `forfeit` change the current season only. `200 { "group": <group> }`. `403 owner_only`. `404 no_group`. `400 invalid_request`.
+The owner changes `name`, `targets` (a number, or `null` to go back to the proposed one), `forfeit` or `banter` ([The banter level](#the-banter-level)). Any subset, by the rules of `POST /v1/groups`; a field left out is unchanged, and `targets` may name one of the two. `targets` and `forfeit` change the current season, or the season `seasonId` names: `{ "seasonId": "…", "forfeit": "Loser cooks." }` changes the season to come while a warm-up runs. `200 { "group": <group> }`. `403 owner_only`. `404 no_group`. `400 invalid_request`. `404 season_not_found` for a `seasonId` that is none of the group's seasons; `409 season_ended` for one that has ended and is no longer the current season. The season is checked before anything is written, so a refused patch changes nothing, its `name` and `banter` included.
 
 ### A season that starts any day
 
 Only the owner adds a season or changes its dates (`403 owner_only` for anyone else, checked again under the group's lock when the change is made). Dates follow `POST /v1/groups`: real dates, `endsOn` after `startsOn`, at most 92 days both ends counted. Both routes answer `404 no_group` for a person in none and `400 invalid_request` for a body that does not match.
 
-- `POST /v1/groups/current/seasons` `{ "startsOn", "endsOn", "targets": { "sessions": null, "dryDays": null }, "forfeit": null }` adds a season, with targets and a forfeit by the rules of `POST /v1/groups`. `201 { "group": <group> }`.
+- `POST /v1/groups/current/seasons` `{ "startsOn", "endsOn", "targets": { "sessions": null, "dryDays": null }, "forfeit": null }` adds a season, with targets and a forfeit by the rules of `POST /v1/groups`. `201 { "group": <group> }`. It is safe to send again: dates equal to a season the same owner added (its first answer was lost) are answered `200 { "group": <group> }` as it stands, with nothing written and no second `season` line. The season a group was started with is never taken for one sent again.
 - `PUT /v1/groups/current/seasons/{id}/dates` `{ "startsOn", "endsOn" }` moves a season that has not started (its first day is after today on the group's clock). `200 { "group": <group> }`. `409 season_started` for one that has; `404 season_not_found` for an `id` that is not one of the group's seasons.
 
 Refusals, for both:
 
-- `400 invalid_request` for a first day before today on the group's clock.
+- `409 season_date_passed` for a first day before today on the group's clock (the app's idea of today was behind: it reads Today again and works the dates out afresh).
 - `409 season_overlaps` when the dates share a day with another of the group's seasons. The database holds this too: two owners' taps at once leave one season, and the other is answered `409 season_overlaps`.
 - `409 season_waiting` when a season is already to come and the new one would not come before it. A season that comes before it is taken only when it starts today (a warm-up): otherwise the group would have two seasons to come.
 
 What the app offers (PRD-002 US-201):
 
-- **A warm-up.** While the group's only season is still to come, the owner can start one: from today to the day before that season, at most 92 days, not offered when fewer than two days are left; the targets proposed, no forfeit.
+- **A warm-up.** While the current season is still to come with none running before it, the owner can start one: from today to the day before that season, at most 92 days, not offered when fewer than two days are left; the targets proposed, no forfeit. That holds before the group's first season, and again in the gap once an earlier warm-up has ended: a second warm-up then runs to the day before the season to come.
+- **The next season's targets and forfeit.** While a warm-up (or any season) runs and another is to come, Group settings shows the one to come's own targets and forfeit under "From 1 January"; the owner changes them with `PATCH /v1/groups/current` and its `seasonId`.
 - **The next season.** While a season runs with none to come, from the day after it ends; once it has ended, from today.
 - **Change the dates** of the season that has not started.
+- After any refusal of an add or a move, the app reads the group and Today again, so a season already made, or a date that has moved on, shows at once.
 
 When a season ends and the next begins, the next has its own weeks, boards, crowns, targets and forfeit, and everyone starts it at nothing. A season the owner added gets a `season` event line on its first day: at once when it starts today, else from a job within a minute of the group's midnight.
 
@@ -162,11 +173,12 @@ What "Join" shows before the person joins:
   "memberNames": ["Tom", "Bob", "Sean", "Declan"],
   "people": 4,
   "forfeit": "Last place cooks dinner on 1 February.",
+  "nextSeason": { "startsOn": "2027-01-01", "endsOn": "2027-01-31", "forfeit": "Loser cooks." },
   "full": false
 }
 ```
 
-`ownerName` is the owner's display name. `memberNames` are the current members' display names in the order of the group answer's `members`, so the owner is first. `people` counts the current members (the length of `memberNames`); `full` is true at 20. `forfeit` is the season's forfeit, or `null`. A preview carries names only: no `memberId` and no person's id.
+`ownerName` is the owner's display name. `memberNames` are the current members' display names in the order of the group answer's `members`, so the owner is first. `people` counts the current members (the length of `memberNames`); `full` is true at 20. `forfeit` is the current season's forfeit, or `null`. `nextSeason` is the season to come while the current one is running (a warm-up's January): its dates and its forfeit; `null` otherwise. An app older than it ignores it. A preview carries names only: no `memberId` and no person's id.
 
 `404 invite_not_found` for a code that never existed, has expired, was cancelled or was replaced: the four are not told apart, and a path without a code's shape gets the same answer. Wrong codes are limited per person and per address (`429 limit_reached`, with `Retry-After`): after 10 wrong codes from one person, or 30 from one address, in 15 minutes, every code is answered 429 until the 15 minutes end, a good one too. A try counts when it arrives, so tries sent all at once are held back as well; a try answered anything but 404 is taken off the count, so a good code counts nothing.
 

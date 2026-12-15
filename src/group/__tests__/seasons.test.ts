@@ -119,7 +119,11 @@ describe("the owner's season actions", () => {
     expect(seasonActionsOf(group, '2026-12-15')).toEqual({
       warmUp: { startsOn: '2026-12-15', endsOn: '2026-12-31' },
       addNextFrom: null,
-      change: { seasonId: 's-jan', dates: group.season, firstFree: '2026-12-15' },
+      change: {
+        seasonId: 's-jan',
+        dates: { startsOn: '2027-01-01', endsOn: '2027-01-31' },
+        firstFree: '2026-12-15',
+      },
     });
   });
 
@@ -140,7 +144,11 @@ describe("the owner's season actions", () => {
     expect(seasonActionsOf(group, '2027-01-10')).toEqual({
       warmUp: null,
       addNextFrom: null,
-      change: { seasonId: 's-feb', dates: next, firstFree: '2027-02-01' },
+      change: {
+        seasonId: 's-feb',
+        dates: { startsOn: '2027-02-01', endsOn: '2027-02-28' },
+        firstFree: '2027-02-01',
+      },
     });
   });
 

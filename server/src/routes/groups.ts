@@ -2,7 +2,8 @@
 //
 // POST  /v1/groups          starts a group: the caller is its owner, and it has an open invite.
 // GET   /v1/groups/current  the caller's group as they see it (groups/view.ts).
-// PATCH /v1/groups/current  the owner changes the name, the targets, the forfeit or the banter level.
+// PATCH /v1/groups/current  the owner changes the name, a season's targets and forfeit (the current
+//                           one, or the one `seasonId` names), or the banter level.
 //
 // Names and the forfeit are never logged: a line holds the group's id and the person's.
 
@@ -11,6 +12,7 @@ import type { Request, Response } from 'express';
 import type { AppDeps } from '../deps.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
+import { refusedOr } from './season-refusals.js';
 import { alreadyInGroup, groupFull, inviteNotFound, nameRequired, nameTaken, noGroup, ownerOnly } from '../http/failure.js';
 import type { Failure } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
@@ -100,7 +102,7 @@ export function patchCurrentGroup(deps: Deps) {
     const patch = bodyOf(patchGroupBody, req);
     const person = personOf(res);
     const membership = await ownedOrRefuse(deps, person);
-    await deps.groups.update(membership.groupId, patch, deps.now());
+    await refusedOr(deps.groups.update(membership.groupId, patch, deps.now()));
     deps.log.info('group.updated', { group: membership.groupId, requestId: requestIdOf(res) });
     res.status(200).json({ group: await viewFor(deps, person, membership.groupId) });
   };

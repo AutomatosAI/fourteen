@@ -8,13 +8,22 @@
 // racing get one change and one 409 season_overlaps whatever this code does.
 //
 // The rules, in order (seasonRefusalOf):
-// - a first day before the group's today: 400 invalid_request;
+// - a first day before the group's today: 409 season_date_passed (the app's today was stale);
 // - a day shared with another season: 409 season_overlaps;
 // - while a season is to come (starts after today), the new one must come before it and start
 //   today (the warm-up): anything else would make two seasons to come, and a group holds one
 //   running and one to come (PRD-002 decision 6): 409 season_waiting.
 // A move is only for a season that has not started: 409 season_started; 404 season_not_found for
 // an id that is not one of the group's seasons.
+//
+// An add is safe to send again: dates equal to a season the same owner added are that season (the
+// first answer was lost), answered as it stands with nothing written. A warm-up in the gap between
+// an ended warm-up and the season still to come is a warm-up like the first: it starts today and
+// ends before the one to come.
+//
+// PATCH /v1/groups/current changes one season's targets and forfeit (patchTargetOf): the current
+// one unless the owner names another by `seasonId`; one of the group's own, or 404
+// season_not_found; never one that has ended and is no longer current (409 season_ended).
 
 import { randomUUID } from 'node:crypto';
 
@@ -32,6 +41,7 @@ export type NewSeason = SeasonDates &
 export type SeasonRefusalReason =
   | 'owner_only'
   | 'before_today'
+  | 'season_ended'
   | 'season_overlaps'
   | 'season_waiting'
   | 'season_started'
@@ -47,8 +57,9 @@ export class SeasonRefusal extends Error {
   }
 }
 
-/** A change made: the season as it now stands, and the group's today when it was made. */
-export type SeasonChange = Readonly<{ season: Season; today: string }>;
+/** A change made: the season as it now stands, the group's today when it was made, and whether it
+ * was an add sent again (nothing written). */
+export type SeasonChange = Readonly<{ season: Season; today: string; again: boolean }>;
 
 const EXCLUSION_VIOLATION = '23P01';
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -89,9 +100,25 @@ function refuseUnlessFits(others: readonly SeasonDates[], dates: SeasonDates, to
   if (refusal !== null) throw new SeasonRefusal(refusal);
 }
 
+/** The season of the owner's group a PATCH changes: the current one, or the one named. */
+export function patchTargetOf(seasons: GroupSeasons, seasonId: string | undefined): Season {
+  if (seasonId === undefined) return seasons.current;
+  const season = UUID_SHAPE.test(seasonId) ? seasons.all.find((one) => one.id === seasonId) : undefined;
+  if (season === undefined) throw new SeasonRefusal('season_not_found');
+  if (season.id !== seasons.current.id && season.endsOn < seasons.today) throw new SeasonRefusal('season_ended');
+  return season;
+}
+
+/** The season this owner added with these dates: the add sent again. */
+function sameAdd(seasons: GroupSeasons, ownerId: PersonId, dates: SeasonDates): Season | undefined {
+  return seasons.all.find((one) => one.addedBy === ownerId && one.startsOn === dates.startsOn && one.endsOn === dates.endsOn);
+}
+
 /** Adds a season to the owner's group. */
 export async function addSeasonIn(tx: Queryable, groupId: string, ownerId: PersonId, draft: NewSeason, at: Date): Promise<SeasonChange> {
   const seasons = await lockedSeasons(tx, groupId, ownerId, at);
+  const again = sameAdd(seasons, ownerId, draft);
+  if (again !== undefined) return { season: again, today: seasons.today, again: true };
   refuseUnlessFits(seasons.all, draft, seasons.today);
   const season: Season = {
     id: randomUUID(),
@@ -101,17 +128,18 @@ export async function addSeasonIn(tx: Queryable, groupId: string, ownerId: Perso
     dryDaysTarget: draft.targets.dryDays,
     forfeit: draft.forfeit,
     addedAt: at,
+    addedBy: ownerId,
   };
   try {
     await tx.query(
-      `INSERT INTO seasons (id, group_id, starts_on, ends_on, sessions_target, dry_days_target, forfeit, added_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [season.id, groupId, season.startsOn, season.endsOn, season.sessionsTarget, season.dryDaysTarget, season.forfeit, at],
+      `INSERT INTO seasons (id, group_id, starts_on, ends_on, sessions_target, dry_days_target, forfeit, added_at, added_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [season.id, groupId, season.startsOn, season.endsOn, season.sessionsTarget, season.dryDaysTarget, season.forfeit, at, ownerId],
     );
   } catch (error) {
     throw refusalOfDb(error);
   }
-  return { season, today: seasons.today };
+  return { season, today: seasons.today, again: false };
 }
 
 /** Moves a season of the owner's group that has not started to new dates. */
@@ -136,5 +164,5 @@ export async function moveSeasonIn(
   } catch (error) {
     throw refusalOfDb(error);
   }
-  return { season: { ...season, ...move.dates }, today: seasons.today };
+  return { season: { ...season, ...move.dates }, today: seasons.today, again: false };
 }

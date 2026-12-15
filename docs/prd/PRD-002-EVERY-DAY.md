@@ -49,7 +49,7 @@ Two things made the first run feel empty.
 
 **The current season** on a group's day D is the one holding D; if none does, the earliest one still to come; if there is none, the last one that ended. Every route that speaks of "the season" means that one. `members`, the chat and the invite are the group's and do not change with it.
 
-**A warm-up.** While the group's only season is still to come, the owner sees, on Today's "The season starts…" card and in Group settings, "Start a warm-up now". It makes a season from today to the day before the coming one starts (at most 92 days; not offered when fewer than two days are left), with the same forfeit text left out and the targets proposed. Members see it start: a `season` event line.
+**A warm-up.** While the current season is still to come with none running before it (before the group's first season, and again in the gap once an earlier warm-up has ended), the owner sees, on Today's "The season starts…" card and in Group settings, "Start a warm-up now". It makes a season from today to the day before the coming one starts (at most 92 days; not offered when fewer than two days are left), with the same forfeit text left out and the targets proposed. Members see it start: a `season` event line.
 
 **The next season.** While a season runs with none to come, or once it has ended, the owner can add the next one in Group settings, with the same choices. While a season has not started, the owner can change its dates.
 
@@ -61,10 +61,11 @@ Two things made the first run feel empty.
 
 **Contract**
 
-- `GET /v1/groups/current`: `season` gains `"id"` and `"state": "before" | "running" | "ended"`; the group gains `"nextSeason": { "id", "startsOn", "endsOn" } | null` (the one to come while another is running).
-- `POST /v1/groups/current/seasons` `{ "startsOn", "endsOn", "targets": { "sessions": null, "dryDays": null }, "forfeit": null }` → `201 { "group" }`. `403 owner_only`. `400 invalid_request` for a first day before today on the group's clock. `409 season_overlaps`. `409 season_waiting` when one is already to come and the new one would not come before it.
+- `GET /v1/groups/current`: `season` gains `"id"` and `"state": "before" | "running" | "ended"`; the group gains `"nextSeason": { "id", "startsOn", "endsOn", "targets", "forfeit" } | null` (the one to come while another is running, with its own targets and forfeit).
+- `POST /v1/groups/current/seasons` `{ "startsOn", "endsOn", "targets": { "sessions": null, "dryDays": null }, "forfeit": null }` → `201 { "group" }`. `200 { "group" }` for the same dates sent again by the owner who added them (nothing written). `403 owner_only`. `409 season_date_passed` for a first day before today on the group's clock. `409 season_overlaps`. `409 season_waiting` when one is already to come and the new one would not come before it.
 - `PUT /v1/groups/current/seasons/{id}/dates` `{ "startsOn", "endsOn" }` → `200 { "group" }`, only for a season that has not started: `409 season_started`. The same refusals as above. `404 season_not_found`.
-- `PATCH /v1/groups/current`'s `targets` and `forfeit` change the current season.
+- `PATCH /v1/groups/current`'s `targets` and `forfeit` change the current season, or the one its optional `"seasonId"` names (`404 season_not_found`; `409 season_ended` for one ended and no longer current). Group settings shows the next season's targets and forfeit to everyone, "From 1 January", and the owner edits them.
+- `GET /v1/invites/{code}` gains `"nextSeason": { "startsOn", "endsOn", "forfeit" } | null`; Join shows it.
 - Event line `season` `{ "startsOn", "endsOn" }`, written when a season's first day begins (a job, once a season), and at once for one that starts today. Not written for the season a group is started with.
 
 ### US-202: Appearance

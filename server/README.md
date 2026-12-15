@@ -35,8 +35,8 @@ bodies and the answers.
 | `PUT /v1/me/name` | gated | The name the group sees |
 | `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite |
 | `GET /v1/groups/current` | gated | The caller's group as they see it |
-| `PATCH /v1/groups/current` | gated | The owner changes the name, the current season's targets and forfeit, or the banter level |
-| `POST /v1/groups/current/seasons` | gated | The owner adds a season: a warm-up, or the next one |
+| `PATCH /v1/groups/current` | gated | The owner changes the name, a season's targets and forfeit (the current one, or the one `seasonId` names), or the banter level |
+| `POST /v1/groups/current/seasons` | gated | The owner adds a season: a warm-up, or the next one. The same dates sent again by the same owner answer 200 with nothing written |
 | `PUT /v1/groups/current/seasons/{id}/dates` | gated | The owner moves a season that has not started |
 | `POST /v1/groups/current/invite` | gated | The owner makes a new invite; the open one stops |
 | `DELETE /v1/groups/current/invite` | gated | The owner cancels the open invite |
@@ -218,10 +218,12 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `limit_reached` | 429 | Over the per-person limit, the per-address limit, the limit on refused sign-ins, the wrong-code limit, a route's own limit or the reports an hour (below). Sent with `Retry-After` in seconds |
 | `erase_in_progress` | 409 | Any route but `DELETE /v1/me` once the person's delete-all has begun, or `DELETE /v1/me` while another run of it holds it |
 | `member_not_found` | 404 | A `memberId` in a path that is no current member of the caller's group |
-| `season_not_found` | 404 | A season id in a path that is none of the caller's group's seasons |
+| `season_not_found` | 404 | A season id (in a path, or `seasonId` in a patch) that is none of the caller's group's seasons |
 | `season_overlaps` | 409 | A season's dates that share a day with another of the group's seasons (also when the database refuses it: `seasons_apart`) |
 | `season_waiting` | 409 | A season added while one is to come, that would not come before it or does not start today |
 | `season_started` | 409 | Moving a season whose first day is today or before, on the group's clock |
+| `season_date_passed` | 409 | A season added or moved with a first day before today on the group's clock |
+| `season_ended` | 409 | `PATCH /v1/groups/current` naming a season that has ended and is no longer the current one |
 | `item_not_found` | 404 | A report of an item the caller cannot read, or a private reply Automatos does not find for them |
 | `not_found` | 404 | No such route |
 | `not_ready` | 503 | `/readyz` cannot reach the database |
@@ -440,7 +442,7 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `consents` | One row per person and wording `version`: `agreed_at` (here), `automatos_recorded_at` (null until Automatos took it) | A version not shaped `YYYY-MM`; Automatos's time before the agreement |
 | `groups` | `id`, `name`, `time_zone` (IANA), `created_at` | A name as for `display_name`; a zone of the wrong shape |
 | `members` | `id` (the `memberId`), `group_id`, `person_id`, `role` (`owner` or `member`), `joined_at`, `left_at` (null: current) | A second current group for a person (`members_one_current_group`); a second owner; a 21st current member (`members_cap` trigger: it locks the group's row and counts) |
-| `seasons` | A group's seasons: `starts_on`, `ends_on`, `sessions_target` and `dry_days_target` (null: proposed), `forfeit`; `added_at`, when the owner added it (null: the season the group started with; `migrations/1797206400006_fourteen-seasons.sql`) | A season under 2 or over 92 days; a target outside 1 to 1840; a forfeit over 120 characters; two seasons of a group that share a day (`seasons_apart` trigger: it locks the group's row, then looks, so two adds at once leave one) |
+| `seasons` | A group's seasons: `starts_on`, `ends_on`, `sessions_target` and `dry_days_target` (null: proposed), `forfeit`; `added_at`, when the owner added it (null: the season the group started with; `migrations/1797206400006_fourteen-seasons.sql`), and `added_by`, that owner (an add sent again is matched by it) | A season under 2 or over 92 days; a target outside 1 to 1840; a forfeit over 120 characters; two seasons of a group that share a day (`seasons_apart` trigger: it locks the group's row, then looks, so two adds at once leave one) |
 | `invites` | `code` (the key: never reused), `group_id`, `created_at`, `expires_at`, `cancelled_at` | A code of the wrong shape; a second invite of a group not cancelled (`invites_one_open`) |
 | `member_targets` | One row a member a week: `from_monday`, `sessions_a_week`, `dry`, `set_at` | A `from_monday` that is not a Monday; sessions outside 1 to 7 |
 | `dry_days` | One answer a member a day: `day`, `answer` (`dry` or `drink`), `answered_at` | Another answer; a second row for a day |
@@ -473,7 +475,8 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `reports` | A report: the reporter, the group, the target (`message`, `event` or `private_reply`) and its id, the author (person or coach), the words as they stood, the reason, the note, Automatos's answer, the time | An unknown target or reason; a note over 500 characters; a second report of one item by one person |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
-`reports`, which keeps its words with the reporter and the author set to null.
+`reports`, which keeps its words with the reporter and the author set to null, and `seasons.added_by`,
+set to null (the season stays the group's).
 
 ## Jobs
 

@@ -24,6 +24,7 @@ import {
 } from './api';
 import type { Group, Invite } from './schemas';
 import type { SeasonDates } from './season';
+import { readSeasonsAgain } from './season-refresh';
 
 export function useGroup() {
   const client = useApiClient();
@@ -93,13 +94,21 @@ function useKeepSeasons(): (group: Group) => Promise<void> {
   };
 }
 
+/** After a refused add or move, the group and Today are read again (season-refresh.ts). */
+function useReadSeasonsAgain(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return () => readSeasonsAgain(queryClient);
+}
+
 /** The owner adds a season: the warm-up, or the next one. */
 export function useAddSeason() {
   const client = useApiClient();
   const keep = useKeepSeasons();
+  const readAgain = useReadSeasonsAgain();
   return useMutation({
     mutationFn: (dates: SeasonDates) => addSeason(client, dates),
     onSuccess: keep,
+    onError: readAgain,
   });
 }
 
@@ -109,9 +118,11 @@ export type SeasonMove = Readonly<{ seasonId: string; dates: SeasonDates }>;
 export function useMoveSeason() {
   const client = useApiClient();
   const keep = useKeepSeasons();
+  const readAgain = useReadSeasonsAgain();
   return useMutation({
     mutationFn: (move: SeasonMove) => moveSeason(client, move.seasonId, move.dates),
     onSuccess: keep,
+    onError: readAgain,
   });
 }
 

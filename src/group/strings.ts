@@ -133,6 +133,8 @@ export const JOIN_COPY = Object.freeze({
   /** When the names are not given: "4 people are in." */
   peopleIn: (people: number) => (people === 1 ? '1 person is in.' : `${people} people are in.`),
   join: (groupName: string) => `Join ${groupName}`,
+  /** The season to come while the current one runs: "Next season: 1 to 31 January". */
+  nextSeason: (span: string) => `Next season: ${span}`,
   full: 'This group is full. A group holds up to 20.',
 });
 
@@ -151,6 +153,9 @@ export const GROUP_REFUSALS = Object.freeze({
   seasonWaiting: 'A season is already to come. Change its dates instead.',
   seasonStarted: 'That season has started, so its dates stay as they are.',
   seasonNotFound: 'That season isn’t there any more. Go back and look again.',
+  seasonDatePassed:
+    'The date has moved on since this opened, so the dates have moved too. Check them and try again.',
+  seasonEnded: 'That season has ended, so it stays as it was.',
 });
 
 /** When a season starts and how long it runs (PRD-002 US-201): step 2 and Group settings. */
@@ -170,7 +175,9 @@ export const SEASON_PICK_COPY = Object.freeze({
 
 /** The owner's seasons (PRD-002 US-201): the warm-up, the next season and changing the dates. */
 export const SEASON_ACTIONS_COPY = Object.freeze({
-  card: 'Seasons · owner only',
+  card: 'Seasons',
+  /** Above the next season's targets and forfeit: "From 1 January". */
+  from: (day: string) => `From ${day}`,
   warmUp: 'Start a warm-up now',
   warmUpSummary: (span: string) => `${span}, until the season starts`,
   warmUpTitle: 'Start a warm-up now?',
@@ -221,6 +228,7 @@ export const GROUP_SETTINGS_COPY = Object.freeze({
   grows: 'The targets grow as friends join.',
   forfeit: 'Forfeit',
   noForfeit: 'No forfeit this season.',
+  noForfeitNext: 'No forfeit for that season.',
   tapToChange: 'Tap to change',
   setBy: (name: string) => `Set by ${name}`,
   members: (count: number) => `Members · ${count} of 20`,

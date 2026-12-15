@@ -60,11 +60,21 @@ export const SeasonSchema = z.object({
 });
 export type Season = z.infer<typeof SeasonSchema>;
 
-/** The season to come while the current one is running. */
+/** A season's targets and forfeit: what Group settings' edit sheets change. */
+export type SeasonTerms = Pick<Season, 'targets' | 'forfeit'>;
+
+/** The season to come while the current one is running, with its own targets and forfeit (both
+ * absent from an older server: then Group settings shows only its dates). */
 export const NextSeasonSchema = z.object({
   id: z.string().min(1),
   startsOn: DaySchema,
   endsOn: DaySchema,
+  targets: z
+    .object({ sessions: TargetSchema, dryDays: TargetSchema })
+    .nullable()
+    .optional()
+    .catch(null),
+  forfeit: z.string().nullable().optional().catch(null),
 });
 export type NextSeason = z.infer<typeof NextSeasonSchema>;
 
@@ -105,5 +115,11 @@ export const InvitePreviewSchema = z.object({
   people: z.number().int().nonnegative(),
   full: z.boolean(),
   forfeit: z.string().nullable(),
+  /** The season to come while the current one runs (a warm-up's January); absent from an older server. */
+  nextSeason: z
+    .object({ startsOn: DaySchema, endsOn: DaySchema, forfeit: z.string().nullable() })
+    .nullable()
+    .optional()
+    .catch(null),
 });
 export type InvitePreview = z.infer<typeof InvitePreviewSchema>;

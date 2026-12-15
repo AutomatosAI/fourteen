@@ -24,7 +24,7 @@ import { leave, type Leaving, type Left } from './leaving.js';
 import { MEMBER_ORDER } from './order.js';
 import { refusalOf } from './refusal.js';
 import type { CreateGroup, PatchGroup } from './schemas.js';
-import { addSeasonIn, moveSeasonIn, type NewSeason, type SeasonChange, type SeasonDates } from './season-changes.js';
+import { addSeasonIn, moveSeasonIn, patchTargetOf, type NewSeason, type SeasonChange, type SeasonDates } from './season-changes.js';
 import { setMuted, setSharing } from './switches.js';
 
 export type Role = 'owner' | 'member';
@@ -220,6 +220,8 @@ async function update(db: Db, groupId: string, patch: PatchGroup, at: Date): Pro
   await db.transaction(async (tx) => {
     const today = await groupTodayOf(tx, groupId, at, true);
     if (today === null) throw new GroupNotFound();
+    // The current season (season_on), or the one the owner named: checked before anything is written.
+    const season = patchTargetOf(await seasonsOf(tx, groupId, today), patch.seasonId);
     if (patch.name !== undefined) {
       await tx.query('UPDATE groups SET name = $2 WHERE id = $1', [groupId, patch.name]);
     }
@@ -231,8 +233,8 @@ async function update(db: Db, groupId: string, patch: PatchGroup, at: Date): Pro
           SET sessions_target = CASE WHEN $2::boolean THEN $3::integer ELSE sessions_target END,
               dry_days_target = CASE WHEN $4::boolean THEN $5::integer ELSE dry_days_target END,
               forfeit = CASE WHEN $6::boolean THEN $7::text ELSE forfeit END
-        WHERE id = season_on($1, $8::date)`,
-      [groupId, ...sent(patch.targets?.sessions), ...sent(patch.targets?.dryDays), ...sent(patch.forfeit), today],
+        WHERE id = $1`,
+      [season.id, ...sent(patch.targets?.sessions), ...sent(patch.targets?.dryDays), ...sent(patch.forfeit)],
     );
   });
 }

@@ -43,7 +43,10 @@ export const createGroupBody = z.strictObject({
 
 export type CreateGroup = z.infer<typeof createGroupBody>;
 
+/** PATCH /v1/groups/current. `seasonId` names the season the targets and forfeit change (the
+ * current one when left out); its shape is checked with the group's seasons (404 when none). */
 export const patchGroupBody = z.strictObject({
+  seasonId: z.string().min(1).max(64).optional(),
   name: groupNameSchema.optional(),
   targets: z.strictObject({ sessions: targetSchema.optional(), dryDays: targetSchema.optional() }).optional(),
   forfeit: forfeitSchema.optional(),

@@ -1,7 +1,10 @@
 // "Start a warm-up now" (PRD-002 US-201): the owner's confirm, which says the dates before anything
 // is sent. Today's "The season starts…" card and Group settings open it. The warm-up is a season
 // from today to the day before the coming one, its targets proposed and no forfeit (PRD-002 D3);
-// POST /v1/groups/current/seasons makes it. A refusal keeps the sheet open and says why.
+// POST /v1/groups/current/seasons makes it. A refusal keeps the sheet open and says why; the group
+// and Today are read again (use-group.ts), so the dates shown are worked out again from the group's
+// date: when it has moved on (409 season_date_passed), the new dates are there to confirm. The
+// sheet is open while `open` and there is a warm-up to offer; it closes once there is none.
 
 import { View } from 'react-native';
 
@@ -13,7 +16,8 @@ import { SEASON_ACTIONS_COPY } from './strings';
 import { useAddSeason } from './use-group';
 
 export type WarmUpSheetProps = Readonly<{
-  /** The warm-up's dates; null keeps the sheet closed. */
+  open: boolean;
+  /** The warm-up's dates as they stand now; null when none is offered (the sheet stays closed). */
   dates: SeasonDates | null;
   onClose: () => void;
 }>;
@@ -46,10 +50,11 @@ function WarmUpBody({ dates, onClose }: Readonly<{ dates: SeasonDates; onClose: 
   );
 }
 
-export function WarmUpSheet({ dates, onClose }: WarmUpSheetProps) {
+export function WarmUpSheet({ open, dates, onClose }: WarmUpSheetProps) {
+  const visible = open && dates !== null;
   return (
-    <Sheet visible={dates !== null} onClose={onClose}>
-      {dates === null ? null : <WarmUpBody key={dates.startsOn} dates={dates} onClose={onClose} />}
+    <Sheet visible={visible} onClose={onClose}>
+      {visible ? <WarmUpBody dates={dates} onClose={onClose} /> : null}
     </Sheet>
   );
 }

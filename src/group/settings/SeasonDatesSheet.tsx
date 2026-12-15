@@ -1,7 +1,9 @@
 // The owner's dates sheet in Group settings (PRD-002 US-201): the next season, or new dates for a
 // season that has not started, with the same choices as Start a group (SeasonPicker.tsx) from the
 // first day free. Save sends POST /v1/groups/current/seasons or PUT …/seasons/{id}/dates; a
-// refusal keeps the sheet open and says why.
+// refusal keeps the sheet open and says why. `editing` and `today` are worked out again on every
+// render (SeasonsCard.tsx), so when a refusal reads the group and Today again and the group's date
+// has moved on, the choices and their dates move with it; the pick is kept where it still fits.
 
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -10,17 +12,13 @@ import { useTokens } from '../../styles/theme';
 import { Button, Sheet, Text, useAnnounce } from '../../ui';
 import { refusalWords } from '../refusals';
 import { SeasonPicker } from '../SeasonPicker';
+import type { DatesEditing } from '../season-actions';
 import { FIRST_PICK, pickedDates, startChoices, type SeasonPick } from '../season-choices';
 import { SEASON_ACTIONS_COPY } from '../strings';
 import { useAddSeason, useMoveSeason } from '../use-group';
 
 const TITLE_LEVEL = 3;
 const NOTE_LEVEL = 4;
-
-/** What the sheet is for: the next season from a day, or new dates for a season by its id. */
-export type DatesEditing =
-  | Readonly<{ kind: 'next'; firstFree: string }>
-  | Readonly<{ kind: 'change'; seasonId: string; firstFree: string }>;
 
 type BodyProps = Readonly<{ editing: DatesEditing; today: string; onClose: () => void }>;
 
@@ -80,12 +78,7 @@ export function SeasonDatesSheet({ editing, today, onClose }: SeasonDatesSheetPr
   return (
     <Sheet visible={editing !== null} onClose={onClose}>
       {editing === null ? null : (
-        <DatesBody
-          key={`${editing.kind}-${editing.firstFree}`}
-          editing={editing}
-          today={today}
-          onClose={onClose}
-        />
+        <DatesBody key={editing.kind} editing={editing} today={today} onClose={onClose} />
       )}
     </Sheet>
   );
