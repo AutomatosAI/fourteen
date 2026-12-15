@@ -20,8 +20,10 @@ export type PaletteRole =
   | 'page'
   | 'card'
   | 'raised'
-  /** Hairlines and unlit dots. */
+  /** Hairlines. */
   | 'line'
+  /** The dot board's unlit dots: drawn in the line, which is too faint on the week card. */
+  | 'unlit'
   /** Words, and the quieter words. */
   | 'ink'
   | 'muted'
@@ -100,7 +102,7 @@ const FROM_PALETTE: Readonly<Partial<Record<FourteenSourceName, PaletteRole>>> =
   'accent-subtle': 'you',
   'info-subtle': 'raised',
   'dot-lit': 'session',
-  'dot-unlit': 'line',
+  'dot-unlit': 'unlit',
   'dot-ink': 'ink',
   'avatar-1': 'a1',
   'avatar-2': 'a2',

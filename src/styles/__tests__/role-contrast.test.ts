@@ -1,8 +1,10 @@
 // docs/app-standard.md rule 10.4 for the app's own roles (tokens/fourteen-roles.ts), in every look
 // and scheme: words in a role or on a role's fill at AA (4.5 to 1), the marks (a dry day, a
-// session, a lit dot, the crown) at 3 to 1, and a dark look's page, card and raised fill apart by
-// 1.2 to 1. The pairs are the app's settings (src/release/__tests__/settings/contrast.ts). Nothing
-// is listed as known: a pair that fails is fixed in the look's colours, never excused here.
+// session, a lit dot, the crown, today's ring, the count badge) at 3 to 1, an unlit dot seen at
+// 1.3 to 1 and well under a lit one in a coloured look, and a dark look's page, card and raised
+// fill apart by 1.2 to 1. The pairs are the app's settings
+// (src/release/__tests__/settings/contrast.ts). Nothing is listed as known: a pair that fails is
+// fixed in the look's colours, never excused here.
 
 import { describe, expect, it } from 'vitest';
 
@@ -13,6 +15,9 @@ import {
   DARK_STEPS,
   ROLE_MARKS,
   ROLE_TEXT_ON,
+  UNLIT_DOT,
+  UNLIT_ON,
+  UNLIT_QUIETER,
   type Ground,
   type PaintName,
   type RolePairs,
@@ -87,8 +92,18 @@ describe("the app's own roles, in every look and scheme (rule 10.4)", () => {
     for (const role of TEXT_ROLES) expect(measured.has(role), role).toBe(true);
   });
 
-  it('a dry day, a session, a lit dot and the crown read at 3 to 1 as marks', () => {
+  it('a dry day, a session, a lit dot, the crown, today and the count badge read at 3 to 1', () => {
     expect(failures(ROLE_MARKS, MARK_CONTRAST)).toEqual([]);
+  });
+
+  it('in a coloured look, today is the ink and the count badge the main colour (not the accent)', () => {
+    const coloured = CONTRAST_PALETTES.filter((tokens) => tokens.look !== 'classic');
+    for (const tokens of coloured) {
+      const roles = rolesOf(tokens);
+      expect(roles.today, nameOf(tokens)).toBe(tokens.colours.foreground);
+      expect(roles.selectedTab, nameOf(tokens)).toBe(tokens.colours.primary);
+      expect(roles.selectedTabForeground, nameOf(tokens)).toBe(tokens.colours.primaryForeground);
+    }
   });
 
   it('an initial takes the main ink, so the Text default tone is right on every fill', () => {
@@ -125,6 +140,30 @@ describe("the app's own roles, in every look and scheme (rule 10.4)", () => {
         return ratio >= MARK_CONTRAST ? [] : [`${nameOf(tokens)} ${selected} ${floor2(ratio)}`];
       }),
     );
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('an unlit dot, in every coloured look (Classic keeps the design file)', () => {
+  const coloured = CONTRAST_PALETTES.filter((tokens) => tokens.look !== 'classic');
+
+  it('is seen: 1.3 to 1 on the week card and on a card', () => {
+    expect(
+      failures([['dotUnlit', UNLIT_ON]], UNLIT_DOT).filter((f) => !f.startsWith('classic')),
+    ).toEqual([]);
+    expect(coloured).toHaveLength(6);
+  });
+
+  it('stays well under a lit dot on the week card', () => {
+    const bad = coloured.flatMap((tokens) => {
+      const card = groundOf(tokens, 'weekCard');
+      const roles = rolesOf(tokens);
+      const unlit = contrastRatio(roles.dotUnlit, card);
+      const lit = contrastRatio(roles.dotLit, card);
+      return lit >= unlit * UNLIT_QUIETER
+        ? []
+        : [`${nameOf(tokens)} lit ${floor2(lit)} unlit ${floor2(unlit)}`];
+    });
     expect(bad).toEqual([]);
   });
 });

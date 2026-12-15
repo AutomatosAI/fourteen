@@ -5,26 +5,18 @@
 // re-renders on a change); a fixed choice is also set on the windows (Appearance.setColorScheme)
 // so the keyboard, alerts and pickers match the app. Both choices live in the encrypted MMKV store
 // and are read before the first frame; the logic is in look-choice.ts and theme-choice.ts with
-// their tests. The root view behind every screen takes the look's page, and the launch screen
-// stays up until it has (ground/system-ground.ts).
+// their tests. The root view behind every screen takes the look's page, and the launch screen goes
+// once it has (ground/system-ground.ts), or on the root layout's fallback (ground/launch-screen.ts).
 
-import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Appearance, useColorScheme } from 'react-native';
 
 import type { KeyValueStorage } from '../storage/encrypted-storage';
 import { appStorage } from '../storage/mmkv';
-import { paintSystemGround, type GroundPorts } from './ground/system-ground';
+import { launchScreen } from './ground/launch-screen-native';
+import { createGroundPainter } from './ground/system-ground';
 import { readLook, saveLook } from './look-choice';
 import { StyleContext } from './provider/context';
 import { useReduceMotion } from './provider/reduce-motion';
@@ -48,18 +40,15 @@ export type Theme = {
   readonly setLook: (look: LookId) => void;
 };
 
-const GROUND_PORTS: GroundPorts = Object.freeze({
+const paintGround = createGroundPainter({
   setBackground: (colour: string) => SystemUI.setBackgroundColorAsync(colour),
-  hideSplash: () => SplashScreen.hideAsync(),
+  hideSplash: () => launchScreen.hide(),
 });
 
 /** The root view in the look's page, and the launch screen hidden once it is. */
 function useSystemGround(colour: string) {
-  const painted = useRef(false);
   useEffect(() => {
-    const first = !painted.current;
-    painted.current = true;
-    void paintSystemGround(GROUND_PORTS, colour, first);
+    void paintGround(colour);
   }, [colour]);
 }
 

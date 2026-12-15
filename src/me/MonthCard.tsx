@@ -20,15 +20,15 @@ const NUMBER_SIZE = 28;
 const CELL_PAD = 2;
 
 function Day({ cell }: { readonly cell: Extract<MonthCell, { kind: 'day' }> }) {
-  const { colours, spacing, radii } = useTokens();
-  const { dry, session } = useRoles();
+  const { spacing, radii } = useTokens();
+  const { dry, session, today } = useRoles();
   return (
     <View accessible accessibilityLabel={cell.label} style={[styles.cell, { gap: spacing.space1 }]}>
       <View
         style={[
           styles.number,
           { borderRadius: radii.full },
-          cell.today ? { borderWidth: RING, borderColor: colours.accent } : null,
+          cell.today ? { borderWidth: RING, borderColor: today } : null,
         ]}
       >
         <Text level={DAY_LEVEL} weight={cell.today ? 700 : 500}>
@@ -46,8 +46,8 @@ function Day({ cell }: { readonly cell: Extract<MonthCell, { kind: 'day' }> }) {
 }
 
 function Legend() {
-  const { colours, spacing } = useTokens();
-  const { dry, session } = useRoles();
+  const { spacing } = useTokens();
+  const { dry, session, today } = useRoles();
   const items = [
     {
       key: 'dry',
@@ -58,7 +58,7 @@ function Legend() {
     {
       key: 'today',
       words: ME_COPY.legendToday,
-      mark: { borderWidth: RING / 2, borderColor: colours.accent, borderRadius: MARK },
+      mark: { borderWidth: RING / 2, borderColor: today, borderRadius: MARK },
     },
   ];
   return (

@@ -4,10 +4,12 @@
 // - the design file's extra roles (fourteen-source.ts): the pale fills, the scrim behind sheets,
 //   the dot board's three dots, and the initials' six fills and their ink;
 // - what a colour means in the app: a dry day, a session, the crown, each coach, the week card,
-//   your own row on a board, your own chat bubble and the selected tab. In Classic each is the
-//   colour the screen painted before the looks came (a dry day in the ink, a session and the crown
-//   in the accent, a coach's name in the ink, your row clear), so Classic did not change; in a
-//   coloured look each is its palette's (look-palette.ts).
+//   your own row on a board, your own chat bubble, the selected tab (and the count badge on it)
+//   and today on Me's month. In Classic each is the colour the screen painted before the looks
+//   came (a dry day in the ink, a session, the crown and today in the accent, a coach's name in the
+//   ink, your row clear), so Classic did not change; in a coloured look each is its palette's
+//   (look-palette.ts), where the accent is the session's colour, so today and the count badge
+//   take roles of their own.
 // A screen reads them through useRoles() (theme.tsx), never as a colour.
 
 import type { FourteenSource } from './fourteen-source';
@@ -37,8 +39,12 @@ export type MeaningRoleName =
   | 'mine'
   | 'mineForeground'
   | 'mineQuiet'
-  /** The selected tab's icon and rule. */
-  | 'selectedTab';
+  /** The selected tab's icon and rule, and the count badge's fill. */
+  | 'selectedTab'
+  /** The count badge's figures on the selected-tab fill. */
+  | 'selectedTabForeground'
+  /** Today's ring on Me's month, and its legend: never the session colour. */
+  | 'today';
 
 export type FourteenRoleName =
   | 'accentSubtle'
@@ -97,6 +103,8 @@ function classicMeanings(source: FourteenSource): Record<MeaningRoleName, string
     mineForeground: source.foreground,
     mineQuiet: source['muted-foreground'],
     selectedTab: source.accent,
+    selectedTabForeground: source['accent-foreground'],
+    today: source.accent,
   };
 }
 
@@ -117,6 +125,8 @@ function paletteMeanings(palette: LookPalette): Record<MeaningRoleName, string> 
     // no quieter ink reads on the bubble's strong fill: the quoted line takes its words' ink
     mineQuiet: palette.onMine,
     selectedTab: palette.main,
+    selectedTabForeground: palette.onMain,
+    today: palette.ink,
   };
 }
 

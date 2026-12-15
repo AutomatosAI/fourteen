@@ -1,7 +1,8 @@
 // Late licence, a look a person can pick in Settings > Appearance: Warm plum, like a bar after hours: dry days teal, sessions orange, the crown gold.
 // The palette as drawn, in the drawing's role names (look-palette.ts maps them onto the design
-// file's names). a6 was added so six people have six fills. A colour moved so a contrast test
-// passes is in ADJUSTED with the drawn value and why; the palette below holds the drawn one.
+// file's names). a6 was added so six people have six fills, and unlit (the dot board's unlit dots,
+// drawn in the line) so they can be lifted apart from the hairlines. A colour moved so a contrast
+// test passes is in ADJUSTED with the drawn value and why; the palette below holds the drawn one.
 
 import { withAdjusted, type Adjusted, type LookPalettes } from './look-palette';
 
@@ -11,6 +12,7 @@ const DRAWN: LookPalettes = Object.freeze({
     card: '#FFFFFF',
     raised: '#EFDFEA',
     line: '#E0CADA',
+    unlit: '#E0CADA',
     ink: '#26112D',
     muted: '#68506F',
     session: '#D94610',
@@ -39,6 +41,7 @@ const DRAWN: LookPalettes = Object.freeze({
     card: '#2E1B38',
     raised: '#442A52',
     line: '#5C3A6E',
+    unlit: '#5C3A6E',
     ink: '#FCF3F8',
     muted: '#C5AECD',
     session: '#FF6F3C',
@@ -106,6 +109,20 @@ export const LATE_LICENCE_ADJUSTED: readonly Adjusted[] = Object.freeze([
     drawn: '#4A2222',
     now: '#411E1E',
     why: 'the "You" chip\'s words (the accent at 10 % over your row) read at 4.5 to 1',
+  },
+  {
+    scheme: 'light',
+    role: 'unlit',
+    drawn: '#E0CADA',
+    now: '#D5BFD0',
+    why: 'an unlit dot stands 1.3 to 1 on the week card and on a card (drawn in the line)',
+  },
+  {
+    scheme: 'dark',
+    role: 'unlit',
+    drawn: '#5C3A6E',
+    now: '#603F72',
+    why: 'an unlit dot stands 1.3 to 1 on the week card and on a card (drawn in the line)',
   },
 ]);
 

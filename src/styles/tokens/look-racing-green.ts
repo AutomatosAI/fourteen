@@ -1,7 +1,8 @@
 // Racing green, a look a person can pick in Settings > Appearance: Dark club green with cream words: dry days pale blue, sessions orange, the crown gold.
 // The palette as drawn, in the drawing's role names (look-palette.ts maps them onto the design
-// file's names). a6 was added so six people have six fills. A colour moved so a contrast test
-// passes is in ADJUSTED with the drawn value and why; the palette below holds the drawn one.
+// file's names). a6 was added so six people have six fills, and unlit (the dot board's unlit dots,
+// drawn in the line) so they can be lifted apart from the hairlines. A colour moved so a contrast
+// test passes is in ADJUSTED with the drawn value and why; the palette below holds the drawn one.
 
 import { withAdjusted, type Adjusted, type LookPalettes } from './look-palette';
 
@@ -11,6 +12,7 @@ const DRAWN: LookPalettes = Object.freeze({
     card: '#FFFFFF',
     raised: '#DFE9DD',
     line: '#CBDACC',
+    unlit: '#CBDACC',
     ink: '#0B231B',
     muted: '#4A6055',
     session: '#D34E0B',
@@ -39,6 +41,7 @@ const DRAWN: LookPalettes = Object.freeze({
     card: '#0E2B22',
     raised: '#184035',
     line: '#265648',
+    unlit: '#265648',
     ink: '#F6F2E4',
     muted: '#A9C0B4',
     session: '#FF7A33',
@@ -99,6 +102,20 @@ export const RACING_GREEN_ADJUSTED: readonly Adjusted[] = Object.freeze([
     drawn: '#3A2C18',
     now: '#382B17',
     why: 'the "You" chip\'s words (the accent at 10 % over your row) read at 4.5 to 1',
+  },
+  {
+    scheme: 'light',
+    role: 'unlit',
+    drawn: '#CBDACC',
+    now: '#BDCDBF',
+    why: 'an unlit dot stands 1.3 to 1 on the week card and on a card (drawn in the line)',
+  },
+  {
+    scheme: 'dark',
+    role: 'unlit',
+    drawn: '#265648',
+    now: '#29584A',
+    why: 'an unlit dot stands 1.3 to 1 on the week card and on a card (drawn in the line)',
   },
 ]);
 

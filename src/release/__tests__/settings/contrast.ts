@@ -90,15 +90,30 @@ export const ROLE_TEXT_ON: RolePairs = frozen([
   ['primary', YOUR_ROW],
   // an initial on each of the six fills
   ['avatarForeground', ['avatar1', 'avatar2', 'avatar3', 'avatar4', 'avatar5', 'avatar6']],
+  // the count badge's figures on its fill
+  ['selectedTabForeground', ['selectedTab']],
 ]);
 
-/** The app's own marks (a dot, a square, a bar's segment, the crown), at 3 to 1. */
+/** The app's own marks (a dot, a square, a bar's segment, the crown, a ring), at 3 to 1. */
 export const ROLE_MARKS: RolePairs = frozen([
+  // a dry day's dot, and the pint button's icon on the page
   ['dry', ['background', 'card', 'weekCard']],
   ['session', ['background', 'card', 'weekCard']],
   ['dotLit', ['weekCard']],
   ['crown', ['background', 'card', ...YOUR_ROW]],
+  // today's ring on Me's month (a card), and the count badge standing on the page or a card
+  ['today', ['card']],
+  ['selectedTab', ['background', 'card']],
 ]);
+
+/**
+ * An unlit dot on the dot board: an empty mark the count also says in words, so it needs only to
+ * be seen (1.3 to 1) on the week card and a card, and stays well under a lit one (QUIETER).
+ */
+export const UNLIT_DOT = 1.3;
+export const UNLIT_ON: readonly Ground[] = frozen(['weekCard', 'card']);
+/** A lit dot stands at least this many times further from its ground than an unlit one. */
+export const UNLIT_QUIETER = 2;
 
 /** A dark look's page, card and raised fill each stand apart (not Classic's, the design's own). */
 export const DARK_STEP = 1.2;

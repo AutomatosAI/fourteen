@@ -1,7 +1,8 @@
 // Night match, a look a person can pick in Settings > Appearance: Deep navy under floodlights: dry days water blue, sessions orange, the crown gold.
 // The palette as drawn, in the drawing's role names (look-palette.ts maps them onto the design
-// file's names). a6 was added so six people have six fills. A colour moved so a contrast test
-// passes is in ADJUSTED with the drawn value and why; the palette below holds the drawn one.
+// file's names). a6 was added so six people have six fills, and unlit (the dot board's unlit dots,
+// drawn in the line) so they can be lifted apart from the hairlines. A colour moved so a contrast
+// test passes is in ADJUSTED with the drawn value and why; the palette below holds the drawn one.
 
 import { withAdjusted, type Adjusted, type LookPalettes } from './look-palette';
 
@@ -11,6 +12,7 @@ const DRAWN: LookPalettes = Object.freeze({
     card: '#FFFFFF',
     raised: '#DFE7F6',
     line: '#CDD8ED',
+    unlit: '#CDD8ED',
     ink: '#0C1430',
     muted: '#4F5A78',
     session: '#DE4C0A',
@@ -39,6 +41,7 @@ const DRAWN: LookPalettes = Object.freeze({
     card: '#1A2446',
     raised: '#28355F',
     line: '#354476',
+    unlit: '#354476',
     ink: '#F3F6FF',
     muted: '#A9B4D4',
     session: '#FF6A2B',
@@ -99,6 +102,20 @@ export const NIGHT_MATCH_ADJUSTED: readonly Adjusted[] = Object.freeze([
     drawn: '#3A2430',
     now: '#35212C',
     why: 'the "You" chip\'s words (the accent at 10 % over your row) read at 4.5 to 1',
+  },
+  {
+    scheme: 'light',
+    role: 'unlit',
+    drawn: '#CDD8ED',
+    now: '#C0CBE1',
+    why: 'an unlit dot stands 1.3 to 1 on the week card and on a card (drawn in the line)',
+  },
+  {
+    scheme: 'dark',
+    role: 'unlit',
+    drawn: '#354476',
+    now: '#3A487A',
+    why: 'an unlit dot stands 1.3 to 1 on the week card and on a card (drawn in the line)',
   },
 ]);
 
