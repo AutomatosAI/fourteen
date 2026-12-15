@@ -67,6 +67,19 @@ function seeded() {
   return queryClient;
 }
 
+/** A read of the book under way, answered by hand. */
+function slowRead(queryClient: ReturnType<typeof seeded>) {
+  let answer: (book: typeof BOOK) => void = () => undefined;
+  const read = queryClient
+    .fetchQuery({
+      queryKey: queryKeys.book(),
+      queryFn: () => new Promise<typeof BOOK>((resolve) => (answer = resolve)),
+      staleTime: 0,
+    })
+    .catch(() => undefined);
+  return { read, answer: (book: typeof BOOK) => answer(book) };
+}
+
 describe('every query family has a rule for the group’s data', () => {
   it('names every family, and no other', () => {
     expect(Object.keys(GROUP_DATA).sort()).toEqual([...NAMES].sort());
@@ -75,9 +88,9 @@ describe('every query family has a rule for the group’s data', () => {
 });
 
 describe('leaving, a removal or a change of group', () => {
-  it('clears every family as its rule says, the book keeping only the person’s own', () => {
+  it('clears every family as its rule says, the book keeping only the person’s own', async () => {
     const queryClient = seeded();
-    dropGroupData(queryClient);
+    await dropGroupData(queryClient);
     for (const name of NAMES) {
       const now = queryClient.getQueryData(SAMPLES[name].key);
       const { leave } = GROUP_DATA[name];
@@ -85,6 +98,16 @@ describe('leaving, a removal or a change of group', () => {
       if (leave === 'keep') expect(now, name).toEqual(SAMPLES[name].data);
     }
     expect(queryClient.getQueryData(queryKeys.book())).toEqual({ mine: BOOK.mine, group: [] });
+  });
+
+  it('lets no read asked for before put the group’s part of the book back', async () => {
+    const queryClient = seeded();
+    const { read, answer } = slowRead(queryClient);
+    await dropGroupData(queryClient);
+    answer(BOOK);
+    await read;
+    expect(queryClient.getQueryData(queryKeys.book())).toEqual({ mine: BOOK.mine, group: [] });
+    expect(queryClient.getQueryState(queryKeys.book())?.isInvalidated).toBe(true);
   });
 
   it('holds the group’s data only where the rule removes it or keeps the person’s own', () => {
@@ -109,9 +132,9 @@ describe('leaving, a removal or a change of group', () => {
 });
 
 describe('a block', () => {
-  it('takes the member’s items, plans and cheers off what the phone holds', () => {
+  it('takes the member’s items, plans and cheers off what the phone holds', async () => {
     const queryClient = seeded();
-    dropMemberData(queryClient, BOB.memberId);
+    await dropMemberData(queryClient, BOB.memberId);
     const book = queryClient.getQueryData<typeof BOOK>(queryKeys.book());
     expect(book?.mine).toEqual(BOOK.mine);
     expect(book?.group.map((item) => item.id)).toEqual(['b-3']);
@@ -127,17 +150,27 @@ describe('a block', () => {
     });
   });
 
-  it('leaves every family with no rule for a block as it was', () => {
+  it('lets no read asked for before put the member’s items back', async () => {
     const queryClient = seeded();
-    dropMemberData(queryClient, BOB.memberId);
+    const { read, answer } = slowRead(queryClient);
+    await dropMemberData(queryClient, BOB.memberId);
+    answer(BOOK);
+    await read;
+    const book = queryClient.getQueryData<typeof BOOK>(queryKeys.book());
+    expect(book?.group.map((item) => item.id)).toEqual(['b-3']);
+  });
+
+  it('leaves every family with no rule for a block as it was', async () => {
+    const queryClient = seeded();
+    await dropMemberData(queryClient, BOB.memberId);
     for (const name of NAMES.filter((each) => GROUP_DATA[each].block === null)) {
       expect(queryClient.getQueryData(SAMPLES[name].key), name).toEqual(SAMPLES[name].data);
     }
   });
 
-  it('changes nothing for a family the phone does not hold', () => {
+  it('changes nothing for a family the phone does not hold', async () => {
     const queryClient = createQueryClient();
-    dropMemberData(queryClient, BOB.memberId);
+    await dropMemberData(queryClient, BOB.memberId);
     expect(queryClient.getQueryData(queryKeys.book())).toBeUndefined();
   });
 });

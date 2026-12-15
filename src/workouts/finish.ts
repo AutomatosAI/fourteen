@@ -34,6 +34,8 @@ export function finishSession(
 
 export type FinishPorts = Readonly<{
   send: (session: ManualCheckIn) => Promise<CheckIn>;
+  /** False once the person it was sent for has left the phone (src/session/generation.ts). */
+  live: () => boolean;
   say: (words: string) => void;
   /** Leaves the finish, when it is still on screen. */
   leave: () => void;
@@ -45,7 +47,8 @@ export type FinishSent = Readonly<{ ok: true }> | Readonly<{ ok: false; error: u
 /**
  * Sends the check-in. Once the server keeps it (or answers with the one already there) the person
  * is told, the finish is left and the workout is put away, whether or not the finish is still on
- * screen: nothing here hangs on a component. A refusal keeps the workout, to try again.
+ * screen: nothing here hangs on a component. A refusal keeps the workout, to try again. When the
+ * person has signed out meanwhile, the answer changes nothing on the phone: it is not theirs now.
  */
 export async function sendFinish(session: ManualCheckIn, ports: FinishPorts): Promise<FinishSent> {
   let kept: CheckIn;
@@ -54,6 +57,7 @@ export async function sendFinish(session: ManualCheckIn, ports: FinishPorts): Pr
   } catch (error) {
     return { ok: false, error };
   }
+  if (!ports.live()) return { ok: true };
   ports.say(wasAdded(session, kept) ? FINISH_COPY.checkedIn : CHECK_IN_COPY.already);
   ports.leave();
   ports.putAway();

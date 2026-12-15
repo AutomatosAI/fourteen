@@ -95,23 +95,43 @@ export const REFETCHED_ON_BLOCK: readonly QueryKey[] = Object.freeze(
   NAMES.filter((name) => name === 'book' || name === 'today').map(patternOf),
 );
 
-type Cache = Pick<QueryClient, 'removeQueries' | 'setQueriesData'>;
+export type GroupCache = Pick<
+  QueryClient,
+  'cancelQueries' | 'invalidateQueries' | 'removeQueries' | 'setQueriesData'
+>;
 
-/** The group's part of every family off the phone: removed, or the person's own kept. */
-export function dropGroupData(queryClient: Cache): void {
+/**
+ * The group's part of every family off the phone: removed, or the person's own kept. A read of a
+ * kept family that is under way was asked for while the person was in the group, and its answer
+ * would put the group's part back: it is stopped first, and the family is read again.
+ */
+export async function dropGroupData(queryClient: GroupCache): Promise<void> {
+  for (const name of NAMES) {
+    if (GROUP_DATA[name].leave === 'remove') {
+      queryClient.removeQueries({ queryKey: patternOf(name) });
+    }
+  }
   for (const name of NAMES) {
     const { leave } = GROUP_DATA[name];
+    if (leave === 'remove' || leave === 'keep') continue;
     const queryKey = patternOf(name);
-    if (leave === 'remove') queryClient.removeQueries({ queryKey });
-    else if (leave !== 'keep') queryClient.setQueriesData({ queryKey }, leave);
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueriesData({ queryKey }, leave);
+    // Not awaited: the phone may be offline, and the group's part is off already.
+    void queryClient.invalidateQueries({ queryKey });
   }
 }
 
-/** The member's part of every family off the phone, from what it holds now. */
-export function dropMemberData(queryClient: Pick<QueryClient, 'setQueriesData'>, memberId: string) {
+/** The member's part of every family off the phone, from what it holds now; a read under way, asked
+ * for before the block, is stopped first. The caller reads the families again. */
+export async function dropMemberData(
+  queryClient: Pick<QueryClient, 'cancelQueries' | 'setQueriesData'>,
+  memberId: string,
+): Promise<void> {
   for (const name of NAMES) {
     const { block } = GROUP_DATA[name];
     if (block === null) continue;
+    await queryClient.cancelQueries({ queryKey: patternOf(name) });
     queryClient.setQueriesData({ queryKey: patternOf(name) }, (data: unknown) =>
       data === undefined ? data : block(data, memberId),
     );

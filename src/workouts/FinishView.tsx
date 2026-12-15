@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useOneAtATime } from '../lib/one-at-a-time';
+import { liveNow } from '../session/generation';
 import { useTokens } from '../styles/theme';
 import { checkInRefusalWords } from '../today/refusals';
 import { CHECK_IN_TYPES, type CheckInType } from '../today/schemas';
@@ -50,11 +51,12 @@ function CheckInOffer({ offer, player, onDone }: OfferProps) {
       setProblem(null);
       const sent = await sendFinish(finishSession(offer, type), {
         send: checkIn.mutateAsync,
+        live: liveNow(),
         say: toast.show,
         leave: () => {
           if (here.current) onDone();
         },
-        putAway: putAwayWorkout,
+        putAway: () => putAwayWorkout(player.startedAt),
       });
       settled();
       if (!sent.ok && here.current) setProblem(checkInRefusalWords(sent.error));

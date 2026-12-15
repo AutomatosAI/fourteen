@@ -9,10 +9,8 @@
 // logged by its class only, and none stops the others: the person has left on the server whatever
 // the phone manages. Pure over its ports; use-leaving.ts wires the app's.
 
-import type { QueryClient } from '@tanstack/react-query';
-
 import { queryKeys } from '../api/query-keys';
-import { dropGroupData, REMOVED_ON_LEAVE } from './group-data';
+import { dropGroupData, REMOVED_ON_LEAVE, type GroupCache } from './group-data';
 import { logger } from '../lib/logger';
 import type { KeyValueStorage } from '../storage/encrypted-storage';
 import { OUTBOX_STORAGE_KEY } from '../today/outbox';
@@ -21,7 +19,7 @@ import { OUTBOX_STORAGE_KEY } from '../today/outbox';
 export type ClearStep = () => void | Promise<void>;
 
 export type GroupClearDeps = Readonly<{
-  queryClient: Pick<QueryClient, 'removeQueries' | 'invalidateQueries' | 'setQueriesData'>;
+  queryClient: GroupCache;
   storage: () => Pick<KeyValueStorage, 'removeItem'>;
   cancelReminder: () => Promise<void>;
   /** The other features' stores of the group (the chat): each cleared in turn. */

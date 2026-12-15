@@ -25,9 +25,9 @@ function useBlockChange(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (memberId: string) => change(client, memberId),
-    onSuccess: (_answer, memberId) => {
-      if (dropTheirs) dropMemberData(queryClient, memberId);
-      return Promise.all(
+    onSuccess: async (_answer, memberId) => {
+      if (dropTheirs) await dropMemberData(queryClient, memberId);
+      await Promise.all(
         [...REFETCHED_ON_BLOCK, queryKeys.blocks(), queryKeys.chat()].map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
         ),

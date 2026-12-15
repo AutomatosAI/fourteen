@@ -35,11 +35,12 @@ const SESSION = { startedAt: new Date(START).toISOString(), minutes: 32, type: '
 const kept = (over: Partial<CheckIn> = {}) =>
   ({ date: '2027-01-17', ...SESSION, source: 'manual', ...over }) as CheckIn;
 
-function ports(send: FinishPorts['send']) {
+function ports(send: FinishPorts['send'], live: FinishPorts['live'] = () => true) {
   const said: string[] = [];
   const steps: string[] = [];
   const all: FinishPorts = {
     send,
+    live,
     say: (words) => said.push(words),
     leave: () => steps.push('leave'),
     putAway: () => steps.push('putAway'),
@@ -90,10 +91,27 @@ describe('sending the finish (review: no screen to hold it)', () => {
     expect(steps).toEqual([]);
   });
 
+  it('changes nothing on the phone once the person has signed out', async () => {
+    let here = true;
+    const { all, said, steps } = ports(
+      () => {
+        here = false;
+        return Promise.resolve(kept());
+      },
+      () => here,
+    );
+    expect(await sendFinish(SESSION, all)).toEqual({ ok: true });
+    expect(said).toEqual([]);
+    expect(steps).toEqual([]);
+  });
+
   it('is wired through a promise, not a per-call callback lost when the screen goes', () => {
     const view = readFileSync(join(__dirname, '..', 'FinishView.tsx'), 'utf8');
     expect(view).toContain('sendFinish(');
     expect(view).toContain('checkIn.mutateAsync');
     expect(view).not.toMatch(/checkIn\.mutate\(/);
+    // The session it was sent in, and the workout it was sent for: no later one is put away.
+    expect(view).toContain('live: liveNow()');
+    expect(view).toContain('putAwayWorkout(player.startedAt)');
   });
 });

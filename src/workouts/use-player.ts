@@ -61,8 +61,11 @@ export function actOnWorkout(make: (now: number) => PlayerAction): void {
   tell();
 }
 
-/** The finish is dealt with, or the person put the workout away. */
-export function putAwayWorkout(): void {
+/** The finish is dealt with, or the person put the workout away. With `startedAt`, only the workout
+ * that began then: another may have been started while its check-in was on its way. */
+export function putAwayWorkout(startedAt?: number): void {
+  if (startedAt !== undefined && readPlayer(appStorage(), Date.now())?.startedAt !== startedAt)
+    return;
   clearPlayer(appStorage());
   tell();
 }
