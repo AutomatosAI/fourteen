@@ -20,7 +20,7 @@ export type AutomatosOptions = Readonly<{
   apiUrl: string;
   /** The product's server key (AUTOMATOS_SERVER_KEY). */
   serverKey: string;
-  /** Days Automatos keeps the person's memories (AUTOMATOS_RETENTION_DAYS). */
+  /** Days Automatos keeps the person's memories, chats and group words (AUTOMATOS_RETENTION_DAYS). */
   retentionDays: number;
   fetch?: FetchLike;
   timeoutMs?: number;

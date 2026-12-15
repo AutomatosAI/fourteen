@@ -4,17 +4,15 @@
 // page, so it says nothing about whether the code works. A path that does not have a code's shape
 // gets the page without a code or a link.
 //
-// No script, no cookie, nothing loaded from anywhere else: the one inline style is allowed by its
-// hash in a Content-Security-Policy that allows nothing else, and the page is never framed, cached
-// or sent with a referrer. The code is shown upper-cased, only when it has a code's shape, and
-// HTML-escaped all the same.
-
-import { createHash } from 'node:crypto';
+// The page itself (no script, no cookie, a strict policy) is page.ts's. The code is shown
+// upper-cased, only when it has a code's shape, and HTML-escaped all the same.
 
 import type { Request, Response } from 'express';
 
 import { inviteCodeOf, type InviteCode } from '../invites/codes.js';
 import { INVITE_PAGE } from '../strings.js';
+
+import { escapeHtml, pageHtml, pagePolicyOf, sendPage, type Page } from './page.js';
 
 /** The app's own link scheme (app.json `scheme`). */
 export const APP_JOIN_LINK_PREFIX = 'fourteen://join/';
@@ -26,30 +24,7 @@ const STYLE = [
   'a{display:inline-block;padding:.75rem 1.25rem;border-radius:.5rem;background:#f4f4f4;color:#101010;text-decoration:none;font-weight:600}',
 ].join('');
 
-const STYLE_HASH = createHash('sha256').update(STYLE).digest('base64');
-
-export const INVITE_PAGE_CSP = [
-  "default-src 'none'",
-  `style-src 'sha256-${STYLE_HASH}'`,
-  "base-uri 'none'",
-  "form-action 'none'",
-  "frame-ancestors 'none'",
-].join('; ');
-
-const HEADERS: Readonly<Record<string, string>> = {
-  'Content-Type': 'text/html; charset=utf-8',
-  'Content-Security-Policy': INVITE_PAGE_CSP,
-  'Cache-Control': 'no-store',
-  'Referrer-Policy': 'no-referrer',
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-};
-
-const ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => ESCAPES[char] ?? char);
-}
+export const INVITE_PAGE_CSP = pagePolicyOf(STYLE);
 
 function bodyFor(code: InviteCode | null): string {
   if (code === null) return `<p>${escapeHtml(INVITE_PAGE.noCode)}</p>`;
@@ -62,17 +37,15 @@ function bodyFor(code: InviteCode | null): string {
   ].join('');
 }
 
+function pageFor(code: InviteCode | null): Page {
+  return { title: INVITE_PAGE.title, heading: INVITE_PAGE.heading, style: STYLE, body: bodyFor(code) };
+}
+
 /** The page's HTML for a code (null: none, or not a code's shape). */
 export function invitePageOf(code: InviteCode | null): string {
-  return [
-    '<!doctype html><html lang="en"><head><meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<meta name="referrer" content="no-referrer">',
-    `<title>${escapeHtml(INVITE_PAGE.title)}</title><style>${STYLE}</style></head>`,
-    `<body><main><h1>${escapeHtml(INVITE_PAGE.heading)}</h1>${bodyFor(code)}</main></body></html>`,
-  ].join('');
+  return pageHtml(pageFor(code));
 }
 
 export function invitePage(req: Request, res: Response): void {
-  res.status(200).set(HEADERS).send(invitePageOf(inviteCodeOf(req.params.code)));
+  sendPage(res, pageFor(inviteCodeOf(req.params.code)));
 }

@@ -261,6 +261,8 @@ function introspect(): Introspected {
   return JSON.parse(json) as Introspected;
 }
 
+const EAS_UPDATES_URL = `https://u.expo.dev/${APP_IDENTITY.eas.projectId}`;
+
 describe('the evaluated native config (expo config --type introspect)', () => {
   const evaluated = introspect();
   const { ios, android } = evaluated._internal.modResults;
@@ -271,20 +273,20 @@ describe('the evaluated native config (expo config --type introspect)', () => {
     expect(evaluated.ios.privacyManifests).toEqual(privacy);
   });
 
-  // No EAS project is linked yet (TEMPLATE.md, 'Owed before a device build'): no owner and no
-  // update URL, so expo-updates bakes updates off. Linking adds all three, and this test with them.
-  it('resolves no EAS owner and no update URL, and the fingerprint runtime policy', () => {
-    expect(evaluated.owner).toBeUndefined();
-    expect(evaluated.updates?.url).toBeUndefined();
+  it('resolves the EAS owner, the update URL and the fingerprint runtime policy', () => {
+    expect(evaluated.owner).toBe(APP_IDENTITY.eas.owner);
+    expect(evaluated.updates?.url).toBe(EAS_UPDATES_URL);
     expect(evaluated.runtimeVersion).toEqual({ policy: 'fingerprint' });
   });
 
-  it('Expo.plist keeps updates off until the EAS link, runtime from the fingerprint', () => {
+  // What expo-updates bakes into the binary: without EXUpdatesURL a build never asks for an
+  // update, and every later publish reaches nobody.
+  it('Expo.plist turns updates on against the EAS update URL, runtime from the fingerprint', () => {
     expect(ios.expoPlist).toMatchObject({
-      EXUpdatesEnabled: false,
+      EXUpdatesEnabled: true,
+      EXUpdatesURL: EAS_UPDATES_URL,
       EXUpdatesRuntimeVersion: 'file:fingerprint',
     });
-    expect(ios.expoPlist).not.toHaveProperty('EXUpdatesURL');
   });
 
   it('the Android application sets allowBackup false', () => {

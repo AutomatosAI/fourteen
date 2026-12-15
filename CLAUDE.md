@@ -77,7 +77,8 @@ in all four. `src/lib/env.ts` parses them with zod (blank = "not configured").
   development build).
 - `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL`: the https addresses of the privacy policy and
   the Terms (`src/navigation/links-out.ts`). Blank in a build = no link drawn; the release check
-  refuses a production or TestFlight build without both.
+  refuses a production or TestFlight build without both. The server serves them: `/privacy` and
+  `/terms` (`server/src/legal/words.ts`).
 
 The release check also refuses a production or TestFlight build while `src/consent/ai-companies.json`
 (the AI companies the consent step names) is empty.
@@ -112,7 +113,7 @@ src/targets/          Your targets (sessions a week, the dry days switch, the we
 src/health/           Apple Health and Health Connect behind one port (native.ts, native.android.ts), the ask, workouts sent as check-ins
 src/weight/           weight, private: kept in the encrypted store only, the percent worked out on the phone
 src/reminders/        the daily dry question, a local notification (expo-notifications), its time in Settings
-src/push/             push: the token sent with permission (none until the EAS project is linked), a tap opening the chat, mute and the settings
+src/push/             push: the token sent with permission, a tap opening the chat, mute and the settings
 src/sharing/          what the group sees: the sharing switches, the preview and the "Who sees this" lines
 src/leaving/          leaving a group, removing a person, and the phone told it is no longer in one
 src/reports/          Report and Report this: the ReportSheet and its state machine
@@ -184,10 +185,9 @@ colour literals; copy in one `strings.ts` per feature.
   changes per PR.
 - **The `preview` EAS environment holds only public `EXPO_PUBLIC_*` values.** A PR branch's config
   plugins run in it.
-- **No EAS link yet.** `app.json` has no `owner`, `extra.eas.projectId` or `updates.url`, and
-  `eas.json` no `ascAppId` (TEMPLATE.md, "Owed before a device build"). An Expo push token is made
-  for the project's id (`src/push/project-id.ts`), so until then no phone registers for pushes; the
-  app says nothing and everything else works.
+- **The EAS link.** `app.json` names `@gerard161/fourteen` (owner, `extra.eas.projectId`,
+  `updates.url`), pinned by `src/release/__tests__/settings/identity.ts`. `eas.json` has no
+  `ascAppId` yet (TEMPLATE.md, "Owed before a device build").
 - **expo-doctor and `@clerk/expo`.** Never add `expo-modules-core` as a direct dependency.
 - **Storage names.** The keychain and store keys keep the template's `automatos.*` names
   (`src/storage/secure-registry.ts`): they never leave the phone, and renaming them is a migration.

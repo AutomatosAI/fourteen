@@ -96,6 +96,10 @@ export const LINKED_TYPES: readonly string[] = dataTypes([
   'Fitness',
   'Health',
   'OtherUserContent',
+  // The phone's push address, kept with the person. The update check's random install id
+  // ('EAS-Client-ID', expo-updates) is the same type and goes to Expo without the account; a type is
+  // declared once, so as linked.
+  'DeviceID',
 ]);
 export const NOT_LINKED_TYPES: readonly string[] = dataTypes([]);
 // No analytics, no performance tracing, no location and no crash reporting: the app collects none.

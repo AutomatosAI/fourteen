@@ -129,7 +129,7 @@ expect_envelope 401 unauthorized "$(call GET /v1/me)" "no token"
 expect_envelope 401 unauthorized "$(call GET /v1/me 'Bearer not-a-token')" "a malformed header"
 expect_envelope 401 unauthorized "$(call GET /v1/me "Bearer $NOT_A_JWT")" "a token that is not a JWT"
 
-echo "3. an unknown path is 404 in the envelope; the invite page answers with its policy"
+echo "3. an unknown path is 404 in the envelope; the invite page and the two legal pages answer with their policy"
 expect_envelope 404 not_found "$(call GET /no-such-path)" "an unknown path"
 page_status=$(curl -s -D "$OUT/page-headers" -o "$OUT/page" -w '%{http_code}' "$BASE/j/$INVITE_CODE")
 [ "$page_status" = "200" ] || fail "the invite page answered $page_status, not 200"
@@ -137,6 +137,13 @@ grep -qi "^content-security-policy: default-src 'none'" "$OUT/page-headers" || f
 if grep -qi '^set-cookie:' "$OUT/page-headers"; then fail "the invite page set a cookie"; fi
 if grep -qi '<script' "$OUT/page"; then fail "the invite page has a script"; fi
 grep -qF "fourteen://join/$INVITE_CODE" "$OUT/page" || fail "the invite page has no app link"
+for legal in privacy terms; do
+  legal_status=$(curl -s -D "$OUT/page-headers" -o "$OUT/page" -w '%{http_code}' "$BASE/$legal")
+  [ "$legal_status" = "200" ] || fail "/$legal answered $legal_status, not 200"
+  grep -qi "^content-security-policy: default-src 'none'" "$OUT/page-headers" || fail "/$legal has no strict policy"
+  if grep -qi '^set-cookie:' "$OUT/page-headers"; then fail "/$legal set a cookie"; fi
+  if grep -qi '<script' "$OUT/page"; then fail "/$legal has a script"; fi
+done
 
 echo "4. SIGTERM stops it with exit code 0"
 stop first

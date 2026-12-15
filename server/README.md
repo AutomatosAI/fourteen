@@ -12,12 +12,12 @@ invite code; sets targets, answers dry days and checks in; sees the boards and t
 privately with three coaches, sees and forgets what Auto knows, talks in the group chat (a room in
 Automatos) with the coaches in it, presses the pint button, and gets Auto's Sunday round-up. The
 routes and their shapes are the contract in `docs/api.md` (at the repository's root);
-`route-manifest.json` lists them for the app's route check. Push, mute, report, block, leaving a
-group and erasing a person come later in the wave.
+`route-manifest.json` lists them for the app's route check. It sends the group's pushes, and
+carries mute, report, block, leaving a group and deleting all of a person's data.
 
 Node 22, TypeScript (ES modules), Express 5, Postgres through `pg`, `node-pg-migrate`, `zod` and
 `@clerk/backend`, each pinned to an exact version in `package.json`. The server is on zod 4
-(4.6.7). Built, not deployed.
+(4.6.7).
 
 ## Routes today
 
@@ -29,6 +29,7 @@ bodies and the answers.
 | `GET /healthz` | (no sign-in) | 200 `{status: "ok"}` while the process is up. Touches nothing else |
 | `GET /readyz` | (no sign-in) | 200 `{status: "ready"}` when the database answers; 503 `not_ready` when it does not |
 | `GET /j/{code}` | (no sign-in) | The invite link's page: a static page with the code and a `fourteen://join/{code}` link. Never looks the code up |
+| `GET /privacy`, `GET /terms` | (no sign-in) | The privacy policy and the terms, two static pages the app links to. The words are `src/legal/words.ts`: a change to what is kept, who handles it or for how long changes them too |
 | `GET /v1/me` | open | The person (made on their first call): id, display name, consent, group, targets |
 | `POST /v1/consent` | open | Records the agreement here, then in Automatos (below) |
 | `PUT /v1/me/name` | gated | The name the group sees |
@@ -342,7 +343,7 @@ go in the host's settings.
 | `CLERK_SECRET_KEY` | yes | The secret key of Fourteen's own Clerk application (`sk_live_…`, or `sk_test_…` for a development instance). Checks every session token |
 | `AUTOMATOS_API_URL` | yes | The Automatos API's https address, with no sign-in, query or fragment |
 | `AUTOMATOS_SERVER_KEY` | yes | The product's server key (`ak_srv_…`, with the scopes below). In the host's settings only: never in a file, a build setting or a log |
-| `AUTOMATOS_RETENTION_DAYS` | yes | Days Automatos keeps a person's memories, 1 to 3650, sent with each consent record. Must match what the consent wording says |
+| `AUTOMATOS_RETENTION_DAYS` | yes | Days Automatos keeps a person's memories, private chats and own words in the group, 1 to 3650, sent with each consent record. The privacy policy says 90 (`src/legal/words.ts`): change both together |
 | `INVITE_LINK_BASE_URL` | yes | The https address invite links start with (a link is `<this>/j/<code>`); this server serves `/j/` |
 | `PORT` | no | The port to listen on. Default 8080 |
 | `CLERK_AUTHORIZED_PARTIES` | no | Comma-separated origins a token's `azp` may name, at most 20. Not set: no `azp` check |

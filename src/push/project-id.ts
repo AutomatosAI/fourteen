@@ -1,7 +1,7 @@
 // The EAS project id an Expo push token is made for, read from the app's config
 // (`expo.extra.eas.projectId`, which `eas init` writes into app.json) and from nowhere else: never a
-// literal in the code. The project is not linked yet (CLAUDE.md, "No EAS link yet"), so today there
-// is none, and with none the app registers nothing and says nothing to the person. Pure.
+// literal in the code. With none (a copy that is not linked), the app registers nothing and says
+// nothing to the person. Pure.
 
 import { z } from 'zod';
 

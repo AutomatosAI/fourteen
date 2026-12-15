@@ -1,7 +1,7 @@
 // The phone's push registration (US-116), pure over its ports so it is tested without a phone. With
 // the person's permission and the app's EAS project id, the phone's Expo push token is sent to the
 // server (PUT /v1/me/push-token), once for each token and session's client, and again when the
-// token changes. With no project id (the project is not linked yet), or no permission, nothing is
+// token changes. With no project id in the config, or no permission, nothing is
 // asked of the phone and nothing is sent; nothing is said to the person either way. On the one
 // leave path (src/session/leave.ts) the token is taken back (DELETE /v1/me/push-token) before the
 // phone is cleared: best effort, bounded in time, a failure logged by its class only, and never a

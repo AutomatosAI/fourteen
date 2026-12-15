@@ -4,11 +4,10 @@ The steps that take Fourteen from a merge to a phone, copied whole from the temp
 (https://github.com/AutomatosAI/automatos-go), at the commit TEMPLATE.md names (app standard,
 rule 14.7). The scripts are `scripts/release/`; their tests are `scripts/__tests__/release-*.test.ts`.
 
-Fourteen is not yet linked to an EAS project and has no App Store Connect app: `app.json` has no
-`owner` and no `extra.eas.projectId`, and `eas.json` has no `ascAppId`. Until they exist (TEMPLATE.md,
-"Owed before a device build"), the state check says FAIL or "not checked" on every line, the
-first release starts at "A new app" below, and no phone registers a push token (an Expo push token
-is made for the project's id: `src/push/project-id.ts`).
+Fourteen's EAS project is `@gerard161/fourteen` (`app.json`). It has no App Store Connect app yet:
+`eas.json` has no `ascAppId` (TEMPLATE.md, "Owed before a device build"). Until it has, the state
+check's App Store Connect lines say FAIL or "not checked", and the first release starts at "A new
+app" below.
 
 Before the first submit of every native build, download its IPA and run
 `node scripts/release/scan-ipa.mjs <ipa>`: it must say PASS (ITMS-90683; the symbols it looks for are

@@ -29,7 +29,7 @@ native build, so modules are added in batches, each with its row here.
 | Light and dark on Android                       | `expo-system-ui`                                                                                        | 6.0.9 (`~6.0.9`)                  | `expo-system-ui`                                                                   | none                                                                                                |
 | Build settings                                  | `expo-build-properties`                                                                                 | 1.0.10 (`~1.0.10`)                | `expo-build-properties` (see [Minimum OS versions](#minimum-os-versions))          | none (config only)                                                                                  |
 | The `development` profile                       | `expo-dev-client`                                                                                       | 6.0.21 (`~6.0.21`)                | applied by prebuild without an entry                                               | none                                                                                                |
-| Updates                                         | `expo-updates`                                                                                          | 29.0.20 (`~29.0.20`)              | applied by prebuild without an entry; no update URL until the EAS link exists      | none                                                                                                |
+| Updates                                         | `expo-updates`                                                                                          | 29.0.20 (`~29.0.20`)              | applied by prebuild without an entry; the update URL is `updates.url`              | none                                                                                                |
 | App identity, links, status bar                 | `expo-constants`, `expo-linking`, `expo-status-bar`                                                     | 18.0.14, 8.0.12, 3.0.9            | none                                                                               | none                                                                                                |
 | Workouts and weight on iPhone (US-105, US-109)  | `@kingstinct/react-native-healthkit` (with `@react-native-healthkit/core`)                              | 16.2.0 (exact)                    | `@kingstinct/react-native-healthkit` (`background: false`)                         | `HKHealthStore` → `NSHealthShareUsageDescription` (used), `NSHealthUpdateUsageDescription` (notice) |
 | Workouts and weight on Android (US-106, US-109) | `react-native-health-connect`                                                                           | 5.2.0 (exact)                     | `react-native-health-connect`                                                      | none (Android only)                                                                                 |
@@ -72,9 +72,8 @@ phone, the local evening question, Copy code and the invite card.
   (a daily trigger, one identifier, cancelled on Sign out). Pushes (US-116, `src/push/`): with the
   person's notification permission, the one ask the daily question makes, the phone's Expo push
   token is asked for and sent to Fourteen's server (`PUT /v1/me/push-token`), and taken back on
-  leaving. The token is made for the EAS project's id, so nothing registers until the project is
-  linked (TEMPLATE.md, owed). Its plugin adds `aps-environment` (`development`) to the
-  entitlements, which needs the Push Notifications capability on the App ID (TEMPLATE.md, owed).
+  leaving. The token is made for the EAS project's id (`app.json`). Its plugin adds
+  `aps-environment` (`development`) to the entitlements, which needs the Push Notifications capability on the App ID (TEMPLATE.md, owed).
   Pushes add no entitlement, usage key or permission: they use the ones listed here. Its library
   manifest declares `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`; through Gradle it brings
   ShortcutBadger, whose launcher badge permissions only the built APK shows.
@@ -166,11 +165,13 @@ into the file and adds it to the Xcode project, so the first upload is not bounc
 
 **Collected data types:** `EmailAddress`, `Name` and `UserID` (the sign-in account), `Fitness` (a
 check-in's type, length and start), `Health` (the same, read from Apple Health when the person
-allows it) and `OtherUserContent` (what the person writes to the coaches and the group: private
-turns, group posts and the pint button's press, sent through Fourteen's server to Automatos), each
-linked to the person, not used for tracking, for app functionality only. Weight is
-never collected: it stays on the phone. No crash data (no crash reporting). A feature that collects
-more adds its type here and in `app.json` in its own PR, and costs a build.
+allows it), `OtherUserContent` (what the person writes to the coaches and the group: private
+turns, group posts and the pint button's press, sent through Fourteen's server to Automatos) and
+`DeviceID` (the phone's push address, kept with the person; the random install id the update check
+sends Expo, `EAS-Client-ID`, is the same type and goes without the account), each linked to the
+person, not used for tracking, for app functionality only. Weight is never collected: it stays on
+the phone. No crash data (no crash reporting). A feature that collects more adds its type here and
+in `app.json` in its own PR, and costs a build.
 
 **Accessed API types** are the union of every `PrivacyInfo.xcprivacy` under `node_modules`
 (13 Dec 2026), de-duplicated by category with every reason kept:

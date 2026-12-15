@@ -1,9 +1,7 @@
 // Release plumbing, kept from Automatos Go: the eas.json profiles the workflows name, and delivery
 // on EAS Workflows (.eas/workflows) instead of GitHub Actions. A wrong trigger, profile, channel
 // or environment ships to the wrong builds or spends an iOS build for nothing, so each is pinned.
-// Fourteen has no EAS project yet (TEMPLATE.md, 'Owed before a device build'): app.json carries
-// no owner, project id or update URL, and the workflows cannot run until it does. Linking adds the
-// three to app.json and to settings/identity.ts, and this test pins them again.
+// app.json's EAS link (owner, project id, update URL) is settings/identity.ts's.
 // `yaml` is metro-config's YAML parser (Expo's bundler), already installed: no new dependency.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -75,15 +73,15 @@ function stepNamed(steps: readonly HookStep[], name: string): HookStep {
 
 const testflightProfile = easJson.build.testflight;
 
-// The link is public once made (the project id ships inside every binary), and committed then. Until
-// it is, app.json names no project, so no build or update can reach another app's project.
-describe('app.json carries no EAS project link yet', () => {
-  it('names no owner, project or update URL', () => {
-    expect(APP_IDENTITY.eas.owner).toBeNull();
-    expect(APP_IDENTITY.eas.projectId).toBeNull();
-    expect(expo).not.toHaveProperty('owner');
-    expect(expo.extra).not.toHaveProperty('eas');
-    expect(expo).not.toHaveProperty('updates');
+// The link is public (the project id ships inside every binary), not a secret. Changing one value
+// points the app at another Expo project, which would never see this one's builds or updates.
+describe('app.json carries the EAS project link', () => {
+  it('names the owner, the project and its update URL', () => {
+    const { owner, projectId } = APP_IDENTITY.eas;
+    expect(expo.slug).toBe(APP_IDENTITY.slug);
+    expect(expo.owner).toBe(owner);
+    expect(expo.extra).toEqual({ router: {}, eas: { projectId } });
+    expect(expo.updates).toEqual({ url: `https://u.expo.dev/${projectId}` });
   });
 
   it('keeps the fingerprint runtime policy, so an update reaches only builds it runs on', () => {
