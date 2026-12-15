@@ -80,8 +80,17 @@ in all four. `src/lib/env.ts` parses them with zod (blank = "not configured").
   refuses a production or TestFlight build without both. The server serves them: `/privacy` and
   `/terms` (`server/src/legal/words.ts`).
 
-The release check also refuses a production or TestFlight build while `src/consent/ai-companies.json`
-(the AI companies the consent step names) is empty.
+The release check also refuses a production or testers' build (TestFlight, the Android APK, Play
+internal or closed) while `src/consent/ai-companies.json` (the AI companies the consent step names)
+is empty.
+
+Two build settings are not `EXPO_PUBLIC_*` and are optional. `GOOGLE_SERVICES_JSON` is an EAS **file**
+variable holding Firebase's `google-services.json` for Android push. `app.config.js`
+(`plugins/build-environment.js`) sets `android.googleServicesFile` from it; without it an Android
+build builds with no push. The same file adds the invite-link App Links filter from
+`EXPO_PUBLIC_SERVER_URL`, and `applinks:` on iOS only when `IOS_ASSOCIATED_DOMAINS` is `true`
+(set once the App ID has Associated Domains: a build with the entitlement and no capability fails
+to sign). `app.json` stays the source (`docs/release/android.md`).
 
 No Automatos address, key, token or workspace id is ever in the app.
 
@@ -90,7 +99,8 @@ No Automatos address, key, token or workspace id is ever in the app.
 ```
 app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join,your-targets,health},
                       (app)/(tabs)/{today,group,boards,coaches,me}, coaches/[coach], coaches/memories,
-                      group/settings, me/settings, invite/[code]
+                      coaches/{workouts,recipes}/{index,ask}, coaches/book/[id], (app)/workout (the player),
+                      group/settings, me/settings, invite/[code], health-privacy (Health Connect's privacy link)
 src/api/              the one API client: the bearer, the error taxonomy, the one retry after a 401 (reauth.ts)
 src/auth/             AuthRoot (ClerkProvider), the sign-up/sign-in screens and machine, providers/ (the seam, Clerk)
 src/welcome/          the first run: Welcome and Who it's for (the alcohol line, the group rules)
@@ -101,6 +111,13 @@ src/chat/             the group chat (the Group place): the timeline and its mer
 src/coaches/          the Coaches place, the private threads (kept per person and coach in the encrypted store), the one reply reducer
 src/pint/             the pint button on Today, its sheet and the next morning's follow-up
 src/memories/         What Auto knows: the person's memories, forget one or all
+src/book/             workouts and recipes (PRD-002): the content schema, the ones with the app (starters/), the book, drafts from Trainer and Chef
+src/workouts/         the workout player: a pure reducer over kept times, kept in the encrypted store, the finish's check-in
+src/lifted/           the kilos lifted on a move, private: kept in the encrypted store only
+src/challenge/        the week's challenge card on Today, and its swap
+src/plans/            who's training: Today's "Training today?" card and the plan calls
+src/cheers/           cheers on a friend's event line in the group chat
+src/drinks/           drinks not had and money kept, private: kept in the encrypted store only
 src/safety/           the safety gate: checkBeforeSend, checkBeforeShow, the phrase lists and help content as data (docs/safety.md)
 src/app-state/        the signed-in gate, the session's client, the persisted cache
 src/session/          leaving (leave.ts: the one clearing), the reinstall check
@@ -128,7 +145,8 @@ src/navigation/       every app route, outside link (in and out) and the invite 
 src/core/             vendored from Automatos at a pinned commit (check:core); never edited by hand
 src/config/           tests only: app.json, the icons and splash, eas.json, the workflows
 src/release/__tests__ the release audits; what differs by app lives in settings/ (rule 14.2)
-scripts/              release-env guard, key scan, sync-core, check-routes, licences; release/ (first release, state check, IPA scan)
+plugins/              config plugins: build-environment (app.config.js), with-health-privacy, with-gradle-memory
+scripts/              release-env guard, key scan, sync-core, check-routes, licences, the Android icons; release/ (first release, state check, IPA and APK scans)
 server/               Fourteen's server, its own package
 ```
 
@@ -144,9 +162,11 @@ colour literals; copy in one `strings.ts` per feature.
   `src/release/__tests__/settings/` with the file, the exact text and the reason.
 - `src/release/__tests__/app-record.test.ts` holds `TEMPLATE.md` (`settings/record.ts` role `copy`):
   both tables, and only rule numbers in `support/standard-rules.json`.
-- Delivery (`.eas/workflows/testflight.yml`) starts only by hand, on the owner's word: nothing builds
-  or ships on a merge, and `src/config/__tests__/eas-release.test.ts` holds the trigger. Never add a
-  push trigger to a workflow that builds, submits or publishes.
+- Delivery (`.eas/workflows/testflight.yml`, and for Android `android-apk.yml`, `play-internal.yml`,
+  `play-closed.yml`, `play-production.yml`) starts only by hand, on the owner's word: nothing builds
+  or ships on a merge, and `src/config/__tests__/eas-release.test.ts` holds every trigger. Never add
+  a push trigger to a workflow that builds, submits or publishes. Android steps:
+  `docs/release/android.md`.
 - The release steps are `docs/release/README.md` (First release, Signing and capabilities, EAS
   environment, State check) and `scripts/release/`, copied whole from the template (rule 14.7).
 - `docs/native-modules.md` records every native module, the usage keys a bundled library makes

@@ -6,10 +6,14 @@ import { Redirect, Stack } from 'expo-router';
 
 import { useAuthSession } from '../../src/auth/AuthRoot';
 import { routes } from '../../src/navigation/routes';
+import { useStackOptions } from '../../src/styles/ground/use-ground';
 import { LoadingState, Screen } from '../../src/ui';
+
+const SCREEN_OPTIONS = Object.freeze({ headerShown: false });
 
 export default function AuthLayout() {
   const { isLoaded, isSignedIn } = useAuthSession();
+  const options = useStackOptions(SCREEN_OPTIONS);
   if (!isLoaded) {
     return (
       <Screen>
@@ -18,5 +22,5 @@ export default function AuthLayout() {
     );
   }
   if (isSignedIn) return <Redirect href={routes.home} />;
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return <Stack screenOptions={options} />;
 }

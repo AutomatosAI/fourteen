@@ -4,7 +4,7 @@
 // parameterised.
 //
 // A push is claimed for a person in one transaction under a lock on the person, so the day's cap
-// and the 15-minute rule hold when two pushes race.
+// and a kind's gap (one `message` in 15 minutes, one `cheer` in 60) hold when two pushes race.
 
 import { randomUUID } from 'node:crypto';
 
@@ -36,9 +36,15 @@ export type Listener = Readonly<{
   erasing: boolean;
   /** Blocked the person a push is about. */
   blocksAbout: boolean;
+  /** Blocked by the person a push is about. */
+  blockedByAbout: boolean;
 }>;
 
-export type Claim = Readonly<{ personId: PersonId; kind: PushKind; day: string; at: Date; cap: number; messageGapMs: number }>;
+/** `gapMs`: at most one push of this kind a person in this long; null for no gap. */
+export type Claim = Readonly<{ personId: PersonId; kind: PushKind; day: string; at: Date; cap: number; gapMs: number | null }>;
+
+/** The once-a-day claims of a group. */
+export type DayKind = 'trained_today' | 'plan';
 
 export type KeptTicket = Readonly<{ ticketId: string; personId: PersonId; token: string }>;
 
@@ -51,7 +57,7 @@ export interface PushStore {
   setSettings(personId: PersonId, settings: PersonSettings): Promise<void>;
   /** The group's current members, with what push needs; `about` is the person a push is about. */
   listenersIn(groupId: string, about: PersonId | null): Promise<Listener[]>;
-  /** Counts a push for the person, unless it is over the day's cap or (a message) inside the gap. */
+  /** Counts a push for the person, unless it is over the day's cap or inside its kind's gap. */
   claim(claim: Claim): Promise<boolean>;
   keepTickets(tickets: readonly KeptTicket[], dueAt: Date): Promise<void>;
   /** Tickets whose receipts are due, each claimed for `claimMs`. */
@@ -60,7 +66,7 @@ export interface PushStore {
   /** Forgets pushes and tickets older than `before`. */
   forgetBefore(before: Date): Promise<void>;
   /** The once-a-day claim: true for the first call for that group, day and kind. */
-  claimDay(groupId: string, day: string, kind: 'trained_today'): Promise<boolean>;
+  claimDay(groupId: string, day: string, kind: DayKind): Promise<boolean>;
 }
 
 const SettingsRow = z.object({
@@ -77,6 +83,7 @@ const ListenerRow = SettingsRow.extend({
   agreed: z.boolean(),
   erasing: z.boolean(),
   blocks_about: z.boolean(),
+  blocked_by_about: z.boolean(),
 });
 
 const TokenRow = z.object({ person_id: z.string().refine(isPersonId), token: z.string() });
@@ -117,7 +124,8 @@ async function listenersIn(db: Db, groupId: string, about: PersonId | null): Pro
             EXISTS (SELECT 1 FROM consents c WHERE c.person_id = m.person_id AND c.version = $2
                       AND c.automatos_recorded_at IS NOT NULL) AS agreed,
             (p.erasing_at IS NOT NULL) AS erasing,
-            EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = m.person_id AND b.blocked_id = $3) AS blocks_about
+            EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = m.person_id AND b.blocked_id = $3) AS blocks_about,
+            EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = $3 AND b.blocked_id = m.person_id) AS blocked_by_about
        FROM members m JOIN people p ON p.id = m.person_id
       WHERE m.group_id = $1 AND m.left_at IS NULL
       ORDER BY m.joined_at, m.id`,
@@ -133,6 +141,7 @@ async function listenersIn(db: Db, groupId: string, about: PersonId | null): Pro
       agreed: parsed.agreed,
       erasing: parsed.erasing,
       blocksAbout: parsed.blocks_about,
+      blockedByAbout: parsed.blocked_by_about,
     };
   });
 }
@@ -142,12 +151,12 @@ async function claim(db: Db, ask: Claim): Promise<boolean> {
     await tx.query(LOCK_PERSON, [ask.personId]);
     const held = await tx.query(
       `SELECT count(*) FILTER (WHERE day = $2)::int AS today,
-              count(*) FILTER (WHERE kind = 'message' AND sent_at > $3)::int AS recent
+              count(*) FILTER (WHERE kind = $4 AND sent_at > $3)::int AS recent
          FROM pushes WHERE person_id = $1`,
-      [ask.personId, ask.day, new Date(ask.at.getTime() - ask.messageGapMs)],
+      [ask.personId, ask.day, new Date(ask.at.getTime() - (ask.gapMs ?? 0)), ask.kind],
     );
     const counts = z.object({ today: z.number().int(), recent: z.number().int() }).parse(held.rows[0]);
-    if (counts.today >= ask.cap || (ask.kind === 'message' && counts.recent > 0)) return false;
+    if (counts.today >= ask.cap || (ask.gapMs !== null && counts.recent > 0)) return false;
     await tx.query('INSERT INTO pushes (id, person_id, kind, day, sent_at) VALUES ($1, $2, $3, $4, $5)', [
       randomUUID(),
       ask.personId,
@@ -216,7 +225,7 @@ export function createPushStore(db: Db): PushStore {
       await run('DELETE FROM pushes WHERE sent_at < $1', [before]);
       await run('DELETE FROM push_tickets WHERE receipt_due_at < $1', [before]);
     },
-    claimDay: async (groupId: string, day: string, kind: 'trained_today'): Promise<boolean> => {
+    claimDay: async (groupId: string, day: string, kind: DayKind): Promise<boolean> => {
       const result = await db.query(
         'INSERT INTO push_days (group_id, day, kind) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING group_id',
         [groupId, day, kind],

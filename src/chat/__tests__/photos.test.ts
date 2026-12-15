@@ -102,6 +102,20 @@ describe('drawing photos', () => {
     expect(rows[1]).toMatchObject({ shape: 'checkIn', you: true });
   });
 
+  it('keeps the cheer on a friend’s check-in with a photo; none on a photo line or their own', () => {
+    const cheers = { count: 2, you: false, by: [SAM] };
+    const trained = { type: 'run', minutes: 30, source: 'manual', photo: PHOTO };
+    const rows = rowsOf(
+      { ...event('e-1', 1, 'check_in', { ...trained, member: BOB }), cheers },
+      { ...event('e-2', 2, 'check_in', { ...trained, member: SAM }), cheers },
+      event('e-3', 3, 'photo', { member: BOB, photo: PHOTO, caption: null }),
+    );
+    expect(rows.map((row) => row.kind)).toEqual(['photo', 'photo', 'photo']);
+    expect(rows[0]).toMatchObject({ cheer: { eventId: 'e-1', count: 2, you: false } });
+    expect(rows[1]).toMatchObject({ cheer: null });
+    expect(rows[2]).toMatchObject({ cheer: null });
+  });
+
   it('puts a message’s picture on its row, or says it was deleted', () => {
     const [shown, gone] = rowsOf(
       message('m-1', 1, { photo: PHOTO }),

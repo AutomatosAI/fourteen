@@ -1,9 +1,10 @@
-// Groups, their members and their season (server/migrations). Every row read is checked with zod;
+// Groups, their members and their seasons (server/migrations). Every row read is checked with zod;
 // every statement is parameterised. Dates come back as text (`::text`), never as a JavaScript Date
 // made in the server's own time zone.
 //
-// Starting a group is one transaction: the group, its owner (the person, role 'owner'), its season
-// and its first invite. A person already in a group is refused by members_one_current_group, even
+// Starting a group is one transaction: the group, its owner (the person, role 'owner'), its first
+// season and its first invite. A group's state carries THE current season (groups/current-season.ts)
+// and the rest of its seasons in date order. A person already in a group is refused by members_one_current_group, even
 // when they start two groups at once (groups/refusal.ts).
 
 import { randomUUID } from 'node:crypto';
@@ -15,10 +16,15 @@ import { replaceInvite, type OpenInvite } from '../invites/store.js';
 import type { InviteCode } from '../invites/codes.js';
 import type { Db, Queryable, Row } from '../people/db.js';
 import { isPersonId, type PersonId } from '../people/ids.js';
+import { localDateOf } from '../scoring/calendar.js';
+import { groupTodayOf, seasonsOf, type Season } from './current-season.js';
+
+export type { Season } from './current-season.js';
 import { leave, type Leaving, type Left } from './leaving.js';
 import { MEMBER_ORDER } from './order.js';
 import { refusalOf } from './refusal.js';
 import type { CreateGroup, PatchGroup } from './schemas.js';
+import { addSeasonIn, moveSeasonIn, patchTargetOf, type NewSeason, type SeasonChange, type SeasonDates } from './season-changes.js';
 import { setMuted, setSharing } from './switches.js';
 
 export type Role = 'owner' | 'member';
@@ -40,21 +46,18 @@ export type Member = Readonly<{
   erasing: boolean;
 }>;
 
-export type Season = Readonly<{
-  startsOn: string;
-  endsOn: string;
-  sessionsTarget: number | null;
-  dryDaysTarget: number | null;
-  forfeit: string | null;
-}>;
-
 export type GroupState = Readonly<{
   id: string;
   name: string;
   timeZone: string;
   /** How hard Auto teases the group. */
   banter: Banter;
+  /** The group's date on its own clock at the time it was read. */
+  today: string;
+  /** THE current season on `today` (groups/current-season.ts). */
   season: Season;
+  /** Every season of the group, in date order. */
+  seasons: readonly Season[];
   members: readonly Member[];
   invite: OpenInvite | null;
 }>;
@@ -66,12 +69,20 @@ export interface GroupStore {
   stateOf(groupId: string, at: Date): Promise<GroupState>;
   /** Starts a group with the person as its owner, and its first invite; the group's id. */
   create(ownerId: PersonId, group: CreateGroup, at: Date): Promise<string>;
-  /** Changes what the patch names: absent is unchanged, a null target goes back to proposed. */
-  update(groupId: string, patch: PatchGroup): Promise<void>;
+  /** Changes what the patch names: absent is unchanged, a null target goes back to proposed. The
+   * targets and the forfeit are the current season's at `at`. */
+  update(groupId: string, patch: PatchGroup, at: Date): Promise<void>;
   /** Ends a membership (groups/leaving.ts). */
   leave(leaving: Leaving): Promise<Left>;
   setSharing(memberId: string, sharing: Sharing): Promise<void>;
   setMuted(memberId: string, muted: boolean): Promise<void>;
+  /** The owner adds a season (groups/season-changes.ts). Throws a SeasonRefusal. */
+  addSeason(groupId: string, ownerId: PersonId, season: NewSeason, at: Date): Promise<SeasonChange>;
+  /** The owner moves a season that has not started. Throws a SeasonRefusal. */
+  moveSeason(groupId: string, ownerId: PersonId, move: Readonly<{ seasonId: string; dates: SeasonDates }>, at: Date): Promise<SeasonChange>;
+  /** Groups with a season the owner added on around `at` (a day either side, in UTC dates) and no
+   * `season` line for it yet: the candidates for the season-line job. */
+  seasonLineCandidates(at: Date): Promise<string[]>;
 }
 
 const role = z.enum(['owner', 'member']);
@@ -81,11 +92,6 @@ const GroupRow = z.object({
   name: z.string(),
   time_zone: z.string(),
   banter: banterSchema,
-  starts_on: z.string(),
-  ends_on: z.string(),
-  sessions_target: z.number().int().nullable(),
-  dry_days_target: z.number().int().nullable(),
-  forfeit: z.string().nullable(),
 });
 const MemberRow = z.object({
   id: z.string(),
@@ -139,16 +145,6 @@ function memberOf(row: Row): Member {
   };
 }
 
-function seasonOf(row: z.infer<typeof GroupRow>): Season {
-  return {
-    startsOn: row.starts_on,
-    endsOn: row.ends_on,
-    sessionsTarget: row.sessions_target,
-    dryDaysTarget: row.dry_days_target,
-    forfeit: row.forfeit,
-  };
-}
-
 async function openInviteOf(db: Db, groupId: string, at: Date): Promise<OpenInvite | null> {
   const result = await db.query(
     'SELECT code, expires_at FROM invites WHERE group_id = $1 AND cancelled_at IS NULL AND expires_at > $2',
@@ -161,16 +157,11 @@ async function openInviteOf(db: Db, groupId: string, at: Date): Promise<OpenInvi
 }
 
 async function stateOf(db: Db, groupId: string, at: Date): Promise<GroupState> {
-  const groups = await db.query(
-    `SELECT g.id, g.name, g.time_zone, g.banter, s.starts_on::text AS starts_on, s.ends_on::text AS ends_on,
-            s.sessions_target, s.dry_days_target, s.forfeit
-       FROM groups g JOIN seasons s ON s.group_id = g.id
-      WHERE g.id = $1`,
-    [groupId],
-  );
+  const groups = await db.query('SELECT id, name, time_zone, banter FROM groups WHERE id = $1', [groupId]);
   const [row] = groups.rows;
   if (row === undefined) throw new GroupNotFound();
   const group = GroupRow.parse(row);
+  const seasons = await seasonsOf(db, groupId, localDateOf(at, group.time_zone));
   const members = await db.query(
     `SELECT ${MEMBER_COLUMNS}
        FROM members m JOIN people p ON p.id = m.person_id
@@ -183,7 +174,9 @@ async function stateOf(db: Db, groupId: string, at: Date): Promise<GroupState> {
     name: group.name,
     timeZone: group.time_zone,
     banter: group.banter,
-    season: seasonOf(group),
+    today: seasons.today,
+    season: seasons.current,
+    seasons: seasons.all,
     members: members.rows.map(memberOf),
     invite: await openInviteOf(db, groupId, at),
   };
@@ -223,8 +216,12 @@ function sent<T>(value: T | undefined): readonly [boolean, T | null] {
   return value === undefined ? [false, null] : [true, value];
 }
 
-async function update(db: Db, groupId: string, patch: PatchGroup): Promise<void> {
+async function update(db: Db, groupId: string, patch: PatchGroup, at: Date): Promise<void> {
   await db.transaction(async (tx) => {
+    const today = await groupTodayOf(tx, groupId, at, true);
+    if (today === null) throw new GroupNotFound();
+    // The current season (season_on), or the one the owner named: checked before anything is written.
+    const season = patchTargetOf(await seasonsOf(tx, groupId, today), patch.seasonId);
     if (patch.name !== undefined) {
       await tx.query('UPDATE groups SET name = $2 WHERE id = $1', [groupId, patch.name]);
     }
@@ -236,10 +233,26 @@ async function update(db: Db, groupId: string, patch: PatchGroup): Promise<void>
           SET sessions_target = CASE WHEN $2::boolean THEN $3::integer ELSE sessions_target END,
               dry_days_target = CASE WHEN $4::boolean THEN $5::integer ELSE dry_days_target END,
               forfeit = CASE WHEN $6::boolean THEN $7::text ELSE forfeit END
-        WHERE group_id = $1`,
-      [groupId, ...sent(patch.targets?.sessions), ...sent(patch.targets?.dryDays), ...sent(patch.forfeit)],
+        WHERE id = $1`,
+      [season.id, ...sent(patch.targets?.sessions), ...sent(patch.targets?.dryDays), ...sent(patch.forfeit)],
     );
   });
+}
+
+const DAY_MS = 86_400_000;
+const ISO_DATE = 10;
+const utcDateOf = (at: Date, days: number): string => new Date(at.getTime() + days * DAY_MS).toISOString().slice(0, ISO_DATE);
+const IdRow = z.object({ group_id: z.string() });
+
+async function seasonLineCandidates(db: Db, at: Date): Promise<string[]> {
+  const result = await db.query(
+    `SELECT DISTINCT s.group_id FROM seasons s
+      WHERE s.added_at IS NOT NULL AND s.starts_on <= $1::date AND s.ends_on >= $2::date
+        AND NOT EXISTS (SELECT 1 FROM chat_events e WHERE e.group_id = s.group_id AND e.type = 'season' AND e.day = s.starts_on)
+      ORDER BY s.group_id`,
+    [utcDateOf(at, 1), utcDateOf(at, -1)],
+  );
+  return result.rows.map((row) => IdRow.parse(row).group_id);
 }
 
 export function createGroupStore(db: Db): GroupStore {
@@ -253,9 +266,14 @@ export function createGroupStore(db: Db): GroupStore {
         throw refusalOf(error);
       }
     },
-    update: (groupId: string, patch: PatchGroup) => update(db, groupId, patch),
+    update: (groupId: string, patch: PatchGroup, at: Date) => update(db, groupId, patch, at),
     leave: (leaving: Leaving) => leave(db, leaving),
     setSharing: (memberId: string, sharing: Sharing) => setSharing(db, memberId, sharing),
     setMuted: (memberId: string, muted: boolean) => setMuted(db, memberId, muted),
+    addSeason: (groupId: string, ownerId: PersonId, season: NewSeason, at: Date) =>
+      db.transaction((tx) => addSeasonIn(tx, groupId, ownerId, season, at)),
+    moveSeason: (groupId: string, ownerId: PersonId, move: Readonly<{ seasonId: string; dates: SeasonDates }>, at: Date) =>
+      db.transaction((tx) => moveSeasonIn(tx, groupId, ownerId, move, at)),
+    seasonLineCandidates: (at: Date) => seasonLineCandidates(db, at),
   });
 }

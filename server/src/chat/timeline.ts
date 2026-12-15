@@ -6,10 +6,13 @@
 // A poll (after a cursor) reads the event lines by seq, from the server's own table, and the room
 // only when the server has written into it since (or is watching it): one read shared by the group.
 //
+// A line about a friend carries its cheers as the reader sees them (cheers/view.ts).
+//
 // When Automatos cannot be read, the page still holds the event lines, `messages` is "missing", and
 // the cursors still ask for what was missed.
 
 import { refusedWith, type CorePage } from '../automatos/index.js';
+import { withCheers } from '../cheers/view.js';
 import { utcOf } from '../automatos/shapes.js';
 import { errorKindOf } from '../logger.js';
 import type { Member } from '../groups/store.js';
@@ -142,7 +145,7 @@ export async function pageOf(deps: SyncDeps, reader: Reader, from: PageFrom, lim
   const e = nextEventPos(from.e, lines, limit, kept);
   const top = from.m === 'top' && from.e === 'top';
   return {
-    items: shownTo(reader.view, kept, hiddenOf(reader.view, lines)),
+    items: await withCheers(deps, reader, shownTo(reader.view, kept, hiddenOf(reader.view, lines))),
     gone: [],
     before: m === 'end' && e === 'end' ? null : encodeCursor({ g: reader.groupId, k: 'b', m, e }),
     after: top ? encodeCursor(afterOf(reader, seq, room, read)) : null,
@@ -215,7 +218,7 @@ export async function pollOf(deps: PollDeps, reader: Reader, cursor: AfterCursor
   const events = taken.filter((line) => !line.removed && !hidden.has(line.id)).map((line) => itemFor(reader, line));
   const after: AfterCursor = { g: reader.groupId, k: 'a', s, c: messages.c, m: messages.m, t: messages.t };
   return {
-    items: shownTo(reader.view, [...events, ...messages.items].sort(byTime), new Set()),
+    items: await withCheers(deps, reader, shownTo(reader.view, [...events, ...messages.items].sort(byTime), new Set())),
     gone,
     before: null,
     after: encodeCursor(after),

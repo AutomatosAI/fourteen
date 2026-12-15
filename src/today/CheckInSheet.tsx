@@ -18,7 +18,7 @@ import { AddPhotoPanel } from '../photos/AddPhotoSheet';
 import { attachToCheckIn } from '../photos/check-in-photos';
 import { photoRefusalWords, type PhotoDraft } from '../photos/draft';
 import { PhotoDraftCard } from '../photos/PhotoDraftCard';
-import { useDraft } from '../photos/use-draft';
+import { usePhotoDraft } from '../photos/use-photo-draft';
 import { PHOTO_COPY } from '../photos/strings';
 import { useTokens } from '../styles/theme';
 import { Button, IconButton, Pill, Sheet, Text, useAnnounce, useToast } from '../ui';
@@ -26,7 +26,7 @@ import * as model from './check-in';
 import { checkInRefusalWords } from './refusals';
 import { CHECK_IN_TYPES } from './schemas';
 import { CHECK_IN_COPY } from './strings';
-import { useCheckIn } from './use-today';
+import { useCheckIn, useRefreshDays } from './use-today';
 
 const LINE_LEVEL = 4;
 
@@ -84,10 +84,11 @@ function SheetBody({
   const client = useApiClient();
   const name = useMe().data?.displayName ?? '';
   const [draft, setDraft] = useState(() => model.firstDraft(bounds));
-  const [photo, setPhoto] = useDraft();
+  const [photo, setPhoto] = usePhotoDraft();
   const [picking, setPicking] = useState(false);
   const [shown, setShown] = useState<string | undefined>();
   const send = useCheckIn();
+  const refresh = useRefreshDays();
   const ready = model.finished(draft, bounds);
   // Each refusal is told once (VoiceOver), even when the same words come back on a second try.
   useAnnounce(shown, shown !== undefined, { occasion: send.submittedAt });
@@ -100,9 +101,9 @@ function SheetBody({
             model.wasAdded(session, kept) ? CHECK_IN_COPY.checkedIn : CHECK_IN_COPY.already,
           );
           if (photo !== null) {
-            attachToCheckIn(client, kept.date, photo).catch((error: unknown) =>
-              toast.show(photoRefusalWords(error)),
-            );
+            attachToCheckIn(client, kept.date, photo)
+              .then(refresh)
+              .catch((error: unknown) => toast.show(photoRefusalWords(error)));
           }
           onClose();
         },

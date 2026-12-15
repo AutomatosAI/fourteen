@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { MESSAGE_MOST } from '../coaches/Composer';
 import { useMe } from '../onboarding/use-me';
 import type { PhotoDraft } from '../photos/draft';
-import { useDraft } from '../photos/use-draft';
+import { usePhotoDraft } from '../photos/use-photo-draft';
 import { CAPTION_MOST } from '../photos/schemas';
 import { goesToCoach } from './photo-to-coach';
 import type { PostPhoto } from './posts';
@@ -17,7 +17,7 @@ import type { Mention } from './schemas';
 export function usePhotoBox() {
   const me = useMe();
   const chefPhotos = me.data?.capabilities.chefPhotos ?? false;
-  const [draft, setDraft, handOff] = useDraft();
+  const [draft, setDraft, handOff] = usePhotoDraft();
   const [adding, setAdding] = useState(false);
   /** The draft as a post's photo, taken out of the box (its preview goes once the post is sent). */
   const take = (mentions: readonly Mention[]): PostPhoto | undefined => {

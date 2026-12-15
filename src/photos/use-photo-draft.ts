@@ -12,7 +12,7 @@ export type DraftUpdate = PhotoDraft | null | ((current: PhotoDraft | null) => P
 
 const previewOf = (draft: PhotoDraft | null): string | null => draft?.photo.previewUri ?? null;
 
-export function useDraft(): readonly [
+export function usePhotoDraft(): readonly [
   PhotoDraft | null,
   (next: DraftUpdate) => void,
   () => PhotoDraft | null,

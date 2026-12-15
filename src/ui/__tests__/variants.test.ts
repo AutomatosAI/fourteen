@@ -36,8 +36,8 @@ import {
   type TextVariant,
 } from '../variants';
 
-const LIGHT = tokensFor('fourteen', 'light');
-const DARK = tokensFor('fourteen', 'dark');
+const LIGHT = tokensFor('classic', 'light');
+const DARK = tokensFor('classic', 'dark');
 const SCHEMES: readonly Tokens[] = [LIGHT, DARK];
 const HEX = /^#[0-9A-F]{6}([0-9A-F]{2})?$/;
 const VARIANTS: readonly TextVariant[] = ['title', 'body', 'mono', 'eyebrow', 'thread'];

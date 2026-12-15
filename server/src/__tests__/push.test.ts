@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PUSHES_A_DAY } from '../push/send.js';
 import { errorOf, harness, type Harness } from './support/harness.js';
-import { block, memberIdOf, postMessage, pushedTo, putNotifications, putSharing, putToken, tokenFor } from './support/actions.js';
+import { block, groupOf, memberIdOf, postMessage, pushedTo, putNotifications, putSharing, putToken, tokenFor } from './support/actions.js';
 import { signedUp, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { checkIn, joinsNow, seasonGroup, setClock } from './support/season.js';
@@ -32,6 +32,9 @@ async function three(h: Harness): Promise<Three> {
   const bob = await joinsNow(h, sam, 'Bob');
   const ana = await joinsNow(h, sam, 'Ana');
   for (const [who, token] of [[sam, SAM], [bob, BOB], [ana, ANA]] as const) expect((await putToken(h, who, token)).statusCode).toBe(204);
+  // The week's challenge was set on Monday at 08:00 (challenges/week.ts), so the jobs here push
+  // only what these tests are about.
+  await h.deps.chat.challenges.set((await groupOf(h, sam)).id, '2027-01-11', 'long_one', h.clock.now);
   return { sam, bob, ana };
 }
 

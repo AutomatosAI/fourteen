@@ -2,11 +2,12 @@
 // there is more, the out-of-date line after a failed refresh, the line for messages that could not
 // be read, then the rows. It follows the newest message, or, after a tap on a push that named an
 // item the timeline holds, scrolls to that item once (focusRow). A friend's or a coach's message
-// hands its actions up (actions.ts).
+// hands its actions up (actions.ts). A line about a friend takes a cheer (src/cheers).
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
+import { useCheers } from '../cheers/use-cheers';
 import { GROUP_PLACE_COPY } from '../group/strings';
 import { useTokens } from '../styles/theme';
 import { Button, ErrorState, LoadingState, OutOfDateNote, Text } from '../ui';
@@ -63,7 +64,14 @@ export function ChatTimeline({ chat, groupRead, focus, onFocused, onActions }: C
     () => withSaved(chat.timeline, chat.posts.saved),
     [chat.timeline, chat.posts.saved],
   );
-  const rows = chatRows({ ...chat.posts, items, now, polledFrom: chat.timeline.polledFrom });
+  const cheers = useCheers(chat.readNow, items);
+  const rows = chatRows({
+    ...chat.posts,
+    items,
+    now,
+    polledFrom: chat.timeline.polledFrom,
+    cheered: cheers.wanted,
+  });
   const aim = focusRow(rows, focus);
   const goTo = (y: number) => {
     scroll.current?.scrollTo({ y, animated: true });
@@ -111,7 +119,7 @@ export function ChatTimeline({ chat, groupRead, focus, onFocused, onActions }: C
       <PageState chat={chat} empty={rows.length === 0} />
       {rows.map((row) => (
         <View key={row.key} onLayout={laidOut(row.key)}>
-          <ChatRow row={row} onRetry={chat.retry} onActions={onActions} />
+          <ChatRow row={row} onRetry={chat.retry} onActions={onActions} onCheer={cheers.toggle} />
         </View>
       ))}
     </ScrollView>

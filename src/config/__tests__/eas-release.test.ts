@@ -1,19 +1,27 @@
 // Release plumbing, kept from Automatos Go: the eas.json profiles the workflows name, and delivery
 // on EAS Workflows (.eas/workflows) instead of GitHub Actions. A wrong trigger, profile, channel
 // or environment ships to the wrong builds or spends an iOS build for nothing, so each is pinned.
-// app.json's EAS link (owner, project id, update URL) is settings/identity.ts's.
-// `yaml` is metro-config's YAML parser (Expo's bundler), already installed: no new dependency.
+// app.json's EAS link (owner, project id, update URL) is settings/identity.ts's. The Android
+// deliveries are eas-android.test.ts's.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
-import { z } from 'zod';
 
 import easJson from '../../../eas.json';
 import { APP_IDENTITY } from '../../release/__tests__/settings/identity';
 import { expo, PROJECT_ROOT } from './app-json';
+import {
+  BY_HAND_ONLY,
+  HEAD_CHECK,
+  MAX_WORKFLOW_BYTES,
+  readWorkflow,
+  RELEASE_CHECK,
+  SHIPPING_JOB_TYPES,
+  workflowFiles,
+  workflowPath,
+} from './eas-workflow';
 import {
   beforeUpdateSteps,
   EXACT_MAIN,
@@ -25,45 +33,16 @@ import {
   type HookStep,
 } from './hook-shell';
 
-const WORKFLOWS_DIR = '.eas/workflows';
-// EAS rejects a workflow file over 16 KiB (docs.expo.dev/eas/workflows/syntax, 'Workflow files').
-const MAX_WORKFLOW_BYTES = 16 * 1024;
 const FINGERPRINT_HASH = '${{ needs.fingerprint.outputs.ios_fingerprint_hash }}';
 const FOUND = '${{ needs.get_ios_build.outputs.build_id }}';
 const NOT_FOUND = '${{ !needs.get_ios_build.outputs.build_id }}';
-const RELEASE_CHECK = 'Check the release environment (no secret in an EXPO_PUBLIC_ value)';
-const HEAD_CHECK = 'Stop if main has moved on (its own run ships this change too)';
+const ANDROID_HASH = '${{ needs.fingerprint.outputs.android_fingerprint_hash }}';
+const ANDROID_FOUND = '${{ needs.get_android_build.outputs.build_id }}';
+const ANDROID_NOT_FOUND = '${{ !needs.get_android_build.outputs.build_id }}';
 // commit shas for the head check: this run's, an older one and a newer one
 const SHA = 'a'.repeat(40);
 const OLDER = 'b'.repeat(40);
 const NEWER = 'c'.repeat(40);
-
-const jobSchema = z
-  .object({
-    type: z.string(),
-    needs: z.array(z.string()).optional(),
-    if: z.string().optional(),
-    environment: z.string().optional(),
-    params: z.record(z.unknown()).optional(),
-  })
-  .passthrough();
-
-const workflowSchema = z.object({
-  name: z.string().min(1),
-  on: z.record(z.unknown()),
-  concurrency: z.object({ cancel_in_progress: z.boolean(), group: z.string() }),
-  jobs: z.record(jobSchema),
-});
-
-type Workflow = z.infer<typeof workflowSchema>;
-
-function workflowPath(file: string): string {
-  return path.join(PROJECT_ROOT, WORKFLOWS_DIR, file);
-}
-
-function readWorkflow(file: string): Workflow {
-  return workflowSchema.parse(parse(readFileSync(workflowPath(file), 'utf8')));
-}
 
 function stepNamed(steps: readonly HookStep[], name: string): HookStep {
   const step = steps.find((candidate) => candidate.name === name);
@@ -90,16 +69,49 @@ describe('app.json carries the EAS project link', () => {
 });
 
 describe('.eas/workflows', () => {
-  it('holds exactly the TestFlight delivery and the pull request check', () => {
-    expect(readdirSync(path.join(PROJECT_ROOT, WORKFLOWS_DIR)).sort()).toEqual([
+  it('holds exactly the deliveries (TestFlight, Android by link, three Play tracks) and the PR check', () => {
+    expect(workflowFiles()).toEqual([
+      'android-apk.yml',
+      'play-closed.yml',
+      'play-internal.yml',
+      'play-production.yml',
       'pr-check.yml',
       'testflight.yml',
     ]);
   });
 
-  it.each(['pr-check.yml', 'testflight.yml'])('%s fits the 16 KiB workflow limit', (file) => {
+  it.each(workflowFiles())('%s fits the 16 KiB workflow limit', (file) => {
     expect(statSync(workflowPath(file)).size).toBeLessThanOrEqual(MAX_WORKFLOW_BYTES);
   });
+
+  // Nothing builds or ships on a merge or a push: a workflow with a job that builds, submits or
+  // publishes starts only by hand, and no workflow at all listens to a push.
+  it.each(workflowFiles())('%s never ships on a merge or a push', (file) => {
+    const workflow = readWorkflow(file);
+    const ships = Object.values(workflow.jobs).some((job) => SHIPPING_JOB_TYPES.includes(job.type));
+    expect(workflow.on).not.toHaveProperty('push');
+    expect(workflow.on).not.toHaveProperty('schedule');
+    if (ships) expect(workflow.on).toEqual(BY_HAND_ONLY);
+  });
+
+  // Every delivery runs the same head check and the release check for its own build profile.
+  it.each(workflowFiles().filter((file) => file !== 'pr-check.yml'))(
+    "%s: its update checks the release environment of its build's profile, then main's head",
+    (file) => {
+      const { jobs } = readWorkflow(file);
+      const steps = beforeUpdateSteps(jobs.publish_update.hooks);
+      expect(steps.map((step) => step.name)).toEqual([RELEASE_CHECK, HEAD_CHECK]);
+      const build = Object.values(jobs).find((job) => job.type === 'build');
+      const profile = String(build?.params?.profile);
+      expect(stepNamed(steps, RELEASE_CHECK).run.trim()).toBe(
+        `node scripts/check-release-env.js ${profile}`,
+      );
+      const testflight = beforeUpdateSteps(
+        readWorkflow('testflight.yml').jobs.publish_update.hooks,
+      );
+      expect(stepNamed(steps, HEAD_CHECK).run).toBe(stepNamed(testflight, HEAD_CHECK).run);
+    },
+  );
 
   it('GitHub Actions only checks: no second delivery path', () => {
     // server.yml checks Fourteen's own server (server/) and pushes nothing; key-scan.yml reads the
@@ -170,7 +182,9 @@ describe('.eas/workflows/testflight.yml (started by hand only)', () => {
     });
   });
 
-  it('found: publishes an iOS update on the testflight channel in the same environment', () => {
+  // Both platforms: Android testers share the channel, so one change reaches every tester. Each
+  // platform's bundle only reaches builds of its own fingerprint.
+  it('found: publishes an update for both platforms on the testflight channel, same environment', () => {
     expect(jobs.publish_update).toMatchObject({
       type: 'update',
       needs: ['get_ios_build'],
@@ -178,7 +192,7 @@ describe('.eas/workflows/testflight.yml (started by hand only)', () => {
       environment: testflightProfile.environment,
       params: {
         channel: testflightProfile.channel,
-        platform: 'ios',
+        platform: 'all',
         // no Sentry token in the repo or on EAS yet: no failing upload in every update log
         upload_sentry_sourcemaps: false,
       },
@@ -314,13 +328,27 @@ describe('.eas/workflows/pr-check.yml (pull requests to main)', () => {
     expect(workflow.on).toEqual({ pull_request: { branches: ['main'] } });
   });
 
-  it('is cheap: a fingerprint, a lookup and comments, never a build, update or submit', () => {
+  it('is cheap: a fingerprint, two lookups and comments, never a build, update or submit', () => {
     expect([...types].sort()).toEqual([
       'fingerprint',
       'get-build',
+      'get-build',
+      'github-comment',
+      'github-comment',
       'github-comment',
       'github-comment',
     ]);
+  });
+
+  it('makes the Android lookup of android-apk.yml, without waiting', () => {
+    expect(jobs.get_android_build.params).toEqual({
+      platform: 'android',
+      profile: 'android-apk',
+      fingerprint_hash: ANDROID_HASH,
+    });
+    expect(jobs.comment_android_ota).toMatchObject({ if: ANDROID_FOUND });
+    expect(jobs.comment_android_native).toMatchObject({ if: ANDROID_NOT_FOUND });
+    expect(String(jobs.comment_android_native.params?.payload)).toContain('native Android build');
   });
 
   it('makes the same lookup as the delivery, without waiting', () => {

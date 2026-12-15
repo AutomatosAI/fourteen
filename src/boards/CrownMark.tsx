@@ -4,7 +4,7 @@
 
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { useTokens } from '../styles/theme';
+import { useRoles } from '../styles/theme';
 
 const VIEW_BOX = '0 0 100 100';
 const SMALLEST = 16;
@@ -17,9 +17,15 @@ const BALLS: readonly (readonly [number, number])[] = [
 ];
 const POINTS = 'M14 76 L14 38 L33 56 L50 30 L67 56 L86 38 L86 76 Z';
 
-export function CrownMark({ size = SMALLEST }: { readonly size?: number }) {
-  const { colours } = useTokens();
-  const fill = colours.accent;
+export type CrownMarkProps = {
+  readonly size?: number;
+  /** Another look's crown colour (Settings' look previews); the look on screen's when omitted. */
+  readonly colour?: string;
+};
+
+export function CrownMark({ size = SMALLEST, colour }: CrownMarkProps) {
+  const crown = useRoles().crown;
+  const fill = colour ?? crown;
   return (
     <Svg
       width={Math.max(size, SMALLEST)}

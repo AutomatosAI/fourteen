@@ -31,7 +31,17 @@ const COMPLETE = {
   EXPO_PUBLIC_PRIVACY_URL: 'https://fourteen.example.test/privacy',
   EXPO_PUBLIC_TERMS_URL: 'https://fourteen.example.test/terms',
 };
-const EVERY_PROFILE = ['production', 'preview', 'testflight', 'development', '', 'unknown'];
+const EVERY_PROFILE = [
+  'production',
+  'preview',
+  'testflight',
+  'android-apk',
+  'play-internal',
+  'play-closed',
+  'development',
+  '',
+  'unknown',
+];
 const EXTRA = 'EXPO_PUBLIC_EXTRA';
 
 const SECRET_KEY = "a sign-in or payment provider's secret key";

@@ -124,6 +124,7 @@
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/adaptive-icon.png",
+        "monochromeImage": "./assets/brand/adaptive-monochrome.png",
         "backgroundColor": "#0a0a0b"
       },
       "permissions": [
@@ -229,8 +230,15 @@
           "background": false
         }
       ],
+      "./plugins/with-health-privacy",
       "react-native-health-connect",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/brand/notification-icon.png",
+          "color": "#FF5F1F"
+        }
+      ],
       [
         "expo-image-picker",
         {

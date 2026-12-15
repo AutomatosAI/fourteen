@@ -33,6 +33,7 @@ import { Chip, Header, Text, useAnnounce } from '../ui';
 import { NO_SHEET, type ActionSheet } from './actions';
 import { ChatAsk } from './ChatAsk';
 import { ChatTimeline, type GroupRead } from './ChatTimeline';
+import { draftKey } from './drafts';
 import { MentionList } from './MentionList';
 import { MessageActions } from './MessageActions';
 import {
@@ -51,6 +52,7 @@ import { CHAT_COPY } from './strings';
 import { AddPhotoSheet } from '../photos/AddPhotoSheet';
 import { PhotoDraftCard } from '../photos/PhotoDraftCard';
 import { useChat, type Chat } from './use-chat';
+import { useDraft } from './use-draft';
 import { usePhotoBox, type PhotoBox } from './use-photo-box';
 
 const LINE_LEVEL = 5;
@@ -79,7 +81,7 @@ function coachNamed(mentions: readonly Mention[]): string {
 }
 
 function useBox(chat: Chat, group: Group, photo: PhotoBox) {
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(draftKey({ kind: 'group', groupId: group.id }));
   const [cursor, setCursor] = useState(0);
   const [held, setHeld] = useState<readonly Held[]>([]);
   const [refusal, setRefusal] = useState<Refusal | null>(null);

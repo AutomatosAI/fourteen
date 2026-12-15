@@ -11,6 +11,10 @@ export const groupRoutes = Object.freeze({
   current: { method: 'GET', path: '/v1/groups/current' },
   /** The owner changes the name, the targets or the forfeit. */
   change: { method: 'PATCH', path: '/v1/groups/current' },
+  /** The owner adds a season: the warm-up, or the next one. */
+  addSeason: { method: 'POST', path: '/v1/groups/current/seasons' },
+  /** The owner moves a season that has not started. */
+  moveSeason: { method: 'PUT', path: '/v1/groups/current/seasons/{id}/dates' },
   /** The owner makes a new invite; an open one stops working. */
   newInvite: { method: 'POST', path: '/v1/groups/current/invite' },
   /** The owner cancels the open invite. */

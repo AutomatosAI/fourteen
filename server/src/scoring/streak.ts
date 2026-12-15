@@ -9,14 +9,24 @@
 // Its state names the words the app shows: `waiting` (yesterday still open and not answered),
 // `running` (the count stands), `restarts` (a drink or a missed day ended it with nothing since:
 // it starts again tonight) or `starts` (nothing counted yet).
+//
+// Which days take an answer (docs/api.md, "A season that starts any day"): a day of the current
+// season, on or after the day the person joined, while it is open. One more: the last day of the
+// season before, answered the morning after (yesterday, until noon) while the current season has
+// not begun, so a season with none straight after it closes as any season does. Once another
+// season has begun, that day is closed (`day_closed`); a day of an older season, or of none, is
+// `not_in_season`.
 
 import { addDays, dayStateOf, mondayOf, type LocalNow } from './calendar.js';
 import { targetsIn, type PersonRecord } from './person.js';
-import { inSeason, type SeasonDates } from './weeks.js';
+import { inSeason, seasonStateOf, type SeasonDates } from './weeks.js';
 
 export type StreakState = 'running' | 'waiting' | 'restarts' | 'starts';
 export type Streak = Readonly<{ days: number; state: StreakState }>;
 export type DayRefusal = 'not_in_season' | 'day_closed';
+
+/** The current season, and the one before it (null when there is none). */
+export type DaySeasons = Readonly<{ season: SeasonDates; previous: SeasonDates | null }>;
 
 type Walk = Readonly<{ days: number; waiting: boolean; ended: boolean }>;
 type Step = 'count' | 'skip' | 'wait' | 'end' | 'stop';
@@ -63,13 +73,25 @@ export function seasonDryDaysOf(person: PersonRecord, season: SeasonDates): numb
 }
 
 /** Why a day takes no answer from the person, or null when it does. */
-export function dayRefusalOf(season: SeasonDates, joinedOn: string, date: string, local: LocalNow): DayRefusal | null {
-  if (!inSeason(season, date) || date < joinedOn) return 'not_in_season';
-  return dayStateOf(date, local) === 'open' ? null : 'day_closed';
+export function dayRefusalOf(seasons: DaySeasons, joinedOn: string, date: string, local: LocalNow): DayRefusal | null {
+  if (date < joinedOn) return 'not_in_season';
+  const open = dayStateOf(date, local) === 'open';
+  if (inSeason(seasons.season, date)) return open ? null : 'day_closed';
+  const { previous } = seasons;
+  if (previous === null || !inSeason(previous, date)) return 'not_in_season';
+  const waiting = seasonStateOf(seasons.season, local.date) === 'before';
+  return waiting && open ? null : 'day_closed';
+}
+
+/** Whether a day is one of the person's for the dry question: a day of the current season from the
+ * day they joined, or the season before's last day while it still takes an answer. */
+export function isAskedDay(seasons: DaySeasons, joinedOn: string, date: string, local: LocalNow): boolean {
+  if (inSeason(seasons.season, date)) return date >= joinedOn;
+  return dayRefusalOf(seasons, joinedOn, date, local) === null;
 }
 
 /** The days a check-in (or a dry answer) is taken for now, oldest first: yesterday and today, each
  * while dayRefusalOf takes it. The check-in routes refuse by the same rule, so the two agree. */
-export function openDaysOf(season: SeasonDates, joinedOn: string, local: LocalNow): string[] {
-  return [addDays(local.date, -1), local.date].filter((date) => dayRefusalOf(season, joinedOn, date, local) === null);
+export function openDaysOf(seasons: DaySeasons, joinedOn: string, local: LocalNow): string[] {
+  return [addDays(local.date, -1), local.date].filter((date) => dayRefusalOf(seasons, joinedOn, date, local) === null);
 }

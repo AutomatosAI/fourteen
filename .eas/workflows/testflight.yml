@@ -15,6 +15,10 @@
 #                    one's "Build iOS" job is running.
 #   found     →      publish_update: an over-the-air update on channel "testflight" (minutes,
 #                    no build quota); TestFlight installs of that build pick it up on next launch.
+#                    It publishes both platforms: Android testers (android-apk.yml,
+#                    play-internal.yml, play-closed.yml) share the channel, so one change reaches
+#                    iPhone and Android testers together. Each platform's bundle only reaches
+#                    builds of its own fingerprint.
 #   not found →      build_ios: a native build (profile testflight, one of the month's iOS builds)
 #                    → submit_testflight: upload it to TestFlight (the submit job). Internal
 #                    groups with automatic distribution get it.
@@ -58,7 +62,7 @@ jobs:
     params:
       # no message: the update job uses the commit message
       channel: testflight
-      platform: ios
+      platform: all
       # the repository holds no Sentry token (D-NO-SECRETS); turn on with SENTRY_AUTH_TOKEN on EAS
       upload_sentry_sourcemaps: false
     hooks:

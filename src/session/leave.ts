@@ -5,7 +5,7 @@
 // class and never a reason to stop; src/push/registration.ts), the query cache and its persisted copy
 // (clearQueryCache), the provider (Clerk's sign-out on Fourteen's own Clerk application, then the
 // person's keychain items), every entry of the encrypted store but the phone's own choices
-// (PHONE_CHOICES: Light / Dark / System), then every keychain item that is the person's again
+// (PHONE_CHOICES: Light / Dark / System, and the look), then every keychain item that is the person's again
 // (src/storage/secure-registry.ts clearUserKeys: whatever Clerk's sign-out wrote back). The
 // encrypted store's key and the install marker's file stay; the store's key goes too when the store
 // was not emptied (an entry that would not delete, which still fails the leaving, or a launch whose
@@ -37,16 +37,21 @@ import type { AuthProvider } from '../auth/providers/types';
 import type { SecureKeyRegistry } from '../lib/secure-keys';
 import type { ListableStorage } from '../storage/encrypted-storage';
 import { clearUserKeys, STORAGE_KEY_ITEM } from '../storage/secure-registry';
+import { LOOK_STORAGE_KEY } from '../styles/look-choice';
 import { THEME_CHOICE_STORAGE_KEY } from '../styles/theme-choice';
 import { logger } from '../lib/logger';
 import { takeInvite } from '../navigation/pending-invite';
+import { forgetDrafts } from '../chat/drafts';
 import { advanceGeneration } from './generation';
 
 /**
  * The encrypted store's entries leaving keeps: how the phone looks, not whose it was. Everything
  * else in the store is the person's (the cache) and goes.
  */
-export const PHONE_CHOICES: readonly string[] = Object.freeze([THEME_CHOICE_STORAGE_KEY]);
+export const PHONE_CHOICES: readonly string[] = Object.freeze([
+  THEME_CHOICE_STORAGE_KEY,
+  LOOK_STORAGE_KEY,
+]);
 
 /** What clearUserData clears. */
 export type ClearUserDataDeps = {
@@ -128,6 +133,7 @@ async function clearPersonData(deps: ClearUserDataDeps): Promise<void> {
   advanceGeneration(); // work started before this point writes, sends and schedules nothing more
   takeInvite(); // an invite kept from a link is offered to the person who opened it, no one else
   deps.deleteFiles?.();
+  forgetDrafts(); // words typed and not sent are the person's: the next person never sees them
   await cancelScheduled(deps);
   const storeLeft = await shredUnlessEmptied(deps, clearStore(deps.storage));
   await clearUserKeys(deps.keys);

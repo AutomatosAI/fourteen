@@ -39,7 +39,7 @@ export function PictureOf({
   }
   if (picture.photoGone !== true) return null;
   return (
-    <Text level={NOTE_LEVEL} tone="muted">
+    <Text level={NOTE_LEVEL} tone="muted" ink={you ? 'mineQuiet' : undefined}>
       {PHOTO_COPY.unavailable}
     </Text>
   );

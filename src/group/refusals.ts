@@ -15,6 +15,12 @@ const WORDS: Readonly<Record<string, string>> = Object.freeze({
   owner_only: GROUP_REFUSALS.ownerOnly,
   no_group: GROUP_REFUSALS.noGroup,
   name_taken: GROUP_REFUSALS.nameTaken,
+  season_overlaps: GROUP_REFUSALS.seasonOverlaps,
+  season_waiting: GROUP_REFUSALS.seasonWaiting,
+  season_started: GROUP_REFUSALS.seasonStarted,
+  season_not_found: GROUP_REFUSALS.seasonNotFound,
+  season_date_passed: GROUP_REFUSALS.seasonDatePassed,
+  season_ended: GROUP_REFUSALS.seasonEnded,
 });
 
 /** The server's code on an ApiError, if it sent one. */

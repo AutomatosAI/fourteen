@@ -9,13 +9,32 @@
 //   left       {}
 //   crown      { week, holders: [memberId] }
 //   round_up   the week's table (scoring/week-table.ts) by memberId
+//   book            { kind, title, itemId }: a member shared a workout or recipe (PRD-002)
+//   plan            { date, part, type }: a member is in for a session that day
+//   challenge_set   { kind }: the week's challenge (no member)
+//   challenge_done  { kind }: a member, or the whole group (no member), did it
+//   season     { startsOn, endsOn }: a season the owner added has begun (no member)
 
 import { z } from 'zod';
 
+import { CHALLENGE_KINDS } from '../challenges/kinds.js';
 import { CHECK_IN_SOURCES, CHECK_IN_TYPES } from '../scoring/index.js';
 import type { WeekTable } from '../scoring/week-table.js';
 
-export const EVENT_TYPES = ['check_in', 'pint', 'joined', 'left', 'crown', 'round_up', 'photo'] as const;
+export const EVENT_TYPES = [
+  'check_in',
+  'pint',
+  'joined',
+  'left',
+  'crown',
+  'round_up',
+  'book',
+  'plan',
+  'challenge_set',
+  'challenge_done',
+  'season',
+  'photo',
+] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 const MEMBER_ID = z.string().min(1).max(64);
@@ -66,6 +85,29 @@ export const RoundUpData = z.strictObject({
 });
 export type RoundUpData = z.infer<typeof RoundUpData>;
 
+const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const SeasonData = z.strictObject({ startsOn: DATE, endsOn: DATE });
+export type SeasonData = z.infer<typeof SeasonData>;
+
+export const BOOK_KINDS = ['workout', 'recipe'] as const;
+export const PLAN_PARTS = ['morning', 'midday', 'evening'] as const;
+/** A book line's title: empty once the line is taken back, so a person's words do not stay in it. */
+const BOOK_TITLE_MAX = 60;
+
+export const BookData = z.strictObject({ kind: z.enum(BOOK_KINDS), title: z.string().max(BOOK_TITLE_MAX), itemId: z.uuid() });
+export type BookData = z.infer<typeof BookData>;
+
+export const PlanData = z.strictObject({
+  date: DATE,
+  part: z.enum(PLAN_PARTS),
+  type: z.enum(CHECK_IN_TYPES).nullable(),
+});
+export type PlanData = z.infer<typeof PlanData>;
+
+export const ChallengeData = z.strictObject({ kind: z.enum(CHALLENGE_KINDS) });
+export type ChallengeData = z.infer<typeof ChallengeData>;
+
 export type EventData =
   | Readonly<{ type: 'check_in'; data: CheckInData }>
   | Readonly<{ type: 'pint'; data: Record<string, never> }>
@@ -73,7 +115,21 @@ export type EventData =
   | Readonly<{ type: 'left'; data: Record<string, never> }>
   | Readonly<{ type: 'crown'; data: CrownData }>
   | Readonly<{ type: 'round_up'; data: RoundUpData }>
+  | Readonly<{ type: 'book'; data: BookData }>
+  | Readonly<{ type: 'plan'; data: PlanData }>
+  | Readonly<{ type: 'challenge_set'; data: ChallengeData }>
+  | Readonly<{ type: 'challenge_done'; data: ChallengeData }>
+  | Readonly<{ type: 'season'; data: SeasonData }>
   | Readonly<{ type: 'photo'; data: PhotoData }>;
+
+/** PRD-002's line types (the book, plans, the week's challenge). */
+export const EVERY_DAY_TYPES = ['book', 'plan', 'challenge_set', 'challenge_done'] as const;
+export type EveryDayType = (typeof EVERY_DAY_TYPES)[number];
+
+/** Whether a line is one of PRD-002's. */
+export function isEveryDayLine<T extends EventData>(line: T): line is Extract<T, Readonly<{ type: EveryDayType }>> {
+  return (EVERY_DAY_TYPES as readonly string[]).includes(line.type);
+}
 
 const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
   check_in: CheckInData,
@@ -82,6 +138,11 @@ const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
   left: EmptyData,
   crown: CrownData,
   round_up: RoundUpData,
+  book: BookData,
+  plan: PlanData,
+  challenge_set: ChallengeData,
+  challenge_done: ChallengeData,
+  season: SeasonData,
   photo: PhotoData,
 };
 

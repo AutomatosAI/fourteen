@@ -76,7 +76,7 @@ describe('groups and seasons', () => {
     expect(await errorOf(bad)).toMatchObject({ code: '23514' });
   });
 
-  it('refuses a season of the wrong length, a target out of range, a forfeit too long, and a second season', async () => {
+  it('refuses a season of the wrong length, a target out of range, a forfeit too long, and a season that shares a day', async () => {
     const g = await group();
     const season = (starts: string, ends: string, sessions: number | null = null, forfeit: string | null = null) =>
       db.query(
@@ -89,7 +89,15 @@ describe('groups and seasons', () => {
     expect(await errorOf(season('2027-01-01', '2027-01-31', 1841))).toMatchObject({ code: '23514' });
     expect(await errorOf(season('2027-01-01', '2027-01-31', null, 'x'.repeat(121)))).toMatchObject({ code: '23514' });
     await season('2027-01-01', '2027-04-02', 1840);
-    expect(await errorOf(season('2027-02-01', '2027-02-28'))).toMatchObject({ code: '23505' });
+    expect(await errorOf(season('2027-02-01', '2027-02-28'))).toMatchObject({ code: '23P01', constraint: 'seasons_apart' });
+    expect(await errorOf(season('2026-12-15', '2027-01-01'))).toMatchObject({ code: '23P01', constraint: 'seasons_apart' });
+    await season('2026-12-15', '2026-12-31');
+    await season('2027-04-03', '2027-04-30');
+    const days = await db.query(
+      'SELECT to_char(starts_on, \'YYYY-MM-DD\') AS starts_on FROM seasons WHERE group_id = $1 ORDER BY starts_on',
+      [g],
+    );
+    expect(days.rows.map((row) => (row as { starts_on: string }).starts_on)).toEqual(['2026-12-15', '2027-01-01', '2027-04-03']);
   });
 });
 

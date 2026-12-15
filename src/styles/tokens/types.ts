@@ -11,6 +11,12 @@ export type ColourScheme = 'light' | 'dark';
 /** The app's one style. The template's five style ids went with the other styles (TEMPLATE.md). */
 export type StyleId = 'fourteen';
 
+/**
+ * The colours a person picks in Settings > Appearance, each light and dark (looks.ts). The style
+ * (type, radii, controls) is the same for all four; only the colours change.
+ */
+export type LookId = 'night-match' | 'racing-green' | 'late-licence' | 'classic';
+
 /** 'muted-foreground' → 'mutedForeground', 'chart-1' → 'chart1'. */
 type Camel<S extends string> = S extends `${infer Head}-${infer Tail}`
   ? `${Head}${Capitalize<Camel<Tail>>}`
@@ -60,6 +66,7 @@ export type ThreadPaint = {
 
 export type Tokens = {
   readonly style: StyleId;
+  readonly look: LookId;
   readonly scheme: ColourScheme;
   readonly colours: Colours;
   readonly radii: Radii;

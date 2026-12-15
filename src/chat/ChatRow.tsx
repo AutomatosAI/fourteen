@@ -1,7 +1,8 @@
 // One row of the group chat (Components 2, C-10, C-11): a day line, a friend's message, the
 // person's own (sending, or "Not sent" with Try again), a coach's (its AI caption under it, and
 // only there), a removed message or a reply held back (fixed lines), an event line, the round-up
-// card, the safety card for the writer, and the room-busy line. A friend's or a coach's message
+// card, the safety card for the writer, and the room-busy line. A line about a friend carries its
+// cheer (src/cheers/CheerLine.tsx). A friend's or a coach's message
 // opens its actions on a long press (actions.ts: Report, and Block for a friend), and offers the
 // same as accessibility actions, so nothing needs the gesture. A photo (US-209) is drawn by
 // PhotoChatRow.tsx; the person's own photo offers Delete photo on the same long press.
@@ -9,6 +10,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, View, type AccessibilityActionEvent } from 'react-native';
 
+import { CheerLine, CheerUnder } from '../cheers/CheerLine';
 import type { Coach } from '../coaches/coaches';
 import { CoachBubble, DayLine, FixedLine, FriendBubble, OwnBubble } from '../coaches/Bubbles';
 import { COACH_NAME, THREAD_COPY } from '../coaches/strings';
@@ -35,6 +37,8 @@ export type ChatRowProps = {
   readonly onRetry: (localId: string) => void;
   /** A row's actions: the menu (long press) or one action's sheet (accessibility action). */
   readonly onActions: (sheet: ActionSheet) => void;
+  /** A tap on a line's cheer (US-207): on, or taken back. */
+  readonly onCheer?: (eventId: string, on: boolean) => void;
 };
 
 /** A message with actions: a long press opens them, and each is an accessibility action too. */
@@ -111,9 +115,36 @@ function lineOf(row: Row): Readonly<{ text: string; time?: string }> | null {
   }
 }
 
-export function ChatRow({ row, onRetry, onActions }: ChatRowProps) {
+/** A fixed line: an event line about a friend with its cheer, or the app's line alone. */
+function Line({ row, onCheer }: Pick<ChatRowProps, 'row' | 'onCheer'>) {
   const line = lineOf(row);
-  if (line !== null) return <FixedLine text={line.text} time={line.time} />;
+  if (line === null) return null;
+  if (row.kind === 'event' && row.cheer !== null && onCheer !== undefined) {
+    return <CheerLine text={row.text} time={row.time} cheer={row.cheer} onCheer={onCheer} />;
+  }
+  return <FixedLine text={line.text} time={line.time} />;
+}
+
+type PhotoLineProps = Pick<ChatRowProps, 'onActions' | 'onCheer'> &
+  Readonly<{ row: Extract<Row, { kind: 'photo' }> }>;
+
+/** A photo, with its check-in's cheer under it: outside the pressable, so VoiceOver reaches it. */
+function PhotoLine({ row, onActions, onCheer }: PhotoLineProps) {
+  const { spacing } = useTokens();
+  return (
+    <View style={{ gap: spacing.space1 }}>
+      <WithActions row={row} label={photoRowLabel(row)} onActions={onActions}>
+        <PhotoChatRow row={row} />
+      </WithActions>
+      {row.cheer === null || onCheer === undefined ? null : (
+        <CheerUnder cheer={row.cheer} onCheer={onCheer} />
+      )}
+    </View>
+  );
+}
+
+export function ChatRow({ row, onRetry, onActions, onCheer }: ChatRowProps) {
+  if (lineOf(row) !== null) return <Line row={row} onCheer={onCheer} />;
   switch (row.kind) {
     case 'day':
       return <DayLine label={row.label} />;
@@ -135,11 +166,7 @@ export function ChatRow({ row, onRetry, onActions }: ChatRowProps) {
         </WithActions>
       );
     case 'photo':
-      return (
-        <WithActions row={row} label={photoRowLabel(row)} onActions={onActions}>
-          <PhotoChatRow row={row} />
-        </WithActions>
-      );
+      return <PhotoLine row={row} onActions={onActions} onCheer={onCheer} />;
     case 'friend':
       return (
         <WithActions
@@ -163,7 +190,13 @@ export function ChatRow({ row, onRetry, onActions }: ChatRowProps) {
           label={CHAT_COPY.messageLabel(coachName(row.coach), row.text, row.time)}
           onActions={onActions}
         >
-          <CoachBubble name={coachName(row.coach)} text={row.text} time={row.time} end={row.end} />
+          <CoachBubble
+            name={coachName(row.coach)}
+            coach={row.coach}
+            text={row.text}
+            time={row.time}
+            end={row.end}
+          />
         </WithActions>
       );
     case 'pending':

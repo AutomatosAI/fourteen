@@ -10,6 +10,7 @@ type Overrides = Readonly<{
   group?: Partial<Today['group']>;
   date?: string;
   checkInDays?: readonly string[];
+  checkInPhoto?: Today['checkInPhoto'];
   pint?: Today['pint'];
 }>;
 
@@ -25,6 +26,7 @@ export function todayBody(overrides: Overrides = {}) {
     date: overrides.date ?? '2027-01-17',
     season: { state: 'running', startsOn: '2027-01-01', endsOn: '2027-01-31', ...overrides.season },
     checkInDays: overrides.checkInDays ?? ['2027-01-17'],
+    checkInPhoto: overrides.checkInPhoto ?? null,
     dry: {
       doing: true,
       today: { date: '2027-01-17', answer: null, answeredAt: null },

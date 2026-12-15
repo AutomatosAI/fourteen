@@ -1,17 +1,23 @@
 // Coaches (C-14; US-113): the line, a row for each coach with its AI chip and its one line, opening
 // the private thread, and "What Auto knows about me" with its count, read from the same answer the
 // memories screen shows (use-memories.ts). A count not yet read, or that did not load, is not drawn.
+// Under the coaches, Workouts and Recipes (PRD-002 US-204, US-205): the person's own, the group's
+// and the ones that come with the app (src/book).
 
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import CookingPot from 'lucide-react-native/icons/cooking-pot';
+import Dumbbell from 'lucide-react-native/icons/dumbbell';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { BOOK_COPY } from '../book/strings';
 import { useMemories } from '../memories/use-memories';
 import { routes } from '../navigation/routes';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
 import { Card, Chip, Header, ListRow, Screen, Text } from '../ui';
+import { COACH_INK } from './Bubbles';
 import { COACHES, threadPath, type Coach } from './coaches';
 import { COACH_LINE, COACH_NAME, COACHES_COPY } from './strings';
 
@@ -26,7 +32,7 @@ function CoachRow({ coach }: { readonly coach: Coach }) {
       <View style={[styles.row, { gap: spacing.space3 }]}>
         <View style={[styles.grow, { gap: spacing.space1 }]}>
           <View style={[styles.row, { gap: spacing.space2 }]}>
-            <Text variant="title" level={4}>
+            <Text variant="title" level={4} ink={COACH_INK[coach]}>
               {name}
             </Text>
             <Chip label={COACHES_COPY.ai} tone="accent" />
@@ -56,6 +62,20 @@ export function CoachesScreen() {
         {COACHES.map((coach) => (
           <CoachRow key={coach} coach={coach} />
         ))}
+        <Card padding="space2">
+          <ListRow
+            title={BOOK_COPY.workouts}
+            summary={BOOK_COPY.workoutsLine}
+            icon={Dumbbell}
+            onPress={() => router.push(routes.workouts)}
+          />
+          <ListRow
+            title={BOOK_COPY.recipes}
+            summary={BOOK_COPY.recipesLine}
+            icon={CookingPot}
+            onPress={() => router.push(routes.recipes)}
+          />
+        </Card>
         <ListRow
           title={COACHES_COPY.knows}
           summary={count === undefined ? undefined : COACHES_COPY.things(count)}

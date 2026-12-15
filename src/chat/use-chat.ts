@@ -18,11 +18,11 @@ import type { ClearStep } from '../leaving/on-phone';
 import { logger } from '../lib/logger';
 import { currentGeneration, liveNow, type Live } from '../session/generation';
 import { postChatMessage, readChat } from './api';
+import { forgetGroupDrafts } from './drafts';
 import { EMPTY_TIMELINE, fromNewest, withOlder, withPoll, type Timeline } from './merge';
 import { chatClearSteps } from './on-phone';
 import { catchUp, nextPollWait, POLL_MS, type PollResult } from './poll';
 import { uploadPhoto } from '../photos/api';
-import { forgetDayPhotos } from '../photos/check-in-photos';
 import { dropPreview } from '../photos/files';
 import { forgetSessionPhotos } from '../photos/photo-cache';
 import { postChatPhoto } from './photo-api';
@@ -58,15 +58,14 @@ export function forgetSessionPosts(): void {
 
 /**
  * The chat's "clear this" steps for leaving the group (src/leaving/on-phone.ts): its pages and
- * posts, and both photo caches (the pictures read back, and the day's check-in photos).
+ * posts, its unsent words, and the pictures read back.
  */
 export function useChatClearing(): readonly ClearStep[] {
   const queryClient = useQueryClient();
   return useMemo(
     () => [
-      ...chatClearSteps(queryClient, forgetSessionPosts),
+      ...chatClearSteps(queryClient, forgetSessionPosts, forgetGroupDrafts),
       forgetSessionPhotos,
-      forgetDayPhotos,
     ],
     [queryClient],
   );

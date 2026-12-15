@@ -1,10 +1,11 @@
 // The Express app, built from its deps and never listening by itself (main.ts listens; the tests
 // inject requests). In order: a request id, one log line per request, the JSON body parser with
 // its limit, the limit on refused sign-ins in front of /v1, the open routes behind the per-address
-// limit, the /v1 routes (routes/v1.ts) behind the sign-in check, the per-person limit, the guard
-// that refuses a person whose delete-all has begun (all but DELETE /v1/me) and, where a route says
-// so, the consent gate, a 404 for anything else, and the error handler that answers every
-// failure in the one envelope (http/failure.ts).
+// limit (the health checks, the invite page, the legal pages and the two app-link files), the /v1
+// routes (routes/v1.ts) behind the sign-in check, the per-person limit, the guard that refuses a
+// person whose delete-all has begun (all but DELETE /v1/me) and, where a route says so, the consent
+// gate, a 404 for anything else, and the error handler that answers every failure in the one
+// envelope (http/failure.ts).
 
 import express, { type RequestHandler } from 'express';
 
@@ -21,7 +22,9 @@ import { requestLine } from './http/request-line.js';
 import { wrongCodeLimit } from './http/wrong-code-limit.js';
 import { healthz, readyz } from './routes/health.js';
 import { invitePage } from './routes/invite-page.js';
-import { privacyPage, termsPage } from './routes/legal-pages.js';
+import { LEGAL_PATHS } from './legal/words.js';
+import { appleAppSiteAssociation, assetLinks } from './routes/app-links.js';
+import { deleteAccountPage, privacyPage, termsPage } from './routes/legal-pages.js';
 import { v1Routes, type V1Route } from './routes/v1.js';
 
 function limitsOf(deps: AppDeps) {
@@ -90,8 +93,11 @@ export function createApp(deps: AppDeps): express.Express {
   app.get('/healthz', limits.open, healthz);
   app.get('/readyz', limits.open, readyz(deps));
   app.get('/j/:code', limits.open, invitePage);
-  app.get('/privacy', limits.open, privacyPage);
-  app.get('/terms', limits.open, termsPage);
+  app.get(LEGAL_PATHS.privacy, limits.open, privacyPage);
+  app.get(LEGAL_PATHS.terms, limits.open, termsPage);
+  app.get(LEGAL_PATHS.deleteAccount, limits.open, deleteAccountPage);
+  app.get('/.well-known/assetlinks.json', limits.open, assetLinks(deps.androidCertFingerprints));
+  app.get('/.well-known/apple-app-site-association', limits.open, appleAppSiteAssociation);
   for (const route of v1Routes(deps)) mount(app, route, chainOf(deps, limits, route));
 
   app.use(unmatched);

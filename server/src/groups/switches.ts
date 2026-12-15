@@ -1,8 +1,9 @@
 // A member's switches, kept on the membership (docs/api.md, "What the group sees" and "Push"): what
 // the group sees of them, and their mute of the group. A new membership starts with the defaults.
 //
-// When `checkIns` changes, the member's check-in lines take a new seq, so the other members' next
-// poll sees them again: shown once more, or listed in `gone` (chat/visible.ts decides per reader).
+// When `checkIns` changes, the member's check-in, plan and challenge-done lines take a new seq, so the
+// other members' next poll sees them again: shown once more, or listed in `gone` (chat/visible.ts
+// decides per reader).
 // When the member goes on or off the score board, the group's crown and round-up lines take a new
 // seq too, as what they show of the member changes.
 
@@ -29,9 +30,11 @@ export async function setSharing(db: Db, memberId: string, sharing: Sharing): Pr
       sharing.tellOnCheckIn,
     ]);
     if (before.shares_check_ins !== sharing.checkIns) {
-      await tx.query(`UPDATE chat_events SET seq = ${NEXT_SEQ} WHERE member_id = $1 AND type = 'check_in' AND removed_at IS NULL`, [
-        memberId,
-      ]);
+      await tx.query(
+        `UPDATE chat_events SET seq = ${NEXT_SEQ}
+          WHERE member_id = $1 AND type IN ('check_in', 'plan', 'challenge_done') AND removed_at IS NULL`,
+        [memberId],
+      );
     }
     const wasOn = before.shares_check_ins && before.shares_dry_days;
     if (wasOn === (sharing.checkIns && sharing.dryDays)) return;

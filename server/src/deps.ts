@@ -48,6 +48,9 @@ export type AppDeps = Readonly<{
   later: Later;
   /** The https address invite links start with (INVITE_LINK_BASE_URL), no trailing slash. */
   inviteLinkBase: string;
+  /** The Android app's signing certificates' SHA-256 (ANDROID_CERT_SHA256), for
+   * /.well-known/assetlinks.json; empty when not set. */
+  androidCertFingerprints: readonly string[];
   log: Logger;
   /** True behind Railway's edge: the per-address limit reads X-Real-IP. */
   trustRealIp: boolean;

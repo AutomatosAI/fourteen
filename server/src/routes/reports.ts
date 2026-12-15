@@ -2,9 +2,13 @@
 //
 // POST /v1/reports   { itemId, reason, note? }            an item in the group chat the caller can read
 //                    { coach, replyId, reason, note? }    a coach's reply in the caller's private thread
+//                    { target: { type: "book", id }, reason, note? }
+//                                                         a workout or recipe in the caller's book or
+//                                                         their group's, as they see it
 //
 // A group item is kept here with its words as they stood (safety/find-item.ts finds it), and its
-// picture when it has one (photos/report-picture.ts), for as long as the report is kept. A private
+// picture when it has one (photos/report-picture.ts), for as long as the report is kept; a book item
+// with every text in it, and its writer when a coach wrote it. A private
 // reply is passed on to Automatos's report route for the person, and kept here with no words. 201
 // with the report's id; 200 with the same id when the person already reported that item. At most
 // `reportsPerHour` a person in any hour (429 limit_reached). After the answer, the named contact's
@@ -27,6 +31,7 @@ import type { Person } from '../people/store.js';
 import { WebhookError, type ReportNotice } from '../safety/webhook.js';
 import { findItem, type ItemDeps } from '../safety/find-item.js';
 import { REPORT_REASONS, type Kept, type NewReport, type ReportTarget } from '../safety/reports-store.js';
+import { groupBookFor, reportWordsOf } from '../book/view.js';
 import { reportedPictureOf } from '../photos/report-picture.js';
 import { inGroupOrRefuse } from './chat.js';
 
@@ -39,7 +44,8 @@ export const NOTE_MAX_CHARS = 500;
 const common = { reason: z.enum(REPORT_REASONS), note: z.string().trim().max(NOTE_MAX_CHARS).optional() };
 const ItemBody = z.strictObject({ itemId: z.string().min(1).max(256), ...common });
 const ReplyBody = z.strictObject({ coach: coachSchema, replyId: z.uuid(), ...common });
-const ReportBody = z.union([ItemBody, ReplyBody]);
+const BookBody = z.strictObject({ target: z.strictObject({ type: z.literal('book'), id: z.uuid() }), ...common });
+const ReportBody = z.union([ItemBody, ReplyBody, BookBody]);
 
 type Common = Pick<NewReport, 'reporter' | 'reason' | 'note' | 'at'>;
 
@@ -79,6 +85,31 @@ async function reportReply(deps: Deps, body: z.infer<typeof ReplyBody>, base: Co
   return { ...kept, target: 'private_reply' };
 }
 
+async function reportBook(deps: Deps, person: Person, id: string, base: Common): Promise<Made> {
+  const group = await groupBookFor(deps, person);
+  const own = await deps.chat.book.itemOf(id);
+  const item = own?.personId === person.id ? own : (group?.items.find((one) => one.id === id) ?? null);
+  if (item === null) throw itemNotFound();
+  const authorCoach = item.by === 'trainer' || item.by === 'chef' ? item.by : null;
+  const kept = await deps.safety.reports.add({
+    ...base,
+    groupId: group?.reader.groupId ?? null,
+    target: 'book',
+    targetId: item.id,
+    authorPersonId: item.personId,
+    authorCoach,
+    words: reportWordsOf(item.content),
+    automatosStatus: null,
+  });
+  return { ...kept, target: 'book' };
+}
+
+async function reportOf(deps: Deps, person: Person, body: z.infer<typeof ReportBody>, base: Common, res: Response): Promise<Made> {
+  if ('itemId' in body) return reportItem(deps, person, body.itemId, base, res);
+  if ('target' in body) return reportBook(deps, person, body.target.id, base);
+  return reportReply(deps, body, base, res);
+}
+
 function tellContact(deps: Deps, notice: ReportNotice): void {
   const { webhook } = deps.safety;
   if (webhook === null) return;
@@ -100,7 +131,7 @@ export function postReport(deps: Deps) {
     await refuseOverLimit(deps, person.id, at);
     const note = body.note === undefined || body.note === '' ? null : body.note;
     const base: Common = { reporter: person.id, reason: body.reason, note, at };
-    const kept = 'itemId' in body ? await reportItem(deps, person, body.itemId, base, res) : await reportReply(deps, body, base, res);
+    const kept = await reportOf(deps, person, body, base, res);
     res.status(kept.created ? 201 : 200).json({ reportId: kept.reportId });
     if (!kept.created) return;
     deps.log.info('report.received', { person: person.id, kind: kept.target, requestId: requestIdOf(res) });

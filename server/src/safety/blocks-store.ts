@@ -22,6 +22,9 @@ export interface BlockStore {
   /** The current members of the group the person blocked, in the group's order. */
   blockedIn(blocker: PersonId, groupId: string): Promise<Blocked[]>;
   viewOf(blocker: PersonId, groupId: string): Promise<BlockedView>;
+  /** Every membership in the group of a person the person blocked or who blocked them: what
+   * PRD-002 adds (plans, cheers, the book, the challenge) shows nothing of either to the other. */
+  apartIn(personId: PersonId, groupId: string): Promise<ReadonlySet<string>>;
   /** A message the server posted into the group's room for a member. */
   recordPost(messageId: string, groupId: string, memberId: string, at: Date): Promise<void>;
 }
@@ -39,6 +42,17 @@ async function viewOf(db: Db, blocker: PersonId, groupId: string): Promise<Block
   if (ids.length === 0) return NOTHING_BLOCKED;
   const posts = await db.query('SELECT message_id AS id FROM room_posts WHERE member_id = ANY($1::uuid[])', [ids]);
   return { members: new Set(ids), posts: new Set(posts.rows.map((row) => IdRow.parse(row).id)) };
+}
+
+async function apartIn(db: Db, personId: PersonId, groupId: string): Promise<ReadonlySet<string>> {
+  const result = await db.query(
+    `SELECT m.id FROM members m
+      WHERE m.group_id = $2
+        AND EXISTS (SELECT 1 FROM blocks b
+                     WHERE (b.blocker_id = $1 AND b.blocked_id = m.person_id) OR (b.blocked_id = $1 AND b.blocker_id = m.person_id))`,
+    [personId, groupId],
+  );
+  return new Set(result.rows.map((row) => IdRow.parse(row).id));
 }
 
 export function createBlockStore(db: Db): BlockStore {
@@ -67,6 +81,7 @@ export function createBlockStore(db: Db): BlockStore {
       });
     },
     viewOf: (blocker: PersonId, groupId: string) => viewOf(db, blocker, groupId),
+    apartIn: (personId: PersonId, groupId: string) => apartIn(db, personId, groupId),
     recordPost: async (messageId: string, groupId: string, memberId: string, at: Date): Promise<void> => {
       await db.query(
         'INSERT INTO room_posts (message_id, group_id, member_id, posted_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',

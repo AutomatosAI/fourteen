@@ -5,7 +5,9 @@
 
 import { z } from 'zod';
 
+import { MemberRefSchema } from '../group/member-ref';
 import { GROUP_MOST } from '../group/schemas';
+import { PhotoRefSchema } from '../photos/schemas';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const DaySchema = z.string().regex(DATE);
@@ -57,11 +59,86 @@ export const TrainedSchema = z.object({
 });
 export type Trained = z.infer<typeof TrainedSchema>;
 
+/** A check-in's types (docs/api.md POST /v1/check-ins), as a plan names them too. */
+const CHECK_IN_TYPE_NAMES = [
+  'strength',
+  'run',
+  'walk',
+  'cycle',
+  'swim',
+  'hiit',
+  'yoga',
+  'sport',
+  'other',
+] as const;
+
+/** The week's challenges (PRD-002 US-206): the server picks one from this list each Monday. */
+export const CHALLENGE_KINDS = [
+  'early_bird',
+  'lunch_break',
+  'weekend_double',
+  'mix_it_up',
+  'long_one',
+  'four_days',
+  'back_to_back',
+  'out_the_door',
+  'everyone_trains',
+] as const;
+export const ChallengeKindSchema = z.enum(CHALLENGE_KINDS);
+export type ChallengeKind = z.infer<typeof ChallengeKindSchema>;
+
+const ProgressSchema = z.object({ done: CountSchema, target: CountSchema, met: z.boolean() });
+export type Progress = z.infer<typeof ProgressSchema>;
+
+/**
+ * The week's challenge (docs/api.md GET /v1/today `challenge`): the person's own progress (null
+ * for a group challenge), who has done it, the group's progress (for a group challenge) and
+ * whether the person may swap it (the owner, once a week, until someone has done it).
+ */
+export const ChallengeSchema = z.object({
+  kind: ChallengeKindSchema,
+  endsOn: DaySchema,
+  you: ProgressSchema.nullable(),
+  doneBy: z.array(MemberRefSchema).max(GROUP_MOST),
+  group: ProgressSchema.nullable(),
+  canSwap: z.boolean(),
+});
+export type Challenge = z.infer<typeof ChallengeSchema>;
+
+export const PLAN_PARTS = ['morning', 'midday', 'evening'] as const;
+export const PlanPartSchema = z.enum(PLAN_PARTS);
+export type PlanPart = z.infer<typeof PlanPartSchema>;
+
+/** Who is training today or tomorrow (PRD-002 US-207): a member, when, and what if they said. */
+export const PlanSchema = z.object({
+  member: MemberRefSchema,
+  part: PlanPartSchema,
+  type: z.enum(CHECK_IN_TYPE_NAMES).nullable().catch(null),
+});
+export type Plan = z.infer<typeof PlanSchema>;
+
+const PlanListSchema = z
+  .array(z.unknown())
+  .max(GROUP_MOST)
+  .transform((values) =>
+    values.flatMap((value) => {
+      const read = PlanSchema.safeParse(value);
+      return read.success ? [read.data] : [];
+    }),
+  );
+
+export const NO_PLANS = Object.freeze({ today: [], tomorrow: [] });
+
+export const PlansSchema = z.object({ today: PlanListSchema, tomorrow: PlanListSchema });
+export type Plans = z.infer<typeof PlansSchema>;
+
 export const TodaySchema = z.object({
   date: DaySchema,
   season: z.object({ state: SeasonStateSchema, startsOn: DaySchema, endsOn: DaySchema }),
   /** The dates a check-in from the person is taken for right now, oldest first (docs/api.md). */
   checkInDays: z.array(DaySchema).max(2),
+  /** The picture on the person's check-in of today (US-209); null for none, or a server without it. */
+  checkInPhoto: PhotoRefSchema.nullable().catch(null),
   dry: z.object({
     doing: z.boolean(),
     today: DryDaySchema.nullable(),
@@ -79,6 +156,14 @@ export const TodaySchema = z.object({
   }),
   /** The pint button's next-morning follow-up: waiting when pressed yesterday and not answered. */
   pint: z.object({ followUp: z.object({ pressedAt: StampSchema }).nullable() }),
+  /**
+   * PRD-002 part B. Each reads as nothing when absent or not readable, so a server without them,
+   * or a challenge of a kind this version does not know, never breaks Today. The challenges done
+   * read as null (not 0) when not sent, so Me hides the tile rather than show a 0 it was not told.
+   */
+  challenge: ChallengeSchema.nullable().catch(null),
+  challengesDone: CountSchema.nullable().catch(null),
+  plans: PlansSchema.catch(NO_PLANS),
 });
 export type Today = z.infer<typeof TodaySchema>;
 
@@ -90,17 +175,7 @@ export const DryDayAnswerSchema = z.object({
 });
 export type DryDayAnswer = z.infer<typeof DryDayAnswerSchema>;
 
-export const CHECK_IN_TYPES = [
-  'strength',
-  'run',
-  'walk',
-  'cycle',
-  'swim',
-  'hiit',
-  'yoga',
-  'sport',
-  'other',
-] as const;
+export const CHECK_IN_TYPES = CHECK_IN_TYPE_NAMES;
 export const CheckInTypeSchema = z.enum(CHECK_IN_TYPES);
 export type CheckInType = z.infer<typeof CheckInTypeSchema>;
 

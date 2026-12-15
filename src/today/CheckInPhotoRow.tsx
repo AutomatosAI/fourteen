@@ -1,39 +1,42 @@
 // Today's check-in and its photo (US-209), while today still takes a check-in: Add a photo (the
-// sheet, then its preview, its words and Add to check-in) or, for a photo this phone added this
-// session, Remove photo. A photo added another time is not known here; adding one replaces it
-// (PUT /v1/check-ins/{date}/photo).
+// sheet, then its preview, its words and Add to check-in) or, while the check-in carries one
+// (GET /v1/today `checkInPhoto`), Remove photo. Today is read again after either.
 
 import ImagePlus from 'lucide-react-native/icons/image-plus';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useApiClient } from '../app-state/session';
 import { AddPhotoSheet } from '../photos/AddPhotoSheet';
-import { attachToCheckIn, detachFromCheckIn, sessionDayPhotos } from '../photos/check-in-photos';
+import { removeCheckInPhoto } from '../photos/api';
+import { attachToCheckIn } from '../photos/check-in-photos';
 import { photoRefusalWords } from '../photos/draft';
 import { PhotoDraftCard } from '../photos/PhotoDraftCard';
-import { useDraft } from '../photos/use-draft';
+import { usePhotoDraft } from '../photos/use-photo-draft';
 import { PHOTO_COPY } from '../photos/strings';
 import { useTokens } from '../styles/theme';
 import { Button, useToast } from '../ui';
+import { useRefreshDays } from './use-today';
 
-function useDayPhoto(date: string) {
-  const store = sessionDayPhotos();
-  const photos = useSyncExternalStore(store.subscribe, store.get, store.get);
-  return photos[date];
-}
+export type CheckInPhotoRowProps = Readonly<{
+  /** Today's date in the group's zone. */
+  date: string;
+  /** Whether today's check-in carries a photo. */
+  has: boolean;
+}>;
 
-export function CheckInPhotoRow({ date }: { readonly date: string }) {
+export function CheckInPhotoRow({ date, has }: CheckInPhotoRowProps) {
   const { spacing } = useTokens();
   const client = useApiClient();
   const toast = useToast();
-  const held = useDayPhoto(date);
+  const refresh = useRefreshDays();
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useDraft();
+  const [draft, setDraft] = usePhotoDraft();
   const [busy, setBusy] = useState(false);
   const run = (work: Promise<unknown>, done: string, failed: (error: unknown) => string) => {
     setBusy(true);
     work
+      .then(refresh)
       .then(() => {
         setDraft(null);
         toast.show(done);
@@ -41,9 +44,9 @@ export function CheckInPhotoRow({ date }: { readonly date: string }) {
       .catch((error: unknown) => toast.show(failed(error)))
       .finally(() => setBusy(false));
   };
-  if (held !== undefined && draft === null) {
+  if (has && draft === null) {
     const onRemove = () =>
-      run(detachFromCheckIn(client, date), PHOTO_COPY.takenOff, () => PHOTO_COPY.takeOffFailed);
+      run(removeCheckInPhoto(client, date), PHOTO_COPY.takenOff, () => PHOTO_COPY.takeOffFailed);
     return (
       <Button label={PHOTO_COPY.takeOff} variant="ghost" size="sm" onPress={onRemove} busy={busy} />
     );

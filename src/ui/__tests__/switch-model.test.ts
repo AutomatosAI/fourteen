@@ -9,7 +9,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { contrastRatio } from '../../core/web/lib/look-kit/contrast';
-import { STYLE_IDS, tokensFor, type Colours } from '../../styles/tokens';
+import { LOOK_IDS, tokensFor, type Colours } from '../../styles/tokens';
 import { FOURTEEN_COLOURS } from '../../styles/tokens/fourteen';
 import { rgba } from '../../core/web/lib/look-kit/css';
 import { MARK_CONTRAST, markRatio } from '../accent';
@@ -34,7 +34,7 @@ import {
 const read = (file: string) => readFileSync(path.resolve(__dirname, '..', file), 'utf8');
 const SCHEMES = ['light', 'dark'] as const;
 const PALETTES = [
-  ...new Set(STYLE_IDS.flatMap((style) => SCHEMES.map((scheme) => tokensFor(style, scheme)))),
+  ...new Set(LOOK_IDS.flatMap((look) => SCHEMES.map((scheme) => tokensFor(look, scheme)))),
 ];
 const nameOf = ({ style, scheme }: { style: string; scheme: string }) => `${style} ${scheme}`;
 /** A track reads as drawn on the page and on a card (accent.ts markRatio). */

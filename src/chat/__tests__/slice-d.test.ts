@@ -197,15 +197,23 @@ describe('a tap on a push', () => {
 });
 
 describe('no longer in the group', () => {
-  it('clears the chat’s newest page and the session’s posts', async () => {
+  it('clears the chat’s newest page, the session’s posts and the chat’s unsent words', async () => {
     const removed: unknown[] = [];
     let forgotten = 0;
-    const steps = chatClearSteps({ removeQueries: (filters) => removed.push(filters) }, () => {
-      forgotten += 1;
-    });
+    let draftsForgotten = 0;
+    const steps = chatClearSteps(
+      { removeQueries: (filters) => removed.push(filters) },
+      () => {
+        forgotten += 1;
+      },
+      () => {
+        draftsForgotten += 1;
+      },
+    );
     for (const step of steps) await step();
     expect(removed).toEqual([{ queryKey: ['chat', 'newest'] }]);
     expect(forgotten).toBe(1);
+    expect(draftsForgotten).toBe(1);
   });
 });
 

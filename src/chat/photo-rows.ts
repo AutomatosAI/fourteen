@@ -3,6 +3,7 @@
 // (a report and a block name them, the delete is the owner's) and the item (a report names it).
 // A message's picture rides on the message's row (withPicture). Pure.
 
+import type { CheerView } from '../cheers/view';
 import type { PhotoRef } from '../photos/schemas';
 import type { ChatItem } from './schemas';
 
@@ -23,10 +24,15 @@ export type PhotoRow = Readonly<{
   /** A photo line's words, or the check-in's line; null for a photo line with no words. */
   text: string | null;
   time: string;
+  /** The cheers of a friend's check-in (US-207); null for a photo line and the person's own. */
+  cheer: CheerView | null;
 }>;
 
+/** A line's words, its time and the cheer it offers. */
+export type LineOf = Readonly<{ text: string | null; time: string; cheer: CheerView | null }>;
+
 /** The row for a photo line or a check-in with a photo; null for any other item. */
-export function photoRow(item: EventItem, line: string | null, time: string): PhotoRow | null {
+export function photoRow(item: EventItem, line: LineOf): PhotoRow | null {
   if (item.type === 'photo') {
     const { member, photo, caption } = item.data;
     return {
@@ -39,7 +45,8 @@ export function photoRow(item: EventItem, line: string | null, time: string): Ph
       you: member.you,
       photo,
       text: caption ?? null,
-      time,
+      time: line.time,
+      cheer: null,
     };
   }
   if (item.type !== 'check_in' || item.data.photo === null || item.data.photo === undefined) {
@@ -55,8 +62,7 @@ export function photoRow(item: EventItem, line: string | null, time: string): Ph
     name: member.displayName,
     you: member.you,
     photo,
-    text: line,
-    time,
+    ...line,
   };
 }
 

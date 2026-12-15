@@ -15,12 +15,15 @@
 // - REPORTS_WEBHOOK_URL (a secret, https only): where a new report is announced; REPORTS_PER_HOUR
 //   (default 10) and REPORT_RETENTION_DAYS (default 90);
 // - COACH_PHOTOS: "on" lets a picture go to Chef with a private turn and to the coaches with a group
-//   post that mentions one (photos/coach-picture.ts); off when not set.
+//   post that mentions one (photos/coach-picture.ts); off when not set;
+// - ANDROID_CERT_SHA256: the Android app's signing certificates (the EAS upload key's and Google
+//   Play's app signing key's), served in /.well-known/assetlinks.json; not set, that file lists none.
 
 import { z } from 'zod';
 
 import {
   AGENT_PUBLIC_ID,
+  MAX_CERT_FINGERPRINTS,
   CLERK_SECRET_KEY_SHAPE,
   DEFAULT_PORT,
   MAX_AUTHORIZED_PARTIES,
@@ -31,7 +34,13 @@ import {
   WEBHOOK_SECRET_SHAPE,
   WHOLE_NUMBER,
 } from './setting-shapes.js';
-import { httpsAddress, httpsSecretAddress, originList, postgresAddress } from './setting-addresses.js';
+import {
+  certFingerprintList,
+  httpsAddress,
+  httpsSecretAddress,
+  originList,
+  postgresAddress,
+} from './setting-addresses.js';
 
 export { DEFAULT_PORT, MAX_AUTHORIZED_PARTIES } from './setting-shapes.js';
 
@@ -55,6 +64,7 @@ export const OPTIONAL_SETTINGS = [
   'REPORTS_PER_HOUR',
   'REPORT_RETENTION_DAYS',
   'COACH_PHOTOS',
+  'ANDROID_CERT_SHA256',
 ] as const;
 /** Expo's push service, when EXPO_PUSH_URL is not set: its send and receipt routes hang off it. */
 export const DEFAULT_EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push';
@@ -102,6 +112,9 @@ export type Settings = Readonly<{
   reports: ReportSettings;
   /** COACH_PHOTOS: pictures go to the coaches with a turn. Off unless set. */
   coachPhotos: boolean;
+  /** The Android app's signing certificates' SHA-256 (ANDROID_CERT_SHA256), upper-case hex pairs
+   * joined by colons; empty when not set. */
+  androidCertFingerprints: readonly string[];
 }>;
 
 export type PushSettings = Readonly<{
@@ -210,6 +223,10 @@ const RULES: Readonly<Record<SettingName, Rule>> = {
     schema: z.enum(['on', 'off']).transform((value) => value === 'on'),
     reason: 'must be on or off',
   },
+  ANDROID_CERT_SHA256: {
+    schema: certFingerprintList,
+    reason: `must be 1 to ${MAX_CERT_FINGERPRINTS} SHA-256 certificate fingerprints (32 bytes as hex pairs joined by colons), separated by commas`,
+  },
   AUTOMATOS_AGENT_AUTO_ID: agentId,
   AUTOMATOS_AGENT_TRAINER_ID: agentId,
   AUTOMATOS_AGENT_CHEF_ID: agentId,
@@ -252,7 +269,7 @@ export function readSettings(env: Env): Loaded<Values> {
   return { ok: true, value: values };
 }
 
-/** A checked value as text. Every rule above yields a string except the numbers and the parties. */
+/** A checked value as text. Every rule above yields a string except the numbers and the lists. */
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
@@ -274,7 +291,7 @@ function automatosOf(v: Values): AutomatosSettings {
   });
 }
 
-function partiesOf(value: unknown): readonly string[] {
+function listOf(value: unknown): readonly string[] {
   return Object.freeze(Array.isArray(value) ? value.map(String) : []);
 }
 
@@ -311,7 +328,7 @@ export function loadSettings(env: Env): Loaded<Settings> {
     value: Object.freeze({
       databaseUrl: text(v.DATABASE_URL),
       clerkSecretKey: text(v.CLERK_SECRET_KEY),
-      clerkAuthorizedParties: partiesOf(v.CLERK_AUTHORIZED_PARTIES),
+      clerkAuthorizedParties: listOf(v.CLERK_AUTHORIZED_PARTIES),
       clerkWebhookSecret: v.CLERK_WEBHOOK_SECRET === undefined ? null : text(v.CLERK_WEBHOOK_SECRET),
       automatos: automatosOf(v),
       inviteLinkBase: text(v.INVITE_LINK_BASE_URL),
@@ -320,6 +337,7 @@ export function loadSettings(env: Env): Loaded<Settings> {
       push: pushOf(v),
       reports: reportsOf(v),
       coachPhotos: v.COACH_PHOTOS === true,
+      androidCertFingerprints: listOf(v.ANDROID_CERT_SHA256),
     }),
   };
 }

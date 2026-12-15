@@ -14,6 +14,7 @@ import {
   isPageAddress,
   isServerAddress,
   readAiCompanies,
+  TESTER_PROFILES,
 } from '../check-release-env';
 
 const COMPLETE = {
@@ -65,21 +66,26 @@ describe('checkReleaseEnv', () => {
     expect(result.warnings.join('\n')).not.toContain('pk_live_');
   });
 
-  it('fails testflight without the two pages, and only warns for the rest', () => {
-    const result = checkReleaseEnv({}, 'testflight');
-    expect(result.errors).toEqual([
-      expect.stringContaining('EXPO_PUBLIC_PRIVACY_URL'),
-      expect.stringContaining('EXPO_PUBLIC_TERMS_URL'),
-    ]);
-    expect(result.warnings).toEqual([
-      expect.stringContaining('EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY'),
-      expect.stringContaining('EXPO_PUBLIC_SERVER_URL'),
-    ]);
-  });
+  it.each(TESTER_PROFILES)(
+    'fails %s without the two pages, and only warns for the rest',
+    (profile) => {
+      const result = checkReleaseEnv({}, profile);
+      expect(result.errors).toEqual([
+        expect.stringContaining('EXPO_PUBLIC_PRIVACY_URL'),
+        expect.stringContaining('EXPO_PUBLIC_TERMS_URL'),
+      ]);
+      expect(result.warnings).toEqual([
+        expect.stringContaining('EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY'),
+        expect.stringContaining('EXPO_PUBLIC_SERVER_URL'),
+      ]);
+    },
+  );
 
-  it('keeps the pk_live_ rule to production: testflight takes a test key', () => {
+  it("keeps the pk_live_ rule to production: the testers' profiles take a test key", () => {
     const env = { ...COMPLETE, EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_test_abc' };
-    expect(checkReleaseEnv(env, 'testflight')).toEqual({ errors: [], warnings: [] });
+    TESTER_PROFILES.forEach((profile) =>
+      expect(checkReleaseEnv(env, profile)).toEqual({ errors: [], warnings: [] }),
+    );
     expect(checkReleaseEnv(env, 'production').errors).toEqual([
       expect.stringContaining('pk_live_'),
     ]);
@@ -99,18 +105,23 @@ describe('checkReleaseEnv', () => {
 });
 
 describe('the privacy policy and the Terms', () => {
-  it.each(['production', 'testflight'])('fails %s when either is missing or blank', (profile) => {
-    for (const name of ['EXPO_PUBLIC_PRIVACY_URL', 'EXPO_PUBLIC_TERMS_URL'] as const) {
-      for (const env of [
-        { ...COMPLETE, [name]: '' },
-        { ...COMPLETE, [name]: '   ' },
-      ]) {
-        expect(checkReleaseEnv(env, profile).errors).toEqual([expect.stringContaining(name)]);
+  it.each(['production', ...TESTER_PROFILES])(
+    'fails %s when either is missing or blank',
+    (profile) => {
+      for (const name of ['EXPO_PUBLIC_PRIVACY_URL', 'EXPO_PUBLIC_TERMS_URL'] as const) {
+        for (const env of [
+          { ...COMPLETE, [name]: '' },
+          { ...COMPLETE, [name]: '   ' },
+        ]) {
+          expect(checkReleaseEnv(env, profile).errors).toEqual([expect.stringContaining(name)]);
+        }
+        const without = Object.fromEntries(
+          Object.entries(COMPLETE).filter(([key]) => key !== name),
+        );
+        expect(checkReleaseEnv(without, profile).errors).toEqual([expect.stringContaining(name)]);
       }
-      const without = Object.fromEntries(Object.entries(COMPLETE).filter(([key]) => key !== name));
-      expect(checkReleaseEnv(without, profile).errors).toEqual([expect.stringContaining(name)]);
-    }
-  });
+    },
+  );
 
   it('only warns for preview when one is missing', () => {
     const result = checkReleaseEnv({ ...COMPLETE, EXPO_PUBLIC_TERMS_URL: '' }, 'preview');
@@ -118,7 +129,7 @@ describe('the privacy policy and the Terms', () => {
     expect(result.warnings).toEqual([expect.stringContaining('EXPO_PUBLIC_TERMS_URL')]);
   });
 
-  it.each(['production', 'preview', 'testflight'])(
+  it.each(['production', 'preview', ...TESTER_PROFILES])(
     'fails a %s build on an address the app would refuse, never repeating it',
     (profile) => {
       const value = 'https://alice:secret@fourteen.example.test/privacy';
@@ -145,7 +156,7 @@ describe('the privacy policy and the Terms', () => {
 });
 
 describe('the AI companies the consent step names (src/consent/ai-companies.json)', () => {
-  it.each(['production', 'testflight'])('an empty list fails a %s build', (profile) => {
+  it.each(['production', ...TESTER_PROFILES])('an empty list fails a %s build', (profile) => {
     const { errors, warnings } = checkConsentNames(profile, []);
     expect(errors).toEqual([expect.stringContaining('src/consent/ai-companies.json is empty')]);
     expect(warnings).toEqual([]);
@@ -240,7 +251,7 @@ describe('a server address the app would refuse at launch', () => {
     ]);
   });
 
-  it.each(['production', 'preview', 'testflight'])(
+  it.each(['production', 'preview', ...TESTER_PROFILES])(
     'fails a %s build, naming the variable and never the value',
     (profile) => {
       const { errors } = checkReleaseEnv({ ...COMPLETE, EXPO_PUBLIC_SERVER_URL: BAD }, profile);

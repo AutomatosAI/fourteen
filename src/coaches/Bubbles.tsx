@@ -4,14 +4,19 @@
 // mark (an event line, the pint button's tap, a reply held back). A group message that quotes
 // another shows the quote's line over its words. A coach bubble draws only the
 // screened words it is handed; a failed or cut-off reply says so in the app's one fixed sentence.
+// Colours by meaning (tokens/fourteen-roles.ts): your own bubble in the look's `mine`, a friend's
+// initial on one of the six initials fills, and a coach's name in that coach's colour.
 // A person's bubble may carry a picture above its words (US-209).
 
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { initialOf } from '../lib/words';
-import { useTokens } from '../styles/theme';
+import { useRoles, useTokens } from '../styles/theme';
+import type { TextRole } from '../styles/tokens';
 import { Text } from '../ui';
+import { avatarRole } from '../ui/avatar-fill';
+import type { Coach } from './coaches';
 import type { ReplyState } from './reply';
 import { THREAD_COPY } from './strings';
 
@@ -52,10 +57,16 @@ export function FixedLine({ text, time }: { readonly text: string; readonly time
 }
 
 /** A quoted message's line over a bubble's words (the group chat's `replyTo`). */
-function QuoteLine({ quote }: { readonly quote: string | undefined }) {
+function QuoteLine({
+  quote,
+  ink,
+}: {
+  readonly quote: string | undefined;
+  readonly ink?: TextRole;
+}) {
   if (quote === undefined) return null;
   return (
-    <Text level={META_LEVEL} tone="muted" numberOfLines={2}>
+    <Text level={META_LEVEL} tone="muted" ink={ink} numberOfLines={2}>
       {quote}
     </Text>
   );
@@ -73,14 +84,20 @@ export type OwnBubbleProps = {
 };
 
 /** The words of a bubble; none for a picture sent without words. */
-function Words({ text }: { readonly text: string }) {
-  return text === '' ? null : <Text level={LINE_LEVEL}>{text}</Text>;
+function Words({ text, ink }: { readonly text: string; readonly ink?: TextRole }) {
+  if (text === '') return null;
+  return (
+    <Text level={LINE_LEVEL} ink={ink}>
+      {text}
+    </Text>
+  );
 }
 
 export function OwnBubble({ text, time, note, quote, media }: OwnBubbleProps) {
   const { radii, spacing, thread } = useTokens();
+  const { mine } = useRoles();
   const paint = {
-    backgroundColor: thread.userFill,
+    backgroundColor: mine,
     borderColor: thread.userBorder,
     borderRadius: radii.card,
     padding: spacing.space3,
@@ -88,9 +105,9 @@ export function OwnBubble({ text, time, note, quote, media }: OwnBubbleProps) {
   return (
     <View style={[styles.own, { gap: spacing.space1 }]}>
       <View style={[styles.bubble, paint, { gap: spacing.space1 }]}>
-        <QuoteLine quote={quote} />
+        <QuoteLine quote={quote} ink="mineQuiet" />
         {media}
-        <Words text={text} />
+        <Words text={text} ink="mineForeground" />
       </View>
       <Text level={META_LEVEL} tone="subtle">
         {note === undefined ? time : `${time} · ${note}`}
@@ -110,7 +127,8 @@ export type FriendBubbleProps = {
 
 export function FriendBubble({ name, text, time, quote, media }: FriendBubbleProps) {
   const { colours, radii, spacing } = useTokens();
-  const disc = { backgroundColor: colours.secondary, borderRadius: radii.full };
+  const roles = useRoles();
+  const disc = { backgroundColor: roles[avatarRole(name)], borderRadius: radii.full };
   const paint = {
     backgroundColor: colours.card,
     borderColor: colours.border,
@@ -139,8 +157,17 @@ export function FriendBubble({ name, text, time, quote, media }: FriendBubblePro
   );
 }
 
+/** Each coach's colour, for its name (and its disc, where one is drawn). */
+export const COACH_INK: Readonly<Record<Coach, TextRole>> = Object.freeze({
+  auto: 'coachAuto',
+  trainer: 'coachTrainer',
+  chef: 'coachChef',
+});
+
 export type CoachBubbleProps = {
   readonly name: string;
+  /** Which coach: its name takes that coach's colour. */
+  readonly coach?: Coach | null;
   /** Screened words only (src/safety/screen.ts). */
   readonly text: string;
   /** The time it was written (now, while it streams): the AI caption always shows. */
@@ -154,7 +181,7 @@ function endNote(end: ReplyState, text: string): string | null {
   return null;
 }
 
-export function CoachBubble({ name, text, time, end }: CoachBubbleProps) {
+export function CoachBubble({ name, coach, text, time, end }: CoachBubbleProps) {
   const { radii, spacing, thread } = useTokens();
   const paint = {
     backgroundColor: thread.autoFill,
@@ -167,7 +194,7 @@ export function CoachBubble({ name, text, time, end }: CoachBubbleProps) {
   return (
     <View style={[styles.coach, { gap: spacing.space1 }]}>
       <View style={[styles.bubble, paint, { gap: spacing.space1 }]}>
-        <Text level={META_LEVEL} weight={600}>
+        <Text level={META_LEVEL} weight={600} ink={coach ? COACH_INK[coach] : undefined}>
           {name}
         </Text>
         {writing ? (

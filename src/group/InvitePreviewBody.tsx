@@ -1,5 +1,7 @@
 // What Join shows for a code once it is looked up: checking; the group's name, who is in (their
-// initials and names, owner first), who started it, the forfeit, and that it is full; or, for a code that names nothing, the frame's words
+// initials and names, owner first), who started it, the forfeit, the next season's dates and its
+// forfeit while one is to come (a warm-up's January: PRD-002 US-201; absent from an older server),
+// and that it is full; or, for a code that names nothing, the frame's words
 // (C-Edge-Link-leads-nowhere), titled for a link or for a typed code; any other refusal in words.
 
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -11,6 +13,7 @@ import { whoIsInLine } from './group-view';
 import { Initials } from './Initials';
 import { isInviteGone, refusalWords } from './refusals';
 import type { InvitePreview } from './schemas';
+import { seasonLabel } from './season';
 import { JOIN_COPY, NOWHERE_COPY } from './strings';
 
 const NAME_LEVEL = 3;
@@ -24,6 +27,23 @@ export function PreviewNote({ words }: { readonly words?: string }) {
     <Text level={NOTE_LEVEL} tone="accent" accessibilityRole="alert">
       {words}
     </Text>
+  );
+}
+
+function NextSeason({ preview }: { readonly preview: InvitePreview }) {
+  const next = preview.nextSeason;
+  if (!next) return null;
+  return (
+    <>
+      <Text level={LINE_LEVEL} tone="muted">
+        {JOIN_COPY.nextSeason(seasonLabel(next))}
+      </Text>
+      {next.forfeit === null ? null : (
+        <Card padding="space3">
+          <Text level={LINE_LEVEL}>{next.forfeit}</Text>
+        </Card>
+      )}
+    </>
   );
 }
 
@@ -44,6 +64,7 @@ function Found({ preview }: { readonly preview: InvitePreview }) {
             <Text level={LINE_LEVEL}>{preview.forfeit}</Text>
           </Card>
         ) : null}
+        <NextSeason preview={preview} />
         {preview.full ? (
           <Text level={LINE_LEVEL} tone="warning" accessibilityRole="alert">
             {JOIN_COPY.full}

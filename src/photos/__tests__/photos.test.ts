@@ -9,7 +9,6 @@ import { addPhoto, needsPhotoConsent, type AddPorts } from '../add-photo';
 import { bytesOfText, jpegDataUri, looksLikeJpeg } from '../base64';
 import { newDraft, photoOf, photoRefusalWords, uploadedDraft, withAlt } from '../draft';
 import { altOf, photoLabel } from '../labels';
-import { forgetDayPhotos, sessionDayPhotos } from '../check-in-photos';
 import { createPhotoCache, forgetSessionPhotos, sessionPhotos } from '../photo-cache';
 import { PhotoRefSchema, UploadedSchema } from '../schemas';
 import { heightAt, LONG_SIDE_MOST, resizeFor } from '../size';
@@ -123,18 +122,6 @@ describe('the photo cache (memory only)', () => {
     expect(after).not.toBe(before);
     expect(after.held('p-1')).toBeUndefined();
     expect(after.held('p-2')).toBeUndefined();
-  });
-
-  it('lets the day’s check-in photos go with the group too', () => {
-    const before = sessionDayPhotos();
-    before.update(() => ({ '2027-01-12': { id: 'p-1', alt: null, width: 10, height: 10 } }));
-    forgetDayPhotos();
-    expect(sessionDayPhotos().get()).toEqual({});
-    before.update((photos) => ({
-      ...photos,
-      '2027-01-13': { id: 'p-2', alt: null, width: 1, height: 1 },
-    }));
-    expect(sessionDayPhotos().get()).toEqual({});
   });
 });
 

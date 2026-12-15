@@ -23,12 +23,18 @@ import { deletePintFollowUp, postPint } from './pint.js';
 import { postConsent } from './consent.js';
 import { deleteCheckIn, postCheckIn, putDryDay, putTargets } from './days.js';
 import { getCurrentGroup, patchCurrentGroup, postGroup } from './groups.js';
+import { postSeason, putSeasonDates } from './seasons.js';
 import { deleteInvite, getInvite, postInvite, postJoin } from './invites.js';
 import { getMe, putName } from './me.js';
 import { deleteBlock, getBlocks, putBlock } from './blocks.js';
 import { deleteMe, deleteMember, postLeave } from './leaving.js';
 import { deletePushToken, putPushToken } from './push-tokens.js';
 import { postReport } from './reports.js';
+import { deleteBookItem, deleteBookShare, getBook, postBook, postBookCopy, putBookShare } from './book.js';
+import { postChallengeSwap } from './challenge.js';
+import { deleteCheer, putCheer } from './cheers.js';
+import { postRecipeDraft, postWorkoutDraft } from './drafts.js';
+import { deletePlan, putPlan } from './plans.js';
 import { getNotifications, getSharing, putNotifications, putSharing } from './switches.js';
 import { photosConsent } from '../photos/consent.js';
 import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPhoto } from '../photos/routes.js';
@@ -82,6 +88,28 @@ function sliceDRoutes(deps: AppDeps): readonly V1Route[] {
   ];
 }
 
+/** PRD-002 part B: drafts, the book, the week's challenge, cheers and plans. A draft is a coach
+ * turn (its own limits: chat/turn-guard.ts); every write here is behind the write limit too. */
+function everyDayRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  const cheer = '/v1/groups/current/chat/events/:id/cheer';
+  return [
+    { method: 'POST', path: '/v1/workouts/drafts', gated: true, handler: postWorkoutDraft(deps) },
+    { method: 'POST', path: '/v1/recipes/drafts', gated: true, handler: postRecipeDraft(deps) },
+    { method: 'GET', path: '/v1/book', gated: true, handler: getBook(deps) },
+    { method: 'POST', path: '/v1/book', gated: true, before: writes, handler: postBook(deps) },
+    { method: 'DELETE', path: '/v1/book/:id', gated: true, before: writes, handler: deleteBookItem(deps) },
+    { method: 'PUT', path: '/v1/book/:id/share', gated: true, before: writes, handler: putBookShare(deps) },
+    { method: 'DELETE', path: '/v1/book/:id/share', gated: true, before: writes, handler: deleteBookShare(deps) },
+    { method: 'POST', path: '/v1/book/:id/copy', gated: true, before: writes, handler: postBookCopy(deps) },
+    { method: 'POST', path: '/v1/groups/current/challenge/swap', gated: true, before: writes, handler: postChallengeSwap(deps) },
+    { method: 'PUT', path: cheer, gated: true, before: writes, handler: putCheer(deps) },
+    { method: 'DELETE', path: cheer, gated: true, before: writes, handler: deleteCheer(deps) },
+    { method: 'PUT', path: '/v1/plans/:date', gated: true, before: writes, handler: putPlan(deps) },
+    { method: 'DELETE', path: '/v1/plans/:date', gated: true, before: writes, handler: deletePlan(deps) },
+  ];
+}
+
 /** Photos (photos/): behind the photos' own consent too; the writes behind the write limit. */
 function photoRoutes(deps: AppDeps, chat: AppDeps & Readonly<{ reads: ReturnType<typeof sharedReads> }>): readonly V1Route[] {
   const consent = photosConsent(deps);
@@ -105,6 +133,8 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'POST', path: '/v1/groups', gated: true, handler: postGroup(deps) },
     { method: 'GET', path: '/v1/groups/current', gated: true, handler: getCurrentGroup(deps) },
     { method: 'PATCH', path: '/v1/groups/current', gated: true, handler: patchCurrentGroup(deps) },
+    { method: 'POST', path: '/v1/groups/current/seasons', gated: true, handler: postSeason(deps) },
+    { method: 'PUT', path: '/v1/groups/current/seasons/:id/dates', gated: true, handler: putSeasonDates(deps) },
     { method: 'POST', path: '/v1/groups/current/invite', gated: true, handler: postInvite(deps) },
     { method: 'DELETE', path: '/v1/groups/current/invite', gated: true, handler: deleteInvite(deps) },
     { method: 'GET', path: '/v1/invites/:code', gated: true, takesCode: true, handler: getInvite(deps) },
@@ -131,6 +161,7 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'POST', path: '/v1/pint', gated: true, handler: postPint(deps) },
     { method: 'DELETE', path: '/v1/pint/follow-up', gated: true, handler: deletePintFollowUp(deps) },
     ...sliceDRoutes(deps),
+    ...everyDayRoutes(deps),
     ...photoRoutes(deps, chat),
   ];
 }

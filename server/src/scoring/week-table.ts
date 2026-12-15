@@ -7,7 +7,9 @@
 // week's. The bars are the group's, as the boards show them, with `onCourse`: done is at least the
 // target × the season's days so far (today counted) ÷ the season's days, rounded up.
 //
-// `finalCrownsOf` lists every final week's crown with the week's Monday, for the crown event line.
+// `finalCrownsOf` lists every final week's crown with the week's first day in the season, the key
+// of the crown event line: two seasons can share a calendar week (and its Monday), never a first
+// day.
 
 import { seasonDays } from '../groups/season.js';
 import type { LocalNow } from './calendar.js';
@@ -45,7 +47,7 @@ export type WeekTable = Readonly<{
   bars: Readonly<{ sessions: TableBar; dryDays: TableBar }>;
 }>;
 
-export type FinalCrown = Readonly<{ week: number; monday: string; holders: readonly string[] }>;
+export type FinalCrown = Readonly<{ week: number; monday: string; startsOn: string; holders: readonly string[] }>;
 
 function improvedIn(people: readonly PersonSeason[], week: number): ReadonlyMap<string, number> {
   if (week < 2) return new Map();
@@ -95,10 +97,10 @@ function rowsOf(group: GroupSeason, week: Week, include: (memberId: string) => b
 }
 
 /** A week's table: the current week's (the season's last once it has ended) unless a week begun so
- * far is named by its Monday; null before the season, or for a week not begun. */
-export function weekTableOf(input: GroupInput, include: (memberId: string) => boolean, monday?: string): WeekTable | null {
+ * far is named by its first day in the season; null before the season, or for a week not begun. */
+export function weekTableOf(input: GroupInput, include: (memberId: string) => boolean, startsOn?: string): WeekTable | null {
   const group = groupSeasonOf(input);
-  const week = monday === undefined ? group.current : (group.weeks.find((one) => one.monday === monday) ?? null);
+  const week = startsOn === undefined ? group.current : (group.weeks.find((one) => one.startsOn === startsOn) ?? null);
   if (week === null) return null;
   const bars = barsOf(group, input.season);
   const days = seasonDays(input.season.startsOn, input.season.endsOn) ?? 0;
@@ -110,12 +112,12 @@ export function weekTableOf(input: GroupInput, include: (memberId: string) => bo
   };
 }
 
-/** Every final week's crown so far, oldest first, with the week's Monday. */
+/** Every final week's crown so far, oldest first, with the week's Monday and first day. */
 export function finalCrownsOf(input: GroupInput): FinalCrown[] {
   const group = groupSeasonOf(input);
   return group.crowns.flatMap((crown) => {
     const week = group.weeks.find((one) => one.number === crown.week);
-    return week === undefined ? [] : [{ week: crown.week, monday: week.monday, holders: crown.holders }];
+    return week === undefined ? [] : [{ week: crown.week, monday: week.monday, startsOn: week.startsOn, holders: crown.holders }];
   });
 }
 

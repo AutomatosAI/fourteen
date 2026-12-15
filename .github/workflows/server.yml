@@ -1,6 +1,7 @@
 name: Server
 
-# Fourteen's own server (server/). Runs when the server or this file changes. Two jobs: the
+# Fourteen's own server (server/). Runs when the server, this file or the erase runbook changes
+# (a server test runs the runbook's SQL). Two jobs: the
 # checks (typecheck, lint, tests with coverage, build) and the built image booted against a real
 # Postgres (server/scripts/smoke-image.sh). It only checks: nothing is pushed, published or
 # deployed.
@@ -8,11 +9,13 @@ on:
   pull_request:
     paths:
       - 'server/**'
+      - 'docs/release/delete-requests.md'
       - '.github/workflows/server.yml'
   push:
     branches: [main]
     paths:
       - 'server/**'
+      - 'docs/release/delete-requests.md'
       - '.github/workflows/server.yml'
 
 permissions:

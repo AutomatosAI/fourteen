@@ -116,11 +116,13 @@ export function RoundUpCard({ roundUp }: { readonly roundUp: RoundUp }) {
         <TargetBar
           name={ROUND_UP_COPY.sessions}
           bar={bars.sessions}
+          counts="session"
           note={course(bars.sessions.onCourse)}
         />
         <TargetBar
           name={ROUND_UP_COPY.dryDays}
           bar={bars.dryDays}
+          counts="dry"
           note={course(bars.dryDays.onCourse)}
         />
         <WhoSees seen="group" />

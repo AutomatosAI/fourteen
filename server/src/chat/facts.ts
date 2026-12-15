@@ -9,6 +9,7 @@
 // Nothing here reads a person's memories, a private turn, a person's own targets or a number.
 
 import type { Banter } from './banter.js';
+import { isEveryDayLine, type EveryDayType } from './event-data.js';
 import type { EventLine } from './events-store.js';
 import { BANTER_WORDS, EVENT_WORDS, FACT_WORDS, ROOM_CONTEXT_HEADING, nameAsData, namesInWords } from './words.js';
 
@@ -65,9 +66,23 @@ export function tableWords(table: FactTable | null): string[] {
   ];
 }
 
+function everyDayWords(line: Extract<EventLine, Readonly<{ type: EveryDayType }>>, nameOf: (memberId: string | null) => string): string {
+  switch (line.type) {
+    case 'book':
+      return EVENT_WORDS.book(nameOf(line.memberId), line.data.kind);
+    case 'plan':
+      return EVENT_WORDS.plan(nameOf(line.memberId));
+    case 'challenge_set':
+      return EVENT_WORDS.challengeSet;
+    case 'challenge_done':
+      return line.memberId === null ? EVENT_WORDS.challengeDoneByGroup : EVENT_WORDS.challengeDone(nameOf(line.memberId));
+  }
+}
+
 /** One event line in words: who and what, never minutes or counts. */
 export function eventWords(line: EventLine, displayNameOf: (memberId: string | null) => string): string {
   const nameOf = (memberId: string | null): string => nameAsData(displayNameOf(memberId));
+  if (isEveryDayLine(line)) return everyDayWords(line, nameOf);
   switch (line.type) {
     case 'check_in':
       return EVENT_WORDS.checkIn(nameOf(line.memberId), line.data.type, line.data.source === 'manual');
@@ -81,6 +96,8 @@ export function eventWords(line: EventLine, displayNameOf: (memberId: string | n
       return EVENT_WORDS.crown(line.data.holders.map((memberId) => nameOf(memberId)));
     case 'round_up':
       return EVENT_WORDS.roundUp;
+    case 'season':
+      return EVENT_WORDS.season;
     case 'photo':
       // never reached: audience.ts gives a coach no photo line
       return '';

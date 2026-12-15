@@ -1,11 +1,12 @@
-// The orange count badge (the menu button's and the Command Centre's needs-you number): mono
-// figures on --accent, round, at least 16 pt and growing with Dynamic Type; nothing at 0, '99+' past
-// the cap. When it stands alone it says what it counts; inside a button the button's label says it
-// instead.
+// The count badge (the menu button's and the Command Centre's needs-you number): mono figures on
+// the selected tab's colour (the accent in Classic, the look's main colour in a coloured look,
+// where the accent means a session), round, at least 16 pt and growing with Dynamic Type; nothing
+// at 0, '99+' past the cap. When it stands alone it says what it counts; inside a button the
+// button's label says it instead.
 
 import { StyleSheet, View } from 'react-native';
 
-import { useTokens } from '../styles/theme';
+import { useRoles, useTokens } from '../styles/theme';
 import { Text } from './Text';
 import { BADGE_MIN_SIZE, badgeText, countPhrase, type PluralForms } from './variants';
 
@@ -16,7 +17,8 @@ export type CountBadgeProps = {
 };
 
 export function CountBadge({ count, noun }: CountBadgeProps) {
-  const { colours, radii, spacing } = useTokens();
+  const { radii, spacing } = useTokens();
+  const { selectedTab, selectedTabForeground } = useRoles();
   const text = badgeText(count);
   if (text === null) return null;
   return (
@@ -24,7 +26,7 @@ export function CountBadge({ count, noun }: CountBadgeProps) {
       style={[
         styles.badge,
         {
-          backgroundColor: colours.accent,
+          backgroundColor: selectedTab,
           borderRadius: radii.full,
           paddingHorizontal: spacing.space1,
         },
@@ -33,7 +35,7 @@ export function CountBadge({ count, noun }: CountBadgeProps) {
       accessibilityRole="text"
       accessibilityLabel={noun ? countPhrase(count, noun) : undefined}
     >
-      <Text variant="mono" style={[styles.figure, { color: colours.accentForeground }]}>
+      <Text variant="mono" style={[styles.figure, { color: selectedTabForeground }]}>
         {text}
       </Text>
     </View>

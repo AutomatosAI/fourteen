@@ -168,9 +168,14 @@ export const TAB_LABEL_SCALING = Object.freeze({
 /** The selected tab's mark: a short rule above its icon. */
 export const TAB_MARK = Object.freeze({ width: 20, height: 3 });
 
-/** A tab's icon and mark: the accent that reads when it is the selected one, the muted ink otherwise. */
-export function tabInk(colours: Colours, selected: boolean): string {
-  return selected ? accentInk(colours) : colours.mutedForeground;
+/**
+ * A tab's icon and mark: when it is the selected one, the look's selected-tab colour where the app
+ * gives one (tokens/fourteen-roles.ts selectedTab), else the accent that reads; the muted ink
+ * otherwise.
+ */
+export function tabInk(colours: Colours, selected: boolean, selectedInk?: string): string {
+  if (!selected) return colours.mutedForeground;
+  return selectedInk ?? accentInk(colours);
 }
 
 /** The same two inks as tones, for the tab's word: the Text primitive paints them. */

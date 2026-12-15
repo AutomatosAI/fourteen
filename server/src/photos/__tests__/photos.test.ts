@@ -328,4 +328,23 @@ describe('the picture on a check-in', () => {
     expect(after?.data).toMatchObject({ photo: null });
     expect(await counts(db)).toEqual({ blobs: 0, photos: 0 });
   });
+
+  it('is in the person’s own Today while today’s check-in has it, and in nobody else’s', async () => {
+    const h = await harness(db, busy);
+    const { sam, bob } = await three(h);
+    const pictureToday = async (who: typeof sam): Promise<unknown> =>
+      (await h.request({ method: 'GET', url: '/v1/today', headers: who.headers })).json<{
+        checkInPhoto: unknown;
+      }>().checkInPhoto;
+    expect((await checkIn(h, sam, SESSION)).statusCode).toBe(201);
+    expect(await pictureToday(sam)).toBeNull();
+    const photo = await uploaded(h, sam);
+    const put = { photoId: photo.id, alt: 'Finish line' };
+    expect((await putCheckInPhoto(h, sam, TODAY, put)).statusCode).toBe(200);
+    expect(await pictureToday(sam)).toEqual({ id: photo.id, alt: 'Finish line', width: 1600, height: 1200 });
+    expect(await pictureToday(bob)).toBeNull();
+    await h.request({ method: 'DELETE', url: `/v1/check-ins/${TODAY}`, headers: sam.headers });
+    expect((await checkIn(h, sam, SESSION)).statusCode).toBe(201);
+    expect(await pictureToday(sam)).toBeNull();
+  });
 });

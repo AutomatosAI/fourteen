@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { monthAndYear } from '../lib/calendar';
 import { CALENDAR_COPY } from '../lib/strings';
-import { useTokens } from '../styles/theme';
+import { useRoles, useTokens } from '../styles/theme';
 import { Card, Text } from '../ui';
 import { WhoSees, type Seen } from '../today/WhoSees';
 import type { MonthCell } from './month';
@@ -20,14 +20,15 @@ const NUMBER_SIZE = 28;
 const CELL_PAD = 2;
 
 function Day({ cell }: { readonly cell: Extract<MonthCell, { kind: 'day' }> }) {
-  const { colours, spacing, radii } = useTokens();
+  const { spacing, radii } = useTokens();
+  const { dry, session, today } = useRoles();
   return (
     <View accessible accessibilityLabel={cell.label} style={[styles.cell, { gap: spacing.space1 }]}>
       <View
         style={[
           styles.number,
           { borderRadius: radii.full },
-          cell.today ? { borderWidth: RING, borderColor: colours.accent } : null,
+          cell.today ? { borderWidth: RING, borderColor: today } : null,
         ]}
       >
         <Text level={DAY_LEVEL} weight={cell.today ? 700 : 500}>
@@ -36,29 +37,28 @@ function Day({ cell }: { readonly cell: Extract<MonthCell, { kind: 'day' }> }) {
       </View>
       <View style={[styles.marks, { gap: spacing.space1 }]}>
         {cell.dry ? (
-          <View
-            style={[styles.mark, { borderRadius: MARK / 2, backgroundColor: colours.foreground }]}
-          />
+          <View style={[styles.mark, { borderRadius: MARK / 2, backgroundColor: dry }]} />
         ) : null}
-        {cell.session ? <View style={[styles.mark, { backgroundColor: colours.accent }]} /> : null}
+        {cell.session ? <View style={[styles.mark, { backgroundColor: session }]} /> : null}
       </View>
     </View>
   );
 }
 
 function Legend() {
-  const { colours, spacing } = useTokens();
+  const { spacing } = useTokens();
+  const { dry, session, today } = useRoles();
   const items = [
     {
       key: 'dry',
       words: ME_COPY.legendDry,
-      mark: { borderRadius: MARK / 2, backgroundColor: colours.foreground },
+      mark: { borderRadius: MARK / 2, backgroundColor: dry },
     },
-    { key: 'session', words: ME_COPY.legendSession, mark: { backgroundColor: colours.accent } },
+    { key: 'session', words: ME_COPY.legendSession, mark: { backgroundColor: session } },
     {
       key: 'today',
       words: ME_COPY.legendToday,
-      mark: { borderWidth: RING / 2, borderColor: colours.accent, borderRadius: MARK },
+      mark: { borderWidth: RING / 2, borderColor: today, borderRadius: MARK },
     },
   ];
   return (

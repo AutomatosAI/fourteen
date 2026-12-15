@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { contrastRatio } from '../../core/web/lib/look-kit/contrast';
 import { rgba } from '../../core/web/lib/look-kit/css';
-import { STYLE_IDS, tokensFor, type Colours, type Tokens } from '../../styles/tokens';
+import { LOOK_IDS, tokensFor, type Colours, type Tokens } from '../../styles/tokens';
 import { FOURTEEN_COLOURS } from '../../styles/tokens/fourteen';
 import {
   MARK_CONTRAST,
@@ -23,9 +23,9 @@ import { fieldPaint, tonePaint } from '../variants';
 
 const SCHEMES = ['light', 'dark'] as const;
 const PALETTES: readonly Tokens[] = [
-  ...new Set(STYLE_IDS.flatMap((style) => SCHEMES.map((scheme) => tokensFor(style, scheme)))),
+  ...new Set(LOOK_IDS.flatMap((look) => SCHEMES.map((scheme) => tokensFor(look, scheme)))),
 ];
-const nameOf = (tokens: Tokens) => `${tokens.style} ${tokens.scheme}`;
+const nameOf = (tokens: Tokens) => `${tokens.look} ${tokens.scheme}`;
 const LIGHT = FOURTEEN_COLOURS.light;
 
 describe('the accent as a mark', () => {

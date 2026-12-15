@@ -19,6 +19,10 @@ import {
 import { TEST_CLERK_KEY, TEST_SERVER_KEY, TEST_WEBHOOK_SECRET } from './support/harness.js';
 
 const EXPO_TOKEN = ['expo', 'test', 'token'].join('-');
+/** A certificate's SHA-256 as Google shows it: 32 bytes as upper-case hex pairs joined by colons. */
+const printOf = (byte: string): string => Array.from({ length: 32 }, () => byte).join(':');
+const PRINT_A = printOf('AB');
+const PRINT_B = printOf('C0');
 const DATABASE_URL = 'postgres://fourteen:pw@db.internal:5432/fourteen';
 const AGENTS = {
   AUTOMATOS_AGENT_AUTO_ID: '5B0C9A3E-1F2D-4C6B-9E8A-7D6C5B4A3F21',
@@ -61,6 +65,7 @@ describe('loadSettings', () => {
         push: { url: DEFAULT_EXPO_PUSH_URL, accessToken: null },
         reports: { webhookUrl: null, perHour: DEFAULT_REPORTS_PER_HOUR, retentionDays: DEFAULT_REPORT_RETENTION_DAYS },
         coachPhotos: false,
+        androidCertFingerprints: [],
       },
     });
   });
@@ -78,6 +83,7 @@ describe('loadSettings', () => {
       REPORTS_PER_HOUR: '3',
       REPORT_RETENTION_DAYS: '30',
       COACH_PHOTOS: 'on',
+      ANDROID_CERT_SHA256: ` ${PRINT_A.toLowerCase()} , ,${PRINT_B.replaceAll(':', '')}`,
     });
     expect(loaded.ok && loaded.value).toEqual({
       databaseUrl: DATABASE_URL,
@@ -96,6 +102,7 @@ describe('loadSettings', () => {
       push: { url: 'https://push.example.test/api/v2/push', accessToken: EXPO_TOKEN },
       reports: { webhookUrl: 'https://hooks.example.test/reports?key=MARK', perHour: 3, retentionDays: 30 },
       coachPhotos: true,
+      androidCertFingerprints: [PRINT_A, PRINT_B],
     });
   });
 
@@ -147,6 +154,12 @@ describe('loadSettings', () => {
     ['REPORT_RETENTION_DAYS', '0'],
     ['REPORT_RETENTION_DAYS', '3651'],
     ['COACH_PHOTOS', 'MARK'],
+    ['ANDROID_CERT_SHA256', 'MARK-VALUE'],
+    ['ANDROID_CERT_SHA256', ' , '],
+    ['ANDROID_CERT_SHA256', `${PRINT_A}:MA`],
+    ['ANDROID_CERT_SHA256', PRINT_A.slice(3)],
+    ['ANDROID_CERT_SHA256', `${PRINT_A},MARK`],
+    ['ANDROID_CERT_SHA256', ['01', '02', '03', '04', '05'].map(printOf).join(',')],
   ];
 
   it.each(BAD)('refuses a wrong %s by its name and never repeats the value', (name, value) => {
@@ -155,6 +168,16 @@ describe('loadSettings', () => {
     expect(problems[0]?.startsWith(`${name} `)).toBe(true);
     expect(problems.join(' ')).not.toContain('MARK');
     expect(problems.join(' ')).not.toContain('pw@');
+  });
+});
+
+describe('ANDROID_CERT_SHA256', () => {
+  it('keeps a repeated certificate once, and takes four', () => {
+    const four = ['01', '02', '03', '04'].map(printOf);
+    const loaded = loadSettings({ ...BASE, ANDROID_CERT_SHA256: [PRINT_A, PRINT_A.toLowerCase(), ...four.slice(1)].join(',') });
+    expect(loaded.ok && loaded.value.androidCertFingerprints).toEqual([PRINT_A, ...four.slice(1)]);
+    const all = loadSettings({ ...BASE, ANDROID_CERT_SHA256: four.join(',') });
+    expect(all.ok && all.value.androidCertFingerprints).toEqual(four);
   });
 });
 

@@ -33,7 +33,7 @@ export function consentViewOf(latest: ConsentRecord | null, recorded: readonly s
   };
 }
 
-export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'days' | 'log' | 'photos'>) {
+export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'days' | 'log' | 'now' | 'photos'>) {
   return async (_req: Request, res: Response): Promise<void> => {
     const { person, created } = await deps.store.findOrCreatePerson(clerkUserOf(res));
     if (created) deps.log.info('person.created', { person: person.id, requestId: requestIdOf(res) });
@@ -41,7 +41,7 @@ export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'day
       deps.consents.latestFor(person.id),
       deps.consents.recordedVersions(person.id),
       deps.groups.membershipOf(person.id),
-      deps.days.contextOf(person.id),
+      deps.days.contextOf(person.id, deps.now()),
     ]);
     res.status(200).json({
       id: person.id,
