@@ -32,6 +32,7 @@ const NOTIFICATION_ICON_SIZE = 96;
 const LIGHT = APP_IDENTITY.brand.lightGround;
 const DARK = APP_IDENTITY.brand.darkGround;
 const ICON_SIZE = 1024;
+const DRAWING_TIMEOUT_MS = 60_000;
 const SPLASH_IMAGE_WIDTH = APP_IDENTITY.brand.splashImageWidth;
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -140,32 +141,37 @@ describe('app icons (US-002e)', () => {
     expect(png.bitDepth).toBe(8);
     expect(png.colourType).toBe(6);
     expect(png.firstPixel.at(-1)).toBe(0);
-    const { pixels } = readPixels(ref, size);
-    const opaque = pixels.filter((pixel) => pixel.alpha > 0);
-    expect(opaque.length).toBeGreaterThan(0);
-    expect(opaque.every((pixel) => pixel.rgb.every((channel) => channel === 255))).toBe(true);
+    const { drawn, notWhite } = countPixels(ref, size);
+    expect(drawn).toBeGreaterThan(0);
+    expect(notWhite).toBe(0);
   });
 
-  it('the silhouettes are what the script draws from the brand mark, byte for byte', async () => {
-    const script = (await import('../../../scripts/draw-android-icons.mjs')) as {
-      OUTPUTS: readonly { file: string; size: number; art: number }[];
-      litDots: (svg: string) => unknown[];
-      drawPng: (dots: unknown[], size: number, art: number) => Buffer;
-    };
-    const svg = readFileSync(
-      path.join(PROJECT_ROOT, 'docs/design/vectors/crown-dot-board-dark.svg'),
-      'utf8',
-    );
-    const dots = script.litDots(svg);
-    script.OUTPUTS.forEach(({ file, size, art }) => {
-      const drawn = script.drawPng(dots, size, art);
-      expect(drawn.equals(readFileSync(path.join(PROJECT_ROOT, file))), file).toBe(true);
-    });
-  });
+  it(
+    'the silhouettes are what the script draws from the brand mark, byte for byte',
+    async () => {
+      const script = (await import('../../../scripts/draw-android-icons.mjs')) as {
+        OUTPUTS: readonly { file: string; size: number; art: number }[];
+        litDots: (svg: string) => unknown[];
+        drawPng: (dots: unknown[], size: number, art: number) => Buffer;
+      };
+      const svg = readFileSync(
+        path.join(PROJECT_ROOT, 'docs/design/vectors/crown-dot-board-dark.svg'),
+        'utf8',
+      );
+      const dots = script.litDots(svg);
+      script.OUTPUTS.forEach(({ file, size, art }) => {
+        const drawn = script.drawPng(dots, size, art);
+        expect(drawn.equals(readFileSync(path.join(PROJECT_ROOT, file))), file).toBe(true);
+      });
+      // it draws a megapixel, sixteen samples a pixel: 11 seconds on a CI runner with coverage on
+    },
+    DRAWING_TIMEOUT_MS,
+  );
 });
 
-/** Every pixel of an 8-bit RGBA PNG written with filter 0 on each row (the script's PNGs). */
-function readPixels(ref: string, size: number) {
+/** How many pixels of an 8-bit RGBA PNG are drawn, and how many of those are not white. The script
+ * writes filter 0 on each row, so the bytes are the pixels; counted in place, for a megapixel. */
+function countPixels(ref: string, size: number) {
   const bytes = readFileSync(path.join(PROJECT_ROOT, ref));
   const data = inflateSync(
     Buffer.concat(
@@ -175,15 +181,18 @@ function readPixels(ref: string, size: number) {
     ),
   );
   const stride = 1 + size * 4;
-  const pixels = [];
+  const filters = Array.from({ length: size }, (_, y) => data[y * stride]);
+  expect(filters.every((filter) => filter === 0)).toBe(true);
+  let drawn = 0;
+  let notWhite = 0;
   for (let y = 0; y < size; y += 1) {
-    expect(data[y * stride]).toBe(0);
-    for (let x = 0; x < size; x += 1) {
-      const at = y * stride + 1 + x * 4;
-      pixels.push({ rgb: [...data.subarray(at, at + 3)], alpha: data[at + 3] ?? 0 });
+    for (let at = y * stride + 1; at < (y + 1) * stride; at += 4) {
+      if (data[at + 3] === 0) continue;
+      drawn += 1;
+      if (data[at] !== 255 || data[at + 1] !== 255 || data[at + 2] !== 255) notWhite += 1;
     }
   }
-  return { pixels };
+  return { drawn, notWhite };
 }
 
 describe('app.json wires the brand assets (US-002e)', () => {
