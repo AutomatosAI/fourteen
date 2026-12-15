@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createQueryClient } from '../../api/query-client';
 import { clearGroupFromPhone } from '../../leaving/on-phone';
+import { ALWAYS_LIVE, advanceGeneration, liveNow } from '../../session/generation';
 import { memoryStorage } from '../../storage/encrypted-storage';
 import {
   draftKey,
@@ -78,14 +79,24 @@ describe('the box follows its key (use-draft.ts)', () => {
 
   it('typing after the change keeps the words under the new key, never the old', () => {
     keepDraft(G1, 'first group words');
-    const after = typed({ key: G1, text: 'first group words' }, G2, (current) => `${current}hi`);
+    const after = typed(
+      { key: G1, text: 'first group words' },
+      { key: G2, live: ALWAYS_LIVE },
+      (current) => `${current}hi`,
+    );
     expect(after).toEqual({ key: G2, text: 'hi' });
     expect(draftOf(G2)).toBe('hi');
     expect(draftOf(G1)).toBe('first group words');
   });
 
   it('typing under the same key keeps the draft', () => {
-    expect(typed({ key: G1, text: 'see' }, G1, (current) => `${current} you`)).toEqual({
+    expect(
+      typed(
+        { key: G1, text: 'see' },
+        { key: G1, live: ALWAYS_LIVE },
+        (current) => `${current} you`,
+      ),
+    ).toEqual({
       key: G1,
       text: 'see you',
     });
@@ -96,6 +107,21 @@ describe('the box follows its key (use-draft.ts)', () => {
     const source = readFileSync(path.resolve(__dirname, '../use-draft.ts'), 'utf8');
     expect(source).toContain('const current = followKey(state, key);');
     expect(source).toContain('return [current.text, set] as const;');
-    expect(source).toContain('typed(previous, key, next)');
+    expect(source).toContain('const [live] = useState(liveNow);');
+    expect(source).toContain('typed(previous, { key, live }, next)');
+  });
+});
+
+describe('a change after the person left the phone', () => {
+  // ThreadScreen's settle: the coach's reply ends after sign-out, and the box, which holds a second
+  // message typed while it streamed, is set again.
+  it('is never kept, so the next person does not read it', () => {
+    const live = liveNow();
+    const state = typed({ key: COACH, text: '' }, { key: COACH, live }, 'my second message');
+    expect(draftOf(COACH)).toBe('my second message');
+    advanceGeneration();
+    forgetDrafts();
+    typed(state, { key: COACH, live }, (current) => (current === 'the first' ? '' : current));
+    expect(draftOf(COACH)).toBe('');
   });
 });

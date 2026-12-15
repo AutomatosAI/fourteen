@@ -57,14 +57,21 @@ export function followKey(state: DraftState, key: string): DraftState {
   return state.key === key ? state : { key, text: draftOf(key) };
 }
 
-/** The state after the person types, kept as the draft of the box's current key. */
+/** The box a change is for: its key, and whether the person who opened it still holds the phone. */
+export type OpenBox = Readonly<{ key: string; live: () => boolean }>;
+
+/**
+ * The state after the box's text changes, kept as the draft of its current key. A change that
+ * comes after the person left the phone (a coach's reply that ends once they signed out, and
+ * settles the box) is not kept: the next person would read their words.
+ */
 export function typed(
   state: DraftState,
-  key: string,
+  box: OpenBox,
   next: string | ((current: string) => string),
 ): DraftState {
-  const base = followKey(state, key);
+  const base = followKey(state, box.key);
   const text = typeof next === 'function' ? next(base.text) : next;
-  keepDraft(key, text);
-  return { key, text };
+  if (box.live()) keepDraft(box.key, text);
+  return { key: box.key, text };
 }
