@@ -6,7 +6,7 @@
 #   npx eas-cli workflow:run .eas/workflows/testflight.yml
 #
 # It runs on Expo's servers with the EAS project's own credentials: no GitHub secret, no
-# EXPO_TOKEN. Needs `ascAppId` in eas.json (TEMPLATE.md, 'Owed before a device build').
+# EXPO_TOKEN.
 #
 #   fingerprint      the iOS fingerprint of the tree (runtimeVersion policy "fingerprint")
 #   get_ios_build    a finished testflight build with that fingerprint? If one with it has already

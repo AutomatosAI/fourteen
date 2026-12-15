@@ -186,8 +186,8 @@ colour literals; copy in one `strings.ts` per feature.
 - **The `preview` EAS environment holds only public `EXPO_PUBLIC_*` values.** A PR branch's config
   plugins run in it.
 - **The EAS link.** `app.json` names `@gerard161/fourteen` (owner, `extra.eas.projectId`,
-  `updates.url`), pinned by `src/release/__tests__/settings/identity.ts`. `eas.json` has no
-  `ascAppId` yet (TEMPLATE.md, "Owed before a device build").
+  `updates.url`) and `eas.json` the App Store Connect app (`ascAppId`), both pinned by
+  `src/release/__tests__/settings/identity.ts`.
 - **expo-doctor and `@clerk/expo`.** Never add `expo-modules-core` as a direct dependency.
 - **Storage names.** The keychain and store keys keep the template's `automatos.*` names
   (`src/storage/secure-registry.ts`): they never leave the phone, and renaming them is a migration.

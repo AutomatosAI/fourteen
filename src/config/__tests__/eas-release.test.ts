@@ -131,10 +131,11 @@ describe('eas.json: the profiles the workflows name', () => {
     expect(easJson.build.production).not.toHaveProperty('distribution');
   });
 
-  // Fourteen's App Store Connect app is owed (TEMPLATE.md); its id joins the team's here then.
-  it('the testflight submit profile names the team, and no App Store Connect app yet', () => {
-    expect(APP_IDENTITY.eas.ascAppId).toBeNull();
-    expect(easJson.submit.testflight.ios).toEqual({ appleTeamId: APP_IDENTITY.eas.appleTeamId });
+  it('the testflight submit profile names the team and the App Store Connect app', () => {
+    expect(easJson.submit.testflight.ios).toEqual({
+      appleTeamId: APP_IDENTITY.eas.appleTeamId,
+      ascAppId: APP_IDENTITY.eas.ascAppId,
+    });
   });
 });
 

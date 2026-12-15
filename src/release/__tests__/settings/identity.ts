@@ -21,12 +21,12 @@ export const APP_IDENTITY = frozen({
   /** The iOS bundle id and the Android package: one id on both stores. */
   bundleId: 'com.automatos.fourteen',
   /** The EAS link and the App Store Connect ids (public identifiers, not secrets). The Apple team
-   * is the one the template's builds sign with; the App Store Connect app is owed (TEMPLATE.md). */
+   * is the one the template's builds sign with. */
   eas: {
     owner: 'gerard161',
     projectId: '2cb9b908-8684-4016-a3e5-316442c2244e',
     appleTeamId: 'KGVA9933BG',
-    ascAppId: null,
+    ascAppId: '6847674096',
   },
   /** The public address of this repository, the update job's second way to read main's head. */
   publicRepository: 'https://github.com/AutomatosAI/fourteen.git',
