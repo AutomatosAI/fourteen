@@ -254,6 +254,18 @@ describe('the group’s book', () => {
     expect(bookLines((await timeline(h, bob)).items)).toEqual([]);
   });
 
+  it('takes the line back whatever the case of the id in the address', async () => {
+    const h = await harness(db, TUNING);
+    const { sam, bob } = await three(h);
+    const [first, second] = [await added(h, sam), await added(h, sam)];
+    for (const item of [first, second]) await share(h, sam, item.id);
+    expect(bookLines((await timeline(h, bob)).items)).toHaveLength(2);
+    expect((await share(h, sam, first.id.toUpperCase(), 'DELETE')).statusCode).toBe(204);
+    expect((await h.request({ method: 'DELETE', url: `/v1/book/${second.id.toUpperCase()}`, headers: sam.headers })).statusCode).toBe(204);
+    expect((await bookOf(h, bob)).group).toEqual([]);
+    expect(bookLines((await timeline(h, bob)).items)).toEqual([]);
+  });
+
   it('takes the line back on a delete even when the item no longer says it is shared', async () => {
     const h = await harness(db, TUNING);
     const { sam, bob } = await three(h);

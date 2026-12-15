@@ -55,10 +55,11 @@ async function provenWriterOf(deps: Deps, personId: PersonId, content: Content, 
   return (await deps.chat.receipts.holds(personId, claimed, content, at)) ? claimed : null;
 }
 
+/** The item's id as the database writes it: its chat line holds it as text, compared letter by letter. */
 function idOf(req: Request): string {
   const parsed = z.uuid().safeParse(req.params.id);
   if (!parsed.success) throw invalidRequest();
-  return parsed.data;
+  return parsed.data.toLowerCase();
 }
 
 export function getBook(deps: Deps) {

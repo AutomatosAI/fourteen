@@ -85,7 +85,12 @@ describe('R9', () => {
     expect(bookContent.safeParse({ ...RECIPE, note: 'Around 300 kcals.' }).success).toBe(false);
     expect(bookContent.safeParse({ ...RECIPE, steps: ['Good for weight\u2060 loss.'] }).success).toBe(false);
     expect(bookContent.safeParse(withMove({ ...MOVE, name: 'Goblet squat 12 \uFF4B\uFF47' })).success).toBe(false);
+    // Fillers that are not format characters, and one standing where a space would.
+    expect(bookContent.safeParse({ ...RECIPE, note: 'About 400 cal\u034Fories.' }).success).toBe(false);
+    expect(bookContent.safeParse({ ...RECIPE, note: 'About 400 cal\u3164ories.' }).success).toBe(false);
+    expect(bookContent.safeParse({ ...RECIPE, note: 'Low\u200Bcalories\u200Bhere.' }).success).toBe(false);
     expect(bookContent.safeParse({ ...RECIPE, note: 'Serve with a zero\u200Bwidth smile.' }).success).toBe(true);
+    expect(bookContent.safeParse({ ...RECIPE, note: 'Good for the heart \u2764\uFE0F' }).success).toBe(true);
   });
 });
 

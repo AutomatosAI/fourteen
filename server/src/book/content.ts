@@ -9,9 +9,10 @@
 // The whole content is at most CONTENT_MAX_BYTES as the database keeps it (jsonb's text), the
 // limit the table checks, so a long one is a 400 and never the database's refusal.
 //
-// The R9 words are looked for in each text with invisible format characters (\p{Cf}: zero-width
-// spaces and joiners, soft hyphens) taken out and compatibility forms folded (NFKC: full-width
-// letters), so "cal\u200Bories" or "ｋｃａｌ" are found too. The text kept is the text sent.
+// The R9 words are looked for in each text with compatibility forms folded (NFKC: full-width letters)
+// and characters that draw nothing (zero-width spaces and joiners, soft hyphens, fillers) read both
+// ways, taken out and as a space, so "cal\u200Bories", "lift\u200B50kg" or "ｋｃａｌ" are found too.
+// The text kept is the text sent.
 
 import { createHash } from 'node:crypto';
 
@@ -111,12 +112,15 @@ export function textsOf(content: Content): string[] {
 export const CONTENT_MAX_BYTES = 16_384;
 const TOO_LONG = `is too long to keep: at most ${CONTENT_MAX_BYTES} bytes`;
 
-/** A text as the R9 test reads it: format characters out, compatibility forms folded. */
-const foldedOf = (text: string): string => text.replace(/\p{Cf}/gu, '').normalize('NFKC');
+/** Characters that draw nothing. */
+const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
+/** A text as the R9 test reads it: compatibility forms folded, unseen characters out, and as spaces. */
+const readingsOf = (text: string): string[] => ['', ' '].map((seen) => text.normalize('NFKC').replace(UNSEEN, seen).normalize('NFKC'));
 
 /** Why the content breaks R9, or null. */
 export function r9Refusal(content: Content): string | null {
-  const texts = textsOf(content).map(foldedOf);
+  const texts = textsOf(content).flatMap(readingsOf);
   if (texts.some((text) => BODY_WORDS.test(text))) return 'must not mention calories, weight loss or any body measure';
   if (content.kind === 'workout' && texts.some((text) => LIFT_WEIGHT.test(text))) return 'must not give a weight to lift';
   return null;
