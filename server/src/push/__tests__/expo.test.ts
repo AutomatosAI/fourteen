@@ -6,7 +6,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { createWebhook, WebhookError } from '../../safety/webhook.js';
-import { createExpo, PushError, RECEIPTS_CHUNK, SEND_CHUNK, type ExpoMessage, type PushFetch } from '../expo.js';
+import {
+  createExpo,
+  PUSH_CHANNEL_ID,
+  PUSH_PRIORITY,
+  PushError,
+  RECEIPTS_CHUNK,
+  SEND_CHUNK,
+  type ExpoMessage,
+  type PushFetch,
+} from '../expo.js';
 import { inQuietHours } from '../rules.js';
 
 type Call = Readonly<{ url: string; init: RequestInit; body: unknown }>;
@@ -27,7 +36,14 @@ function fetchAnswering(answer: (call: Call) => Response | Promise<Response>): {
 }
 
 const ok = (value: unknown): Response => new Response(JSON.stringify(value), { status: 200 });
-const message = (n: number): ExpoMessage => ({ to: `ExponentPushToken[t${n}]`, title: 'G', body: 'B', data: { kind: 'message', groupId: 'g' } });
+const message = (n: number): ExpoMessage => ({
+  to: `ExponentPushToken[t${n}]`,
+  title: 'G',
+  body: 'B',
+  data: { kind: 'message', groupId: 'g' },
+  channelId: PUSH_CHANNEL_ID,
+  priority: PUSH_PRIORITY,
+});
 
 describe('createExpo', () => {
   it('sends in chunks of 100 with the bearer, follows no redirect, and reads each ticket in order', async () => {
@@ -51,6 +67,7 @@ describe('createExpo', () => {
     ]);
     expect(new Headers(fake.calls[0]?.init.headers).get('authorization')).toBe(`Bearer ${ACCESS}`);
     expect(fake.calls[0]?.init.redirect).toBe('error');
+    expect((fake.calls[0]?.body as ExpoMessage[])[0]).toMatchObject({ channelId: 'group', priority: 'high' });
     expect(tickets.slice(0, 3)).toEqual([
       { kind: 'gone', token: 'ExponentPushToken[t0]' },
       { kind: 'error', token: 'ExponentPushToken[t1]' },

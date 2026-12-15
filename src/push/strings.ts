@@ -2,6 +2,8 @@
 // push's own words; the app adds none, so nothing here is a push's text.
 
 export const PUSH_COPY = Object.freeze({
+  /** Android's name for the group's notification channel, shown in the phone's settings. */
+  channel: 'Your group',
   friendsCheckIns: 'Friends’ check-ins',
   friendsCheckInsDetail: 'A notification when someone in your group checks in.',
   quietHours: 'Quiet hours',

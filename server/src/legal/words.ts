@@ -1,4 +1,5 @@
-// The words of the two legal pages (GET /privacy, GET /terms), as data. Plain text: the page
+// The words of the two legal pages (GET /privacy, GET /terms), as data (GET /delete-account's are
+// legal/delete-account.ts's, in the same shape). Plain text: the page
 // escapes it. They say what the app and this server do today and no more, so a change to what is
 // kept, who handles it or for how long changes these words with it:
 //
@@ -12,6 +13,14 @@
 export interface LegalSection {
   heading: string;
   lines: readonly string[];
+  /** Steps to follow in order: a numbered list. */
+  ordered?: boolean;
+}
+
+/** A link to another page of this server, by its path. */
+export interface PageLink {
+  label: string;
+  path: string;
 }
 
 export interface LegalPage {
@@ -20,9 +29,14 @@ export interface LegalPage {
   sections: readonly LegalSection[];
   /** The address the last line gives. */
   contact: string;
+  /** Links to the server's other pages, after the sections. */
+  links?: readonly PageLink[];
 }
 
-const UPDATED = 'Last updated: 15 December 2026';
+/** Where the server serves each page (app.ts). */
+export const LEGAL_PATHS = Object.freeze({ privacy: '/privacy', terms: '/terms', deleteAccount: '/delete-account' });
+
+export const UPDATED = 'Last updated: 15 December 2026';
 
 export const PRIVACY: LegalPage = {
   title: 'Fourteen: privacy policy',
@@ -95,6 +109,7 @@ export const PRIVACY: LegalPage = {
         'Delete all my data, in Settings, removes your account and everything above except a report and what is still in a backup. What other people and the coaches wrote in the group stays, even where it names you.',
         'For about an hour after that we keep a scrambled form of your sign-in id, which cannot be turned back into it, so that an old sign-in cannot open the account again.',
         'You can also ask us for a copy of your data, to correct it, or to stop using it. If you are not happy with our answer, you can complain to your data protection authority.',
+        'Without the app, you can ask us to delete your account by writing to the address below from the email address you sign in with. The page on deleting your account, linked below, has the steps.',
       ],
     },
     {
@@ -102,6 +117,7 @@ export const PRIVACY: LegalPage = {
       lines: ['We change this page and its date. If what we do with your data changes, the app asks for your consent again.'],
     },
   ],
+  links: [{ label: 'Delete your account and data', path: LEGAL_PATHS.deleteAccount }],
 };
 
 export const TERMS: LegalPage = {

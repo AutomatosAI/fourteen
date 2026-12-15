@@ -22,6 +22,9 @@ const ICON = `${BRAND_REF}icon.png`;
 const ICON_DARK = `${BRAND_REF}icon-dark.png`;
 const ADAPTIVE_ICON = `${BRAND_REF}adaptive-icon.png`;
 const SPLASH = `${BRAND_REF}splash.png`;
+const MONOCHROME = `${BRAND_REF}adaptive-monochrome.png`;
+const NOTIFICATION_ICON = `${BRAND_REF}notification-icon.png`;
+const NOTIFICATION_ICON_SIZE = 96;
 
 // The app's light and dark grounds as bytes, and the splash mark's width (settings/identity.ts):
 // here both are Fourteen's near-black #0A0A0B: one ground for both modes, so the two icons may be
@@ -125,14 +128,70 @@ describe('app icons (US-002e)', () => {
   it('splash.png has an alpha channel (the mark on a transparent background)', () => {
     expect(ALPHA_COLOUR_TYPES).toContain(readPng(SPLASH).colourType);
   });
+
+  // Android draws these two from their alpha alone (a themed icon, a notification's small icon):
+  // white art on transparent, drawn by scripts/draw-android-icons.mjs from the crown's lit dots.
+  it.each([
+    [MONOCHROME, ICON_SIZE],
+    [NOTIFICATION_ICON, NOTIFICATION_ICON_SIZE],
+  ])('%s is a white silhouette on transparent, %ipx square', (ref, size) => {
+    const png = readPng(ref);
+    expect([png.width, png.height]).toEqual([size, size]);
+    expect(png.bitDepth).toBe(8);
+    expect(png.colourType).toBe(6);
+    expect(png.firstPixel.at(-1)).toBe(0);
+    const { pixels } = readPixels(ref, size);
+    const opaque = pixels.filter((pixel) => pixel.alpha > 0);
+    expect(opaque.length).toBeGreaterThan(0);
+    expect(opaque.every((pixel) => pixel.rgb.every((channel) => channel === 255))).toBe(true);
+  });
+
+  it('the silhouettes are what the script draws from the brand mark, byte for byte', async () => {
+    const script = (await import('../../../scripts/draw-android-icons.mjs')) as {
+      OUTPUTS: readonly { file: string; size: number; art: number }[];
+      litDots: (svg: string) => unknown[];
+      drawPng: (dots: unknown[], size: number, art: number) => Buffer;
+    };
+    const svg = readFileSync(
+      path.join(PROJECT_ROOT, 'docs/design/vectors/crown-dot-board-dark.svg'),
+      'utf8',
+    );
+    const dots = script.litDots(svg);
+    script.OUTPUTS.forEach(({ file, size, art }) => {
+      const drawn = script.drawPng(dots, size, art);
+      expect(drawn.equals(readFileSync(path.join(PROJECT_ROOT, file))), file).toBe(true);
+    });
+  });
 });
 
+/** Every pixel of an 8-bit RGBA PNG written with filter 0 on each row (the script's PNGs). */
+function readPixels(ref: string, size: number) {
+  const bytes = readFileSync(path.join(PROJECT_ROOT, ref));
+  const data = inflateSync(
+    Buffer.concat(
+      chunksOf(bytes)
+        .filter((chunk) => chunk.type === 'IDAT')
+        .map((chunk) => chunk.data),
+    ),
+  );
+  const stride = 1 + size * 4;
+  const pixels = [];
+  for (let y = 0; y < size; y += 1) {
+    expect(data[y * stride]).toBe(0);
+    for (let x = 0; x < size; x += 1) {
+      const at = y * stride + 1 + x * 4;
+      pixels.push({ rgb: [...data.subarray(at, at + 3)], alpha: data[at + 3] ?? 0 });
+    }
+  }
+  return { pixels };
+}
+
 describe('app.json wires the brand assets (US-002e)', () => {
-  it('references exactly the four brand files, and they are all that is on disk', () => {
+  it('references exactly the six brand files, and they are all that is on disk', () => {
     const onDisk = readdirSync(path.join(PROJECT_ROOT, BRAND_DIR))
       .filter((file) => file.endsWith('.png'))
       .map((file) => `${BRAND_REF}${file}`);
-    const expected = [ADAPTIVE_ICON, ICON, ICON_DARK, SPLASH].sort();
+    const expected = [ADAPTIVE_ICON, ICON, ICON_DARK, MONOCHROME, NOTIFICATION_ICON, SPLASH].sort();
     expect([...new Set(brandRefs(expo))].sort()).toEqual(expected);
     expect(onDisk.sort()).toEqual(expected);
   });
@@ -142,9 +201,10 @@ describe('app.json wires the brand assets (US-002e)', () => {
     expect(expo.ios.icon).toEqual({ light: ICON, dark: ICON_DARK });
   });
 
-  it('gives Android an adaptive icon on the light ground', () => {
+  it('gives Android an adaptive icon on the light ground, with a monochrome layer for themed icons', () => {
     expect(expo.android.adaptiveIcon).toEqual({
       foregroundImage: ADAPTIVE_ICON,
+      monochromeImage: MONOCHROME,
       backgroundColor: hex(LIGHT),
     });
   });

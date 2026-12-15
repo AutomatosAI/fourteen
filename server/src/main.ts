@@ -78,6 +78,7 @@ function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.Pro
     erasing: createEraseStore(db),
     later: createLater(log),
     inviteLinkBase: settings.inviteLinkBase,
+    androidCertFingerprints: settings.androidCertFingerprints,
     log,
     trustRealIp: behindRailway(env),
     now: () => new Date(),

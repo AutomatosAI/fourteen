@@ -1,8 +1,9 @@
-// The address-shaped settings: the database's, Automatos's, and the Clerk authorized parties.
+// The address-shaped settings (the database's, Automatos's, and the Clerk authorized parties) and
+// the other comma-separated list, the Android app's signing certificates.
 
 import { z } from 'zod';
 
-import { MAX_AUTHORIZED_PARTIES } from './setting-shapes.js';
+import { CERT_SHA256, MAX_AUTHORIZED_PARTIES, MAX_CERT_FINGERPRINTS } from './setting-shapes.js';
 
 const ORIGIN_PROTOCOLS: readonly string[] = ['https:', 'http:'];
 
@@ -52,3 +53,18 @@ export const originList = z
       .filter((part) => part !== ''),
   )
   .pipe(z.array(origin).min(1).max(MAX_AUTHORIZED_PARTIES));
+
+const BARE_SHA256 = /^[0-9A-F]{64}$/;
+
+/** A fingerprint as CERT_SHA256 writes it: upper case, and colons put in when it came without. */
+function fingerprintOf(value: string): string {
+  const upper = value.trim().toUpperCase();
+  return BARE_SHA256.test(upper) ? (upper.match(/../g) ?? []).join(':') : upper;
+}
+
+/** Comma-separated SHA-256 certificate fingerprints, in either case, with or without colons:
+ * normalised, empty entries ignored, a repeat kept once, 1 to MAX_CERT_FINGERPRINTS. */
+export const certFingerprintList = z
+  .string()
+  .transform((value) => [...new Set(value.split(',').map(fingerprintOf).filter((part) => part !== ''))])
+  .pipe(z.array(z.string().regex(CERT_SHA256)).min(1).max(MAX_CERT_FINGERPRINTS));

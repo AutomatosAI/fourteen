@@ -15,7 +15,7 @@ const notifications = vi.hoisted(() => ({
 
 vi.mock('expo-notifications', () => ({
   ...notifications,
-  AndroidImportance: { DEFAULT: 3 },
+  AndroidImportance: { DEFAULT: 3, HIGH: 4 },
   SchedulableTriggerInputTypes: { DAILY: 'daily' },
 }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));

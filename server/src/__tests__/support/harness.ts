@@ -48,7 +48,7 @@ export const TEST_AGENTS = Object.freeze({
   chef: '7d2e1c5a-3f4b-4e8d-9a0c-9f8e7d6c5b43',
 });
 
-export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning'>> &
+export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning' | 'androidCertFingerprints'>> &
   Readonly<{
     store?: Store;
     authorizedParties?: readonly string[];
@@ -86,6 +86,9 @@ export type Harness = Readonly<{
   clerkUsers: FakeClerkUsers;
   webhook: FakeWebhook;
 }>;
+
+/** The Android app's certificates the test sets; none unless it does. */
+const certificatesOf = (options: HarnessOptions): readonly string[] => options.androidCertFingerprints ?? [];
 
 export const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
 
@@ -148,6 +151,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     erasing: createEraseStore(db),
     later: createLater(log),
     inviteLinkBase: INVITE_BASE,
+    androidCertFingerprints: certificatesOf(options),
     log,
     trustRealIp: options.trustRealIp ?? false,
     now: () => clock.now,

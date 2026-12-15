@@ -50,6 +50,7 @@ export function bareDeps(db: TestDb): AppDeps {
     erasing: createEraseStore(db),
     later: createLater(createLogger(() => undefined)),
     inviteLinkBase: 'https://fourteen.test',
+    androidCertFingerprints: [],
     log: createLogger(() => undefined),
     trustRealIp: false,
     now: () => new Date(),

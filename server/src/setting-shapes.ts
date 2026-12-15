@@ -19,3 +19,10 @@ export const MAX_RETENTION_DAYS = 3650;
 
 export const VISIBLE_ASCII = /^[\x21-\x7E]+$/;
 export const WHOLE_NUMBER = /^[1-9][0-9]{0,5}$/;
+
+/** A signing certificate's SHA-256 as Google shows it: 32 bytes as upper-case hex pairs joined by
+ * colons. */
+export const CERT_SHA256 = /^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/;
+/** The app's signing keys a server lists: the upload key EAS signs with, Google Play's app signing
+ * key, and room for a rotation of each. */
+export const MAX_CERT_FINGERPRINTS = 4;

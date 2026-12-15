@@ -22,6 +22,9 @@ modes (`app.json`: the adaptive icon's `backgroundColor`, the splash's `backgrou
   `tRNS` chunk (ITMS-90717), first pixel `#0A0A0B`.
 - `adaptive-icon.png`: 1024x1024, 8-bit, with alpha (colour type 4 or 6), first pixel transparent.
 - `splash.png`: with alpha (colour type 4 or 6); drawn 220 points wide (`imageWidth`).
+- `adaptive-monochrome.png` (1024x1024) and `notification-icon.png` (96x96): 8-bit RGBA, white
+  wherever a pixel is not fully transparent, first pixel transparent, and byte for byte what
+  `scripts/draw-android-icons.mjs` draws.
 - No other PNG in this folder.
 
 ## How the files were produced
@@ -58,3 +61,24 @@ sha256, as committed:
 
 Another machine's Chromium may draw the dots' edges a shade differently, so a re-run can give
 other bytes; the tests check the sizes, the colour types and the first pixel, not a hash.
+
+## The Android silhouettes
+
+`adaptive-monochrome.png` is the adaptive icon's monochrome layer (Android 13 themed icons:
+`android.adaptiveIcon.monochromeImage`). `notification-icon.png` is the small icon Android draws in
+the status bar for the daily question and the pushes (`expo-notifications`' plugin `icon`, tinted
+`#FF5F1F` by its `color`). Android draws both from their alpha alone, so each is the crown's lit
+dots in white on transparent, with no board.
+
+They are not screenshots. `scripts/draw-android-icons.mjs` reads the lit dots (the circles filled
+with the accent) of `docs/design/vectors/crown-dot-board-dark.svg` and draws them, 4x4
+supersampled, with Node's built-ins only:
+
+| File                      | Size      | Art                                      |
+| ------------------------- | --------- | ---------------------------------------- |
+| `adaptive-monochrome.png` | 1024x1024 | 740 pixels, centred (the same safe zone) |
+| `notification-icon.png`   | 96x96     | 88 pixels, centred                       |
+
+```sh
+node scripts/draw-android-icons.mjs
+```

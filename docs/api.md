@@ -704,6 +704,11 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 - **The cap:** at most 12 pushes reach a person in a day (the group's day). Past that nothing is sent that day. A push held back by quiet hours, the mute, a block or the 15 minutes does not count.
 - A push is sent after the route has answered: it never holds up an answer or a stream, and a failure to send is logged and dropped. A token Expo says is no longer registered is deleted.
 
+**Android and iPhone.** Both register the same Expo push token (`ExponentPushToken[…]`) and get the same message; a ticket's or a receipt's `DeviceNotRegistered` deletes the token on either, and any other error keeps it. Every message carries two more fields for Android (`server/src/push/expo.ts`):
+
+- `"channelId": "group"` (`PUSH_CHANNEL_ID`). Android shows a push only through a notification channel the phone has made, and drops one that names a channel it has not. The app makes a channel with exactly the id `group` before it registers a token.
+- `"priority": "high"` (`PUSH_PRIORITY`). Expo's default is high on iOS but normal on Android, where a normal message does not wake a sleeping phone and may come late. Every push is a visible notification about the group, so Android is given what iOS already gets.
+
 ## Leaving a group
 
 ### `POST /v1/groups/current/leave`
@@ -784,12 +789,23 @@ A coach's private reply:
 
 A report is read by the person named to read them; nobody in the group is told. A report is kept 90 days unless the server is set otherwise, then deleted.
 
-## Not under `/v1`: the privacy policy and the terms
+## Not under `/v1`: the privacy policy, the terms and deleting an account
 
 `GET /privacy` and `GET /terms` are two static pages, with no sign-in, that the app links to from Welcome and the consent step. They are sent as the invite page below is: no script, no cookie, nothing loaded from anywhere else, a strict Content-Security-Policy, and limited per address.
+
+`GET /delete-account` is the third, drawn the same way (`server/src/legal/delete-account.ts`): the page the store listing links to for deleting an account. It names the app and who makes it; gives the steps in the app with the app's own labels (Me, Settings, Delete all my data; a server test reads the app's strings files and fails when one changes); says how to ask without the app (write to the privacy address from the email address the person signs in with); says that signing out or deleting the app deletes nothing; and says what [delete all](#delete-all-my-data) deletes and what it keeps, for how long, with the privacy policy's days. The privacy policy links to it.
 
 ## Not under `/v1`: the invite link
 
 `GET /j/{code}` is the page the link opens in a browser, for a phone where the link did not open the app. It needs no sign-in, shows the code and one link that opens the app (`fourteen://join/{code}`), and never says whether the code is good. No script, no cookie, and nothing loaded from anywhere else.
 
 The code is shown upper-cased, and only when it has a code's shape; otherwise the page asks the person to type the code they were given in the app, with no link. The server never looks the code up for this page. It is sent with a Content-Security-Policy that allows only its own inline style (by hash), with `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`, and is limited per address like the server's other open routes. The link's address is `<INVITE_LINK_BASE_URL>/j/{code}`, a server setting.
+
+## Not under `/v1`: the app-link files
+
+So that an invite link (`<INVITE_LINK_BASE_URL>/j/{code}`) opens the app on a phone that has it, the server answers the two files the platforms read from its host. Both: `200`, `Content-Type: application/json` exactly, no redirect, no sign-in, `X-Content-Type-Options: nosniff`, `Cache-Control: public, max-age=3600` (Apple's CDN and Google's verifier fetch on their own schedules; an hour bounds how long a cache in between serves a list from before a certificate was added), limited per address. The ids are in one file, `server/src/routes/app-links.ts`, and a server test holds them equal to `app.json` and `eas.json`.
+
+- `GET /.well-known/assetlinks.json`: one statement, `delegate_permission/common.handle_all_urls` for `android_app` `com.automatos.fourteen`, with `sha256_cert_fingerprints` from the server setting `ANDROID_CERT_SHA256` (the EAS upload key's and Google Play's app signing key's certificates: they differ, and both are listed). Not set: `[]`, which verifies no app, so links open the page in the browser.
+- `GET /.well-known/apple-app-site-association` (no extension): `{"applinks":{"details":[{"appIDs":["KGVA9933BG.com.automatos.fourteen"],"components":[{"/":"/j/*","comment":"invite links"}]}]}}`. iOS 17 is the app's minimum, so `components` only.
+
+`GET /j/{code}` stays a page, never a redirect: a phone without the app, or one where the link was not verified, gets it as above.

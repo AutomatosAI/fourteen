@@ -18,6 +18,8 @@ import { useTokens } from '../styles/theme';
 import { Button, Header, Pill, Text, useAnnounce } from '../ui';
 import { CoachBubble, DayLine, FixedLine, OwnBubble } from './Bubbles';
 import type { Coach } from './coaches';
+import { draftKey } from '../chat/drafts';
+import { useDraft } from '../chat/use-draft';
 import { Composer } from './Composer';
 import { refusalOf, type Refusal } from './refusals';
 import { COACH_NAME, THREAD_COPY } from './strings';
@@ -97,7 +99,7 @@ type RowProps = {
 
 function useSend(coach: Coach) {
   const thread = useCoachThread(coach);
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(draftKey({ kind: 'coach', coach }));
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const name = COACH_NAME[coach];
   const settle = (result: SendResult, sent: string) => {

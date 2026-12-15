@@ -40,6 +40,7 @@ import { clearUserKeys, STORAGE_KEY_ITEM } from '../storage/secure-registry';
 import { THEME_CHOICE_STORAGE_KEY } from '../styles/theme-choice';
 import { logger } from '../lib/logger';
 import { takeInvite } from '../navigation/pending-invite';
+import { forgetDrafts } from '../chat/drafts';
 import { advanceGeneration } from './generation';
 
 /**
@@ -125,6 +126,7 @@ async function shredUnlessEmptied(
 async function clearPersonData(deps: ClearUserDataDeps): Promise<void> {
   advanceGeneration(); // work started before this point writes, sends and schedules nothing more
   takeInvite(); // an invite kept from a link is offered to the person who opened it, no one else
+  forgetDrafts(); // words typed and not sent are the person's: the next person never sees them
   await cancelScheduled(deps);
   const storeLeft = await shredUnlessEmptied(deps, clearStore(deps.storage));
   await clearUserKeys(deps.keys);

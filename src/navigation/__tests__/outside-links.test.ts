@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { PRIVACY_PATH } from '../../../plugins/with-health-privacy';
 import { APP_IDENTITY } from '../../release/__tests__/settings/identity';
 import {
   APP_SCHEMES,
@@ -35,7 +36,10 @@ const ROOT_LINKS = [
   '',
 ];
 
-const SCREENS = [...new Set(Object.values(routes))].filter((route) => route !== '/+not-found');
+// Your health data has a row of its own (below): every other screen is Lost from outside.
+const SCREENS = [...new Set(Object.values(routes))].filter(
+  (route) => route !== '/+not-found' && route !== routes.healthPrivacy,
+);
 
 describe("the app's root, the one row of the table", () => {
   it.each(ROOT_LINKS)('opens home for %j', (link) => {
@@ -97,6 +101,31 @@ describe('an invite, the second row of the table (US-104)', () => {
   ])('%s is no invite: Lost', (what, link) => {
     const host = what.startsWith('the server with no server') ? '' : HOST;
     expect(appPathForOutsideLink(link, false, host)).toBe(OUTSIDE_LINK_LOST);
+  });
+});
+
+describe('Your health data, the third row (Health Connect’s privacy link)', () => {
+  it.each([
+    `${SCHEME}://health-privacy`,
+    `${SCHEME}://health-privacy/`,
+    `${SCHEME}:///health-privacy`,
+    `${BUNDLE_ID}://health-privacy`,
+    `${SCHEME}://HEALTH-PRIVACY`,
+  ])('%s opens its screen', (link) => {
+    expect(open(link)).toBe(routes.healthPrivacy);
+  });
+
+  it.each([
+    ['a bare path', routes.healthPrivacy],
+    ['a web address', 'https://example.com/health-privacy'],
+    ['more after it', `${SCHEME}://health-privacy/more`],
+    ['another scheme', 'other://health-privacy'],
+  ])('%s opens Lost', (_what, link) => {
+    expect(open(link)).toBe(OUTSIDE_LINK_LOST);
+  });
+
+  it('is the link the Health Connect plugin’s activity sends', () => {
+    expect(open(`${SCHEME}://${PRIVACY_PATH}`)).toBe(routes.healthPrivacy);
   });
 });
 

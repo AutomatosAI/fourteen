@@ -14,6 +14,7 @@ import {
 } from '../../api/query-client';
 import { queryKeys } from '../../api/query-keys';
 import { keepInvite, pendingInvite, takeInvite } from '../../navigation/pending-invite';
+import { draftOf, keepDraft } from '../../chat/drafts';
 import { memoryStorage, type ListableStorage } from '../../storage/encrypted-storage';
 import { STORAGE_KEY_ITEM } from '../../storage/secure-registry';
 import { THEME_CHOICE_STORAGE_KEY } from '../../styles/theme-choice';
@@ -252,6 +253,19 @@ describe('an invite kept from a link goes with the person', () => {
     await expect(createLeave(deps).signOut()).rejects.toThrow('clerk offline');
     expect(pendingInvite()).toBe('K7M2QX');
     takeInvite();
+  });
+});
+
+describe('words typed and not sent go with the person (src/chat/drafts.ts)', () => {
+  it('Sign out and an ended session forget every draft', async () => {
+    const { deps } = await setup();
+    keepDraft('coach:auto', 'half a message');
+    await createLeave(deps).signOut();
+    expect(draftOf('coach:auto')).toBe('');
+    const ended = await setup({ signOutFails: true });
+    keepDraft('group:g1', 'another');
+    await createLeave(ended.deps).endSession();
+    expect(draftOf('group:g1')).toBe('');
   });
 });
 

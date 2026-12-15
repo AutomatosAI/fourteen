@@ -30,6 +30,9 @@ bodies and the answers.
 | `GET /readyz` | (no sign-in) | 200 `{status: "ready"}` when the database answers; 503 `not_ready` when it does not |
 | `GET /j/{code}` | (no sign-in) | The invite link's page: a static page with the code and a `fourteen://join/{code}` link. Never looks the code up |
 | `GET /privacy`, `GET /terms` | (no sign-in) | The privacy policy and the terms, two static pages the app links to. The words are `src/legal/words.ts`: a change to what is kept, who handles it or for how long changes them too |
+| `GET /delete-account` | (no sign-in) | How to delete an account, in the app or by email, and what is deleted and kept: the page the store listing links to. The words are `src/legal/delete-account.ts`, true to delete all (below); the in-app labels are held equal to the app's strings files by its test |
+| `GET /.well-known/assetlinks.json` | (no sign-in) | Android App Links: the app `com.automatos.fourteen` may open this host's links, signed with a certificate in `ANDROID_CERT_SHA256` (none listed when unset). `application/json`, no redirect |
+| `GET /.well-known/apple-app-site-association` | (no sign-in) | iOS universal links: the app `KGVA9933BG.com.automatos.fourteen` opens `/j/*`. `application/json`, no redirect. The ids are `src/routes/app-links.ts`'s, held equal to `app.json` and `eas.json` |
 | `GET /v1/me` | open | The person (made on their first call): id, display name, consent, group, targets |
 | `POST /v1/consent` | open | Records the agreement here, then in Automatos (below) |
 | `PUT /v1/me/name` | gated | The name the group sees |
@@ -272,8 +275,9 @@ library, then tries again. The key-id limit's own 502 does not start the pause.
 - **Per person**, on every signed-in route: a burst of 30 requests, one coming back every 2
   seconds, kept per Clerk user (`src/http/person-limit.ts`). Every person will share one Automatos
   server key and one Clerk secret key, so one person's loop must not spend everyone's.
-- **Per address**, on the open routes (`/healthz`, `/readyz`, `/j/{code}`): 60 requests a minute
-  from one address (`src/http/address-limit.ts`).
+- **Per address**, on the open routes (`/healthz`, `/readyz`, `/j/{code}`, the three legal pages
+  and the two `/.well-known` files): 60 requests a minute from one address
+  (`src/http/address-limit.ts`).
 - **Wrong invite codes**, on `GET /v1/invites/{code}` and `POST /v1/invites/{code}/join`
   (`src/http/wrong-code-limit.ts`): 10 answers of 404 `invite_not_found` to one person, or 30 to
   one address, in 15 minutes, and every code is answered 429 until the window ends, a good one
@@ -356,7 +360,8 @@ go in the host's settings.
 | `EXPO_ACCESS_TOKEN` | no | Expo's access token, sent as the bearer when the project requires one. A secret: never logged |
 | `REPORTS_WEBHOOK_URL` | no | The named contact's https address: each new report posts `{reportId, kind, reason, time}` to it. A secret: never logged. Not set: the report is kept and logged |
 | `REPORTS_PER_HOUR` | no | A person's reports in any hour, 1 to 1000. Default 10 |
-| `REPORT_RETENTION_DAYS` | no | Days a report is kept, 1 to 3650. Default 90 |
+| `REPORT_RETENTION_DAYS` | no | Days a report is kept, 1 to 3650. Default 90. The privacy policy and the delete-account page say 90: change them together |
+| `ANDROID_CERT_SHA256` | no | The Android app's signing certificates' SHA-256, comma-separated, 1 to 4: each 32 bytes as hex pairs joined by colons (`AB:CD:…`), in either case, colons optional; kept upper-case, a repeat once. List both the EAS upload key's and Google Play's app signing key's (they differ). Not set: `/.well-known/assetlinks.json` lists none, so Android opens invite links in the browser |
 
 **Automatos's address, key and retention are required** because every route but two waits on
 consent, and consent is recorded in Automatos. Nothing calls Automatos at start: the first call is
@@ -490,7 +495,11 @@ once by a claim in the database, and one's failure never stops the others:
 `src/push/`: Expo's push service by `fetch` (`expo.ts`, no SDK), the rules (`rules.ts`), the send
 (`send.ts`) and the jobs. A push is sent after the route has answered; a failure is logged by its
 kind and dropped. The title is the group's name, the body fixed words (`words.ts`), `data` is
-`{kind, groupId, id?}`. The rules and the cap of 12 a person a day are in `docs/api.md`, "Push".
+`{kind, groupId, id?}`. Every message also carries `channelId: "group"` (`PUSH_CHANNEL_ID`: Android
+shows a push only through a channel the phone has made, and the app makes this one) and
+`priority: "high"` (Expo's default already on iOS; on Android it wakes a sleeping phone). iPhone
+and Android tokens are one path: the same message, and `DeviceNotRegistered` drops either. The
+rules and the cap of 12 a person a day are in `docs/api.md`, "Push".
 
 ## Reading a report
 

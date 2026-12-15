@@ -8,6 +8,15 @@
 // A redirect is never followed. Every answer is checked with zod; anything else is a PushError of
 // one kind (timeout, network, refused, unreadable) whose message holds no address, token or body.
 // Nothing here logs or retries: the caller logs the kind.
+//
+// iPhone and Android are one path: both send an Expo push token of the same shape, every message
+// carries the same fields, and a ticket's or a receipt's DeviceNotRegistered drops the token on
+// either. Two fields matter on Android only, and every message carries them:
+// - channelId PUSH_CHANNEL_ID: Android shows a message only through a notification channel the
+//   phone has made, and the app makes this one before it registers a token;
+// - priority 'high': Expo's default is 'high' on iOS but 'normal' on Android, where a normal message
+//   does not wake a sleeping phone and may arrive late. Every push is a visible notification about
+//   the group (a mention, a message, a check-in), so Android gets what iOS already gets.
 
 import { z } from 'zod';
 
@@ -20,11 +29,19 @@ export type ExpoOptions = Readonly<{
   timeoutMs?: number;
 }>;
 
+/** The Android notification channel every push goes through: the app makes a channel with exactly
+ * this id (docs/api.md, "What is pushed"). */
+export const PUSH_CHANNEL_ID = 'group';
+/** Expo's delivery priority for every push (above). */
+export const PUSH_PRIORITY = 'high';
+
 export type ExpoMessage = Readonly<{
   to: string;
   title: string;
   body: string;
   data: Readonly<Record<string, string>>;
+  channelId: typeof PUSH_CHANNEL_ID;
+  priority: typeof PUSH_PRIORITY;
 }>;
 
 /** What Expo said about one message: a ticket to read later, the token gone, or another error. */
