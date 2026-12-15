@@ -4,9 +4,15 @@
 // own, and when one ends the next begins at the moment it ended (so five minutes locked in a rest
 // carry on through any timed moves after it and stop at the next move in reps). Pause holds the
 // clock: on resume it moves on by the time paused, which the minutes taken leave out. Skip ends a
-// step at once. Finish ends the workout early, or it ends with its last step. A workout left alone
-// for AWAY_MOST_MS is put away (isStale): it does not come back the next day. The state is JSON,
-// kept in the encrypted store between launches (kept.ts). Pure: every moment is handed in, in ms.
+// step at once, and Done or Skip carries the step it was drawn for, so a second quick tap that
+// arrives after the player has moved on is ignored. Finish ends the workout early, or it ends with
+// its last step. What is kept and for how long (isStale): a running workout left alone for
+// AWAY_MOST_MS is put away; a paused one stays for the rest of its day; a finished one stays until
+// it is checked in, put away by the person, or its day can no longer be checked in. The state is
+// JSON, kept in the encrypted store between launches (kept.ts). Pure: every moment is handed in.
+
+import { addDays } from '../lib/calendar';
+import { localDateOf } from '../lib/local-day';
 
 import { z } from 'zod';
 
@@ -41,9 +47,10 @@ export const PlayerSchema = z.object({
 });
 export type Player = z.infer<typeof PlayerSchema>;
 
+/** Done and Skip name the step they were drawn for (`step`, the player's index then). */
 export type PlayerAction =
-  | Readonly<{ type: 'done'; now: number }>
-  | Readonly<{ type: 'skip'; now: number }>
+  | Readonly<{ type: 'done'; now: number; step: number }>
+  | Readonly<{ type: 'skip'; now: number; step: number }>
   | Readonly<{ type: 'pause'; now: number }>
   | Readonly<{ type: 'resume'; now: number }>
   | Readonly<{ type: 'tick'; now: number }>
@@ -118,11 +125,15 @@ const touched = (player: Player, now: number): Player => ({
   touchedAt: Math.max(player.touchedAt, now),
 });
 
-/** Done, Skip or Finish: the clock settled to now, then the step or the whole workout ends. */
-function ended(player: Player, now: number, whole: boolean): Player {
+/**
+ * Done, Skip or Finish: the clock settled to now, then the step or the whole workout ends. Done or
+ * Skip drawn for a step the player has since left (`step`) changes nothing.
+ */
+function ended(player: Player, now: number, step: number | null): Player {
   const live = settle(resumed(player, now), now);
   if (live.finishedAt !== null) return live;
-  return touched(whole ? { ...live, clock: null, finishedAt: now } : advance(live, now), now);
+  if (step === null) return touched({ ...live, clock: null, finishedAt: now }, now);
+  return live.index === step ? touched(advance(live, now), now) : player;
 }
 
 function paused(player: Player, now: number): Player {
@@ -143,9 +154,9 @@ export function playerReducer(player: Player, action: PlayerAction): Player {
       return touched(resumed(player, now), now);
     case 'done':
     case 'skip':
-      return ended(player, now, false);
+      return ended(player, now, action.step);
     case 'finish':
-      return ended(player, now, true);
+      return ended(player, now, null);
     default:
       return player;
   }
@@ -159,13 +170,34 @@ export function secondsLeft(player: Player, now: number): number | null {
   return Math.max(0, Math.ceil((end - at) / MS));
 }
 
-/** The minutes the workout really took, pauses left out; at least one. */
+/**
+ * The whole minutes the workout really took, pauses left out, rounded down: the session it sends
+ * (its start and these minutes) never ends later than the moment it finished, so never in the
+ * server's future. At least one.
+ */
 export function minutesTaken(player: Player): number {
   const end = player.finishedAt ?? player.touchedAt;
-  return Math.max(1, Math.round((end - player.startedAt - player.pausedMs) / MINUTE_MS));
+  return Math.max(1, Math.floor((end - player.startedAt - player.pausedMs) / MINUTE_MS));
 }
 
-/** A workout left alone too long to carry on: it is put away, not offered again. */
+const dayOf = (moment: number) => localDateOf(new Date(moment));
+
+/**
+ * A workout no longer kept: a running one left alone for AWAY_MOST_MS; a paused one once its day is
+ * over; a finished one once its day can no longer be checked in (a check-in is taken for today and
+ * yesterday at most, docs/api.md `checkInDays`), whatever the server's clock: the server decides
+ * the day itself when it is sent.
+ */
 export function isStale(player: Player, now: number): boolean {
-  return now - Math.max(player.touchedAt, player.clock ?? 0, player.finishedAt ?? 0) > AWAY_MOST_MS;
+  if (player.finishedAt !== null) return addDays(dayOf(player.startedAt), 1) < dayOf(now);
+  if (player.pausedAt !== null) return dayOf(player.pausedAt) !== dayOf(now);
+  return now - Math.max(player.touchedAt, player.clock ?? 0) > AWAY_MOST_MS;
+}
+
+/** What Start asks about a workout already under way; null when none is, so it starts at once. */
+export type StartAsk = Readonly<{ title: string; finished: boolean }>;
+
+export function startAsk(current: Player | null): StartAsk | null {
+  if (current === null) return null;
+  return { title: current.workout.title, finished: current.finishedAt !== null };
 }

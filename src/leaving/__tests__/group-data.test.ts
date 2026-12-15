@@ -1,0 +1,143 @@
+// What the phone holds of the group, family by family (group-data.ts): every query family has a
+// rule and a sample here (both typed by the family's name, so a new family fails to compile until
+// it is said), each sample is cleared on leaving as its rule says, the book keeps the person's own,
+// and a block takes the member's items, plans and cheers off at once.
+
+import { describe, expect, it } from 'vitest';
+
+import { createQueryClient } from '../../api/query-client';
+import { KEY_FAMILIES, queryKeys, type KeyFamilyName } from '../../api/query-keys';
+import { bookItem, RECIPE } from '../../book/__tests__/fixtures';
+import { BookSchema } from '../../book/schemas';
+import { checkIn, page } from '../../chat/__tests__/fixtures';
+import { PageSchema } from '../../chat/schemas';
+import { TodaySchema } from '../../today/schemas';
+import { todayBody } from '../../today/__tests__/fixtures';
+import { dropGroupData, dropMemberData, GROUP_DATA } from '../group-data';
+import { groupChanged } from '../no-longer-in';
+
+const SAM = { memberId: 'm-sam', displayName: 'Sam', you: true };
+const BOB = { memberId: 'm-bob', displayName: 'Bob', you: false };
+const ANA = { memberId: 'm-ana', displayName: 'Ana', you: false };
+
+const BOOK = BookSchema.parse({
+  mine: [bookItem('b-1')],
+  group: [
+    bookItem('b-2', { shared: true, addedBy: BOB, content: RECIPE }),
+    bookItem('b-3', { shared: true, addedBy: ANA }),
+  ],
+});
+const TODAY = TodaySchema.parse({
+  ...todayBody(),
+  plans: {
+    today: [{ member: BOB, part: 'evening', type: 'run' }],
+    tomorrow: [
+      { member: ANA, part: 'morning', type: null },
+      { member: BOB, part: 'midday', type: null },
+    ],
+  },
+});
+const CHAT = PageSchema.parse(
+  page([{ ...checkIn('e-1', 1), cheers: { count: 3, you: true, by: [SAM, BOB, ANA] } }]),
+);
+
+/** Each family's key and a sample of what it holds. */
+const SAMPLES: Readonly<
+  Record<KeyFamilyName, Readonly<{ key: readonly unknown[]; data: unknown }>>
+> = {
+  me: { key: queryKeys.me(), data: { id: 'me' } },
+  memories: { key: queryKeys.memories(), data: { memories: [] } },
+  group: { key: queryKeys.group(), data: { id: 'g-1' } },
+  invite: { key: queryKeys.invite('K7M2QX'), data: { group: 'g-1' } },
+  today: { key: queryKeys.today(), data: TODAY },
+  boards: { key: queryKeys.boards(), data: { people: [BOB] } },
+  days: { key: queryKeys.days('2027-01-01', '2027-01-31'), data: { days: [] } },
+  chat: { key: queryKeys.chat(), data: CHAT },
+  sharing: { key: queryKeys.sharing(), data: { checkIns: true } },
+  notifications: { key: queryKeys.notifications(), data: { muted: false } },
+  blocks: { key: queryKeys.blocks(), data: [] },
+  book: { key: queryKeys.book(), data: BOOK },
+};
+
+const NAMES = Object.keys(KEY_FAMILIES) as KeyFamilyName[];
+
+function seeded() {
+  const queryClient = createQueryClient();
+  for (const name of NAMES) queryClient.setQueryData(SAMPLES[name].key, SAMPLES[name].data);
+  return queryClient;
+}
+
+describe('every query family has a rule for the group’s data', () => {
+  it('names every family, and no other', () => {
+    expect(Object.keys(GROUP_DATA).sort()).toEqual([...NAMES].sort());
+    expect(Object.keys(SAMPLES).sort()).toEqual([...NAMES].sort());
+  });
+});
+
+describe('leaving, a removal or a change of group', () => {
+  it('clears every family as its rule says, the book keeping only the person’s own', () => {
+    const queryClient = seeded();
+    dropGroupData(queryClient);
+    for (const name of NAMES) {
+      const now = queryClient.getQueryData(SAMPLES[name].key);
+      const { leave } = GROUP_DATA[name];
+      if (leave === 'remove') expect(now, name).toBeUndefined();
+      if (leave === 'keep') expect(now, name).toEqual(SAMPLES[name].data);
+    }
+    expect(queryClient.getQueryData(queryKeys.book())).toEqual({ mine: BOOK.mine, group: [] });
+  });
+
+  it('holds the group’s data only where the rule removes it or keeps the person’s own', () => {
+    const groupish: readonly KeyFamilyName[] = [
+      'group',
+      'invite',
+      'today',
+      'boards',
+      'chat',
+      'book',
+    ];
+    for (const name of groupish) expect(GROUP_DATA[name].leave, name).not.toBe('keep');
+  });
+
+  it('knows a change of group from a first read or a rename', () => {
+    const lads = { id: 'g-1', name: 'Lads' };
+    expect(groupChanged(lads, { id: 'g-2', name: 'Lads' })).toBe(true);
+    expect(groupChanged(lads, { ...lads, name: 'Renamed' })).toBe(false);
+    expect(groupChanged(null, lads)).toBe(false);
+    expect(groupChanged(lads, null)).toBe(false);
+  });
+});
+
+describe('a block', () => {
+  it('takes the member’s items, plans and cheers off what the phone holds', () => {
+    const queryClient = seeded();
+    dropMemberData(queryClient, BOB.memberId);
+    const book = queryClient.getQueryData<typeof BOOK>(queryKeys.book());
+    expect(book?.mine).toEqual(BOOK.mine);
+    expect(book?.group.map((item) => item.id)).toEqual(['b-3']);
+    const today = queryClient.getQueryData<typeof TODAY>(queryKeys.today());
+    expect(today?.plans.today).toEqual([]);
+    expect(today?.plans.tomorrow.map((plan) => plan.member.memberId)).toEqual(['m-ana']);
+    const chat = queryClient.getQueryData<typeof CHAT>(queryKeys.chat());
+    const line = chat?.items[0];
+    expect(line?.kind === 'event' ? line.cheers : null).toEqual({
+      count: 2,
+      you: true,
+      by: [SAM, ANA],
+    });
+  });
+
+  it('leaves every family with no rule for a block as it was', () => {
+    const queryClient = seeded();
+    dropMemberData(queryClient, BOB.memberId);
+    for (const name of NAMES.filter((each) => GROUP_DATA[each].block === null)) {
+      expect(queryClient.getQueryData(SAMPLES[name].key), name).toEqual(SAMPLES[name].data);
+    }
+  });
+
+  it('changes nothing for a family the phone does not hold', () => {
+    const queryClient = createQueryClient();
+    dropMemberData(queryClient, BOB.memberId);
+    expect(queryClient.getQueryData(queryKeys.book())).toBeUndefined();
+  });
+});

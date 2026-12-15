@@ -60,6 +60,17 @@ describe('the every-day lines', () => {
     );
   });
 
+  it('leaves out a title piled with marks, with nothing visible, or over 60 (review)', () => {
+    const book = { member: BOB, kind: 'recipe', title: 'Red lentil dal', itemId: 'b-1' };
+    const plain = 'Bob added a recipe to the group’s book.';
+    for (const title of ['Da\u0301\u0302\u0303\u0304l', '\u3164', '\u200B\u2060', 'x'.repeat(61)]) {
+      expect(lineOf(event('1', 1, 'book', { ...book, title }))).toBe(plain);
+    }
+    expect(lineOf(event('2', 1, 'book', { ...book, title: 'x'.repeat(60) }))).toBe(
+      `Bob added “${'x'.repeat(60)}” to the group’s book.`,
+    );
+  });
+
   it('reads a line’s cheers, and none when they are absent or broken', () => {
     const cheers = { count: 2, you: true, by: [SAM, BOB] };
     const read = itemOf({

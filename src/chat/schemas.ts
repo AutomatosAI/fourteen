@@ -13,7 +13,8 @@ import { CheersSchema } from '../cheers/schemas';
 import { CoachSchema } from '../coaches/coaches';
 import { MemberRefSchema, type MemberRef } from '../group/member-ref';
 import { screenReply } from '../safety/screen';
-import { isOneLine } from '../lib/typed-names';
+import { TITLE_MOST } from '../book/content';
+import { charactersOf, isShownLine } from '../lib/typed-names';
 import { ChallengeKindSchema, CheckInTypeSchema, PlanPartSchema } from '../today/schemas';
 
 const ID_MOST = 200;
@@ -85,11 +86,16 @@ const Event = <T extends string, D extends z.ZodTypeAny>(type: T, data: D) =>
     cheers: LineCheers,
   });
 
-/** A book line's title, screened (US-121): null when it is held back or not one line. */
+/**
+ * A book line's title, screened (US-121): null when it is held back, longer than a title may be
+ * (TITLE_MOST, the contract's 60), or not a line to show (isShownLine).
+ */
 const BookTitle = z
   .string()
   .max(TEXT_MOST)
-  .transform((title) => (isOneLine(title) ? screenedLine(title) : null));
+  .transform((title) =>
+    charactersOf(title) <= TITLE_MOST && isShownLine(title) ? screenedLine(title) : null,
+  );
 
 export const RoundUpPersonSchema = z.object({
   member: MemberRefSchema,

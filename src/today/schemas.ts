@@ -155,10 +155,11 @@ export const TodaySchema = z.object({
   pint: z.object({ followUp: z.object({ pressedAt: StampSchema }).nullable() }),
   /**
    * PRD-002 part B. Each reads as nothing when absent or not readable, so a server without them,
-   * or a challenge of a kind this version does not know, never breaks Today.
+   * or a challenge of a kind this version does not know, never breaks Today. The challenges done
+   * read as null (not 0) when not sent, so Me hides the tile rather than show a 0 it was not told.
    */
   challenge: ChallengeSchema.nullable().catch(null),
-  challengesDone: CountSchema.catch(0),
+  challengesDone: CountSchema.nullable().catch(null),
   plans: PlansSchema.catch(NO_PLANS),
 });
 export type Today = z.infer<typeof TodaySchema>;

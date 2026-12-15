@@ -1,13 +1,15 @@
-// The blocks through TanStack Query (api.ts). Blocking or unblocking reads the list again, and the
+// The blocks through TanStack Query (api.ts). Blocking or unblocking reads the list again, the
 // group chat's newest page (docs/api.md: a block or an unblock changes what the pages show; the
-// open chat starts again from it); the boards are not filtered (the contract), so nothing else is
-// read.
+// open chat starts again from it), the book and Today; the boards are not filtered (the contract).
+// A block first takes the member's items, plans and cheers off what the phone holds, at once, so
+// they are gone even when the reads that follow cannot reach the server (src/leaving/group-data.ts).
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { ApiClient } from '../api/client';
 import { queryKeys } from '../api/query-keys';
 import { useApiClient } from '../app-state/session';
+import { dropMemberData, REFETCHED_ON_BLOCK } from '../leaving/group-data';
 import { block, readBlocks, unblock } from './api';
 
 export function useBlocks() {
@@ -15,24 +17,29 @@ export function useBlocks() {
   return useQuery({ queryKey: queryKeys.blocks(), queryFn: () => readBlocks(client) });
 }
 
-function useBlockChange(change: (client: ApiClient, memberId: string) => Promise<void>) {
+function useBlockChange(
+  change: (client: ApiClient, memberId: string) => Promise<void>,
+  dropTheirs: boolean,
+) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (memberId: string) => change(client, memberId),
-    onSuccess: () =>
-      Promise.all(
-        [queryKeys.blocks(), queryKeys.chat()].map((queryKey) =>
+    onSuccess: (_answer, memberId) => {
+      if (dropTheirs) dropMemberData(queryClient, memberId);
+      return Promise.all(
+        [...REFETCHED_ON_BLOCK, queryKeys.blocks(), queryKeys.chat()].map((queryKey) =>
           queryClient.invalidateQueries({ queryKey }),
         ),
-      ),
+      );
+    },
   });
 }
 
 export function useBlock() {
-  return useBlockChange(block);
+  return useBlockChange(block, true);
 }
 
 export function useUnblock() {
-  return useBlockChange(unblock);
+  return useBlockChange(unblock, false);
 }

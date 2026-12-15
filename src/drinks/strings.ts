@@ -23,6 +23,8 @@ export const DRINKS_COPY = Object.freeze({
   /** Me's tile (C-15): the drinks line, then the money line. */
   notHad: (count: number) => `About ${count} ${count === 1 ? 'drink' : 'drinks'} not had.`,
   kept: (money: string) => `About ${money} kept.`,
+  /** While the figure is under one drink: no "About 0". */
+  noneYet: 'Nothing to count yet. Each dry day adds to it.',
   tileLabel: 'Over your dry days',
 });
 

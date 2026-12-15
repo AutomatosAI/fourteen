@@ -1,6 +1,6 @@
 // Me's drinks tile (PRD-002 US-208): "About 12 drinks not had. About €54 kept." over the season's
-// dry days, "Only you". Off until the person answers, when the tile offers to set it up. Only for
-// a person doing dry days.
+// dry days, "Only you". Under one drink it says there is nothing to count yet (keptWords). Off
+// until the person answers, when the tile offers to set it up. Only for a person doing dry days.
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -8,9 +8,9 @@ import { StyleSheet, View } from 'react-native';
 import { useTokens } from '../styles/theme';
 import { WhoSees } from '../today/WhoSees';
 import { Button, Card, Text } from '../ui';
-import { keptOf } from './drinks';
+import { keptWords } from './drinks';
 import { DrinksSheet } from './DrinksSheet';
-import { DRINKS_COPY, moneyWords } from './strings';
+import { DRINKS_COPY } from './strings';
 import { useDrinks } from './use-drinks';
 
 function KeptWords({ dryDays }: { readonly dryDays: number }) {
@@ -22,15 +22,17 @@ function KeptWords({ dryDays }: { readonly dryDays: number }) {
       </Text>
     );
   }
-  const kept = keptOf(usual, dryDays);
+  const words = keptWords(usual, dryDays);
   return (
     <>
       <Text variant="title" level={4}>
-        {DRINKS_COPY.notHad(kept.drinks)}
+        {words.drinks}
       </Text>
-      <Text level={4} weight={600}>
-        {DRINKS_COPY.kept(moneyWords(usual.currency, kept.money))}
-      </Text>
+      {words.money === null ? null : (
+        <Text level={4} weight={600}>
+          {words.money}
+        </Text>
+      )}
       <Text level={5} tone="muted">
         {DRINKS_COPY.tileLabel}
       </Text>

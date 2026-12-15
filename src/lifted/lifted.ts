@@ -3,7 +3,9 @@
 // key, cache entry or log line ever carries them (__tests__/lifted-privacy.test.ts and
 // src/api/__tests__/request-bodies.test.ts prove it). Kept by the move's name, as a person would
 // say it again, so "Goblet squat" in any workout finds the same; a value typed again in the same
-// workout replaces this time's and keeps last time's. Leaving empties the store
+// workout replaces this time's and keeps last time's. A move's slot is "move:" and that name, and
+// every read is of an own property, so a move called "constructor" or "__proto__" is kept like any
+// other and never reads or breaks the object's own machinery. Leaving empties the store
 // (src/session/leave.ts). Pure.
 
 import { z } from 'zod';
@@ -33,16 +35,31 @@ export function moveKey(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 }
 
+const SLOT = 'move:';
+
+/** The move's slot in the kept object: never a name the object itself answers to. */
+function slotOf(name: string): string {
+  return SLOT + moveKey(name);
+}
+
+type Entry = Lifted['moves'][string];
+
+/** The kept entry for a move, read as an own property only. */
+function entryOf(lifted: Lifted, name: string): Entry | undefined {
+  const slot = slotOf(name);
+  return Object.hasOwn(lifted.moves, slot) ? lifted.moves[slot] : undefined;
+}
+
 /** What was used last time, for a workout started at `startedAt`; null when nothing is kept. */
 export function lastTime(lifted: Lifted, name: string, startedAt: number): Used | null {
-  const entry = lifted.moves[moveKey(name)];
+  const entry = entryOf(lifted, name);
   if (entry === undefined) return null;
   return entry.at < startedAt ? { kg: entry.kg, at: entry.at } : entry.before;
 }
 
 /** What was typed this time, in the workout started at `startedAt`; null when nothing yet. */
 export function thisTime(lifted: Lifted, name: string, startedAt: number): number | null {
-  const entry = lifted.moves[moveKey(name)];
+  const entry = entryOf(lifted, name);
   return entry !== undefined && entry.at >= startedAt ? entry.kg : null;
 }
 
@@ -53,8 +70,8 @@ export function withLifted(
   kg: number,
   input: Readonly<{ now: number; startedAt: number }>,
 ): Lifted {
-  const key = moveKey(name);
-  const was = lifted.moves[key];
+  const key = slotOf(name);
+  const was = entryOf(lifted, name);
   const before = was === undefined ? null : was.at >= input.startedAt ? was.before : was;
   const others = Object.entries(lifted.moves).filter(([each]) => each !== key);
   const kept = others.sort(([, a], [, b]) => b.at - a.at).slice(0, MOVES_MOST - 1);
@@ -77,4 +94,18 @@ export function typedKilos(typed: string): number | null {
 /** "20 kg", "22.5 kg". */
 export function kilosWords(kg: number): string {
   return `${String(Math.round(kg * 100) / 100)} kg`;
+}
+
+/** A kilos field as it is typed: the value to keep now, and whether to say it is not one. */
+export type KilosTyping = Readonly<{ keep: number | null; wrong: boolean }>;
+
+/**
+ * What the field does with what is typed: a valid value is kept at once, so Done tapped straight
+ * after typing loses nothing; a value that is not one is said only once the field is left
+ * (`left`), never while the person is still typing it; an empty field is neither.
+ */
+export function kilosTyping(typed: string, left: boolean): KilosTyping {
+  if (typed.trim() === '') return { keep: null, wrong: false };
+  const kg = typedKilos(typed);
+  return { keep: kg, wrong: left && kg === null };
 }

@@ -143,7 +143,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
           takingBack={takeBack.isPending}
         />
       )}
-      <EveryDayCards today={today} now={now} />
+      <EveryDayCards today={today} now={now} readAt={readAt} />
       <GroupTodayCard today={today} />
       <TodayAsks today={today} now={now} fresh={fresh} freshAt={freshAt} />
       <CheckInSheet

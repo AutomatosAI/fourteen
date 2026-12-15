@@ -5,7 +5,7 @@
 // Check-ins is on. With Check-ins off the boards carry no sessions for the person (null), so the
 // tile says "Not sharing". A person not doing dry days sees no streak and no dry days. "this
 // month" for a season that is one calendar month, else "this season". The challenges done this
-// season (PRD-002 US-206) once a season has begun. Pure.
+// season (PRD-002 US-206) once a season has begun, and only when the server sends the number. Pure.
 
 import type { Boards } from '../boards/schemas';
 import { CHALLENGE_COPY } from '../challenge/strings';
@@ -53,6 +53,7 @@ function sessionTiles(boards: Boards | undefined, period: string, sharing: Shari
 /** The week's challenges done this season (PRD-002 US-206): only the person's (docs/api.md). */
 function challengeTiles(today: Today | undefined, sharing: Sharing | undefined): Tile[] {
   if (today === undefined || today.season.state === 'before') return [];
+  if (today.challengesDone === null) return [];
   return [
     {
       key: 'challenges',

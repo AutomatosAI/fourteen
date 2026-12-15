@@ -44,12 +44,20 @@ export const FINISH_COPY = Object.freeze({
   took: (minutes: number) => `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
   short:
     'Under 20 minutes doesn’t count for the week: a session counts from 20 minutes. Good work all the same.',
-  notADay: 'Good work. It can’t be checked in: a session counts on the season’s days.',
-  already: 'You’ve already checked in for that day, so this one isn’t added. Good work.',
   checkInTitle: 'Check it in',
   type: 'Type',
   submit: (minutes: number) => `Check in ${minutes} min`,
   healthNote: 'If Health records this workout too, that one takes its place.',
   notNow: 'Not now',
   checkedIn: 'Checked in.',
+});
+
+/** Start with another workout under way (StartWorkout.tsx). */
+export const START_COPY = Object.freeze({
+  title: 'Another workout is under way',
+  running: (title: string) => `“${title}” isn’t finished. Starting this one puts it away.`,
+  finished: (title: string) =>
+    `“${title}” is done but not checked in. Starting this one puts it away.`,
+  start: 'Start this one',
+  carryOn: 'Go back to it',
 });

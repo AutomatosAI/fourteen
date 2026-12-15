@@ -17,7 +17,7 @@ import { FlowScreen } from '../onboarding/FlowScreen';
 import { SafetyCard } from '../safety/SafetyCard';
 import { useTokens } from '../styles/theme';
 import { Button, LoadingState, Text, useAnnounce, useToast } from '../ui';
-import { startWorkout } from '../workouts/use-player';
+import { StartWorkout } from '../workouts/StartWorkout';
 import { checkInTypeOfFocus, FIRST_RECIPE, FIRST_WORKOUT, type AskProblem } from './ask';
 import { RecipeForm, WorkoutForm } from './AskForm';
 import type { ContentKind, Recipe, Workout } from './content';
@@ -56,15 +56,13 @@ function DraftActions({ content, focus, onAgain }: DraftActionsProps) {
         },
       ),
     );
-  const start = () => {
-    if (content.kind !== 'workout') return;
-    startWorkout({ itemId: null, type: checkInTypeOfFocus(focus), workout: content });
-    router.push(routes.workoutPlayer);
-  };
   return (
     <View style={{ gap: spacing.space2 }}>
       {content.kind === 'workout' ? (
-        <Button label={ASK_COPY.start} onPress={start} fullWidth />
+        <StartWorkout
+          label={ASK_COPY.start}
+          input={() => ({ itemId: null, type: checkInTypeOfFocus(focus), workout: content })}
+        />
       ) : null}
       <Button
         label={ASK_COPY.save}

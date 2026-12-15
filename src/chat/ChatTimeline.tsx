@@ -64,7 +64,7 @@ export function ChatTimeline({ chat, groupRead, focus, onFocused, onActions }: C
     () => withSaved(chat.timeline, chat.posts.saved),
     [chat.timeline, chat.posts.saved],
   );
-  const cheers = useCheers(chat.readNow);
+  const cheers = useCheers(chat.readNow, items);
   const rows = chatRows({
     ...chat.posts,
     items,

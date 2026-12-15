@@ -1,11 +1,12 @@
 // The onboarding gate's watch on the person's group (no-longer-in.ts): the group the phone last
 // saw is kept in the encrypted store, so a removal is noticed at the next read of GET /v1/me, this
-// launch or the next. When it is gone, the phone clears the group (on-phone.ts, with the chat's own
-// steps) and start or join says "You're no longer in {group}." for the rest of the session, unless
-// the person left it themselves on this phone (useLeaveGroup marks it). The line and the mark are
-// the session's: a new person (src/session/generation.ts) starts with neither, and a group seen
-// again ends both (noticeAfter). Tests never import
-// this file (it opens the native store and the notifications): they test no-longer-in.ts.
+// launch or the next. When it is gone, or another group has taken its place, the phone clears the
+// group (on-phone.ts, with the chat's own steps) and start or join says "You're no longer in
+// {group}." for the rest of the session, unless the person left it themselves on this phone
+// (useLeaveGroup marks it). The line and the mark are the session's: a new person
+// (src/session/generation.ts) starts with neither, and a group seen again ends both (noticeAfter).
+// Tests never import this file (it opens the native store and the notifications): they test
+// no-longer-in.ts.
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
@@ -21,6 +22,7 @@ import { appStorage } from '../storage/mmkv';
 import {
   LAST_GROUP_STORAGE_KEY,
   LastGroupSchema,
+  groupChanged,
   noticeAfter,
   watchGroup,
   type GroupNotice,
@@ -65,15 +67,13 @@ export function useWatchGroup(me: Me | undefined): void {
   useEffect(() => {
     if (!known) return;
     const now = id === null || name === null ? null : { id, name };
-    const step = watchGroup(lastGroup.get(), now, current().leftHere);
+    const seen = lastGroup.get();
+    const step = watchGroup(seen, now, current().leftHere);
     if (step.kind === 'same') return;
     change(noticeAfter(current(), step));
-    if (step.kind === 'seen') {
-      lastGroup.set(step.group);
-      return;
-    }
-    lastGroup.set(null);
-    if (!step.clear) return;
+    lastGroup.set(step.kind === 'seen' ? step.group : null);
+    const clear = step.kind === 'seen' ? groupChanged(seen, now) : step.clear;
+    if (!clear) return;
     void clearGroupFromPhone({
       queryClient,
       storage: appStorage,

@@ -47,6 +47,15 @@ export function watchGroup(
   return { kind: 'lost', name: lastSeen?.name ?? '', tell: !chosen, clear: !chosen };
 }
 
+/**
+ * A change of group: the phone saw one group and the server answers another. What the phone holds
+ * of the old one is cleared at once (on-phone.ts), as on a removal, and nothing is said: the
+ * person joined the new one.
+ */
+export function groupChanged(lastSeen: GroupSeen | null, now: GroupSeen | null): boolean {
+  return lastSeen !== null && now !== null && lastSeen.id !== now.id;
+}
+
 /** What the session holds between reads: the group to name in the line, and the leaving mark. */
 export type GroupNotice = Readonly<{ line: string | null; leftHere: string | null }>;
 

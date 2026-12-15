@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { doneByWords, progressWords } from '../../challenge/words';
 import { checkedInToday, offersMeToo, planDay, plansOf } from '../../plans/ask';
+import { everyDayCardsOf } from '../every-day-cards';
 import { planLine, planWords } from '../../plans/words';
 import { TodaySchema, type Challenge, type Plans } from '../schemas';
 import { today, todayBody } from './fixtures';
@@ -27,7 +28,7 @@ describe('Today’s every-day fields', () => {
   it('reads none of them from a server that sends none', () => {
     const read = today();
     expect(read.challenge).toBeNull();
-    expect(read.challengesDone).toBe(0);
+    expect(read.challengesDone).toBeNull();
     expect(read.plans).toEqual({ today: [], tomorrow: [] });
   });
 
@@ -52,7 +53,7 @@ describe('Today’s every-day fields', () => {
       plans: 'broken',
     });
     expect(odd.challenge).toBeNull();
-    expect(odd.challengesDone).toBe(0);
+    expect(odd.challengesDone).toBeNull();
     expect(odd.plans.tomorrow).toEqual([]);
   });
 
@@ -139,5 +140,31 @@ describe('who’s training', () => {
       'Bob is training tomorrow evening.',
     );
     expect(planLine('Bob', plan, '2027-01-18')).toBe('Bob is in for a gym session this evening.');
+  });
+});
+
+describe('the dated cards on a Today read on an earlier day (review: the dry card’s guard)', () => {
+  const challenge = TodaySchema.parse({ ...todayBody(), challenge: CHALLENGE }).challenge!;
+  const read = { ...today(), challenge };
+  const morning = new Date(2027, 0, 17, 9, 0).getTime();
+  const lastNight = new Date(2027, 0, 16, 22, 0).getTime();
+
+  it('draws the challenge and "Training today?" on a read from today', () => {
+    const shown = everyDayCardsOf({ today: read, nowMs: morning, readAtMs: morning - 60_000 });
+    expect(shown.challenge?.kind).toBe('early_bird');
+    expect(shown.day).toEqual({ day: 'today', date: '2027-01-17' });
+  });
+
+  it('draws neither while the read is from yesterday', () => {
+    const shown = everyDayCardsOf({ today: read, nowMs: morning, readAtMs: lastNight });
+    expect(shown.challenge).toBeNull();
+    expect(shown.day).toBeNull();
+    expect(shown.somethingToDo).toBe(false);
+  });
+
+  it('keeps "Something to do" outside a season, which names no day', () => {
+    const before = today({ season: { state: 'before' } });
+    const shown = everyDayCardsOf({ today: before, nowMs: morning, readAtMs: lastNight });
+    expect(shown.somethingToDo).toBe(true);
   });
 });

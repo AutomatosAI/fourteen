@@ -44,6 +44,17 @@ describe('the content schema', () => {
     expect(read).not.toHaveProperty('calories');
     expect(read).toEqual(RECIPE);
   });
+
+  it('refuses piled combining marks and a text with nothing visible (review)', () => {
+    const move = { name: 'Squats', reps: 10, seconds: null, rest: 30, note: null };
+    const piled = `Squ\u0301\u0302\u0303\u0304ats`;
+    expect(MoveSchema.safeParse({ ...move, name: piled }).success).toBe(false);
+    expect(MoveSchema.safeParse({ ...move, name: '\u3164\u3164' }).success).toBe(false);
+    expect(MoveSchema.safeParse({ ...move, name: '\u200B\uFE0F' }).success).toBe(false);
+    expect(WorkoutSchema.safeParse({ ...WORKOUT, title: '\u115F' }).success).toBe(false);
+    expect(MoveSchema.safeParse({ ...move, name: 'Café squats' }).success).toBe(true);
+    expect(MoveSchema.safeParse({ ...move, name: 'Squats \u{1F4AA}' }).success).toBe(true);
+  });
 });
 
 describe('the book as read', () => {

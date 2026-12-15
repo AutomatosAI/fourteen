@@ -133,7 +133,13 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
         </Text>
         <Button
           label={action.label}
-          onPress={() => actOnWorkout((at) => ({ type: action.type, now: at }))}
+          onPress={() =>
+            actOnWorkout((at) =>
+              action.type === 'resume'
+                ? { type: 'resume', now: at }
+                : { type: action.type, now: at, step: player.index },
+            )
+          }
           fullWidth
           minHeight={BIG_BUTTON}
         />

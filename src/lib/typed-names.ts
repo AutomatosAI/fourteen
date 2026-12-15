@@ -79,6 +79,18 @@ export function isOneLine(text: string): boolean {
   return !NOT_ON_ONE_LINE.test(text) && !REORDERS_TEXT.test(text);
 }
 
+const SHOWS_AS_NOTHING_ALL = new RegExp(SHOWS_AS_NOTHING.source, 'gu');
+
+/**
+ * A line other people are shown (PRD-002: a move, a workout's or recipe's title, a book line in the
+ * chat): one line (isOneLine), no combining marks piled over the text around them, and at least
+ * one character a person can see once the ones that show as nothing are taken out.
+ */
+export function isShownLine(text: string): boolean {
+  if (!isOneLine(text) || MARKS_PILED.test(text)) return false;
+  return SEEN.test(text.replace(SHOWS_AS_NOTHING_ALL, ''));
+}
+
 /** How many characters (code points) a text holds, as the server counts them. */
 export function charactersOf(text: string): number {
   return charactersIn(text);

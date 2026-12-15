@@ -2,6 +2,9 @@
 // tidied and passed by the safety gate first, an empty one sent as null, a long one refused before
 // it goes; and what the screen shows after the answer.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '../../api/errors';
@@ -16,8 +19,8 @@ import {
 } from '../ask';
 import { stateOfError, stateOfRead } from '../draft';
 import { holdReply, takeReply } from '../from-reply';
-import { checkInTypeOf, findItem, offersOf } from '../item';
-import { ASK_COPY } from '../strings';
+import { checkInTypeOf, findItem, itemLines, offersOf } from '../item';
+import { ASK_COPY, BOOK_COPY } from '../strings';
 import { BookSchema } from '../schemas';
 import { BOB, bookItem, RECIPE, SAM, WORKOUT } from './fixtures';
 
@@ -133,5 +136,29 @@ describe('what an item offers', () => {
     expect(offers('b-3', { owner: true })).toMatchObject({ unshare: true });
     expect(offers('b-4', { owner: false })).toMatchObject({ unshare: true, report: false });
     expect(findItem('gone', book)).toBeNull();
+  });
+});
+
+describe('the lines under an item’s title (review: `by` kept only for a coach’s own draft)', () => {
+  const read = (overrides: Record<string, unknown>) =>
+    BookSchema.parse({ mine: [bookItem('b-1', overrides)], group: [] });
+
+  it('reads well with no author: no line at all for the person’s own', () => {
+    const found = findItem('b-1', read({ by: null }))!;
+    expect(itemLines(found)).toEqual([]);
+    const shared = findItem('b-1', read({ by: null, shared: true, addedBy: SAM }))!;
+    expect(itemLines(shared)).toEqual([BOOK_COPY.addedByYou]);
+  });
+
+  it('keeps the AI caption on a coach’s draft saved as it was, and the app’s own line', () => {
+    expect(itemLines(findItem('b-1', read({ by: 'trainer' }))!)).toEqual([
+      BOOK_COPY.writtenByAi('Trainer'),
+    ]);
+    expect(itemLines(findItem('app-bodyweight-20', undefined)!)).toEqual([BOOK_COPY.fromApp]);
+  });
+
+  it('shows the AI caption on a draft before it is saved', () => {
+    const screen = readFileSync(join(__dirname, '..', 'AskScreen.tsx'), 'utf8');
+    expect(screen).toMatch(/BOOK_COPY\.writtenByAi\(coach\)/);
   });
 });

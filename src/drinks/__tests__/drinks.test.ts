@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { costText, DrinksSchema, keptOf, typedCost, typedPerWeek } from '../drinks';
+import { costText, DrinksSchema, keptOf, keptWords, typedCost, typedPerWeek } from '../drinks';
 import { DRINKS_COPY, moneyWords } from '../strings';
 
 describe('drinks not had, money kept', () => {
@@ -16,6 +16,17 @@ describe('drinks not had, money kept', () => {
     expect(DRINKS_COPY.notHad(kept.drinks)).toBe('About 12 drinks not had.');
     expect(DRINKS_COPY.kept(moneyWords(usual.currency, kept.money))).toBe('About €54 kept.');
     expect(DRINKS_COPY.notHad(1)).toBe('About 1 drink not had.');
+  });
+
+  it('says something plain and kind under one drink, never "About 0 drinks" (review)', () => {
+    const usual = { perWeek: 2, cost: 5, currency: '£' } as const;
+    expect(keptWords(usual, 0)).toEqual({ drinks: DRINKS_COPY.noneYet, money: null });
+    expect(keptWords(usual, 1)).toEqual({ drinks: DRINKS_COPY.noneYet, money: null });
+    expect(keptWords(usual, 7)).toEqual({
+      drinks: 'About 2 drinks not had.',
+      money: 'About £10 kept.',
+    });
+    expect(DRINKS_COPY.noneYet).not.toMatch(/\b0\b/);
   });
 
   it('reads the answers as typed', () => {

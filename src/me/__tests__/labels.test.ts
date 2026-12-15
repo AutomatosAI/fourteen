@@ -22,12 +22,14 @@ describe('Me’s tiles, labelled by the switches', () => {
   const boards = BoardsSchema.parse(boardsBody());
 
   it('all shared: the streak is only yours, the dry days and sessions the group’s', () => {
-    expect(seenOf(meTiles(today(), boards, sharing(true, true)))).toEqual({
-      streak: 'you',
-      dryDays: 'group',
-      sessions: 'group',
-      challenges: 'you',
-    });
+    expect(seenOf(meTiles({ ...today(), challengesDone: 1 }, boards, sharing(true, true)))).toEqual(
+      {
+        streak: 'you',
+        dryDays: 'group',
+        sessions: 'group',
+        challenges: 'you',
+      },
+    );
   });
 
   it('dry days off: the dry days are only yours', () => {
@@ -55,7 +57,7 @@ describe('Me’s tiles, labelled by the switches', () => {
   });
 
   it('before the switches are read, never claims a figure is private', () => {
-    expect(seenOf(meTiles(today(), boards))).toEqual({
+    expect(seenOf(meTiles({ ...today(), challengesDone: 1 }, boards))).toEqual({
       streak: 'you',
       dryDays: 'group',
       sessions: 'group',

@@ -1,10 +1,12 @@
 // The workout's finish (PRD-002 US-204): how long it really took, then the check-in when it can
-// count (finish.ts): the type, picked from Today's types, and one button. Under 20 minutes, a day
-// that takes no check-in, or one already checked in, it says so and offers only Close. A refusal
-// says why (src/today/refusals.ts) and keeps the finish to try again. Closing, or a check-in kept,
-// puts the workout away: the phone keeps it no longer.
+// count (finish.ts): the type, picked from Today's types, and one button. Under 20 minutes it says
+// so and offers only Close. The offer is read from the finished workout alone, so it does not
+// change while it is sent or after; the server decides the day and says when it takes none. A
+// refusal says why (src/today/refusals.ts) and keeps the finish to try again. A check-in kept is
+// told and puts the workout away (sendFinish) even when this screen has gone; the screen then
+// goes back only if it is still there. Closing puts the workout away too.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useOneAtATime } from '../lib/one-at-a-time';
@@ -12,21 +14,26 @@ import { useTokens } from '../styles/theme';
 import { checkInRefusalWords } from '../today/refusals';
 import { CHECK_IN_TYPES, type CheckInType } from '../today/schemas';
 import { CHECK_IN_COPY } from '../today/strings';
-import { useCheckIn, useToday } from '../today/use-today';
-import { wasAdded } from '../today/check-in';
+import { useCheckIn } from '../today/use-today';
 import { Button, Pill, Text, useAnnounce, useToast } from '../ui';
 import { BIG_BUTTON } from './layout';
-import { finishOffer, finishSession, type FinishOffer } from './finish';
+import { finishOffer, finishSession, sendFinish, type FinishOffer } from './finish';
 import type { Player } from './player';
 import { FINISH_COPY, PLAYER_COPY } from './strings';
+import { putAwayWorkout } from './use-player';
 
 const LINE_LEVEL = 4;
 
-function notOfferedWords(offer: FinishOffer): string | null {
-  if (offer.kind === 'short') return FINISH_COPY.short;
-  if (offer.kind === 'notADay') return FINISH_COPY.notADay;
-  if (offer.kind === 'already') return FINISH_COPY.already;
-  return null;
+/** False once the component has gone. */
+function useStillHere() {
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  return here;
 }
 
 function CheckInOffer({ offer, player, onDone }: OfferProps) {
@@ -36,19 +43,21 @@ function CheckInOffer({ offer, player, onDone }: OfferProps) {
   const checkIn = useCheckIn();
   const [type, setType] = useState<CheckInType>(player.type);
   const [problem, setProblem] = useState<string | null>(null);
+  const here = useStillHere();
   useAnnounce(problem, problem !== null);
   const send = () =>
-    once((settled) => {
+    once(async (settled) => {
       setProblem(null);
-      const session = finishSession(offer, type);
-      checkIn.mutate(session, {
-        onSuccess: (kept) => {
-          toast.show(wasAdded(session, kept) ? FINISH_COPY.checkedIn : CHECK_IN_COPY.already);
-          onDone();
+      const sent = await sendFinish(finishSession(offer, type), {
+        send: checkIn.mutateAsync,
+        say: toast.show,
+        leave: () => {
+          if (here.current) onDone();
         },
-        onError: (error) => setProblem(checkInRefusalWords(error)),
-        onSettled: settled,
+        putAway: putAwayWorkout,
       });
+      settled();
+      if (!sent.ok && here.current) setProblem(checkInRefusalWords(sent.error));
     });
   return (
     <View style={{ gap: spacing.space3 }}>
@@ -102,9 +111,7 @@ export function FinishView({
   readonly onDone: () => void;
 }) {
   const { spacing } = useTokens();
-  const today = useToday().data;
-  const offer = finishOffer(player, today);
-  const words = notOfferedWords(offer);
+  const offer: FinishOffer = finishOffer(player);
   return (
     <View style={{ gap: spacing.space5 }}>
       <View style={{ gap: spacing.space2 }}>
@@ -120,7 +127,7 @@ export function FinishView({
         <CheckInOffer offer={offer} player={player} onDone={onDone} />
       ) : (
         <View style={{ gap: spacing.space4 }}>
-          <Text level={LINE_LEVEL}>{words}</Text>
+          <Text level={LINE_LEVEL}>{FINISH_COPY.short}</Text>
           <Button label={PLAYER_COPY.close} onPress={onDone} fullWidth minHeight={BIG_BUTTON} />
         </View>
       )}

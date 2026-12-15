@@ -7,6 +7,8 @@
 
 import { z } from 'zod';
 
+import { DRINKS_COPY, moneyWords } from './strings';
+
 export const DRINKS_STORAGE_KEY = 'fourteen.drinks';
 
 export const PER_WEEK_FEWEST = 1;
@@ -40,6 +42,19 @@ export type Kept = Readonly<{ drinks: number; money: number }>;
 export function keptOf(usual: UsualWeek, dryDays: number): Kept {
   const drinks = Math.round((Math.max(0, dryDays) * usual.perWeek) / DAYS_A_WEEK);
   return { drinks, money: Math.round(drinks * usual.cost) };
+}
+
+/**
+ * The tile's words: the drinks line, then the money line. Under one drink there is nothing to
+ * count yet, so it says that, kindly, and no money line: never "About 0 drinks".
+ */
+export function keptWords(usual: UsualWeek, dryDays: number) {
+  const kept = keptOf(usual, dryDays);
+  if (kept.drinks < 1) return { drinks: DRINKS_COPY.noneYet, money: null };
+  return {
+    drinks: DRINKS_COPY.notHad(kept.drinks),
+    money: DRINKS_COPY.kept(moneyWords(usual.currency, kept.money)),
+  };
 }
 
 /** "12" from "12"; null for anything that is not a whole number from 1 to 100. */

@@ -3,12 +3,17 @@
 // the group's book or take it out, delete it); one in the group's book that another member added
 // (start it, save a copy, report it; its owner or the group's owner may take it out). Anything a
 // coach wrote, or another member shared, can be reported (FR-14, FR-15); the app's own cannot, nor
-// what the person shared themselves unless a coach wrote it. Pure.
+// what the person shared themselves unless a coach wrote it. Under the title, who wrote it (a
+// coach's "Written by AI" caption, or "Comes with the app"; nothing when the server keeps no
+// author, as it does for anything but a coach's own draft saved as it was) and who added it to the
+// group's book. Pure.
 
+import { COACH_NAME } from '../coaches/strings';
 import type { CheckInType } from '../today/schemas';
 import type { Content } from './content';
 import type { Book, BookItem, By } from './schemas';
 import { starterById, STARTER_WORKOUTS } from './starters';
+import { BOOK_COPY } from './strings';
 
 export type Found =
   | Readonly<{ kind: 'app'; id: string; content: Content }>
@@ -90,4 +95,24 @@ export function byOf(found: Found): By {
 export function checkInTypeOf(content: Content): CheckInType {
   const starter = STARTER_WORKOUTS.find((each) => each.content.title === content.title);
   return starter?.type ?? 'strength';
+}
+
+/** Who wrote it: a coach's AI caption, the app's own, or nothing when no author is kept. */
+export function whoWrote(found: Found): string | null {
+  const by = byOf(found);
+  if (by === 'trainer' || by === 'chef') return BOOK_COPY.writtenByAi(COACH_NAME[by]);
+  return by === 'app' ? BOOK_COPY.fromApp : null;
+}
+
+/** Who added it to the group's book, when it is there. */
+export function addedLine(found: Found): string | null {
+  if (found.kind === 'app' || !found.item.shared || found.item.addedBy === null) return null;
+  return found.item.addedBy.you
+    ? BOOK_COPY.addedByYou
+    : BOOK_COPY.addedBy(found.item.addedBy.displayName);
+}
+
+/** The lines under the item's title, in order; none for the person's own with no author kept. */
+export function itemLines(found: Found): readonly string[] {
+  return [whoWrote(found), addedLine(found)].filter((line): line is string => line !== null);
 }

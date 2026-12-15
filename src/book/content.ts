@@ -1,20 +1,24 @@
 // A workout and a recipe as the contract shapes them (PRD-002 US-204, US-205; docs/api.md, The
 // book): one schema for what a coach drafts, what the book holds and what comes with the app. A
 // workout's parts are each `warm_up`, `main` or `cool_down`, at most once, in that order, with
-// `main` always there; each move has exactly one of `reps` and `seconds`. Every text follows the
-// one-line rule the forfeit has (src/lib/typed-names.ts isOneLine), its length counted in
-// characters as the server counts them. A field the contract does not name is dropped, never a
+// `main` always there; each move has exactly one of `reps` and `seconds`. Every text is a line
+// other people are shown (src/lib/typed-names.ts isShownLine: the forfeit's one-line rule, no
+// piled combining marks, something visible), its length counted in characters as the server
+// counts them. A field the contract does not name is dropped, never a
 // reason to refuse. Pure.
 
 import { z } from 'zod';
 
-import { charactersOf, isOneLine } from '../lib/typed-names';
+import { charactersOf, isShownLine } from '../lib/typed-names';
 
-/** One line of `fewest` to `most` characters. */
+/** The most characters in a workout's or a recipe's title (docs/api.md, The book). */
+export const TITLE_MOST = 60;
+
+/** One line of `fewest` to `most` characters, shown to other people. */
 export const line = (fewest: number, most: number) =>
   z.string().refine((text) => {
     const count = charactersOf(text);
-    return count >= fewest && count <= most && isOneLine(text) && text.trim() !== '';
+    return count >= fewest && count <= most && isShownLine(text);
   }, `one line of ${fewest} to ${most} characters`);
 
 const whole = (fewest: number, most: number) => z.number().int().min(fewest).max(most);
@@ -50,7 +54,7 @@ export function partsInOrder(parts: readonly Pick<Part, 'part'>[]): boolean {
 
 export const WorkoutSchema = z.object({
   kind: z.literal('workout'),
-  title: line(1, 60),
+  title: line(1, TITLE_MOST),
   minutes: whole(5, 120),
   kit: z.array(line(1, 30)).max(6),
   parts: z.array(PartSchema).min(1).max(3).refine(partsInOrder, 'parts in order, main there'),
@@ -65,7 +69,7 @@ export type Ingredient = z.infer<typeof IngredientSchema>;
 
 export const RecipeSchema = z.object({
   kind: z.literal('recipe'),
-  title: line(1, 60),
+  title: line(1, TITLE_MOST),
   minutes: whole(5, 240),
   serves: whole(1, 12),
   ingredients: z.array(IngredientSchema).min(1).max(25),

@@ -1,0 +1,55 @@
+// The Start button of a workout (PRD-002 US-204), on the item screen and on a coach's draft. With no
+// workout under way it starts this one and opens the player. With one under way, running, paused or
+// finished and not yet checked in, it asks first (startAsk): start this one and put that one away,
+// or carry on with that one. Nothing is put away without the person saying so.
+
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { routes } from '../navigation/routes';
+import { useTokens } from '../styles/theme';
+import { Button, Sheet, Text } from '../ui';
+import { startAsk, type StartInput } from './player';
+import { START_COPY } from './strings';
+import { startWorkout, usePlayer } from './use-player';
+
+type StartWorkoutProps = Readonly<{
+  label: string;
+  /** What to start: read when the person says so. */
+  input: () => Omit<StartInput, 'now'>;
+}>;
+
+export function StartWorkout({ label, input }: StartWorkoutProps) {
+  const router = useRouter();
+  const { spacing } = useTokens();
+  const current = usePlayer();
+  const [asking, setAsking] = useState(false);
+  const ask = startAsk(current);
+  const go = () => {
+    setAsking(false);
+    startWorkout(input());
+    router.push(routes.workoutPlayer);
+  };
+  const carryOn = () => {
+    setAsking(false);
+    router.push(routes.workoutPlayer);
+  };
+  return (
+    <>
+      <Button label={label} onPress={ask === null ? go : () => setAsking(true)} fullWidth />
+      <Sheet visible={asking && ask !== null} onClose={() => setAsking(false)}>
+        <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
+          <Text variant="title" level={3} accessibilityRole="header">
+            {START_COPY.title}
+          </Text>
+          <Text level={4}>
+            {ask?.finished ? START_COPY.finished(ask.title) : START_COPY.running(ask?.title ?? '')}
+          </Text>
+          <Button label={START_COPY.start} onPress={go} fullWidth />
+          <Button label={START_COPY.carryOn} variant="ghost" onPress={carryOn} fullWidth />
+        </View>
+      </Sheet>
+    </>
+  );
+}
