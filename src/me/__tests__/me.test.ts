@@ -64,18 +64,26 @@ describe('the month', () => {
 
 describe('the tiles', () => {
   it('draws the server’s streak, dry days and sessions', () => {
-    const tiles = meTiles(today(), boards());
+    const tiles = meTiles({ ...today(), challengesDone: 0 }, boards());
     expect(tiles.map((tile) => [tile.key, tile.label, tile.seen])).toEqual([
       ['streak', 'Dry streak', 'you'],
       ['dryDays', 'Dry days this month', 'group'],
       ['sessions', 'Sessions this month', 'group'],
+      ['challenges', 'Challenges done', 'you'],
     ]);
     expect(tiles[2]?.value).toBe('9');
+    expect(tiles[3]?.value).toBe('0');
   });
 
   it('shows a person not doing dry days no streak and no dry days', () => {
-    const tiles = meTiles(today({ dry: { doing: false } }), boards());
-    expect(tiles.map((tile) => tile.key)).toEqual(['sessions']);
+    const tiles = meTiles({ ...today({ dry: { doing: false } }), challengesDone: 2 }, boards());
+    expect(tiles.map((tile) => tile.key)).toEqual(['sessions', 'challenges']);
+  });
+
+  it('hides "Challenges done" when the server does not send it (review)', () => {
+    const tiles = meTiles(today(), boards());
+    expect(today().challengesDone).toBeNull();
+    expect(tiles.map((tile) => tile.key)).not.toContain('challenges');
   });
 
   it('draws nothing until there is a season', () => {

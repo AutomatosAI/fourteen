@@ -4,11 +4,13 @@
 // replies streaming in their own bubbles (gone once the timeline holds the reply's item, or once a
 // reply that ended with no item has been followed by a poll that began after it ended: the timeline
 // is the truth, and the server may still have saved it), and the safety card for the writer only.
+// An event line about a friend carries its cheers (src/cheers/view.ts).
 // A message that quotes another shows the quote, or "Hidden message" when the server marks it
 // `replyHidden` (its writer is someone the reader blocked). A friend's and a coach's rows carry
 // the item's id (and the friend's memberId) for the long press's Report and Block (actions.ts).
 // Coach words are the screened ones (schemas.ts, reply.ts). Pure.
 
+import { cheerOf, type CheerView } from '../cheers/view';
 import { clockTime } from '../lib/calendar';
 import { localDateOf } from '../lib/local-day';
 import { dayLabel } from '../coaches/thread-view';
@@ -23,7 +25,8 @@ import { eventWords } from './words';
 
 export type ChatRow =
   | Readonly<{ kind: 'day'; key: string; label: string }>
-  | Readonly<{ kind: 'event'; key: string; text: string; time: string }>
+  /** cheer: the line's cheers when it is about a friend (US-207); null otherwise. */
+  | Readonly<{ kind: 'event'; key: string; text: string; time: string; cheer: CheerView | null }>
   | Readonly<{ kind: 'roundUp'; key: string; roundUp: RoundUp }>
   | Readonly<{ kind: 'own'; key: string; text: string; time: string; quote: Quote | null }>
   /** name: null when the writer was erased, or is none of the three coaches. */
@@ -79,6 +82,8 @@ export type ChatViewInput = Readonly<{
   now: Date;
   /** When the latest poll applied to the timeline began (ms since the epoch); null before any. */
   polledFrom: number | null;
+  /** This phone's own cheer taps by event id, shown until the server's answer agrees. */
+  cheered?: ReadonlyMap<string, boolean>;
 }>;
 
 type MessageItem = Extract<ChatItem, { kind: 'message' }>;
@@ -128,6 +133,7 @@ function personRow(item: MessageItem, text: string, time: string, quote: Quote |
 }
 
 type ById = ReadonlyMap<string, MessageItem>;
+type Cheered = ReadonlyMap<string, boolean>;
 
 function messageRow(item: MessageItem, time: string, byId: ById): ChatRow {
   if (item.removed) return { kind: 'removed', key: item.id, time };
@@ -136,12 +142,13 @@ function messageRow(item: MessageItem, time: string, byId: ById): ChatRow {
   return personRow(item, item.text, time, quoteOf(item, byId));
 }
 
-function itemRow(item: ChatItem, byId: ById): ChatRow | null {
+function itemRow(item: ChatItem, byId: ById, cheered: Cheered, today: string): ChatRow | null {
   const time = clockTime(new Date(item.createdAt));
   if (item.kind === 'message') return messageRow(item, time, byId);
   if (item.type === 'round_up') return { kind: 'roundUp', key: item.id, roundUp: item.data };
-  const text = eventWords(item);
-  return text === null ? null : { kind: 'event', key: item.id, text, time };
+  const text = eventWords(item, today);
+  if (text === null) return null;
+  return { kind: 'event', key: item.id, text, time, cheer: cheerOf(item, cheered.get(item.id)) };
 }
 
 function messagesById(items: readonly ChatItem[]): ById {
@@ -149,11 +156,12 @@ function messagesById(items: readonly ChatItem[]): ById {
   return new Map(messages.map((item) => [item.id, item]));
 }
 
-function withDays(items: readonly ChatItem[], now: Date): readonly ChatRow[] {
+function withDays(items: readonly ChatItem[], now: Date, cheered: Cheered): readonly ChatRow[] {
   const byId = messagesById(items);
+  const today = localDateOf(now);
   let lastDay = '';
   return items.flatMap((item) => {
-    const row = itemRow(item, byId);
+    const row = itemRow(item, byId, cheered, today);
     if (row === null) return [];
     const at = new Date(item.createdAt);
     const day = localDateOf(at);
@@ -208,7 +216,8 @@ export function chatRows(input: ChatViewInput): readonly ChatRow[] {
   const safety: readonly ChatRow[] =
     input.safety === null ? [] : [{ kind: 'safety', key: 'safety', topic: input.safety }];
   const stopped: readonly ChatRow[] = input.stopped ? [{ kind: 'stopped', key: 'stopped' }] : [];
-  return [...withDays(input.items, input.now), ...pending, ...safety, ...live, ...stopped];
+  const cheered = input.cheered ?? new Map<string, boolean>();
+  return [...withDays(input.items, input.now, cheered), ...pending, ...safety, ...live, ...stopped];
 }
 
 /**

@@ -29,6 +29,8 @@ export const signInUnavailable = (): Failure => new Failure(502, 'server_error',
 export const internalError = (): Failure => new Failure(500, 'server_error', MESSAGES.serverError);
 /** A request body that does not match its route's schema. The message never repeats it. */
 export const invalidRequest = (): Failure => new Failure(400, 'invalid_request', MESSAGES.badBody);
+/** A workout or recipe over its size: the same code, in words the person can act on. */
+export const contentTooLong = (): Failure => new Failure(400, 'invalid_request', MESSAGES.contentTooLong);
 export const consentRequired = (): Failure => new Failure(403, 'consent_required', MESSAGES.consentRequired);
 export const consentVersionStale = (): Failure => new Failure(409, 'consent_version_stale', MESSAGES.consentStale);
 export const ownerOnly = (): Failure => new Failure(403, 'owner_only', MESSAGES.ownerOnly);
@@ -81,6 +83,15 @@ export const seasonDatePassed = (): Failure => new Failure(409, 'season_date_pas
 export const seasonEnded = (): Failure => new Failure(409, 'season_ended', MESSAGES.seasonEnded);
 /** The person's reports an hour are used up; `seconds` until one is free again. */
 export const reportLimitReached = (seconds: number): Failure => new Failure(429, 'limit_reached', MESSAGES.reportLimit, seconds);
+
+/** A coach's answer that would not read as a workout or a recipe, twice. */
+export const draftFailed = (): Failure => new Failure(502, 'draft_failed', MESSAGES.draftFailed);
+/** The person's book holds BOOK_MAX already. */
+export const bookFull = (): Failure => new Failure(409, 'book_full', MESSAGES.bookFull);
+/** A book item that is not the person's own or in their group's book. */
+export const bookItemNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.bookItemNotFound);
+/** The week's challenge was done, swapped already, or there is none. */
+export const challengeSettled = (): Failure => new Failure(409, 'challenge_settled', MESSAGES.challengeSettled);
 
 export type Envelope = Readonly<{ error: Readonly<{ code: ErrorCode; message: string; requestId: string }> }>;
 

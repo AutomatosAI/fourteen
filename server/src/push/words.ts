@@ -6,7 +6,17 @@ import type { Coach } from '../chat/coaches.js';
 import { CHECK_IN_WORDS } from '../chat/words.js';
 import type { CheckInType } from '../scoring/index.js';
 
-export const PUSH_KINDS = ['mention', 'message', 'check_in', 'pint', 'round_up', 'trained_today'] as const;
+export const PUSH_KINDS = [
+  'mention',
+  'message',
+  'check_in',
+  'pint',
+  'round_up',
+  'trained_today',
+  'challenge_set',
+  'cheer',
+  'plan',
+] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 
 /** A coach as a push names them. */
@@ -23,4 +33,7 @@ export const PUSH_WORDS = {
     rest === 1
       ? `${trained} of ${total} have trained today. You're the one who hasn't.`
       : `${trained} of ${total} have trained today. You're one of the ${rest}.`,
+  challengeSet: "This week's challenge is up.",
+  cheer: (name: string): string => `${name} cheered you on.`,
+  plan: (name: string): string => `${name} is training tomorrow. Are you in?`,
 } as const;

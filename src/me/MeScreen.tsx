@@ -2,6 +2,8 @@
 // the server's today), the tiles with the server's numbers (tiles.ts), then Your targets and
 // Settings. With weight "Only me", its tile (the person's own change since the season's start,
 // worked out on the phone: src/weight) sits with the others, and the weight choice under them.
+// For a person doing dry days, the drinks not had and money kept (src/drinks, only theirs); the
+// challenges done this season with the server's tiles (PRD-002 US-206, US-208).
 // Settings opens from the bar too, so nobody has to scroll to the last row to find it.
 // Each figure says who sees it, by the person's switches (src/sharing/who-sees.ts, US-117). "What
 // the group sees" opens from Settings; "What Auto knows about me" is a later story's screen. After
@@ -13,6 +15,7 @@ import Target from 'lucide-react-native/icons/target';
 import { StyleSheet, View } from 'react-native';
 
 import { useBoards } from '../boards/api';
+import { DrinksTile } from '../drinks/DrinksTile';
 import { routes } from '../navigation/routes';
 import { useSharing } from '../sharing/use-sharing';
 import { useWhoSees } from '../sharing/use-who-sees';
@@ -124,6 +127,9 @@ export function MeScreen() {
             <TileView key={tile.key} tile={tile} />
           ))}
           {seasonStartsOn === null ? null : <WeightTile seasonStartsOn={seasonStartsOn} />}
+          {today.data?.dry.doing === true ? (
+            <DrinksTile dryDays={today.data.dry.seasonDays} />
+          ) : null}
         </View>
         <WeightChoice />
         <Rows />

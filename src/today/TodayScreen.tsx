@@ -5,7 +5,8 @@
 // the evening reminder and for Health, and a workout found in Health (TodayAsks.tsx). The pint
 // button sits at the foot, outside the scroll, so it is in reach without scrolling (src/pint), and
 // the next morning's follow-up comes first when it is waiting; both only for a person doing dry
-// days (pint-shown.ts).
+// days (pint-shown.ts). A workout under way comes first of all ("Carry on"); after the week, the
+// challenge, who's training and, outside a season, something to do (EveryDayCards.tsx).
 
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import { useEffect, useState } from 'react';
@@ -18,10 +19,12 @@ import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
 import { Button, Header, OutOfDateNote, Screen, Text, useToast } from '../ui';
+import { CarryOnCard } from '../workouts/CarryOnCard';
 import { CheckInSheet } from './CheckInSheet';
 import { DayStates } from './DayStates';
 import { dryCardOf, readOnSameDay } from './dry-card';
 import { DryCard } from './DryCard';
+import { EveryDayCards } from './EveryDayCards';
 import { GroupTodayCard } from './GroupTodayCard';
 import { showsFollowUp, showsPintButton } from './pint-shown';
 import { TodayAsks } from './TodayAsks';
@@ -85,6 +88,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
     });
   return (
     <View style={{ gap: spacing.space3 }}>
+      <CarryOnCard />
       <FollowUpCard waiting={showsFollowUp(today)} />
       <SeasonNote today={today} />
       <DryCard card={card} today={today} answering={answering} onChange={setChanging} />
@@ -97,6 +101,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
           takingBack={takeBack.isPending}
         />
       )}
+      <EveryDayCards today={today} now={now} readAt={readAt} />
       <GroupTodayCard today={today} />
       <TodayAsks today={today} now={now} fresh={fresh} freshAt={freshAt} />
       <CheckInSheet

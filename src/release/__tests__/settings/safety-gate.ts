@@ -33,12 +33,29 @@ export const SENDERS: readonly Sender[] = frozen([
     screen: 'src/chat/posts.ts',
     reason: 'a group post goes through posts.post, which screens it and shows the writer the card',
   },
+  {
+    call: 'requestWorkoutDraft(',
+    file: 'src/book/use-draft.ts',
+    through: 'prepareWorkoutAsk(',
+    screen: 'src/book/ask.ts',
+    reason:
+      'an ask for a workout (PRD-002 US-204) is sent only with what prepareWorkoutAsk (or prepareFromReply) returns, after checkBeforeSend passed its note or text',
+  },
+  {
+    call: 'requestRecipeDraft(',
+    file: 'src/book/use-draft.ts',
+    through: 'prepareRecipeAsk(',
+    screen: 'src/book/ask.ts',
+    reason:
+      'an ask for a recipe (PRD-002 US-205) is sent only with what prepareRecipeAsk (or prepareFromReply) returns, after checkBeforeSend passed what they have, what to avoid or the text',
+  },
 ]);
 
 /** The files that screen a coach's words as they arrive or are read (screenReply). */
 export const REPLY_SCREENS: readonly string[] = frozen([
   'src/coaches/reply.ts',
   'src/chat/schemas.ts',
+  'src/book/screen-content.ts',
 ]);
 
 /** The one product file that reads a reply's words as they came, before the screen. */

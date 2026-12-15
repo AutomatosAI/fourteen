@@ -1,8 +1,9 @@
 // Sending a push event: the group read, the listeners and their gates (rules.ts), each push claimed
-// against the person's day (at most PUSHES_A_DAY, and one `message` in any MESSAGE_GAP_MS), then one
-// call to Expo for every token of every person left. Routes call `pushLater`, so a push never holds
-// up an answer; a failure is logged by its kind and dropped, with no retry. Expo's tickets are kept
-// for the receipts job (receipts.ts); a token Expo says is not registered is deleted at once.
+// against the person's day (at most PUSHES_A_DAY, one `message` in any MESSAGE_GAP_MS and one `cheer`
+// in any CHEER_GAP_MS), then one call to Expo for every token of every person left. Routes call
+// `pushLater`, so a push never holds up an answer; a failure is logged by its kind and dropped, with
+// no retry. Expo's tickets are kept for the receipts job (receipts.ts); a token Expo says is not
+// registered is deleted at once.
 //
 // The log line holds the group, the kind and a count: never words, never a name.
 
@@ -11,11 +12,16 @@ import { localNowOf } from '../scoring/index.js';
 import { PushError, type ExpoMessage, type Ticket } from './expo.js';
 import { aboutOf, itemOf, passesGates, planOf, type Planned, type PushEvent } from './rules.js';
 import type { KeptTicket } from './store.js';
+import type { PushKind } from './words.js';
 
 /** At most this many pushes reach a person in the group's day. */
 export const PUSHES_A_DAY = 12;
 /** At most one `message` push a person in this long. */
 export const MESSAGE_GAP_MS = 15 * 60_000;
+/** At most one `cheer` push a person in this long. */
+export const CHEER_GAP_MS = 60 * 60_000;
+/** The kinds with a gap. */
+const GAPS: Readonly<Partial<Record<PushKind, number>>> = { message: MESSAGE_GAP_MS, cheer: CHEER_GAP_MS };
 /** Expo's receipts are read this long after a push. */
 export const RECEIPT_AFTER_MS = 15 * 60_000;
 
@@ -26,7 +32,7 @@ type Sendable = Planned & Readonly<{ tokens: readonly string[] }>;
 async function claimed(deps: PushDeps, planned: readonly Sendable[], day: string, at: Date): Promise<Sendable[]> {
   const kept: Sendable[] = [];
   for (const push of planned) {
-    const ask = { personId: push.personId, kind: push.kind, day, at, cap: PUSHES_A_DAY, messageGapMs: MESSAGE_GAP_MS };
+    const ask = { personId: push.personId, kind: push.kind, day, at, cap: PUSHES_A_DAY, gapMs: GAPS[push.kind] ?? null };
     if (await deps.push.store.claim(ask)) kept.push(push);
   }
   return kept;

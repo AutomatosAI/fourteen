@@ -1,0 +1,190 @@
+// The workout player (PRD-002 US-204; routes.workoutPlayer), full screen over the tabs: where it
+// is (move 4 of 24, the part and round), Pause, the step itself (PlayerStep.tsx), "Stop if
+// anything hurts." always in sight, and one big button: Done on a move in reps, Skip on a timed
+// move, Skip the rest on a rest, Carry on while paused. "Finish now" ends it early, after asking.
+// The state is the phone's (use-player.ts, kept in the encrypted store): the clock is worked out
+// from kept times, so a locked phone or a closed app loses nothing. The screen stays awake while a
+// workout runs (expo-keep-awake, linked through the `expo` package). Each new step is told to
+// VoiceOver once. Once it ends, the finish (FinishView.tsx).
+
+import { useKeepAwake } from 'expo-keep-awake';
+import Pause from 'lucide-react-native/icons/pause';
+import Play from 'lucide-react-native/icons/play';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import { routes } from '../navigation/routes';
+import { useGoBack } from '../navigation/use-go-back';
+import { useTokens } from '../styles/theme';
+import { Button, EmptyState, IconButton, Screen, Sheet, Text, useAnnounce } from '../ui';
+import { FinishView } from './FinishView';
+import { BIG_BUTTON, CLOCK_REDRAW_MS } from './layout';
+import { clockEnds, currentStep, secondsLeft, type Player } from './player';
+import { PlayerStep } from './PlayerStep';
+import { moveCount, nextMove, stepsOf, type Step } from './steps';
+import { PLAYER_COPY } from './strings';
+import { actOnWorkout, putAwayWorkout, useClock, usePlayer } from './use-player';
+import { ITEM_COPY } from '../book/strings';
+
+function KeepAwake() {
+  useKeepAwake();
+  return null;
+}
+
+function mainAction(step: Step, paused: boolean) {
+  if (paused) return { label: PLAYER_COPY.resume, type: 'resume' as const };
+  if (step.kind === 'rest') return { label: PLAYER_COPY.skipRest, type: 'skip' as const };
+  return step.move.reps === null
+    ? { label: PLAYER_COPY.skip, type: 'skip' as const }
+    : { label: PLAYER_COPY.done, type: 'done' as const };
+}
+
+function said(step: Step, next: string | null): string {
+  if (step.kind === 'rest') return PLAYER_COPY.restSaid(step.seconds, next);
+  const amount =
+    step.move.reps === null
+      ? ITEM_COPY.seconds(step.move.seconds ?? 0)
+      : ITEM_COPY.reps(step.move.reps);
+  return PLAYER_COPY.moveSaid(step.move.name, amount);
+}
+
+function where(player: Player, step: Step): string {
+  const steps = stepsOf(player.workout);
+  const upcoming = nextMove(steps, player.index);
+  const total = moveCount(player.workout);
+  if (step.kind === 'rest') return PLAYER_COPY.position(upcoming?.number ?? total, total);
+  const part = ITEM_COPY.parts[step.part];
+  const round = step.rounds > 1 ? ` · ${PLAYER_COPY.round(step.round, step.rounds)}` : '';
+  return `${PLAYER_COPY.position(step.number, total)} · ${part}${round}`;
+}
+
+function FinishAsk({ open, onClose }: Readonly<{ open: boolean; onClose: () => void }>) {
+  const { spacing } = useTokens();
+  return (
+    <Sheet visible={open} onClose={onClose}>
+      <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
+        <Text variant="title" level={3} accessibilityRole="header">
+          {PLAYER_COPY.finishTitle}
+        </Text>
+        <Text level={4}>{PLAYER_COPY.finishBody}</Text>
+        <Button
+          label={PLAYER_COPY.finishConfirm}
+          onPress={() => {
+            onClose();
+            actOnWorkout((now) => ({ type: 'finish', now }));
+          }}
+          fullWidth
+        />
+        <Button label={PLAYER_COPY.finishCancel} variant="ghost" onPress={onClose} fullWidth />
+      </View>
+    </Sheet>
+  );
+}
+
+function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
+  const { spacing } = useTokens();
+  const [asking, setAsking] = useState(false);
+  const paused = player.pausedAt !== null;
+  const now = useClock(!paused, CLOCK_REDRAW_MS);
+  const ends = clockEnds(player);
+  useEffect(() => {
+    if (!paused && ends !== null && ends <= now) actOnWorkout((at) => ({ type: 'tick', now: at }));
+  }, [paused, ends, now]);
+  const steps = stepsOf(player.workout);
+  const next = nextMove(steps, player.index);
+  useAnnounce(said(step, next?.move.name ?? null), true, { occasion: player.index });
+  const action = mainAction(step, paused);
+  return (
+    <View style={styles.grow}>
+      {paused ? null : <KeepAwake />}
+      <View style={[styles.bar, { gap: spacing.space3, paddingHorizontal: spacing.space4 }]}>
+        <Text variant="eyebrow" tone="muted" style={styles.grow}>
+          {paused ? PLAYER_COPY.paused : where(player, step)}
+        </Text>
+        <IconButton
+          icon={paused ? Play : Pause}
+          accessibilityLabel={paused ? PLAYER_COPY.resume : PLAYER_COPY.pause}
+          onPress={() => actOnWorkout((at) => ({ type: paused ? 'resume' : 'pause', now: at }))}
+          variant="outline"
+        />
+        <Button
+          label={PLAYER_COPY.finish}
+          variant="ghost"
+          size="sm"
+          onPress={() => setAsking(true)}
+        />
+      </View>
+      <ScrollView
+        style={styles.grow}
+        contentContainerStyle={{ padding: spacing.space4, gap: spacing.space5 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <PlayerStep
+          key={player.index}
+          step={step}
+          left={secondsLeft(player, now)}
+          next={next}
+          startedAt={player.startedAt}
+        />
+      </ScrollView>
+      <View style={{ gap: spacing.space3, padding: spacing.space4 }}>
+        <Text level={4} tone="warning" weight={600}>
+          {PLAYER_COPY.stop}
+        </Text>
+        <Button
+          label={action.label}
+          onPress={() =>
+            actOnWorkout((at) =>
+              action.type === 'resume'
+                ? { type: 'resume', now: at }
+                : { type: action.type, now: at, step: player.index },
+            )
+          }
+          fullWidth
+          minHeight={BIG_BUTTON}
+        />
+      </View>
+      <FinishAsk open={asking} onClose={() => setAsking(false)} />
+    </View>
+  );
+}
+
+export function PlayerScreen() {
+  const player = usePlayer();
+  const { spacing } = useTokens();
+  const goBack = useGoBack(routes.workouts);
+  const done = () => {
+    putAwayWorkout();
+    goBack();
+  };
+  if (player === null) {
+    return (
+      <Screen padding="space4">
+        <EmptyState
+          title={PLAYER_COPY.none}
+          action={{ label: PLAYER_COPY.backToWorkouts, onPress: goBack }}
+        />
+      </Screen>
+    );
+  }
+  const step = currentStep(player);
+  if (step === null) {
+    return (
+      <Screen scroll>
+        <View style={{ padding: spacing.space4 }}>
+          <FinishView player={player} onDone={done} />
+        </View>
+      </Screen>
+    );
+  }
+  return (
+    <Screen>
+      <Live player={player} step={step} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  grow: { flex: 1 },
+  bar: { flexDirection: 'row', alignItems: 'center', minHeight: BIG_BUTTON },
+});

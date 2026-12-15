@@ -22,6 +22,7 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   sharing: queryKeys.sharing(),
   notifications: queryKeys.notifications(),
   blocks: queryKeys.blocks(),
+  book: queryKeys.book(),
 };
 
 describe('query keys', () => {
@@ -68,6 +69,11 @@ describe('query keys', () => {
       '2027-01-01',
       '2027-01-31',
     ]);
+  });
+
+  it('keeps the book, so a saved workout can be followed with no signal', () => {
+    expect(isPersistableKey(SAMPLES.book)).toBe(true);
+    expect(queryKeys.book()).toEqual(['book']);
   });
 
   it('claims no key outside the families', () => {

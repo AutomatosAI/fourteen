@@ -38,6 +38,14 @@ export const FIGURES = [
   'today.group.forfeit',
   /** GET /v1/today `pint`. */
   'today.pint',
+  /** GET /v1/today `challenge.you` (PRD-002 US-206). */
+  'today.challenge.you',
+  /** GET /v1/today `challengesDone`. */
+  'today.challengesDone',
+  /** GET /v1/today the person's own entry in `plans` (US-207). */
+  'today.plans.you',
+  /** GET /v1/book `mine`: the person's own book, until they share an item (US-205). */
+  'book.mine',
   /** GET /v1/me/days `session` (type and minutes). */
   'days.session',
   /** GET /v1/me/days `dry`. */
@@ -69,6 +77,10 @@ const RULES: Readonly<Record<Figure, Rule>> = Object.freeze({
   'today.group.totals': 'group',
   'today.group.forfeit': 'group',
   'today.pint': 'you',
+  'today.challenge.you': 'you',
+  'today.challengesDone': 'you',
+  'today.plans.you': 'checkIns',
+  'book.mine': 'you',
   'days.session': 'checkIns',
   'days.dry': 'you',
   'me.targets.sessionsAWeek': 'you',

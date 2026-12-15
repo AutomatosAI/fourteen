@@ -2,7 +2,9 @@
 // and the boards. Each reads the group's records and hands them to the scoring (src/scoring/), with
 // the server's clock and the group's zone: no number in an answer is worked out anywhere else.
 //
-// GET /v1/today       everything the Today place shows, with the pint button's follow-up.
+// GET /v1/today       everything the Today place shows, with the pint button's follow-up, the
+//                     week's challenge, the challenges done this season and who is in today and
+//                     tomorrow (challenges/view.ts, plans/view.ts).
 // GET /v1/me/days     the person's own days, from a date to a date (at most 92 days).
 // GET /v1/boards      every board, the crowns, and the season's end.
 //
@@ -10,21 +12,24 @@
 
 import type { Request, Response } from 'express';
 
+import { challengesDoneOf, challengeTodayOf } from '../challenges/view.js';
+import { viewFor } from '../chat/visible.js';
 import type { AppDeps } from '../deps.js';
+import { plansTodayOf } from '../plans/view.js';
 import { daysQuery } from '../days/schemas.js';
 import { personOf } from '../http/consent-gate.js';
 import { invalidRequest, noGroup } from '../http/failure.js';
 import { seasonBefore } from '../groups/current-season.js';
 import type { GroupState, Season } from '../groups/store.js';
 import type { Person } from '../people/store.js';
-import { boardsOf, daysOf, localDateOf, todayOf, type GroupInput } from '../scoring/index.js';
+import { boardsOf, daysOf, localDateOf, localNowOf, todayOf, type GroupInput } from '../scoring/index.js';
 import { pintFollowUpOf } from './pint.js';
 import { membershipOrRefuse } from './groups.js';
 import { contextOrRefuse } from './days.js';
 
-type Deps = Pick<AppDeps, 'groups' | 'days' | 'chat' | 'now'>;
+type Deps = Pick<AppDeps, 'groups' | 'days' | 'chat' | 'now' | 'safety'>;
 
-type Scoring = Readonly<{ input: GroupInput; memberId: string }>;
+type Scoring = Readonly<{ input: GroupInput; memberId: string; state: GroupState }>;
 
 /** The caller's group as the scoring takes it, and the caller's memberId. */
 async function scoringOf(deps: Deps, person: Person): Promise<Scoring> {
@@ -33,7 +38,7 @@ async function scoringOf(deps: Deps, person: Person): Promise<Scoring> {
   const state = await deps.groups.stateOf(membership.groupId, now);
   const viewer = state.members.find((member) => member.personId === person.id);
   if (viewer === undefined) throw noGroup(); // left between the two reads
-  return { input: await groupInputOf(deps, state, now), memberId: viewer.memberId };
+  return { input: await groupInputOf(deps, state, now), memberId: viewer.memberId, state };
 }
 
 /** A group as the scoring takes it: its current season (or the one named: the jobs write a season's
@@ -65,11 +70,23 @@ export async function groupInputOf(
   };
 }
 
+/** Today's answer for the person (GET /v1/today, and the challenge swap's answer). */
+export async function todayAnswerOf(deps: Deps, person: Person): Promise<Readonly<Record<string, unknown>>> {
+  const { input, memberId, state } = await scoringOf(deps, person);
+  const pint = await pintFollowUpOf(deps, memberId, localDateOf(input.now, input.zone));
+  const viewer = { personId: person.id, memberId, view: await viewFor(deps, state, person.id) };
+  return {
+    ...todayOf(input, memberId),
+    pint,
+    challenge: await challengeTodayOf(deps, state, input, viewer),
+    challengesDone: await challengesDoneOf(deps, state, input, viewer),
+    plans: await plansTodayOf(deps, state, localNowOf(input.now, input.zone), viewer),
+  };
+}
+
 export function getToday(deps: Deps) {
   return async (_req: Request, res: Response): Promise<void> => {
-    const { input, memberId } = await scoringOf(deps, personOf(res));
-    const pint = await pintFollowUpOf(deps, memberId, localDateOf(input.now, input.zone));
-    res.status(200).json({ ...todayOf(input, memberId), pint });
+    res.status(200).json(await todayAnswerOf(deps, personOf(res)));
   };
 }
 

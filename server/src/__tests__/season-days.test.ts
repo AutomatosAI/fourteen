@@ -155,6 +155,8 @@ describe('the 18:00 push', () => {
     await warmUp(h, sam, '2026-12-26');
     setClock(h, '2026-12-20T17:00:00Z');
     await trains(h, sam, '2026-12-20');
+    // The week's challenge, due since the morning, is set and told by these jobs, not by 18:00's.
+    await h.jobs();
     await h.idle();
     const before = pushedTo(h, tokenFor('bob')).length;
     setClock(h, '2026-12-20T18:00:00Z');

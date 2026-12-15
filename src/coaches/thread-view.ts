@@ -115,6 +115,19 @@ export function threadRows(input: ThreadViewInput): readonly ThreadRow[] {
 }
 
 /** The report a coach row offers: its reply by id, or none (no id: cut off, failed, streaming). */
+/**
+ * What a finished reply of Trainer's or Chef's offers to lay out (PRD-002 US-204, US-205): "Make it
+ * a workout" or "Make it a recipe", with its screened words; null for any other row or coach.
+ */
+export function layOutOf(
+  row: ThreadRow,
+  coach: Coach,
+): Readonly<{ kind: 'workout' | 'recipe'; text: string }> | null {
+  if (row.kind !== 'coach' || row.end !== 'done' || row.text.trim() === '') return null;
+  if (coach === 'trainer') return { kind: 'workout', text: row.text };
+  return coach === 'chef' ? { kind: 'recipe', text: row.text } : null;
+}
+
 export function replyReportOf(
   row: ThreadRow,
   coach: Coach,

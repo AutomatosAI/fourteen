@@ -9,7 +9,19 @@ import { join, relative } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import {
+  copyToMine,
+  keepInBook,
+  requestRecipeDraft,
+  requestWorkoutDraft,
+  shareWithGroup,
+} from '../../book/api';
+import { STARTER_RECIPES } from '../../book/starters/recipes';
+import { STARTER_WORKOUTS } from '../../book/starters/workouts';
+import { swapChallenge } from '../../challenge/api';
+import { setCheer } from '../../cheers/api';
 import { postChatMessage } from '../../chat/api';
+import { setPlan } from '../../plans/api';
 import { sendTurn } from '../../coaches/api';
 import { agree } from '../../consent/consent';
 import {
@@ -156,6 +168,31 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) => block(client, 'm-2'),
   (client) => unblock(client, 'm-2'),
   (client) => deleteAll(client),
+  // PRD-002 part B: the book, the challenge, cheers and plans
+  (client) =>
+    requestWorkoutDraft(client, {
+      minutes: 30,
+      kit: 'dumbbells',
+      focus: 'full_body',
+      note: 'Bad knee, go easy on the lunges.',
+    }),
+  (client) => requestWorkoutDraft(client, { text: 'Something quick for the hotel room.' }),
+  (client) =>
+    requestRecipeDraft(client, { minutes: 30, serves: 4, have: 'Chicken, rice', avoid: 'Nuts' }),
+  (client) => requestRecipeDraft(client, { text: 'A quick dinner with lots of veg.' }),
+  (client) => keepInBook(client, STARTER_WORKOUTS[0]!.content, 'trainer'),
+  (client) => keepInBook(client, STARTER_RECIPES[0]!.content, 'app'),
+  (client) => shareWithGroup(client, 'b-1'),
+  (client) => copyToMine(client, 'b-1'),
+  (client) => swapChallenge(client),
+  (client) => setCheer(client, 'e-1', true),
+  (client) => setPlan(client, '2027-01-18', { part: 'evening', type: 'run' }),
+  (client) =>
+    sendReport(client, {
+      target: { kind: 'book', itemId: 'b-1' },
+      reason: 'inaccurate',
+      note: 'That is not safe.',
+    }),
 ];
 
 async function sendEveryCall() {

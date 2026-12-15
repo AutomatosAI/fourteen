@@ -76,6 +76,21 @@ const TABLE: readonly Readonly<{
   },
   { row: 'GET /v1/today pint: Only you', figures: ['today.pint'], seen: always('you') },
   {
+    row: 'GET /v1/today challenge.you, challengesDone: Only you',
+    figures: ['today.challenge.you', 'today.challengesDone'],
+    seen: always('you'),
+  },
+  {
+    row: 'GET /v1/today your entry in plans: the group while checkIns is on',
+    figures: ['today.plans.you'],
+    seen: whileCheckIns,
+  },
+  {
+    row: 'GET /v1/book mine: Only you, until an item is shared',
+    figures: ['book.mine'],
+    seen: always('you'),
+  },
+  {
     row: 'GET /v1/me/days session: the group while checkIns is on',
     figures: ['days.session'],
     seen: whileCheckIns,
@@ -122,8 +137,8 @@ describe('who sees each figure about the person', () => {
     const api = readFileSync(path.resolve(__dirname, '../../../docs/api.md'), 'utf8');
     const table = api.slice(api.indexOf('**Who sees each figure about the caller.**'));
     const rows = table.split('\n').filter((line) => line.startsWith('| `GET'));
-    expect(rows.length).toBe(14);
-    for (const route of ['/v1/today', '/v1/me/days', '/v1/me`', '/v1/boards']) {
+    expect(rows.length).toBe(17);
+    for (const route of ['/v1/today', '/v1/me/days', '/v1/me`', '/v1/boards', '/v1/book']) {
       expect(rows.some((line) => line.includes(route))).toBe(true);
     }
   });

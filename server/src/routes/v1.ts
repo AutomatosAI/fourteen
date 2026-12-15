@@ -30,6 +30,11 @@ import { deleteBlock, getBlocks, putBlock } from './blocks.js';
 import { deleteMe, deleteMember, postLeave } from './leaving.js';
 import { deletePushToken, putPushToken } from './push-tokens.js';
 import { postReport } from './reports.js';
+import { deleteBookItem, deleteBookShare, getBook, postBook, postBookCopy, putBookShare } from './book.js';
+import { postChallengeSwap } from './challenge.js';
+import { deleteCheer, putCheer } from './cheers.js';
+import { postRecipeDraft, postWorkoutDraft } from './drafts.js';
+import { deletePlan, putPlan } from './plans.js';
 import { getNotifications, getSharing, putNotifications, putSharing } from './switches.js';
 import { getBoards, getMyDays, getToday } from './today.js';
 
@@ -80,6 +85,28 @@ function sliceDRoutes(deps: AppDeps): readonly V1Route[] {
   ];
 }
 
+/** PRD-002 part B: drafts, the book, the week's challenge, cheers and plans. A draft is a coach
+ * turn (its own limits: chat/turn-guard.ts); every write here is behind the write limit too. */
+function everyDayRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  const cheer = '/v1/groups/current/chat/events/:id/cheer';
+  return [
+    { method: 'POST', path: '/v1/workouts/drafts', gated: true, handler: postWorkoutDraft(deps) },
+    { method: 'POST', path: '/v1/recipes/drafts', gated: true, handler: postRecipeDraft(deps) },
+    { method: 'GET', path: '/v1/book', gated: true, handler: getBook(deps) },
+    { method: 'POST', path: '/v1/book', gated: true, before: writes, handler: postBook(deps) },
+    { method: 'DELETE', path: '/v1/book/:id', gated: true, before: writes, handler: deleteBookItem(deps) },
+    { method: 'PUT', path: '/v1/book/:id/share', gated: true, before: writes, handler: putBookShare(deps) },
+    { method: 'DELETE', path: '/v1/book/:id/share', gated: true, before: writes, handler: deleteBookShare(deps) },
+    { method: 'POST', path: '/v1/book/:id/copy', gated: true, before: writes, handler: postBookCopy(deps) },
+    { method: 'POST', path: '/v1/groups/current/challenge/swap', gated: true, before: writes, handler: postChallengeSwap(deps) },
+    { method: 'PUT', path: cheer, gated: true, before: writes, handler: putCheer(deps) },
+    { method: 'DELETE', path: cheer, gated: true, before: writes, handler: deleteCheer(deps) },
+    { method: 'PUT', path: '/v1/plans/:date', gated: true, before: writes, handler: putPlan(deps) },
+    { method: 'DELETE', path: '/v1/plans/:date', gated: true, before: writes, handler: deletePlan(deps) },
+  ];
+}
+
 export function v1Routes(deps: AppDeps): readonly V1Route[] {
   const chat = { ...deps, reads: sharedReads() };
   return [
@@ -117,5 +144,6 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'POST', path: '/v1/pint', gated: true, handler: postPint(deps) },
     { method: 'DELETE', path: '/v1/pint/follow-up', gated: true, handler: deletePintFollowUp(deps) },
     ...sliceDRoutes(deps),
+    ...everyDayRoutes(deps),
   ];
 }
