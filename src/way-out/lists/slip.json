@@ -1,0 +1,33 @@
+{
+  "about": "The person tells Auto about a slip, a drink had (PRD-003 US-306): first person, past. Matched on whole words after src/safety/normalise.ts. A phrase straight followed by a word in clearedBy does not count (\"I had a drink of water\"). Only ever shows the offer card, under its own limits; nothing about it is sent or logged.",
+  "phrases": [
+    "i had a drink",
+    "i had a few drinks",
+    "i had some drinks",
+    "i had a pint",
+    "i had a few pints",
+    "i had a beer",
+    "i had a few beers",
+    "i had a glass of wine",
+    "i had wine",
+    "i had a bottle of wine",
+    "i had a couple of drinks",
+    "i had a couple of pints",
+    "i had a couple of beers",
+    "i got drunk",
+    "i was drunk",
+    "i went on the lash",
+    "i slipped",
+    "i caved",
+    "i gave in and had",
+    "i broke my streak",
+    "i fell off the wagon",
+    "i drank last night",
+    "i drank again",
+    "im drinking again",
+    "ive been drinking again",
+    "ive had a drink",
+    "ive had a few"
+  ],
+  "clearedBy": ["of water", "of milk", "of squash", "free", "of juice"]
+}

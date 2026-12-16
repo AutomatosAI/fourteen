@@ -9,6 +9,8 @@ import { MemberRefSchema } from '../group/member-ref';
 import { GROUP_MOST } from '../group/schemas';
 import { PhotoRefSchema } from '../photos/schemas';
 
+/** The most presses a week can hold: 30 an hour are kept (docs/api.md, The pint button). */
+const PRESSES_MOST = 30 * 24 * 7;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const DaySchema = z.string().regex(DATE);
 const StampSchema = z.string().datetime({ offset: true });
@@ -154,8 +156,15 @@ export const TodaySchema = z.object({
     forfeit: z.string().nullable(),
     trainedToday: z.array(TrainedSchema).max(GROUP_MOST),
   }),
-  /** The pint button's next-morning follow-up: waiting when pressed yesterday and not answered. */
-  pint: z.object({ followUp: z.object({ pressedAt: StampSchema }).nullable() }),
+  /**
+   * The pint button's next-morning follow-up: waiting when pressed yesterday and not answered. And
+   * the presses in the last seven days across the person's groups, for the offer card (PRD-003
+   * US-306): absent from an older server, or not readable, it reads as not sent.
+   */
+  pint: z.object({
+    followUp: z.object({ pressedAt: StampSchema }).nullable(),
+    lastSevenDays: z.number().int().min(0).max(PRESSES_MOST).optional().catch(undefined),
+  }),
   /**
    * PRD-002 part B. Each reads as nothing when absent or not readable, so a server without them,
    * or a challenge of a kind this version does not know, never breaks Today. The challenges done
