@@ -62,7 +62,8 @@ talks to Automatos. Read `server/README.md` before working there.
 
 CI (`.github/workflows/ci.yml`): jobs `typecheck · lint · test` and `expo-doctor · iOS bundle`
 (names are read by branch protection: do not rename). `key-scan.yml` runs the key scan;
-`server.yml` is the server's; `native-compile.yml` compiles both phones natively, by hand only, unsigned;
+`server.yml` is the server's; `native-compile.yml` compiles both phones natively, unsigned, by hand only
+(Run workflow, or the label `native-compile` put on a pull request);
 `malware-scan.yml` is never edited. Actions are pinned by SHA
 (`src/config/__tests__/workflow-pins.test.ts`).
 
@@ -207,7 +208,7 @@ colour literals; copy in one `strings.ts` per feature.
   native UI packages).
 - **Xcode 26.** `expo-age-range` imports `DeclaredAgeRange`, which only the iOS 26 SDK has: an
   iOS build needs Xcode 26 (the SDK 54 build image has it). `.github/workflows/native-compile.yml`
-  compiles both phones by hand, unsigned, before a paid build.
+  compiles both phones by hand, unsigned, before a paid build (Commands, above).
 - **Only `.android` files import `react-native-android-widget`**: its module throws when asked
   for on an iPhone (`src/widgets/__tests__/widget-wiring.test.ts`).
 - **ITMS-90683.** App Store Connect bounces a binary that references a privacy framework without

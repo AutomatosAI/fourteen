@@ -155,7 +155,8 @@ Android manifest). Photos read back from the server are drawn from memory and ne
 
 One fingerprint change: the home-screen widgets (US-308), the store's age signal (US-309) and
 Clerk's module out on iOS (US-311, above). `.github/workflows/native-compile.yml` (US-310) compiles
-both phones from this tree, unsigned and by hand, before a paid build is spent on it.
+both phones from this tree, unsigned and by hand (Run workflow, or the label `native-compile` put on
+a pull request), before a paid build is spent on it.
 
 - **`expo-age-range` 0.2.1**, exact, not the 0.2.21 that `~0.2.1` resolves to: 0.2.1's changelog
   carries "[ios] fix compilation on sdk-54 projects", and 0.2.21 changed that Swift again. On iOS

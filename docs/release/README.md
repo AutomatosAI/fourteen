@@ -127,10 +127,10 @@ EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build -p ios --profile testflight
   capability was ticked does not have it): `credentials:configure-build` for the profile, with
   `EXPO_NO_CAPABILITY_SYNC=1` as above, answering for both targets (eas-cli reads the extension
   from `extra.eas.build.experimental.ios.appExtensions`, which `@bacons/apple-targets` writes).
-  Before paying for the build, run `.github/workflows/native-compile.yml` by hand on the branch
-  (Actions, Native compile, Run workflow, the branch; GitHub offers the button once the file is on
-  `main`): it compiles both phones unsigned, so a signing failure
-  is then the only kind left. `@bacons/apple-targets` warns that `ios.appleTeamId` is not set; EAS
+  Before paying for the build, run `.github/workflows/native-compile.yml` by hand: put the label
+  `native-compile` on the pull request, or Actions, Native compile, Run workflow, the branch (GitHub
+  offers that button once the file is on `main`). It compiles both phones unsigned, so a signing
+  failure is then the only kind left. `@bacons/apple-targets` warns that `ios.appleTeamId` is not set; EAS
   sets the team when it signs, so the warning is expected.
 
 - **The push key is attached on expo.dev.** In eas-cli 27.10.0, `eas credentials`, Push

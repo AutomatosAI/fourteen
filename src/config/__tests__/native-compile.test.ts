@@ -12,7 +12,7 @@ import { parse } from 'yaml';
 import { PROJECT_ROOT } from './app-json';
 
 type Step = { name?: string; uses?: string; run?: string; 'working-directory'?: string };
-type Job = { 'runs-on': string; 'timeout-minutes'?: number; steps: Step[] };
+type Job = { if?: string; 'runs-on': string; 'timeout-minutes'?: number; steps: Step[] };
 type Workflow = {
   on: unknown;
   permissions: unknown;
@@ -28,8 +28,13 @@ const ciEnv = (
 ).env;
 
 describe('Native compile (US-310)', () => {
-  it('starts only by hand, and reads the repository only', () => {
-    expect(workflow.on).toEqual({ workflow_dispatch: null });
+  it('starts only by hand (the button, or its label put on a pull request), and reads only', () => {
+    expect(workflow.on).toEqual({ workflow_dispatch: null, pull_request: { types: ['labeled'] } });
+    for (const job of Object.values(workflow.jobs)) {
+      expect(job.if).toBe(
+        "github.event_name == 'workflow_dispatch' || github.event.label.name == 'native-compile'",
+      );
+    }
     expect(workflow.permissions).toEqual({ contents: 'read' });
   });
 
