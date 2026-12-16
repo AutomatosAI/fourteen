@@ -4,7 +4,6 @@
 
 export const WEIGHT_COPY = Object.freeze({
   title: 'Weight',
-  detail: 'Your weight in kilos never leaves this phone.',
   since: (day: string) => `Weight since ${day}`,
   noStart: 'Add your starting weight',
   noStartDetail: 'Your weight on the season’s first day, or the nearest you have.',
