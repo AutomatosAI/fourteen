@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { WORKOUT } from '../book/__tests__/support/fixtures.js';
 import { MembershipsRemain } from '../people/erase-store.js';
+import { PUSH_WORDS } from '../push/words.js';
 import { postPhotoLine, readPhoto, uploaded } from '../photos/__tests__/support/photo-calls.js';
 import { deleteAll, groupOf, pushedTo, putToken, tokenFor } from './support/actions.js';
 import { errorOf, harness } from './support/harness.js';
@@ -218,6 +219,7 @@ describe('nothing of one group reaches a member of another', () => {
     expect(toAutomatos.length).toBeGreaterThan(0);
     for (const text of held) for (const marker of markers) expect(text).not.toContain(marker);
     for (const text of held) expect(text).not.toMatch(/\bCat\b/);
-    expect(pushedTo(h, tokenFor('sam')).length).toBeGreaterThan(0);
+    // Lisbon's 18:00 push counts Lisbon's two: Ana trained, Sam did not.
+    expect(pushedTo(h, tokenFor('sam'))).toContain(PUSH_WORDS.trainedToday(1, 2, 1));
   });
 });
