@@ -59,7 +59,7 @@ const held = readdirSync(path.join(PROJECT_ROOT, WORKFLOWS_DIR))
 
 describe('the workflows run their actions at a commit, never at a tag (rule 14.1)', () => {
   it('holds every workflow but the one no change edits', () => {
-    expect(held).toEqual(['ci.yml', 'key-scan.yml', 'server.yml']);
+    expect(held).toEqual(['ci.yml', 'key-scan.yml', 'native-compile.yml', 'server.yml']);
   });
 
   it.each(held)('%s: every uses line names a commit, with its release beside it', (file) => {

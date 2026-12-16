@@ -1,0 +1,65 @@
+// .github/workflows/native-compile.yml (PRD-003 US-310): the app compiled natively on GitHub's
+// runners before an EAS build is paid for. Held here: it starts only by hand, reads the
+// repository and nothing more, holds no secret, signs nothing, keeps nothing and ships nothing,
+// and each job has a time limit. Its actions' pins are workflow-pins.test.ts's.
+
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+
+import { PROJECT_ROOT } from './app-json';
+
+type Step = { name?: string; uses?: string; run?: string; 'working-directory'?: string };
+type Job = { 'runs-on': string; 'timeout-minutes'?: number; steps: Step[] };
+type Workflow = {
+  on: unknown;
+  permissions: unknown;
+  env: Record<string, string>;
+  jobs: Record<string, Job>;
+};
+
+const text = readFileSync(path.join(PROJECT_ROOT, '.github/workflows/native-compile.yml'), 'utf8');
+const workflow = parse(text) as Workflow;
+const runs = Object.values(workflow.jobs).flatMap((job) => job.steps.map((step) => step.run ?? ''));
+const ciEnv = (
+  parse(readFileSync(path.join(PROJECT_ROOT, '.github/workflows/ci.yml'), 'utf8')) as Workflow
+).env;
+
+describe('Native compile (US-310)', () => {
+  it('starts only by hand, and reads the repository only', () => {
+    expect(workflow.on).toEqual({ workflow_dispatch: null });
+    expect(workflow.permissions).toEqual({ contents: 'read' });
+  });
+
+  it('holds no secret: the placeholders ci.yml uses, nothing from the secrets store', () => {
+    expect(text).not.toMatch(/secrets\.|GITHUB_TOKEN|EXPO_TOKEN/);
+    expect(workflow.env).toMatchObject(ciEnv);
+  });
+
+  it('signs nothing, keeps nothing and ships nothing', () => {
+    expect(text).not.toMatch(
+      /upload-artifact|eas-cli|expo-github-action|\beas\s|fastlane|keystore/i,
+    );
+    const ios = runs.find((run) => run.includes('xcodebuild')) ?? '';
+    expect(ios).toContain('CODE_SIGNING_ALLOWED=NO');
+    expect(ios).toContain('-sdk iphonesimulator');
+    expect(runs.some((run) => run.includes(':app:assembleRelease'))).toBe(true);
+  });
+
+  it('compiles both phones from a clean install, each job with a time limit', () => {
+    expect(Object.keys(workflow.jobs).sort()).toEqual(['android', 'ios']);
+    for (const job of Object.values(workflow.jobs)) {
+      expect(job['timeout-minutes']).toBeGreaterThan(0);
+      expect(job.steps.some((step) => step.run === 'npm ci --ignore-scripts')).toBe(true);
+    }
+    expect(runs).toContain('npx expo prebuild --platform ios --no-install');
+    expect(runs).toContain('npx expo prebuild --platform android --no-install');
+  });
+
+  it('uses Xcode 26 (DeclaredAgeRange is only in the iOS 26 SDK)', () => {
+    expect(workflow.jobs.ios?.['runs-on']).toBe('macos-15');
+    expect(runs).toContain('sudo xcode-select -s /Applications/Xcode_26.0.1.app');
+  });
+});
