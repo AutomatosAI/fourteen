@@ -67,4 +67,11 @@ describe('Native compile (US-310)', () => {
     expect(workflow.jobs.ios?.['runs-on']).toBe('macos-15');
     expect(runs).toContain('sudo xcode-select -s /Applications/Xcode_26.0.1.app');
   });
+
+  it('holds the Android job to Java 17 on a named runner (Gradle 8 does not run on Java 25)', () => {
+    expect(workflow.jobs.android?.['runs-on']).toBe('ubuntu-24.04');
+    const gradle = runs.filter((run) => run.includes('gradlew'));
+    expect(gradle).toHaveLength(1);
+    expect(gradle[0]).toMatch(/^JAVA_HOME="\$\{JAVA_HOME_17_X64:\?\}" \.\/gradlew /);
+  });
 });
