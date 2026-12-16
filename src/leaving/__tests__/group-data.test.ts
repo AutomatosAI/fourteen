@@ -125,6 +125,61 @@ describe('leaving, a removal or a change of group', () => {
   // wiring.test.ts); one group's data goes by its id (below).
 });
 
+// PRD-003 US-301: leaving one of several groups takes that group's keys off the phone, whole, and
+// no other group's.
+describe('leaving one of several groups', () => {
+  const ONE = 'g-1';
+  const OTHER = 'g-2';
+  const keysOf = (groupId: string) => [
+    queryKeys.group(groupId),
+    queryKeys.today(groupId),
+    queryKeys.boards(groupId),
+    queryKeys.days('2027-01-01', '2027-01-31', groupId),
+    queryKeys.chat(groupId),
+    queryKeys.sharing(groupId),
+    queryKeys.notifications(groupId),
+    queryKeys.blocks(groupId),
+    queryKeys.book(groupId),
+  ];
+
+  function twoGroups() {
+    const queryClient = createQueryClient();
+    for (const key of [...keysOf(ONE), ...keysOf(OTHER)]) queryClient.setQueryData(key, { key });
+    queryClient.setQueryData(queryKeys.me(), { id: 'me' });
+    queryClient.setQueryData(queryKeys.memories(), { memories: [] });
+    queryClient.setQueryData(queryKeys.invite('K7M2QX'), { group: ONE });
+    return queryClient;
+  }
+
+  it('removes every key of that group, and keeps the other group’s and the person’s', async () => {
+    const queryClient = twoGroups();
+    await dropGroupData(queryClient, ONE);
+    for (const key of keysOf(ONE))
+      expect(queryClient.getQueryData(key), String(key)).toBeUndefined();
+    for (const key of keysOf(OTHER))
+      expect(queryClient.getQueryData(key), String(key)).toEqual({ key });
+    expect(queryClient.getQueryData(queryKeys.me())).toEqual({ id: 'me' });
+    expect(queryClient.getQueryData(queryKeys.memories())).toEqual({ memories: [] });
+    expect(queryClient.getQueryData(queryKeys.invite('K7M2QX'))).toBeUndefined();
+  });
+
+  it('lets no read of that group asked for before put it back', async () => {
+    const queryClient = twoGroups();
+    let answer: (value: unknown) => void = () => undefined;
+    const read = queryClient
+      .fetchQuery({
+        queryKey: queryKeys.today(ONE),
+        queryFn: () => new Promise((resolve) => (answer = resolve)),
+        staleTime: 0,
+      })
+      .catch(() => undefined);
+    await dropGroupData(queryClient, ONE);
+    answer({ late: true });
+    await read;
+    expect(queryClient.getQueryData(queryKeys.today(ONE))).toBeUndefined();
+  });
+});
+
 describe('a block', () => {
   it('takes the member’s items, plans and cheers off what the phone holds', async () => {
     const queryClient = seeded();

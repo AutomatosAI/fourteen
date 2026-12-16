@@ -1,8 +1,13 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import {
+  GROUP_SCOPED_FAMILIES,
   KEY_FAMILIES,
   familyOf,
+  groupOfKey,
   isPersistableKey,
   matchesFamily,
   queryKeys,
@@ -97,5 +102,90 @@ describe('the persist filter', () => {
   it('never persists a key no family claims (an allowlist)', () => {
     expect(isPersistableKey(['workspace'])).toBe(false);
     expect(isPersistableKey([])).toBe(false);
+  });
+});
+
+// PRD-003 US-301: nothing kept on the phone for one group is ever drawn for another.
+describe('the keys about one group', () => {
+  const GROUP = 'g-2';
+  /** Each group-scoped family's key for GROUP, built the way the hooks build it. */
+  const FOR_GROUP: Readonly<Record<string, readonly unknown[]>> = {
+    group: queryKeys.group(GROUP),
+    today: queryKeys.today(GROUP),
+    boards: queryKeys.boards(GROUP),
+    days: queryKeys.days('2027-01-01', '2027-01-31', GROUP),
+    chat: queryKeys.chat(GROUP),
+    sharing: queryKeys.sharing(GROUP),
+    notifications: queryKeys.notifications(GROUP),
+    blocks: queryKeys.blocks(GROUP),
+    book: queryKeys.book(GROUP),
+  };
+
+  it('are these families: every one about a group, and not the person’s own', () => {
+    expect([...GROUP_SCOPED_FAMILIES].sort()).toEqual(Object.keys(FOR_GROUP).sort());
+    for (const name of ['me', 'memories', 'invite'] as const) {
+      expect(GROUP_SCOPED_FAMILIES).not.toContain(name);
+    }
+  });
+
+  it.each(Object.entries(FOR_GROUP))('%s: its key ends with the group’s id', (name, key) => {
+    expect(key[key.length - 1]).toBe(GROUP);
+    expect(familyOf(key)).toBe(name);
+    expect(groupOfKey(key)).toBe(GROUP);
+  });
+
+  it('a key with no group is the family’s own (every group’s copy), and names no group', () => {
+    expect(queryKeys.today()).toEqual(['today']);
+    expect(groupOfKey(queryKeys.today())).toBeNull();
+    expect(groupOfKey(queryKeys.days('2027-01-01', '2027-01-31'))).toBeNull();
+    expect(groupOfKey(queryKeys.me())).toBeNull();
+    expect(matchesFamily('today', queryKeys.today(GROUP))).toBe(true);
+  });
+
+  it('two groups’ keys differ in every family', () => {
+    for (const [name, key] of Object.entries(FOR_GROUP)) {
+      expect(key, name).not.toEqual([...key.slice(0, -1), 'g-1']);
+    }
+  });
+
+  /** Every .ts and .tsx under src, tests left out. */
+  function sources(dir: string): string[] {
+    return readdirSync(dir).flatMap((entry) => {
+      const full = path.join(dir, entry);
+      if (statSync(full).isDirectory()) return entry === '__tests__' ? [] : sources(full);
+      return /\.(ts|tsx)$/.test(entry) ? [full] : [];
+    });
+  }
+
+  const SRC = path.resolve(__dirname, '../..');
+  const READ =
+    /(useQuery|useInfiniteQuery|useSuspenseQuery|fetchQuery|prefetchQuery|setQueryData|getQueryData)(<[^>]*>)?\(/g;
+  const BUILDER = /queryKeys\.(\w+)\(([^)]*)\)/;
+  /** How many arguments a key that names its group takes. */
+  const NAMED_ARGS: Readonly<Record<string, number>> = { days: 3 };
+
+  /** Where the call names its key: its first argument, or its options up to the query function. */
+  function keyPart(after: string): string {
+    if (after.trimStart().startsWith('{')) return after.split('queryFn')[0] ?? '';
+    return after.split(',')[0] ?? '';
+  }
+
+  it('every read or write of one key in the app names its group (a source audit)', () => {
+    const unnamed: string[] = [];
+    for (const file of sources(SRC)) {
+      const code = readFileSync(file, 'utf8');
+      for (const match of code.matchAll(READ)) {
+        const call = keyPart(code.slice(match.index + match[0].length, match.index + 240));
+        const built = BUILDER.exec(call);
+        expect(call, `${file}: a literal key`).not.toMatch(/^\s*\[|queryKey:\s*\[/);
+        if (built === null) continue;
+        const [, family = '', args = ''] = built;
+        if (!(GROUP_SCOPED_FAMILIES as readonly string[]).includes(family)) continue;
+        const count = args.trim() === '' ? 0 : args.split(',').length;
+        if (count < (NAMED_ARGS[family] ?? 1))
+          unnamed.push(`${path.relative(SRC, file)}: ${family}`);
+      }
+    }
+    expect(unnamed).toEqual([]);
   });
 });

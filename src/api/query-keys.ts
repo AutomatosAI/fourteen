@@ -127,9 +127,12 @@ export function groupOfKey(key: QueryKey): string | null {
   return key.length === fullLength(name) && typeof last === 'string' ? last : null;
 }
 
+/** The segments before the group's id where a family has more than its pattern. */
+const LEADING: Partial<Record<KeyFamilyName, number>> = { group: 2, chat: 2, days: 3 };
+
 /** How many segments a family's key has when it names its group. */
 function fullLength(name: KeyFamilyName): number {
-  return name === 'days' ? 4 : KEY_FAMILIES[name].pattern.length + 1;
+  return (LEADING[name] ?? KEY_FAMILIES[name].pattern.length) + 1;
 }
 
 function startsWith(key: QueryKey, pattern: readonly Segment[]): boolean {

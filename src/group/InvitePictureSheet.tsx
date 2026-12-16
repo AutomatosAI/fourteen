@@ -18,6 +18,7 @@ import { InvitePicture } from './InvitePicture';
 import type { Invite } from './schemas';
 import { sharePicture } from './share-picture';
 import { INVITE_CARD_COPY, INVITE_NOTES } from './strings';
+import { useGroupClient } from './use-on-screen';
 
 export type InvitePictureSheetProps = {
   readonly visible: boolean;
@@ -28,8 +29,9 @@ export type InvitePictureSheetProps = {
 
 function useOwnNumbers(): Readonly<{ dryDays: number | null; sessions: number | null }> {
   const queryClient = useQueryClient();
-  const today = queryClient.getQueryData<Today>(queryKeys.today());
-  const boards = queryClient.getQueryData<Boards>(queryKeys.boards());
+  const { groupId } = useGroupClient();
+  const today = queryClient.getQueryData<Today>(queryKeys.today(groupId));
+  const boards = queryClient.getQueryData<Boards>(queryKeys.boards(groupId));
   const you = boards?.people.find((person) => person.you);
   return {
     dryDays: today?.dry.doing === true ? today.dry.seasonDays : null,

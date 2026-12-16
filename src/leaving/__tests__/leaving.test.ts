@@ -122,6 +122,26 @@ describe('what leaving does on the phone', () => {
     expect(log).toEqual(['reminder', 'chat']);
   });
 
+  it('one of several groups: only its answers go; the waiting answers and the question stay', async () => {
+    const { queryClient, store, log, step } = setup();
+    queryClient.setQueryData(queryKeys.today('g-1'), { held: true });
+    queryClient.setQueryData(queryKeys.today('g-2'), { held: true });
+    const failures = await clearGroupFromPhone({
+      queryClient,
+      storage: () => store,
+      cancelReminder: step('reminder'),
+      alsoClear: [step('chat')],
+      groupId: 'g-1',
+      othersLeft: true,
+    });
+    expect(failures).toBe(0);
+    expect(queryClient.getQueryData(queryKeys.today('g-1'))).toBeUndefined();
+    expect(queryClient.getQueryData(queryKeys.today('g-2'))).toEqual({ held: true });
+    expect(store.getItem(OUTBOX_STORAGE_KEY)).toBe('[]');
+    expect(log).toEqual(['chat']);
+    expect(queryClient.getQueryState(queryKeys.me())?.isInvalidated).toBe(true);
+  });
+
   it('a step that fails stops none of the others', async () => {
     const { queryClient, store, log, step } = setup(['reminder', 'chat']);
     const failures = await clearGroupFromPhone({

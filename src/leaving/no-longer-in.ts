@@ -37,7 +37,8 @@ export type GroupWatch =
 const SAME: GroupWatch = Object.freeze({ kind: 'same' });
 
 const sameGroups = (a: readonly GroupSeen[], b: readonly GroupSeen[]) =>
-  a.length === b.length && a.every((group, at) => group.id === b[at]?.id && group.name === b[at]?.name);
+  a.length === b.length &&
+  a.every((group, at) => group.id === b[at]?.id && group.name === b[at]?.name);
 
 /**
  * The step for the groups the server answered now. `lastSeen` is the phone's entry; `leftHere` the
@@ -80,5 +81,8 @@ export function noticeAfter(
 
 /** Whether the step brought a group the phone had not seen. */
 export function joinedOne(lastSeen: readonly GroupSeen[], step: GroupWatch): boolean {
-  return step.kind === 'changed' && step.seen.some((group) => !lastSeen.some((seen) => seen.id === group.id));
+  return (
+    step.kind === 'changed' &&
+    step.seen.some((group) => !lastSeen.some((seen) => seen.id === group.id))
+  );
 }

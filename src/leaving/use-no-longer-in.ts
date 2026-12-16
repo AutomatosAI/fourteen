@@ -81,7 +81,8 @@ export function useWatchGroup(me: Me | undefined): void {
     change(noticeAfter(current(), step, joinedOne(seen, step)));
     lastGroups.set([...step.seen]);
     const told = current().line;
-    if (now.length > 0 && told !== null && told !== before) toast.show(LEAVING_COPY.noLongerIn(told));
+    if (now.length > 0 && told !== null && told !== before)
+      toast.show(LEAVING_COPY.noLongerIn(told));
     const doomed = step.lost.filter((group) => group.clear);
     void clearLost(doomed, now.length > 0, { queryClient, chatClearing, owner });
   }, [now, queryClient, chatClearing, owner, toast]);
