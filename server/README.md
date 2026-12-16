@@ -24,70 +24,80 @@ Node 22, TypeScript (ES modules), Express 5, Postgres through `pg`, `node-pg-mig
 Every `/v1` route takes `Authorization: Bearer <Clerk session token>`. `docs/api.md` has the
 bodies and the answers.
 
+A person may be in up to 5 groups (docs/api.md, "More than one group"). Every route about one group
+takes `?group={groupId}` (`src/routes/which-group.ts`): a value of the wrong shape is 400
+`invalid_request`, a group the caller is not in now 404 `no_group`; with none named, a `GET` answers
+for the group joined first and any other method of a person in several is 400 `group_needed`. The
+check-ins, dry answers, targets and plans are kept in every group of the person's that takes them,
+in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
+
 | Route | Consent gate | What it does |
 | --- | --- | --- |
-| `GET /healthz` | (no sign-in) | 200 `{status: "ok"}` while the process is up. Touches nothing else |
+| `GET /healthz` | (no sign-in) | 200 `{status: "ok", commit}` while the process is up; `commit` is the host's `RAILWAY_GIT_COMMIT_SHA` when it looks like a commit (40 lower-case hex), else `null`. Touches nothing else |
 | `GET /readyz` | (no sign-in) | 200 `{status: "ready"}` when the database answers; 503 `not_ready` when it does not |
 | `GET /j/{code}` | (no sign-in) | The invite link's page: a static page with the code and a `fourteen://join/{code}` link. Never looks the code up |
 | `GET /privacy`, `GET /terms` | (no sign-in) | The privacy policy and the terms, two static pages the app links to. The words are `src/legal/words.ts`: a change to what is kept, who handles it or for how long changes them too |
 | `GET /delete-account` | (no sign-in) | How to delete an account, in the app or by email, and what is deleted and kept: the page the store listing links to. The words are `src/legal/delete-account.ts`, true to delete all (below); the in-app labels are held equal to the app's strings files by its test |
 | `GET /.well-known/assetlinks.json` | (no sign-in) | Android App Links: the app `com.automatos.fourteen` may open this host's links, signed with a certificate in `ANDROID_CERT_SHA256` (none listed when unset). `application/json`, no redirect |
 | `GET /.well-known/apple-app-site-association` | (no sign-in) | iOS universal links: the app `KGVA9933BG.com.automatos.fourteen` opens `/j/*`. `application/json`, no redirect. The ids are `src/routes/app-links.ts`'s, held equal to `app.json` and `eas.json` |
-| `GET /v1/me` | open | The person (made on their first call): id, display name, consent, group, targets |
+| `GET /v1/me` | open | The person (made on their first call): id, display name, consent (with `photos` and `health`), `groups` (joined first first, each with its `mark`), `group` (the first), targets, `capabilities` (`chefPhotos`, `coaches`: the coaches the server has) and `offer` (the other app the offer card names, from the `OFFER_APP_*` settings, or null) |
 | `POST /v1/consent` | open | Records the agreement here, then in Automatos (below) |
-| `PUT /v1/me/name` | gated | The name the group sees |
-| `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite |
-| `GET /v1/groups/current` | gated | The caller's group as they see it |
+| `PUT /v1/me/name` | gated | The name the group sees: refused when another member of any of the person's groups holds it. No new name may be a coach's (`Auto`, `Trainer`, `Chef`, `Physio`, `Sleep`, compared as names in a group are): 409 `name_taken`; a name held before stays |
+| `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite, the caller's targets copied in |
+| `GET /v1/groups/current` | gated | The caller's group (`?group=`) as they see it |
 | `PATCH /v1/groups/current` | gated | The owner changes the name, a season's targets and forfeit (the current one, or the one `seasonId` names), or the banter level |
 | `POST /v1/groups/current/seasons` | gated | The owner adds a season: a warm-up, or the next one. The same dates sent again by the same owner answer 200 with nothing written |
 | `PUT /v1/groups/current/seasons/{id}/dates` | gated | The owner moves a season that has not started |
 | `POST /v1/groups/current/invite` | gated | The owner makes a new invite; the open one stops |
 | `DELETE /v1/groups/current/invite` | gated | The owner cancels the open invite |
 | `GET /v1/invites/{code}` | gated | What "Join" shows: the group's name, the members' names, the forfeit, whether it is full |
-| `POST /v1/invites/{code}/join` | gated | Joins the code's group |
-| `PUT /v1/me/targets` | gated | The person's sessions a week and whether they do dry days, from this week on |
-| `PUT /v1/dry-days/{date}` | gated | The person's dry answer for an open day |
-| `POST /v1/check-ins` | gated | A session (20 minutes or more): one a person a day; health takes the place of manual |
-| `DELETE /v1/check-ins/{date}` | gated | Takes back the check-in of an open day |
-| `GET /v1/today` | gated | Everything the Today place shows |
-| `GET /v1/me/days` | gated | The person's own days, from a date to a date |
-| `GET /v1/boards` | gated | Every board, the crowns, and the season's end |
-| `POST /v1/coaches/{coach}/turns` | gated | A private turn with `auto`, `trainer` or `chef`: the stream of the reply |
+| `POST /v1/invites/{code}/join` | gated | Joins the code's group, the joiner's targets copied in |
+| `PUT /v1/me/targets` | gated | The person's sessions a week and whether they do dry days, from this week on, in every group |
+| `PUT /v1/dry-days/{date}` | gated | The person's dry answer for an open day, in every group where it is open |
+| `POST /v1/check-ins` | gated | A session (20 minutes or more): one a person a day in each group, on its clock; health takes the place of manual |
+| `DELETE /v1/check-ins/{date}` | gated | Takes back the check-in of an open day, the same session in every group where its day is open |
+| `GET /v1/today` | gated | Everything the Today place shows (`?group=`), with the person's own open days and plans from all their groups |
+| `GET /v1/me/days` | gated | The person's own days in a group, from a date to a date |
+| `GET /v1/boards` | gated | Every board, the crowns, and the season's end, of a group |
+| `POST /v1/coaches/{coach}/turns` | gated | A private turn with `auto`, `trainer`, `chef`, or `physio` and `sleep` while their settings are set: the stream of the reply. `week` (the last seven days from the phone, `src/chat/week.ts`) goes to the agent as one sentence of fixed words in the turn's app context: not for Chef (400), and 403 `health_consent_required` without `2027-03` |
 | `GET /v1/memories` | gated | What Auto knows about the person (their memories in Automatos) |
 | `DELETE /v1/memories/{id}` | gated | Forgets one |
 | `DELETE /v1/memories` | gated | Forgets every one, one by one, until none is left |
 | `GET /v1/groups/current/chat` | gated | The timeline: the room's messages and the event lines; `?before=` and `?after=` (the poll) |
 | `POST /v1/groups/current/chat/messages` | gated | A post in the room; with a coach mentioned, the stream of the coaches' turns |
-| `POST /v1/pint` | gated | The pint button: the press kept, a line in the group if asked, Auto's reply as a stream |
-| `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up |
-| `GET /v1/me/sharing` | gated | The person's switches on what the group sees: check-ins, dry days, a push when they check in |
-| `PUT /v1/me/sharing` | gated | Sets the three |
-| `GET /v1/me/notifications` | gated | Friends' check-ins, quiet hours (the group's clock) and the mute of their group |
+| `GET /v1/groups/current/chat/live` | gated | The live chat: a `text/event-stream` saying `changed` (no ids, no words) when the timeline changes and `answering` while a coach's turn runs |
+| `POST /v1/pint` | gated | The pint button: the press kept in the group named, a line there if asked, Auto's reply as a stream; the limits are the person's |
+| `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up, from a press in any group |
+| `GET /v1/me/sharing` | gated | The person's switches on what the named group sees: check-ins, dry days, a push when they check in; `steppedBack`; and `weight` (`{counts}` or null, read only) |
+| `PUT /v1/me/sharing` | gated | Sets the three, and `steppedBack` when sent (left out: as it was). Step back takes the person out of the race (`src/groups/sharing.ts`, below) |
+| `PUT /v1/me/weight-share` | gated | Share as percent, in the group named: `{percent, start?}`, the percent change since the season's first day, never kilos. `start: true` (the person's own tap) turns it on; without it, only a share that is on is brought up to date (409 `not_sharing`). The figure that counts (`src/weight/counts.ts`) is kept, never the percent sent. 403 `health_consent_required`; 409 `not_in_season` |
+| `DELETE /v1/me/weight-share` | gated | Stops sharing: the server's figures go at once. 204 also when nothing was shared |
+| `GET /v1/me/notifications` | gated | Friends' check-ins, quiet hours (the group's clock) and the mute of the group named |
 | `PUT /v1/me/notifications` | gated | Sets the three |
 | `PUT /v1/me/push-token` | open | Registers the phone's Expo push token for the person (at most 5; the token moves to its last registrant) |
 | `DELETE /v1/me/push-token` | open | Forgets a token (sign-out) |
-| `POST /v1/groups/current/leave` | gated | The caller leaves the group |
+| `POST /v1/groups/current/leave` | gated | The caller leaves the group named; their other groups are untouched |
 | `DELETE /v1/groups/current/members/{memberId}` | gated | The owner removes a member, who cannot join that group again |
-| `DELETE /v1/me` | open | Delete all: Automatos, Clerk, then the server's own record (below) |
-| `GET /v1/blocks` | gated | The people the caller blocked who are in their group |
-| `PUT /v1/blocks/{memberId}` | gated | Blocks the person who holds that membership |
+| `DELETE /v1/me` | open | Delete all: Automatos, Clerk, every membership ended as leaving ends it, then the server's own record (below) |
+| `GET /v1/blocks` | gated | The people the caller blocked who are in any of their groups, each once |
+| `PUT /v1/blocks/{memberId}` | gated | Blocks the person who holds that membership (in any of the caller's groups); it holds in every group |
 | `DELETE /v1/blocks/{memberId}` | gated | Unblocks them |
 | `POST /v1/reports` | gated | Reports a group chat item or a book item (kept here) or a coach's private reply (passed on to Automatos) |
 | `POST /v1/workouts/drafts` | gated | Trainer drafts a workout: a coach turn in a conversation of its own, read with the book's schema (below) |
 | `POST /v1/recipes/drafts` | gated | Chef drafts a recipe, the same way |
-| `GET /v1/book` | gated | The person's own workouts and recipes, and their group's book |
+| `GET /v1/book` | gated | The person's own workouts and recipes (each with `sharedIn`), and the named group's book |
 | `POST /v1/book` | gated | Keeps a workout or a recipe (at most 100 a person) |
 | `DELETE /v1/book/{id}` | gated | Deletes one of the person's own, and its line when shared |
-| `PUT /v1/book/{id}/share` | gated | Shares the person's own item with their group, with a `book` line |
+| `PUT /v1/book/{id}/share` | gated | Shares the person's own item into the group named, with a `book` line there |
 | `DELETE /v1/book/{id}/share` | gated | Takes an item out of the group's book: the one who added it, or the owner |
 | `POST /v1/book/{id}/copy` | gated | Saves a copy of one in the group's book as the person's own |
 | `POST /v1/groups/current/challenge/swap` | gated | The owner swaps the week's challenge, once a week, while nobody has done it |
 | `PUT /v1/groups/current/chat/events/{id}/cheer` | gated | Cheers a line about a friend |
 | `DELETE /v1/groups/current/chat/events/{id}/cheer` | gated | Takes the cheer back |
-| `PUT /v1/plans/{date}` | gated | The person is in for a session today or tomorrow |
-| `DELETE /v1/plans/{date}` | gated | Takes the plan back |
+| `PUT /v1/plans/{date}` | gated | The person is in for a session today or tomorrow, in every group where the date is one of those |
+| `DELETE /v1/plans/{date}` | gated | Takes the plan back in every group |
 | `POST /v1/photos` | gated, photos | Takes a JPEG (raw bytes, `Idempotency-Key`), strips its metadata and keeps it (`src/photos/upload.ts`) |
-| `GET /v1/photos/{id}` | gated | The picture, to its person or a member of its group who may see it (`src/photos/access.ts`) |
+| `GET /v1/photos/{id}` | gated | The picture, to its person or a member of its own group who may see it (`src/photos/access.ts`) |
 | `DELETE /v1/photos/{id}` | gated | Its person deletes it, wherever it is |
 | `POST /v1/groups/current/chat/photos` | gated, photos | A photo line in the group's chat |
 | `PUT /v1/check-ins/{date}/photo` | gated, photos | The picture on the person's check-in for an open day |
@@ -111,15 +121,47 @@ report, which keeps its words with no reporter or author (`ON DELETE SET NULL`).
 stops the run there (502 or 503); the same call carries on. A job finishes an erase whose Clerk
 step is done (the phone can no longer call) or that was begun 10 minutes ago.
 
+**A delete request by email** (`src/erase-cli.ts`, `src/people/erase-command.ts`; the steps are
+`docs/release/delete-requests.md`): `npm run erase -- status <clerk user id>` says where the
+account stands, and `npm run erase -- start <clerk user id> --yes` sets the same mark `DELETE
+/v1/me` sets, so the same job finishes it. It prints ids and states only (never a name or an
+email), and starting twice changes nothing. `src/__tests__/erase-by-hand.test.ts` runs the page's
+own commands.
+
+**The live chat** (`src/live/`, `src/routes/chat-live.ts`): triggers
+(`migrations/1797465600003_fourteen-live.sql`) send `pg_notify('fourteen_chat', <group id>)` when
+a group's event lines, cheers, chat photos, room (`changed_seq`), members (leaving, the sharing
+switch) or a member's delete-all mark change; the server sends `fourteen_chat_answering` when a
+coach's turn in the group starts and ends (the post's stream, the round-up), and always an end
+however the turn ends. One connection per process, outside the pool, listens to both
+(`src/live/listener.ts`), reconnects with a growing wait and then tells every open stream
+`changed`. The hub (`src/live/hub.ts`) folds a burst per group (150 ms), reads the group's current,
+not-erasing members once, ends any stream whose person is no longer one, and writes to the rest;
+a keep-alive comment every 20 s, 15 minutes at most a stream, two a person (a third ends the
+oldest), and everything ends on SIGTERM. The stream says nothing a member could not already read
+with the poll: `changed` carries no id or word, and the app reads the timeline as before.
+
 **The consent gate** (`src/http/consent-gate.ts`): every gated route answers 403
-`consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01` and the
-current `2027-02`, in `src/consent/store.ts`) is on record here AND Automatos has taken the record.
-The routes marked "photos" also need `PHOTOS_CONSENT_VERSION` (`2027-02`, the wording that names
-photos) on record in both places: 403 `photos_consent_required` (`src/photos/consent.ts`), so a
-person who agreed to `2027-01` keeps everything else. `src/routes/v1.ts` is
+`consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01`, `2027-02`
+and the current `2027-03`, in `src/consent/store.ts`) is on record here AND Automatos has taken the
+record. The routes marked "photos" also need `PHOTOS_CONSENT_VERSION` (`2027-02` or later, the
+wording that names photos) on record in both places: 403 `photos_consent_required`
+(`src/photos/consent.ts`), so a person who agreed to `2027-01` keeps everything else. The two that
+carry a health figure (a shared percent, a coach turn with the week) need `HEALTH_CONSENT_VERSION`
+(`2027-03`): 403 `health_consent_required` (`src/consent/health.ts`). An older wording sent after a
+newer one changes nothing: the later one stays on record. Pushes and the round-up reach every
+member who agreed to a wording the gate takes, not only the current one. `src/routes/v1.ts` is
 the one table of `/v1` routes, each marked gated or open; `src/__tests__/consent-gate.test.ts`
 walks `route-manifest.json` and calls every route, and `route-manifest.test.ts` holds the file
 equal to the router.
+
+**What the group sees, and Step back** (`src/groups/sharing.ts`): every reader of a member's
+`checkIns` and `dryDays` (the boards, Today, the timeline, photos, pushes, plans, the challenge,
+what a coach and the round-up are given) reads them through `sharingOf(member)`, which answers both
+off while the member has stepped back. A member's stored switches (`Member.switches`) are read
+only by `GET` and `PUT /v1/me/sharing`. So a person who stepped back is, to everyone else, byte for
+byte a person with both switches off (`src/__tests__/step-back.test.ts`), is on no weight board, and
+gets none of the race's pushes (`check_in`, `plan`, `challenge_set`, `trained_today`).
 
 **Automatos** (`src/automatos/`, the only place allowed `fetch`). **Consent**: `PUT
 {AUTOMATOS_API_URL}/api/memory/end-users/{person id}` with `Authorization: Bearer <server key>`
@@ -182,8 +224,8 @@ counted as Postgres prints jsonb (a space after each colon and comma), so an ite
 in words and never the database's refusal; and it looks for the R9 words with format characters
 (`\p{Cf}`) taken out and compatibility forms folded (NFKC).
 
-**The book** (`src/book/`): `book_items`, a person's own; sharing sets the membership it is shared
-under and writes the `book` line in one transaction under the group's lines lock, then the member's
+**The book** (`src/book/`): `book_items`, a person's own; sharing into a group adds a row to
+`book_shares` (the membership it is shared under, and when) and writes the `book` line in one transaction under the group's lines lock, then the member's
 row. Taking an item out, deleting it, leaving, removal and delete all take the line back (its title
 emptied, its cheers deleted); copies are the copier's own rows and stay. A delete locks the lines of
 every group the item's line is or could be in (where it is shared, where its line is, the person's
@@ -222,14 +264,21 @@ the presses marked `answered`, read holding the turn lease); a press is never re
 turns-a-day limit and does not count towards it; the group line at most once a member in 30
 minutes.
 
-**People and groups.** One group a person; 20 people a group. A join locks the group's row,
+**People and groups.** Up to 5 groups a person (`members_person_cap`, a trigger taking the
+person's row lock, so the fifth and sixth joined at once leave one 409 `too_many_groups`), one
+current membership a person and group (`members_one_current_membership`); 20 people a group. A join locks the group's row,
 counts its members and inserts only below 20, so two joins racing for the last place get one 200
 and one 409 `group_full`; the database refuses the same cases on its own (below). Other members are
 named by a `memberId` made for the membership: a person's product id is in no answer but their own.
 A write of a membership's rows or lines (targets, a dry answer, a check-in, a pint press) and a
 leave exclude each other on the member's row, in one lock order (the group, its lines, the member:
 `src/groups/current-member.ts`); a write that finds the membership ended is 404 `no_group` and
-leaves nothing on it.
+leaves nothing on it. A write kept in several groups takes them in group id order, each group's
+lines then its member's row, in one transaction, passing over a membership that has ended. A
+rename locks every group of the person's (group id order), then the person's row, and a join locks
+the person's row before it reads the name, so no group ever holds one name twice. Delete all ends
+every membership one by one (each group gets a new owner, or goes), and its last step takes the
+person's row lock and refuses while any membership is still current.
 A display name is 1 to 40 letters of any alphabet, digits, space, `.`, `'`, `’` and `-`, with at
 most three combining marks in a row. A group's name is 1 to 40 characters of any text but control
 characters, line or paragraph breaks and bidirectional overrides, with one character that is not
@@ -275,17 +324,21 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `unauthorized` | 401 | No bearer token, a malformed one, one with a bad `kid`, one Clerk does not accept (wrong signature, expired, another authorized party), one that is not an active session's, one that lives over an hour, or one made before its account deleted its data. Sent with `WWW-Authenticate: Bearer` |
 | `consent_required` | 403 | A gated route before the person has agreed to the current wording here and in Automatos |
 | `photos_consent_required` | 403 | A route that takes a photo before the person has agreed to the wording that names photos |
+| `health_consent_required` | 403 | A shared percent or a coach turn with the week before the person has agreed to the wording that names health figures (`2027-03`) |
+| `not_sharing` | 409 | `PUT /v1/me/weight-share` without `start` when no share of the current season is on; nothing is kept |
 | `photo_too_large` | 413 | An upload over 2 MiB (counted while it is read) or with a side over 4,096 pixels |
 | `photo_not_supported` | 415 | An upload that is not a JPEG by its first bytes, or cannot be read |
 | `photo_not_found` | 404 | A photo the caller may not see or use, whatever the reason |
 | `check_in_not_found` | 404 | A picture for a day with no check-in |
 | `picture_refused` | 422 | Automatos would not take a picture sent to a coach (its 413 or 422); one plain sentence |
 | `owner_only` | 403 | A group change by a member who is not its owner |
-| `no_group` | 404 | A group route for a person in none |
+| `no_group` | 404 | A group route for a person in none, or naming a group the caller is not in |
 | `invite_not_found` | 404 | A code that never existed, has expired, was cancelled or was replaced |
 | `consent_version_stale` | 409 | `POST /v1/consent` with a wording that is not the current one |
 | `name_required` | 409 | Starting or joining a group with no display name |
-| `already_in_group` | 409 | Starting or joining a group while in one |
+| `already_in_group` | 409 | Joining a group the person is in now |
+| `too_many_groups` | 409 | Starting or joining a group while in 5 (also when the database refuses it: `members_person_cap`) |
+| `group_needed` | 400 | A write (not a `GET`) to a route about one group, by a person in several, with no `?group=` |
 | `group_full` | 409 | Joining a group of 20 |
 | `session_not_finished` | 409 | A check-in whose `startedAt` plus `minutes` is more than 5 minutes after the server's clock (`CHECK_IN_CLOCK_SKEW_MS`); nothing is kept |
 | `not_in_season` | 409 | A day outside the current season (and not the last day of the one before, below), or before the person joined the group |
@@ -440,6 +493,11 @@ go in the host's settings.
 | `AUTOMATOS_AGENT_AUTO_ID` | yes | The public id (UUID, as Studio shows it) of the Auto agent |
 | `AUTOMATOS_AGENT_TRAINER_ID` | yes | The public id of the trainer agent |
 | `AUTOMATOS_AGENT_CHEF_ID` | yes | The public id of the chef agent |
+| `AUTOMATOS_AGENT_PHYSIO_ID` | no | The public id of the physio agent. Not set: the server has no Physio (`src/chat/coaches.ts`): `physio` is refused everywhere as an unknown name, left out of `capabilities.coaches`, and its agent is taken out of every room at the room's next sync |
+| `AUTOMATOS_AGENT_SLEEP_ID` | no | The public id of the sleep agent, the same way |
+| `OFFER_APP_NAME` | no | The other app the offer card names, 1 to 40 characters on one line (`src/offer.ts`). `GET /v1/me`'s `offer` is null unless it and one address are set |
+| `OFFER_APP_IOS_URL` | no | That app's App Store page: https on `apps.apple.com` only, no sign-in or fragment. Another host stops the server, named |
+| `OFFER_APP_ANDROID_URL` | no | That app's Google Play page: https on `play.google.com` only, the same way |
 | `CHAT_TURNS_PER_DAY` | no | A person's coach turns in any 24 hours, 1 to 10,000. Default 60 |
 | `EXPO_PUSH_URL` | no | Expo's push service, https with no sign-in, query or fragment. Default `https://exp.host/--/api/v2/push` (`/send` and `/getReceipts` hang off it) |
 | `EXPO_ACCESS_TOKEN` | no | Expo's access token, sent as the bearer when the project requires one. A secret: never logged |
@@ -452,7 +510,9 @@ go in the host's settings.
 **Automatos's address, key and retention are required** because every route but two waits on
 consent, and consent is recorded in Automatos. Nothing calls Automatos at start: the first call is
 a person's `POST /v1/consent`, or the round-up once a group's week is due. **The three agents'
-ids** are required: a missing one stops the server, named. `CLERK_WEBHOOK_SECRET` is optional
+ids** are required: a missing one stops the server, named. Physio's and Sleep's are optional, and
+checked as the three are when set; a room made before they were set gains their agents at its next
+sync. `CLERK_WEBHOOK_SECRET` is optional
 until the webhook's story.
 
 ## What must be true before the server runs
@@ -469,7 +529,8 @@ Settings alone are not enough. In Automatos, before the first person signs in:
   either off, the chat and the round-up fail as above; private turns and memories still work.
 - **Three lean agents**, Auto, the trainer and the chef, made in the workspace the key belongs to,
   each able to answer (a model set, nothing that needs a person to approve a step), with their
-  public ids in the three settings.
+  public ids in the three settings; and the physio and the sleep agents, made the same way, before
+  their two optional settings are set.
 
 ## Logs
 
@@ -509,7 +570,8 @@ group, the kind, the count of messages), `push.failed` (`kind`), `push.token_dro
 (`kind`, the error's class in `call`), `room.owed_overdue` (an error: `kind`, days owed in
 `count`), `limit.reached` with `call: pint` (a press past 30 in an hour), `erase.step`
 (`call`: `begun`, `automatos` or `clerk`), `erase.done`, `erase.failed`, `block.set`,
-`block.removed`, `report.received` (`kind`: the target), `report.webhook_failed` (`kind`, status:
+`block.removed`, `live.listening` (`count`: the attempt), `live.lost` (`kind`), `live.failed` (the
+group, `kind`, `call`), `report.received` (`kind`: the target), `report.webhook_failed` (`kind`, status:
 never the address), `reports.deleted` (a count) and `later.failed` (work after an answer).
 
 PRD-002 part B's events hold ids, kinds and counts only, never a title, a note or a word of a
@@ -521,6 +583,11 @@ draft: `draft.made` (the coach, `kind`: `workout` or `recipe`, `count`: the asks
 Photos' events hold ids, kinds and counts only, never a byte, an alt text or a caption:
 `photo.uploaded`, `photo.attached` (`kind`: `chat` or `check_in`), `photo.deleted` and
 `photos.expired` (a count).
+
+PRD-003's events never hold a figure: `weight_share.set` and `weight_share.removed` (the person and
+the group only, never the percent or the figure that counts), `weight_shares.expired` (a count). A
+coach turn with the week logs as any turn: the sentence and its figures are in no line, error or
+table (`src/__tests__/coach-week.test.ts`).
 
 ## Migrations
 
@@ -568,11 +635,18 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `reports` | A report: the reporter, the group, the target (`message`, `event` or `private_reply`) and its id, the author (person or coach), the words as they stood, the reason, the note, Automatos's answer, the time | An unknown target or reason; a note over 500 characters; a second report of one item by one person |
 | `chat_events` (PRD-002) | The `book`, `plan`, `challenge_set` and `challenge_done` lines (`migrations/1797292800000_fourteen-every-day-lines.sql`); `season` is also a known type, for the seasons work | A challenge line with no week; a plan with no day; a member line of these types with no member, but a challenge's |
 | `pushes`, `push_days`, `reports` (PRD-002) | The `challenge_set`, `cheer` and `plan` kinds; the `plan` once-a-day claim; the `book` report target | |
-| `book_items` | A person's workouts and recipes (`migrations/1797292800001_fourteen-book.sql`): `kind`, `content` (the checked JSON), `written_by` (a coach only when a draft receipt proves it), `created_at`, and the membership it is shared under, with when (null: not shared) | Content over 16 KB; an unknown kind or writer; a share with no time; a second `book` line for one item |
+| `book_items` | A person's workouts and recipes (`migrations/1797292800001_fourteen-book.sql`): `kind`, `content` (the checked JSON), `written_by` (a coach only when a draft receipt proves it), `created_at`; until the several-groups migration, the membership it is shared under, with when (null: not shared) | Content over 16 KB; an unknown kind or writer; a share with no time; a second `book` line for one item |
 | `challenges` | One a group a week (`migrations/1797292800002_fourteen-challenges.sql`): `week_monday` (the week's first day in its season, the key the crown and round-up use), `kind`, `swapped`, `set_at`. No person | An unknown kind; a second `challenge_set` line a week, or a second `challenge_done` a member a week |
 | `draft_receipts` | The server's witness of a coach's draft (`migrations/1797292800001_fourteen-book.sql`): person, coach, kind, a SHA-256 of the content, when. No word. Deleted after a day | An unknown coach or kind; a hash that is not 64 hex characters |
 | `cheers` | One a member a line (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member, when | A second cheer of one line by one member; a second `plan` line a member a day |
+| (the live chat) | Triggers only, no table or column (`migrations/1797465600003_fourteen-live.sql`): `chat_events`, `cheers`, `photos` shown in the chat, `group_rooms.changed_seq`, `members.left_at`, `shares_check_ins` and `stepped_back_at`, and `people.erasing_at` notify the group's id | |
 | `cheers_pushed` | That a member's cheer of a line was pushed, once ever (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member. Goes with the line and the membership | A second mark of one line by one member |
+| `members` (several groups) | `members_one_current_group` gone: one current membership a person and group (`members_one_current_membership`), and `members_person_cap`, a trigger that locks the person's row and counts their current memberships (`migrations/1797465600000_fourteen-several-groups.sql`, as are the rest below) | A second current membership in one group; a sixth current group |
+| `book_shares` | An item shared into a group: the item, the membership that shared it, when; the shares that `book_items.shared_member_id` and `shared_at` held are carried over. Those two columns stay, read by nothing here, only so that the version before this one keeps answering while this one is deployed: a later migration drops them. Goes with its item and with its membership | A second share of one item by one membership |
+| `chat_events` (several groups) | One `book` line an item and group (`chat_events_one_book_line`) | A second `book` line for one item in one group |
+| `members.stepped_back_at` | When the member stepped back, null when not (`migrations/1797465600001_fourteen-step-back-and-percent.sql`). Read only through `src/groups/sharing.ts` | |
+| `weight_shares` | One shared percent a membership: the season, the week of the last update, `counts` and `base` (the figure that counts and where the week started, in tenths of a percent). Never the percent sent, never kilos. Goes with the membership, on a stop, when the group's next season begins and 30 days after the season ends | A figure outside -5.0 to 30.0 or lower than a week allows (`weight_shares_within_a_week`) |
+| `coach_threads`, `reports` | `physio` and `sleep` added to the coaches the two checks take (`migrations/1797465600002_fourteen-more-coaches.sql`) | An unknown coach |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
 `reports`, which keeps its words with the reporter and the author set to null, and `seasons.added_by`,
@@ -603,6 +677,8 @@ once by a claim in the database, and one's failure never stops the others:
   a trigger.
 - **Erases** (`src/people/erase.ts`): finishes a delete-all the server owns (above), once no lease
   or request mark of the person's is held.
+- **Shared percents** (`src/weight/store.ts`): a `weight_shares` row goes once its group's next
+  season has begun on the group's clock, or 30 days after its own season's last day.
 - **Owed room calls** (`src/groups/room-work.ts`): a room's delete or sync that failed when a member
   left is tried again, claimed in one statement that counts the try and doubles the wait (1 minute,
   then up to an hour), until Automatos takes it (a delete's 404 is done). One owed for 7 days is
@@ -653,7 +729,9 @@ CI (`.github/workflows/server.yml`, on every change under `server/`) runs two jo
   `/readyz` answer 200; `GET /v1/me` with no token, a malformed header, and a token with a JWT's
   shape that is not a JWT each answers 401 `unauthorized` in the envelope without asking Clerk; an
   unknown path is 404; the invite page answers 200 with its policy, no cookie and no script;
-  SIGTERM stops the server with exit code 0 and nothing called Automatos at start; a second boot
+  `/healthz` says `commit: null` with no `RAILWAY_GIT_COMMIT_SHA`; the live chat's own connection
+  LISTENs on the real Postgres; `npm run erase -- status` runs in the image and answers `none` for
+  an account the database does not hold, and a start without `--yes` is refused; SIGTERM stops the server with exit code 0 and nothing called Automatos at start; a second boot
   applies nothing; a missing or wrongly shaped setting (Automatos's included) stops the boot,
   named, never printed; the three agents' ids are required, and one without the other two stops
   the boot, naming them; and the

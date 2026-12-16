@@ -11,6 +11,7 @@ const WORDS: Readonly<Record<string, string>> = Object.freeze({
   invite_not_found: GROUP_REFUSALS.inviteNotFound,
   group_full: GROUP_REFUSALS.groupFull,
   already_in_group: GROUP_REFUSALS.alreadyInGroup,
+  too_many_groups: GROUP_REFUSALS.tooManyGroups,
   name_required: GROUP_REFUSALS.nameRequired,
   owner_only: GROUP_REFUSALS.ownerOnly,
   no_group: GROUP_REFUSALS.noGroup,

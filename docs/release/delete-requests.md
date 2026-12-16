@@ -5,13 +5,16 @@ For whoever answers a request sent to the privacy address. The public page `/del
 page says is deleted." This page is how that promise is kept. It gives no time limit, and neither
 does the page.
 
-There is no admin tool. The safe way by hand is to set the same mark the app's "Delete all my data"
-sets and let the server finish the deletion itself. That is one parameterised `UPDATE` on one column.
-The server's job then runs the same steps as `DELETE /v1/me` (`server/src/people/erase.ts`), in
-the same order, and retries until they are done. Never delete rows by hand: the order matters (the
+The server has a command for it: `npm run erase` (`server/src/erase-cli.ts`). It sets the same mark
+the app's "Delete all my data" sets and lets the server finish the deletion itself: the server's
+job then runs the same steps as `DELETE /v1/me` (`server/src/people/erase.ts`), in the same order,
+and retries until they are done. The command deletes nothing itself, and prints no name or email:
+only the person's id on the server (`fourteen:…`, the id its log lines carry) and times. Nobody runs
+SQL on the production database for this. Never delete rows by hand: the order matters (the
 Automatos end user, then Clerk, then the membership as leaving ends it, then the rows), and a
-hand-made delete would skip the chat tombstones and the kept sign-in hash. The SQL below is run
-against a test database by `server/src/__tests__/erase-by-hand.test.ts`, which reads it from this page.
+hand-made delete would skip the chat tombstones and the kept sign-in hash. The commands below are
+run against a test database by `server/src/__tests__/erase-by-hand.test.ts`, which reads them from
+this page.
 
 ## 1. Confirm it is the account holder
 
@@ -27,32 +30,41 @@ against a test database by `server/src/__tests__/erase-by-hand.test.ts`, which r
 
 ## 2. Mark the account for deletion
 
-On the production database, with the user id from step 1.2 in place of `USER_ID`. First look:
+Open a shell on the production server's service (Railway: the service, then its shell, or
+`railway ssh`), in the app's folder (`/app`), where `DATABASE_URL` is already set. With the user id
+from step 1.2 in place of `USER_ID`, first look:
 
-```sql
-SELECT id, erasing_at, clerk_deleted_at FROM people WHERE clerk_user_id = 'USER_ID';
+```bash
+npm run erase -- status USER_ID
 ```
 
-- **No row:** the person signed up but never reached the server. Delete the user in the Clerk
+It prints one line, `erase status: <state>: …`:
+
+- **`none`:** the person signed up but never reached the server. Delete the user in the Clerk
   dashboard ("Delete user"); there is nothing else to delete. Go to step 3.
-- **A row with `erasing_at` set:** a deletion is already under way. Go to step 3.
-- **A row with `erasing_at` empty:** set the mark:
+- **`deleting`:** a deletion is already under way. Go to step 3.
+- **`deleted`:** it is already done. Go to step 3.
+- **`not deleting`:** set the mark:
 
-```sql
-UPDATE people SET erasing_at = now() WHERE clerk_user_id = 'USER_ID' AND erasing_at IS NULL;
+```bash
+npm run erase -- start USER_ID --yes
 ```
 
-It must say `UPDATE 1`. From that moment every route but `DELETE /v1/me` refuses the account
-(`server/src/http/erase-guard.ts`): if the person opens the app it shows "Deleting your data".
-Never delete the Clerk user by hand while a row exists: the server deletes it as one of its steps.
+It must say `erase start: marked`. Run again, it says `nothing changed` and changes nothing; without
+`--yes` it changes nothing either. From the moment it is marked every route but `DELETE /v1/me`
+refuses the account (`server/src/http/erase-guard.ts`): if the person opens the app it shows
+"Deleting your data". Never delete the Clerk user by hand while the server holds the person: the
+server deletes it as one of its steps.
 
 ## 3. Check that it finished
 
 The server's job runs every minute and takes up any deletion marked more than ten minutes ago
-(`ERASE_FINISH_AFTER_MS`, `server/src/people/erase.ts`). After about fifteen minutes, run the
-`SELECT` from step 2 again: **no row** means the deletion is done. A row still there means a step is
-failing and the job retries every minute; the server's log shows `erase.failed` with the row's
-`id` and the kind of failure. Then answer the person that their account is deleted.
+(`ERASE_FINISH_AFTER_MS`, `server/src/people/erase.ts`); the `start` line says from when. After
+about fifteen minutes, run the `status` command from step 2 again: **`deleted`** (for about an hour,
+while the sign-in hash is kept) or **`none`** means the deletion is done. **`deleting`** still means
+a step is failing and the job retries every minute: the line says which steps are done, and the
+server's log shows `erase.failed` with the person's id and the kind of failure. Then answer the
+person that their account is deleted.
 
 ## 4. What the reports table keeps
 
@@ -74,5 +86,4 @@ so an old sign-in cannot make the account again; and the database's backups unti
 
 ## Owed
 
-- An admin tool or a server command for this, so nobody runs SQL on production by hand. Not built.
 - A record of who asked and when: keep the email thread; the server keeps no log of the request.

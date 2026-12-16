@@ -1,6 +1,7 @@
 // The server's start: settings checked (a missing or wrong one stops it, named, never its value),
-// migrations applied (a failure stops it), then the app on PORT. SIGTERM (a stop or a redeploy)
-// closes the listener, lets open requests finish for a few seconds, then exits.
+// migrations applied (a failure stops it), then the app on PORT, and the live chat's one LISTEN
+// connection of its own (live/listener.ts). SIGTERM (a stop or a redeploy) closes every live stream
+// and that connection, closes the listener, lets open requests finish for a few seconds, then exits.
 
 import pg from 'pg';
 
@@ -16,14 +17,17 @@ import { createInviteStore } from './invites/store.js';
 import { createLogger, errorKindOf } from './logger.js';
 import { JOBS_EVERY_MS, runJobs } from './jobs.js';
 import { createLater } from './later.js';
+import { createHub, createLiveStore, pgClientOf, pgListener, type Live } from './live/index.js';
 import { migrate, sqlStateOf } from './migrate.js';
 import { pgDb } from './people/db.js';
 import { createEraseStore } from './people/erase-store.js';
+import { createWeightStore } from './weight/store.js';
 import { createStore } from './people/store.js';
 import { createPostgresBlobs } from './photos/blobs.js';
 import { createPhotoStore } from './photos/store.js';
 import { createExpo } from './push/expo.js';
 import { createPushStore } from './push/store.js';
+import { commitOf } from './routes/health.js';
 import { createBlockStore } from './safety/blocks-store.js';
 import { createReportStore } from './safety/reports-store.js';
 import { createWebhook } from './safety/webhook.js';
@@ -54,7 +58,7 @@ function startJobs(deps: AppDeps): NodeJS.Timeout {
   return timer;
 }
 
-function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.ProcessEnv): AppDeps {
+function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.ProcessEnv, live: Live): AppDeps {
   return {
     store: createStore(db),
     consents: createConsentStore(db),
@@ -78,15 +82,25 @@ function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.Pro
       reportRetentionDays: settings.reports.retentionDays,
     },
     photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: settings.coachPhotos },
+    weights: createWeightStore(db),
     erasing: createEraseStore(db),
     later: createLater(log),
+    live,
     inviteLinkBase: settings.inviteLinkBase,
     androidCertFingerprints: settings.androidCertFingerprints,
+    offer: settings.offer,
     log,
     trustRealIp: behindRailway(env),
+    commit: commitOf(env.RAILWAY_GIT_COMMIT_SHA),
     now: () => new Date(),
     tuning: { turnsPerDay: settings.chatTurnsPerDay },
   };
+}
+
+/** The live chat: the hub of this process's streams, over the database's two statements. */
+function liveOf(db: ReturnType<typeof pgDb>): Live {
+  const store = createLiveStore(db);
+  return { store, hub: createHub({ store, log, now: Date.now }) };
 }
 
 function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
@@ -97,8 +111,11 @@ function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
   });
   pool.on('error', (error) => log.error('database.fault', { kind: errorKindOf(error), sqlState: sqlStateOf(error) }));
   const db = pgDb(pool);
+  const live = liveOf(db);
+  const listener = pgListener({ log, newClient: pgClientOf(settings.databaseUrl) });
+  listener.start({ notice: live.hub.notice, back: live.hub.back });
   // Nothing calls Automatos at start: the first call is a person's POST /v1/consent, or a job.
-  const deps = depsOf(settings, db, env);
+  const deps = depsOf(settings, db, env, live);
   const server = createApp(deps).listen(settings.port, () => log.info('server.started', { count: settings.port }));
   server.on('error', (error) => {
     log.error('server.fault', { kind: errorKindOf(error) });
@@ -108,6 +125,8 @@ function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
   const stop = (): void => {
     log.info('server.stopping');
     clearInterval(jobs);
+    live.hub.stop(); // the open streams end now, so server.close() is not held up by them
+    void listener.stop();
     setTimeout(() => process.exit(0), STOP_GRACE_MS).unref();
     server.close(() => {
       void db.close().finally(() => process.exit(0));

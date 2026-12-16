@@ -20,8 +20,11 @@ function parsed(text: string): unknown {
   }
 }
 
+/** A schema that reads what was stored (any JSON: an older shape may be read into the new one). */
+export type KeptSchema<T> = z.ZodType<T, z.ZodTypeDef, unknown>;
+
 /** The entry, read through the schema; the fallback when it is missing, unreadable or wrong. */
-export function readKept<T>(store: KeptStore, key: string, schema: z.ZodType<T>, fallback: T): T {
+export function readKept<T>(store: KeptStore, key: string, schema: KeptSchema<T>, fallback: T): T {
   try {
     const text = store.getItem(key);
     if (text === null) return fallback;

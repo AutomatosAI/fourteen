@@ -10,6 +10,9 @@
 //   live service: a change to either changes the page;
 // - photos: kept 90 days at most (PHOTO_KEPT_DAYS, src/photos/store.ts), and a coach is sent one
 //   only while COACH_PHOTOS is on (src/photos/coach-picture.ts);
+// - the shared percent: one figure a membership, gone when sharing stops, on leaving, on delete all,
+//   when the next season begins and 30 days after its season ends (weight/store.ts);
+// - the week's averages: passed on with one private message and kept nowhere here (US-305);
 // - the alcohol line and the group rules are the app's, word for word (src/welcome/strings.ts).
 
 export interface LegalSection {
@@ -38,7 +41,7 @@ export interface LegalPage {
 /** Where the server serves each page (app.ts). */
 export const LEGAL_PATHS = Object.freeze({ privacy: '/privacy', terms: '/terms', deleteAccount: '/delete-account' });
 
-export const UPDATED = 'Last updated: 15 December 2026';
+export const UPDATED = 'Last updated: 16 December 2026';
 
 export const PRIVACY: LegalPage = {
   title: 'Fourteen: privacy policy',
@@ -55,12 +58,14 @@ export const PRIVACY: LegalPage = {
       heading: 'What we keep',
       lines: [
         'Your email, to sign you in. Clerk, our sign-in provider, holds it.',
-        'The name your group sees, your group, your targets, your dry-day answers, your check-ins (the kind of session, how long and when) and the scores worked out from them.',
-        'What you post in your group, and what you say to Auto, Trainer and Chef.',
-        "The workouts and recipes in your book, the ones you share with your group, the days you say you plan to train, and your cheers.",
-        'Photos you add to your group, to a check-in or for a coach. We take out the hidden details a photo can carry, such as where and when it was taken, before we keep it.',
+        'The name your groups see, the groups you are in (five at most), your targets, your dry-day answers, your check-ins (the kind of session, how long and when) and the scores worked out from them.',
+        'What you post in a group, and what you say to the coaches: Auto, Trainer, Chef, Physio and Sleep.',
+        'If you share your weight as a percent with a group: the figure its board shows and the week before’s, only while you share it. Never your weight itself.',
+        'Your settings for each group: what it sees, whether you have stepped back from its boards, and whether it is muted.',
+        "The workouts and recipes in your book, the ones you share with a group, the days you say you plan to train, and your cheers.",
+        'Photos you add to a group, to a check-in or for a coach. We take out the hidden details a photo can carry, such as where and when it was taken, before we keep it.',
         'What the coaches remember from your private chats. You can read it and make them forget it in the app.',
-        'A press of the pint button, with a line in your group only if you choose to tell them.',
+        'A press of the pint button, with a line in a group only if you choose to tell them.',
         "Your phone's notification address, if you allow notifications.",
         'Reports you make, and the people you block.',
       ],
@@ -70,21 +75,27 @@ export const PRIVACY: LegalPage = {
       lines: [
         'We use it to run Fourteen for you and your group, and for nothing else. We do not sell it, show ads or track you across other apps.',
         'Dry days and training say something about your health, so we ask for your consent after you sign in, before any of your answers, check-ins or chats are kept. You can withdraw it at any time by deleting your data in Settings.',
+        'Two things are asked for on their own, and stay off until you turn them on: sharing your weight with a group as a percent, and letting the coaches see your week. You can turn either off again at any time.',
       ],
     },
     {
       heading: 'What stays on your phone',
       lines: [
-        'Your weight. It is never sent to us.',
-        'Your steps, the distance of a session, your hours asleep and your resting heart rate, if you choose to see them. Fourteen asks for each one on its own, reads it on your phone and shows it only to you.',
+        'Your weight in kilos. It is never sent to us. If you choose to share it with a group as a percent, your phone works out the change since the season began and sends only that.',
+        'Your steps, the distance of a session, your hours asleep and your resting heart rate, if you choose to see them. Fourteen asks for each one on its own, reads it on your phone and shows it only to you. None of it is sent to us unless you let the coaches see your week, and then only as averages.',
         'The kilos you lifted, the drinks you did not have and the money you kept.',
         'Your workouts as Apple Health or Health Connect holds them. Fourteen reads the kind, the length and the time to make a check-in, and sends only that.',
+        'What a home-screen widget shows, if you add one: your group, its week and your sessions, as the app last read them. Anyone who can see your home screen can see it.',
+        "What your phone's app store says about your age, where it can say. Fourteen reads it once before you sign up, goes no further if it says you are under 18, and never sends it to us.",
       ],
     },
     {
       heading: 'What your group sees',
       lines: [
         'Your name, check-ins, dry days, sessions and score, and what you post, photos included. Settings shows what the group sees and lets you turn parts of it off: a check-in photo is hidden with your check-ins.',
+        'A check-in, a dry day and a plan to train count in each group you are in. What you post and your photos go only to the group you choose. No group is told that you are in another.',
+        "If you share your weight as a percent, the group's board shows the change since the season began, at most 1% a week of it.",
+        'If you step back from a group, you are off its boards and still in its chat, and the app tells nobody.',
         'Your group never sees your private chats with the coaches.',
       ],
     },
@@ -93,6 +104,7 @@ export const PRIVACY: LegalPage = {
       lines: [
         'The Automatos AI platform runs the coaches, the group chat and what the coaches remember.',
         "Anthropic: its models write the coaches' replies, so it receives what you say to them. A press of the pint button is sent to Auto as a message from you, saying you are thinking about having a drink.",
+        'If you let the coaches see your week, your averages for the last seven days (sessions and minutes, hours asleep, resting heart rate and steps) go to Automatos AI and Anthropic with each private message to Auto, Trainer, Physio or Sleep, for that one reply. We do not keep them. What a coach says back is kept, as every reply is, and may mention one. Your weight never goes, and Chef and your group never get any of it.',
         'A photo you send a coach (a food photo for Chef, or one with a group post that asks a coach) goes to Automatos AI and Anthropic with that one message, so the coach can see it. Automatos AI does not keep it. Any other photo you post to your group, and any you add to a check-in, is never sent to a coach.',
         'When someone asks a coach something in the group, and for the Sunday round-up, Anthropic also receives the recent group chat, the names the group sees, the latest check-ins and who leads, holds the crown or met their target that week.',
         'OpenRouter and Google: models that pick out, and later look up, what is worth remembering from your private chats, so they receive those words.',
@@ -107,7 +119,8 @@ export const PRIVACY: LegalPage = {
         'What you write in the group, your private chats and what the coaches remember: up to 90 days.',
         'Your account, your targets, your dry days, your check-ins and your scores: until you delete your data.',
         'Your workouts and recipes: until you delete them or your data. The days you plan to train: about a week after the day.',
-        'Your photos: up to 90 days, kept privately. You can delete one at any time, and they go when you leave your group or delete your data, the ones you sent Chef too. A photo you never use is deleted within a day. If someone reported a photo, a copy of it stays with the report for up to 90 days, even after the photo is deleted.',
+        'A weight percent you share: until you stop sharing it, leave the group or delete your data, and at most until 30 days after the season ends.',
+        'Your photos: up to 90 days, kept privately. You can delete one at any time, and the ones in a group go when you leave it. They all go when you leave your last group or delete your data, the ones you sent Chef too. A photo you never use is deleted within a day. If someone reported a photo, a copy of it stays with the report for up to 90 days, even after the photo is deleted.',
         "A report keeps the words, or the photo, that were reported for up to 90 days, even if the person who wrote them deletes their data. A report on a coach's private reply goes to Automatos AI, which keeps it.",
         'Backups can hold deleted data for a few months, until they expire.',
       ],
@@ -152,7 +165,10 @@ export const TERMS: LegalPage = {
     },
     {
       heading: 'The coaches are AI',
-      lines: ['Auto, Trainer and Chef are AI, not people. They can be wrong. Check anything that matters.'],
+      lines: [
+        'Auto, Trainer, Chef, Physio and Sleep are AI, not people. They can be wrong. Check anything that matters.',
+        'Physio and Sleep give general ideas about moving and resting. They are not a physiotherapist or a doctor, and do not say what is wrong with you.',
+      ],
     },
     {
       heading: 'The group rules',
@@ -170,7 +186,7 @@ export const TERMS: LegalPage = {
     {
       heading: 'What you write',
       lines: [
-        'It stays yours, photos included. You let us store it, show it to your group and pass it to the coaches, so the app works.',
+        'It stays yours, photos included. You let us store it, show it to the group you post it in and pass it to the coaches, so the app works.',
         'Only post photos you have the right to share, and never one of someone who has not agreed to it.',
       ],
     },

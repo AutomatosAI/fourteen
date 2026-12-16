@@ -1,12 +1,13 @@
 // Today's check-in and its photo (US-209), while today still takes a check-in: Add a photo (the
 // sheet, then its preview, its words and Add to check-in) or, while the check-in carries one
-// (GET /v1/today `checkInPhoto`), Remove photo. Today is read again after either.
+// (GET /v1/today `checkInPhoto`), Remove photo. Today is read again after either. Both are about
+// the group on screen's Today (PRD-003 US-301): the photo goes to that group only.
 
 import ImagePlus from 'lucide-react-native/icons/image-plus';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { useApiClient } from '../app-state/session';
+import { useGroupClient } from '../group/use-on-screen';
 import { AddPhotoSheet } from '../photos/AddPhotoSheet';
 import { removeCheckInPhoto } from '../photos/api';
 import { attachToCheckIn } from '../photos/check-in-photos';
@@ -27,7 +28,7 @@ export type CheckInPhotoRowProps = Readonly<{
 
 export function CheckInPhotoRow({ date, has }: CheckInPhotoRowProps) {
   const { spacing } = useTokens();
-  const client = useApiClient();
+  const { client } = useGroupClient();
   const toast = useToast();
   const refresh = useRefreshDays();
   const [adding, setAdding] = useState(false);

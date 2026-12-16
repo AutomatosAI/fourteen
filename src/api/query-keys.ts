@@ -5,34 +5,46 @@
 // an invite code names, Today, the boards, the person's own days (Me's month), what Auto knows
 // (the person's memories), the group chat's newest page, and their settings: what the group
 // sees, their notifications and the people they blocked, and the book (workouts and recipes).
+//
+// More than one group (PRD-003 US-301): every family about one group (GROUP_SCOPED_FAMILIES) ends
+// its key with that group's id, so nothing kept for one group is ever drawn for another. Its
+// builder takes the id last: given, the key names that group; left out, the key is the family's
+// own leading segments (or, for the days, those of one range), which an invalidation uses to make
+// every group's copy stale at once. A read always names its group (src/api/__tests__/query-keys
+// audits the sources for it).
 
 import type { QueryKey } from '@tanstack/react-query';
+
+/** A group-scoped key: the family's segments, then the group's id when one is named. */
+function withGroup(segments: readonly string[], groupId: string | undefined): readonly string[] {
+  return Object.freeze(groupId === undefined ? [...segments] : [...segments, groupId]);
+}
 
 export const queryKeys = Object.freeze({
   /** GET /v1/me: the person signed in, as the server knows them (routes.ts). */
   me: () => ['me'] as const,
-  /** GET /v1/groups/current: the person's group (src/group/routes.ts). */
-  group: () => ['group', 'current'] as const,
+  /** GET /v1/groups/current: one of the person's groups (src/group/routes.ts). */
+  group: (groupId?: string) => withGroup(['group', 'current'], groupId),
   /** GET /v1/invites/{code}: what Join shows before the person joins. */
   invite: (code: string) => ['invite', code] as const,
   /** GET /v1/today: everything Today shows (src/today/routes.ts). */
-  today: () => ['today'] as const,
+  today: (groupId?: string) => withGroup(['today'], groupId),
   /** GET /v1/boards: every board in one answer (src/boards/routes.ts). */
-  boards: () => ['boards'] as const,
+  boards: (groupId?: string) => withGroup(['boards'], groupId),
   /** GET /v1/me/days: the person's own days from `from` to `to` (src/me/routes.ts). */
-  days: (from: string, to: string) => ['days', from, to] as const,
+  days: (from: string, to: string, groupId?: string) => withGroup(['days', from, to], groupId),
   /** GET /v1/memories: what Auto knows about the person (src/memories/routes.ts). */
   memories: () => ['memories'] as const,
   /** GET /v1/groups/current/chat: the timeline as far as its newest page (src/chat/routes.ts). */
-  chat: () => ['chat', 'newest'] as const,
+  chat: (groupId?: string) => withGroup(['chat', 'newest'], groupId),
   /** GET /v1/me/sharing: the person's switches for what the group sees (src/sharing). */
-  sharing: () => ['sharing'] as const,
+  sharing: (groupId?: string) => withGroup(['sharing'], groupId),
   /** GET /v1/me/notifications: friends' check-ins, quiet hours and the mute (src/push). */
-  notifications: () => ['notifications'] as const,
-  /** GET /v1/blocks: the people the person blocked who are in their group now (src/blocks). */
-  blocks: () => ['blocks'] as const,
+  notifications: (groupId?: string) => withGroup(['notifications'], groupId),
+  /** GET /v1/blocks: the people the person blocked who are in any of their groups now (src/blocks). */
+  blocks: (groupId?: string) => withGroup(['blocks'], groupId),
   /** GET /v1/book: the person's own workouts and recipes and the group's book (src/book). */
-  book: () => ['book'] as const,
+  book: (groupId?: string) => withGroup(['book'], groupId),
 });
 
 type Segment = string;
@@ -89,6 +101,39 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];
+
+/**
+ * The families about one group: each key ends with the group's id. The person, their memories and
+ * an invite's preview are not about one group. The blocks are the person's across their groups; they
+ * are read again for each group's screen, so a group just joined shows whom it shares.
+ */
+export const GROUP_SCOPED_FAMILIES: readonly KeyFamilyName[] = Object.freeze([
+  'group',
+  'today',
+  'boards',
+  'days',
+  'chat',
+  'sharing',
+  'notifications',
+  'blocks',
+  'book',
+]);
+
+/** The group a group-scoped key names (its last segment), or null for any other key. */
+export function groupOfKey(key: QueryKey): string | null {
+  const name = familyOf(key);
+  if (name === null || !GROUP_SCOPED_FAMILIES.includes(name)) return null;
+  const last = key[key.length - 1];
+  return key.length === fullLength(name) && typeof last === 'string' ? last : null;
+}
+
+/** The segments before the group's id where a family has more than its pattern. */
+const LEADING: Partial<Record<KeyFamilyName, number>> = { group: 2, chat: 2, days: 3 };
+
+/** How many segments a family's key has when it names its group. */
+function fullLength(name: KeyFamilyName): number {
+  return (LEADING[name] ?? KEY_FAMILIES[name].pattern.length) + 1;
+}
 
 function startsWith(key: QueryKey, pattern: readonly Segment[]): boolean {
   return key.length >= pattern.length && pattern.every((segment, index) => segment === key[index]);

@@ -12,6 +12,11 @@ export const routes = Object.freeze({
   welcome: '/welcome',
   /** The first run (C-02): who it is for, the alcohol line and the group rules. */
   whoItsFor: '/who-its-for',
+  /**
+   * "Fourteen is for 18 and over" (US-309): where the first run stops when the phone's store says the
+   * person is under 18, and every signed-out screen gives way while the phone keeps that mark.
+   */
+  adultsOnly: '/adults-only',
   /** Your email, then the code (C-03): signs up, or signs in to an account Clerk has. */
   signUp: '/sign-up',
   /**

@@ -26,11 +26,12 @@ import { requestIdOf } from '../http/request-id.js';
 import { errorKindOf } from '../logger.js';
 import { weekTableOf } from '../scoring/week-table.js';
 import { audienceOf, inTableFor, linesForAutomatos } from '../chat/audience.js';
-import { agentOf, coachOfAgent, type Coach } from '../chat/coaches.js';
+import { agentOf, coachOfAgent, hasCoach, type Coach } from '../chat/coaches.js';
 import { CONTEXT_EVENT_LINES, roomContextOf } from '../chat/facts.js';
 import { messageItemOf, type MessageItem } from '../chat/items.js';
 import { logAutomatosFailure } from '../chat/private-turn.js';
 import { relayRoom } from '../chat/relays.js';
+import { announced } from '../live/announce.js';
 import { madeRoomFor, recoverRoom, wantedOf } from '../chat/room-sync.js';
 import { postBody, type MentionBody, type PostBody } from '../chat/schemas.js';
 import { streamOut } from '../chat/stream-out.js';
@@ -42,6 +43,7 @@ import { pictureFailureOf } from '../photos/coach-picture.js';
 import { roomPictureFor } from '../photos/room-picture.js';
 import type { PhotoRef } from '../photos/rows.js';
 import { inGroupOrRefuse, type ChatDeps, type InGroup } from './chat.js';
+import { groupAskOf } from './which-group.js';
 import { groupInputOf } from './today.js';
 
 /** A coach still answering when the server stopped waiting is looked for this long by polls. */
@@ -161,7 +163,8 @@ async function answer(deps: ChatDeps, group: InGroup, sent: Answer, res: Respons
   const out = streamOut(res);
   out.data('saved', { item: savedItemOf(group, posted.messageId, body, at, sent.photo ?? null) });
   await afterPost(deps, group, posted.messageId, sent.mentioned, at);
-  const relayed = await relayRoom(posted.frames, out, { agents: deps.coaches, onTurnEnd: onTurnEnd(deps, group) });
+  const frames = announced(deps, groupId, posted.frames); // "Chef is answering…" for the group
+  const relayed = await relayRoom(frames, out, { agents: deps.coaches, onTurnEnd: onTurnEnd(deps, group) });
   if (relayed.failure !== null) logAutomatosFailure(deps, 'room-turn', relayed.failure, requestIdOf(res));
   const watching = relayed.failure?.kind === 'timeout' ? new Date(deps.now().getTime() + WATCH_AFTER_TIMEOUT_MS) : null;
   await changed(deps, groupId, watching);
@@ -190,8 +193,10 @@ function coachesIn(body: PostBody): Coach[] {
 export function postChatMessage(deps: ChatDeps) {
   return async (req: Request, res: Response): Promise<void> => {
     const body = bodyOf(postBody, req);
+    const ask = groupAskOf(req);
+    if (!coachesIn(body).every((coach) => hasCoach(deps.coaches, coach))) throw invalidRequest();
     const person = personOf(res);
-    const group = await inGroupOrRefuse(deps, person);
+    const group = await inGroupOrRefuse(deps, person, ask);
     const mentions = coreMentionsOf(deps, group, body.mentions ?? []);
     const at = deps.now();
     const withCoach = coachesIn(body).length > 0;

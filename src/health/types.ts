@@ -1,7 +1,8 @@
 // The one interface both phones' health stores answer through (US-105, US-106): Apple Health on an
 // iPhone (native.ts, HealthKit) and Health Connect on Android (native.android.ts), read only. The
 // rest of the app sees workouts and weights in these shapes and never a raw sample: a raw sample
-// never leaves the phone (PRD FR-7), and a weight never leaves it at all (US-109). Tests pass a fake.
+// never leaves the phone (PRD FR-7), and a weight in kilos never leaves it at all (US-109: only a
+// percent, if the person shares one, src/weight-share/). Tests pass a fake.
 
 import type { CheckInType } from '../today/schemas';
 

@@ -4,15 +4,17 @@
 // sends data only.
 
 export const CHAT_COPY = Object.freeze({
-  friends: (count: number) =>
-    `${count} ${count === 1 ? 'friend' : 'friends'} · Auto, Trainer, Chef`,
+  /** "4 friends · Auto, Trainer, Chef": the coaches' names as the server has them (US-304). */
+  friends: (count: number, coaches: readonly string[]) =>
+    `${count} ${count === 1 ? 'friend' : 'friends'} · ${coaches.join(', ')}`,
   settings: 'Group settings',
   /** C-10 Group muted: the chip in the header while the person has muted the group. */
   muted: 'Muted',
   messageTo: (group: string) => `Message ${group}`,
   removed: 'This message was removed.',
-  /** A writer who was erased, or an agent that is none of the three coaches. */
+  /** A writer who was erased, or an agent that is none of the coaches. */
   someone: 'Someone',
+  /** A coach this build does not know the name of (one added after it). */
   someCoach: 'A coach',
   sending: 'Sending',
   notSent: 'Not sent',
@@ -23,6 +25,8 @@ export const CHAT_COPY = Object.freeze({
   emptyNote: 'Say hello, or @ a coach.',
   missing: 'Some messages couldn’t be read just now. They’ll show when they can.',
   stopped: 'The room was busy, so not every coach answered. Try again in a moment.',
+  /** US-307: a coach writing in the group, seen by everyone: "Chef is answering…". */
+  answering: (names: string, many: boolean) => `${names} ${many ? 'are' : 'is'} answering…`,
   mentionTitle: 'Mention someone',
   /** A quoted message by someone the reader blocked: no text, no name. */
   hiddenQuote: 'Hidden message',
@@ -34,7 +38,13 @@ export const CHAT_COPY = Object.freeze({
   you: 'You',
   /** What VoiceOver reads for a message that has actions: "Bob, Who's in for Saturday?, 07:42". */
   messageLabel: (name: string, text: string, time: string) => `${name}, ${text}, ${time}`,
-  mentionNote: Object.freeze({ auto: 'Coach · AI', trainer: 'Training · AI', chef: 'Food · AI' }),
+  mentionNote: Object.freeze({
+    auto: 'Coach · AI',
+    trainer: 'Training · AI',
+    chef: 'Food · AI',
+    physio: 'Mobility · AI',
+    sleep: 'Sleep · AI',
+  }),
 });
 
 export const EVENT_COPY = Object.freeze({

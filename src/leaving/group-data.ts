@@ -4,11 +4,19 @@
 // person's own and drops the group's part at once. On a block, what the blocked member put on the
 // phone comes off at once, from what the phone holds (offline too): their items in the group's
 // book, their plans on Today and their cheers on the chat's lines; the book and Today are then read
-// again. Pure: __tests__/group-data.test.ts walks every family.
+// again. With several groups (PRD-003 US-301) leaving one names it: only the keys that end with
+// that group's id go (query-keys.ts GROUP_SCOPED_FAMILIES), whole, and every other group's stay.
+// Pure: __tests__/group-data.test.ts walks every family.
 
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 
-import { KEY_FAMILIES, type KeyFamilyName } from '../api/query-keys';
+import {
+  GROUP_SCOPED_FAMILIES,
+  KEY_FAMILIES,
+  groupOfKey,
+  matchesFamily,
+  type KeyFamilyName,
+} from '../api/query-keys';
 import type { Book } from '../book/schemas';
 import type { ChatItem, Page } from '../chat/schemas';
 import type { Plans, Today } from '../today/schemas';
@@ -100,12 +108,36 @@ export type GroupCache = Pick<
   'cancelQueries' | 'invalidateQueries' | 'removeQueries' | 'setQueriesData'
 >;
 
+/** A key of the group named, in a family that holds the group's data. */
+function isOfGroup(queryKey: QueryKey, groupId: string): boolean {
+  const name = NAMES.find((each) => matchesFamily(each, queryKey));
+  if (name === undefined || GROUP_DATA[name].leave === 'keep') return false;
+  return GROUP_SCOPED_FAMILIES.includes(name) && groupOfKey(queryKey) === groupId;
+}
+
+/**
+ * One group's answers off the phone, whole (the person's own book is in every other group's key):
+ * a read under way is stopped first, so its answer cannot put them back. An invite's preview is
+ * nobody's group and goes too.
+ */
+async function dropOneGroup(queryClient: GroupCache, groupId: string): Promise<void> {
+  const predicate = ({ queryKey }: { readonly queryKey: QueryKey }) => isOfGroup(queryKey, groupId);
+  await queryClient.cancelQueries({ predicate });
+  queryClient.removeQueries({ predicate });
+  queryClient.removeQueries({ queryKey: patternOf('invite') });
+}
+
 /**
  * The group's part of every family off the phone: removed, or the person's own kept. A read of a
  * kept family that is under way was asked for while the person was in the group, and its answer
- * would put the group's part back: it is stopped first, and the family is read again.
+ * would put the group's part back: it is stopped first, and the family is read again. Named, only
+ * that group's keys go, and the person's other groups' stay.
  */
-export async function dropGroupData(queryClient: GroupCache): Promise<void> {
+export async function dropGroupData(queryClient: GroupCache, groupId?: string): Promise<void> {
+  if (groupId !== undefined) {
+    await dropOneGroup(queryClient, groupId);
+    return;
+  }
   for (const name of NAMES) {
     if (GROUP_DATA[name].leave === 'remove') {
       queryClient.removeQueries({ queryKey: patternOf(name) });

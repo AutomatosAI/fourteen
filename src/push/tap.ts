@@ -4,7 +4,9 @@
 // at its item, or at the newest page when it names none; a push for a group the person is no
 // longer in (they left, were removed, or are in none) goes nowhere. The week's challenge and a
 // friend's plan (PRD-002) open Today instead, where the challenge and "Training tomorrow?" are; a
-// cheer opens the chat at the line cheered. Pure: usePushTaps (use-push.ts)
+// cheer opens the chat at the line cheered. With several groups (PRD-003 US-301) a push is about
+// one of them (tapGroup): the app puts that group on screen first, then opens it; a push for a
+// group the person is not in goes nowhere. Pure: usePushTaps (use-push.ts)
 // listens, and PushTaps.tsx opens the chat with the answer.
 
 import { PushDataSchema, TODAY_KINDS, type PushData } from './schemas';
@@ -37,6 +39,12 @@ export function onceEach(): (id: string) => boolean {
 export function pushDataOf(data: unknown): PushData | null {
   const read = PushDataSchema.safeParse(data);
   return read.success ? read.data : null;
+}
+
+/** The group a push is about, when it is one of the person's groups; null otherwise. */
+export function tapGroup(data: unknown, groupIds: readonly string[]): string | null {
+  const push = pushDataOf(data);
+  return push !== null && groupIds.includes(push.groupId) ? push.groupId : null;
 }
 
 /** Where a tap goes, for the person's current group's id (null when they are in none). */

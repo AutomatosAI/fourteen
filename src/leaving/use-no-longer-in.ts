@@ -1,15 +1,15 @@
-// The onboarding gate's watch on the person's group (no-longer-in.ts): the group the phone last
-// saw is kept in the encrypted store, so a removal is noticed at the next read of GET /v1/me, this
-// launch or the next. When it is gone, or another group has taken its place, the phone clears the
-// group (on-phone.ts, with the chat's own steps) and start or join says "You're no longer in
-// {group}." for the rest of the session, unless the person left it themselves on this phone
-// (useLeaveGroup marks it). The line and the mark are the session's: a new person
+// The onboarding gate's watch on the person's groups (no-longer-in.ts): the groups the phone last
+// saw are kept in the encrypted store, so a removal is noticed at the next read of GET /v1/me, this
+// launch or the next. Each one gone is cleared from the phone (on-phone.ts, with the chat's own
+// steps: that group's only, PRD-003 US-301) and, unless the person left it themselves on this
+// phone (useLeaveGroup marks it), "You're no longer in {group}." is said: on start or join for the
+// rest of the session when it was their last, else once, in passing. The line and the mark are the session's: a new person
 // (src/session/generation.ts) starts with neither, and a group seen again ends both (noticeAfter).
 // Tests never import this file (it opens the native store and the notifications): they test
 // no-longer-in.ts.
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { useChatClearing } from '../chat/use-chat';
 import { logger } from '../lib/logger';
@@ -19,17 +19,24 @@ import type { Me } from '../onboarding/me';
 import { cancelReminder } from '../reminders/native';
 import { currentGeneration } from '../session/generation';
 import { appStorage } from '../storage/mmkv';
+import { forgetGroupShare } from '../weight/use-weight';
+import { groupsOf } from '../group/on-screen';
+import { forgetGroupOnPhone, useGroupOwner } from '../group/use-on-screen';
+import { useToast } from '../ui';
+import { clearWidgetFor } from '../widgets/use-widget-note';
 import {
   LAST_GROUP_STORAGE_KEY,
   LastGroupSchema,
-  groupChanged,
+  joinedOne,
   noticeAfter,
-  watchGroup,
+  watchGroups,
+  type GroupLost,
   type GroupNotice,
 } from './no-longer-in';
-import { clearGroupFromPhone } from './on-phone';
+import { clearGroupFromPhone, type ClearStep } from './on-phone';
+import { LEAVING_COPY } from './strings';
 
-const lastGroup = keptEntry(LAST_GROUP_STORAGE_KEY, LastGroupSchema, null);
+const lastGroups = keptEntry(LAST_GROUP_STORAGE_KEY, LastGroupSchema, null);
 
 type Notice = GroupNotice & Readonly<{ generation: number }>;
 
@@ -57,31 +64,56 @@ export function useNoLongerIn(): string | null {
   return useSyncExternalStore(notice.subscribe, read, read);
 }
 
-/** Watches the person's group as GET /v1/me answers it; mounted once, in the onboarding gate. */
+/** Watches the person's groups as GET /v1/me answers them; mounted once, in the onboarding gate. */
 export function useWatchGroup(me: Me | undefined): void {
   const queryClient = useQueryClient();
   const chatClearing = useChatClearing();
-  const known = me !== undefined;
-  const id = me?.group?.id ?? null;
-  const name = me?.group?.name ?? null;
+  const owner = useGroupOwner();
+  const toast = useToast();
+  const now = useMemo(
+    () => (me === undefined ? null : groupsOf(me).map(({ id, name }) => ({ id, name }))),
+    [me],
+  );
   useEffect(() => {
-    if (!known) return;
-    const now = id === null || name === null ? null : { id, name };
-    const seen = lastGroup.get();
-    const step = watchGroup(seen, now, current().leftHere);
+    if (now === null) return;
+    const seen = lastGroups.get() ?? [];
+    const step = watchGroups(seen, now, current().leftHere);
     if (step.kind === 'same') return;
-    change(noticeAfter(current(), step));
-    lastGroup.set(step.kind === 'seen' ? step.group : null);
-    const clear = step.kind === 'seen' ? groupChanged(seen, now) : step.clear;
-    if (!clear) return;
-    void clearGroupFromPhone({
-      queryClient,
+    const before = current().line;
+    change(noticeAfter(current(), step, joinedOne(seen, step)));
+    lastGroups.set([...step.seen]);
+    const told = current().line;
+    if (now.length > 0 && told !== null && told !== before)
+      toast.show(LEAVING_COPY.noLongerIn(told));
+    const doomed = step.lost.filter((group) => group.clear);
+    void clearLost(doomed, now.length > 0, { queryClient, chatClearing, owner });
+  }, [now, queryClient, chatClearing, owner, toast]);
+}
+
+type ClearPorts = Readonly<{
+  queryClient: ReturnType<typeof useQueryClient>;
+  chatClearing: (groupId: string) => readonly ClearStep[];
+  owner: string | null;
+}>;
+
+/** Each group lost off the phone, one after another; what is the person's stays while others are left. */
+async function clearLost(
+  lost: readonly GroupLost[],
+  othersLeft: boolean,
+  ports: ClearPorts,
+): Promise<void> {
+  for (const group of lost) {
+    forgetGroupOnPhone(ports.owner, group.id);
+    const failed = await clearGroupFromPhone({
+      queryClient: ports.queryClient,
       storage: appStorage,
       cancelReminder,
-      alsoClear: chatClearing,
-    }).then((failed) => {
-      if (failed > 0)
-        logger.warn('[leaving] a group the person is no longer in was not all cleared');
+      alsoClear: ports.chatClearing(group.id),
+      groupId: group.id,
+      othersLeft,
+      forgetShare: forgetGroupShare,
+      clearWidget: () => clearWidgetFor(group.id),
     });
-  }, [known, id, name, queryClient, chatClearing]);
+    if (failed > 0) logger.warn('[leaving] a group the person is no longer in was not all cleared');
+  }
 }

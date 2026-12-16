@@ -37,7 +37,7 @@ function useStart(name: string, forfeit: string, season: SeasonDates) {
       season,
       forfeit: forfeitToSend(forfeit),
     };
-    // one create at a time: a second would come back already_in_group while the first worked
+    // one create at a time: a second tap would start a second group while the first worked
     once((done) => start.mutate(group, { onSettled: done }));
   };
   const note = start.isError ? refusalWords(start.error) : undefined;

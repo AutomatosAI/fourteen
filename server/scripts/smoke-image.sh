@@ -3,22 +3,26 @@
 # it starts containers on the host network and expects the job's Postgres service.
 #
 # Boots the built image against that Postgres and holds, each as a numbered step:
-#   1. the first boot applies every migration; /healthz and /readyz answer 200;
+#   1. the first boot applies every migration; /healthz and /readyz answer 200, and /healthz says
+#      commit null (CI sets no RAILWAY_GIT_COMMIT_SHA);
 #   2. GET /v1/me with no token, a malformed header, and a token with a JWT's shape that is not a
 #      JWT: each 401 unauthorized in the envelope with a request id, and none of them asks Clerk;
 #   3. an unknown path is 404 in the envelope; the invite page GET /j/{code} answers 200 with no
 #      sign-in, its Content-Security-Policy, no cookie and no script;
-#   4. SIGTERM stops the server with exit code 0 within a few seconds, and nothing called
-#      Automatos at start (no automatos.* line);
-#   5. a second boot applies no migration;
-#   6. a missing required setting, or a wrongly shaped one, stops the boot, names the setting and
+#   4. on the real Postgres: the live chat's own connection LISTENs (a live.listening line), and
+#      the erase command (docs/release/delete-requests.md) runs in the image and answers "none"
+#      for an account the database does not hold, and refuses a start without --yes;
+#   5. SIGTERM stops the server with exit code 0 within a few seconds (the live chat's connection
+#      included), and nothing called Automatos at start (no automatos.* line);
+#   6. a second boot applies no migration;
+#   7. a missing required setting, or a wrongly shaped one, stops the boot, names the setting and
 #      never prints its value (Automatos's address, key and retention and the invite link's base
 #      are required; CHAT_TURNS_PER_DAY when set must be 1 to 10000; EXPO_PUSH_URL and
 #      REPORTS_WEBHOOK_URL when set must be https; REPORTS_PER_HOUR and REPORT_RETENTION_DAYS when
 #      set must be whole numbers from 1);
-#   7. the three agents' ids are required: one without the other two stops the boot and names the
+#   8. the three agents' ids are required: one without the other two stops the boot and names the
 #      missing ones;
-#   8. the saved logs hold no token, no key-shaped value and no database password.
+#   9. the saved logs hold no token, no key-shaped value and no database password.
 # A well-formed token would make the server fetch Clerk's signing keys with the secret key, and CI
 # has no real one: that case is the unit tests'. Automatos's address is a .invalid host and only a
 # signed-in person's routes and the jobs (which find no group, push, report or delete-all in an
@@ -121,6 +125,7 @@ refused_start() {
 echo "1. first boot: every migration applied, /healthz and /readyz answer 200"
 boot
 [ "$(call GET /healthz)" = "200" ] || fail "/healthz did not answer 200"
+[ "$(jq -r .commit "$OUT/body")" = "null" ] || fail "/healthz named a commit with no RAILWAY_GIT_COMMIT_SHA"
 [ "$(call GET /readyz)" = "200" ] || fail "/readyz did not answer 200"
 [ "$(jq -r .status "$OUT/body")" = "ready" ] || fail "/readyz did not say ready"
 
@@ -145,7 +150,30 @@ for legal in privacy terms; do
   if grep -qi '<script' "$OUT/page"; then fail "/$legal has a script"; fi
 done
 
-echo "4. SIGTERM stops it with exit code 0"
+echo "4. the live chat listens; the erase command answers in the image against the real database"
+listening=""
+for _ in $(seq 1 10); do
+  boot_log=$(docker logs "$NAME" 2>&1)
+  if grep -qF '"event":"live.listening"' <<<"$boot_log"; then listening=yes; break; fi
+  sleep 1
+done
+[ -n "$listening" ] || fail "the live chat's connection did not LISTEN within 10 s"
+set +e
+erase_out=$(docker exec "$NAME" npm run --silent erase -- status user_smoke_nobody 2>&1)
+erase_status=$?
+set -e
+printf '%s\n' "$erase_out" >"$OUT/erase.log"
+[ "$erase_status" != "0" ] || fail "erase status for an unknown account exited 0"
+grep -qF "erase status: none:" <<<"$erase_out" || fail "erase status did not say none for an unknown account"
+set +e
+erase_out=$(docker exec "$NAME" npm run --silent erase -- start user_smoke_nobody 2>&1)
+erase_status=$?
+set -e
+printf '%s\n' "$erase_out" >>"$OUT/erase.log"
+[ "$erase_status" != "0" ] || fail "erase start without --yes exited 0"
+grep -qF "nothing changed: add --yes" <<<"$erase_out" || fail "erase start without --yes did not say it changed nothing"
+
+echo "5. SIGTERM stops it with exit code 0"
 stop first
 grep -q "\"event\":\"migrate.done\",\"count\":$MIGRATIONS}" "$OUT/boot-first.log" ||
   fail "the first boot did not apply all $MIGRATIONS migrations"
@@ -156,12 +184,12 @@ reached_clerk=$(grep '"event":"token.refused"' "$OUT/boot-first.log" |
 if grep -q '"event":"clerk.refused"' "$OUT/boot-first.log"; then fail "Clerk was asked"; fi
 if grep -q '"event":"automatos\.' "$OUT/boot-first.log"; then fail "Automatos was called"; fi
 
-echo "5. a second boot applies no migration"
+echo "6. a second boot applies no migration"
 boot
 stop second
 grep -q '"event":"migrate.done","count":0}' "$OUT/boot-second.log" || fail "the second boot applied a migration"
 
-echo "6. a missing or wrongly shaped setting stops the boot, named, never its value"
+echo "7. a missing or wrongly shaped setting stops the boot, named, never its value"
 refused_start "DATABASE_URL is not set" "$DB_PASSWORD" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e DATABASE_URL=
 refused_start "CLERK_SECRET_KEY is not set" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e CLERK_SECRET_KEY=
 refused_start "CLERK_SECRET_KEY must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e "CLERK_SECRET_KEY=$WRONG_MARKER"
@@ -180,12 +208,12 @@ refused_start "REPORTS_WEBHOOK_URL must be" "$WRONG_MARKER" "${BASE_SETTINGS[@]}
 refused_start "REPORTS_PER_HOUR must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e REPORTS_PER_HOUR=0
 refused_start "REPORT_RETENTION_DAYS must be" "" "${BASE_SETTINGS[@]}" "${AGENT_SETTINGS[@]}" -e REPORT_RETENTION_DAYS=0
 
-echo "7. the three agents' ids are required: one without the other two stops the boot, naming them"
+echo "8. the three agents' ids are required: one without the other two stops the boot, naming them"
 refused_start "AUTOMATOS_AGENT_TRAINER_ID is not set" "" "${BASE_SETTINGS[@]}" \
   -e "AUTOMATOS_AGENT_AUTO_ID=5b0c9a3e-1f2d-4c6b-9e8a-7d6c5b4a3f21"
 grep -qF "AUTOMATOS_AGENT_CHEF_ID is not set" <<<"$LAST_OUT" || fail "the refused start did not name AUTOMATOS_AGENT_CHEF_ID"
 
-echo "8. the saved logs hold no token, key or database password"
+echo "9. the saved logs hold no token, key or database password"
 for secret in "$NOT_A_JWT" "$SERVER_KEY" "$CLERK_KEY" "$WEBHOOK_SECRET" "$DB_PASSWORD" "$WRONG_MARKER"; do
   if grep -qF -- "$secret" "$OUT"/*.log; then fail "a token, key or password reached the logs"; fi
 done

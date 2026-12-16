@@ -1,6 +1,7 @@
 // The group chat (C-10, C-11; US-112, US-114, US-116, US-120): the Group place's root. The header:
-// the group's name, the members' initials, "{n} friends · Auto, Trainer, Chef", the "Muted" chip
-// while the person has muted the group, and Group settings. The timeline (ChatTimeline.tsx). A long
+// the group's name, the members' initials, "{n} friends · Auto, Trainer, Chef" (the coaches the
+// server has, PRD-003 US-304), the "Muted" chip while the person has muted the group, and Group
+// settings. The timeline (ChatTimeline.tsx). A long
 // press on a friend's or a coach's message opens its actions (MessageActions.tsx: Report, Block);
 // after a block the timeline starts again from its newest page. While it is on screen a push
 // about this group shows no banner and makes it read again at once (src/push/on-screen.ts); a tap
@@ -8,7 +9,10 @@
 // notifications may show (ChatAsk.tsx). The message box: typing `@` opens "Mention someone"; a
 // post clears the box at once and shows as sending, so its text is never lost (a failure keeps it
 // as "Not sent" with Try again), and a refusal says why. Add a photo (US-209): the sheet, then the
-// photo's preview, its words and Remove above the box (use-photo-box.ts).
+// photo's preview, its words and Remove above the box (use-photo-box.ts). With two or more groups
+// (PRD-003 US-301) the bar says "Group" and the switcher under it names the group on screen
+// (src/group/GroupSwitcher.tsx); the chat is drawn afresh for each group, and while it is on
+// screen its mark is the last one this phone saw (no dot).
 
 import { useRouter } from 'expo-router';
 import Settings from 'lucide-react-native/icons/settings';
@@ -19,10 +23,13 @@ import { ChatFrame } from '../coaches/ChatFrame';
 import { Composer } from '../coaches/Composer';
 import { refusalOf, type Refusal } from '../coaches/refusals';
 import { COACH_NAME } from '../coaches/strings';
+import { useCoachRoster } from '../coaches/use-roster';
 import { GroupStates } from '../group/GroupStates';
 import { Initials } from '../group/Initials';
 import type { Group } from '../group/schemas';
+import { GroupSwitcher } from '../group/GroupSwitcher';
 import { useGroup } from '../group/use-group';
+import { useChatSeen, useMyGroups } from '../group/use-on-screen';
 import { routes } from '../navigation/routes';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
@@ -60,13 +67,17 @@ const LINE_LEVEL = 5;
 function ChatHead({ group }: { readonly group: Group }) {
   const { spacing } = useTokens();
   const { muted } = useMuted();
+  const roster = useCoachRoster();
   const friends = group.members.filter((member) => !member.you).length;
   return (
     <View style={{ paddingHorizontal: spacing.space4, gap: spacing.space2 }}>
       <Initials names={group.members.map((member) => member.displayName)} />
       <View style={[styles.row, { gap: spacing.space2 }]}>
         <Text level={LINE_LEVEL} tone="muted">
-          {CHAT_COPY.friends(friends)}
+          {CHAT_COPY.friends(
+            friends,
+            roster.map((coach) => COACH_NAME[coach]),
+          )}
         </Text>
         {muted === true ? <Chip label={CHAT_COPY.muted} tone="muted" /> : null}
       </View>
@@ -86,7 +97,8 @@ function useBox(chat: Chat, group: Group, photo: PhotoBox) {
   const [held, setHeld] = useState<readonly Held[]>([]);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [posted, setPosted] = useState(hasPosted);
-  const options = useMemo(() => mentionOptions(group.members), [group.members]);
+  const roster = useCoachRoster();
+  const options = useMemo(() => mentionOptions(group.members, roster), [group.members, roster]);
   const query = mentionQuery(text, cursor);
   const shown = query === null ? [] : optionsFor(options, query);
   const onPick = (option: MentionOption) => {
@@ -144,6 +156,7 @@ function GroupChat({ group, groupRead, tap }: GroupChatProps) {
   const [sheet, setSheet] = useState<ActionSheet>(NO_SHEET);
   const focus = useTapFocus(tap, chat.readNow);
   useShownToPushes(group.id, chat);
+  useChatSeen(group.id, chat.onScreen);
   useAnnounce(box.refusal?.words, box.refusal !== null);
   const send = () => {
     focus.clear();
@@ -194,6 +207,7 @@ export function ChatScreen({ tap = null }: { readonly tap?: ChatTap | null }) {
   const router = useRouter();
   const query = useGroup();
   const group = query.data;
+  const { several } = useMyGroups();
   const settings = {
     icon: Settings,
     accessibilityLabel: CHAT_COPY.settings,
@@ -202,14 +216,15 @@ export function ChatScreen({ tap = null }: { readonly tap?: ChatTap | null }) {
   return (
     <ChatFrame edges={TAB_SCREEN_EDGES}>
       <Header
-        title={group?.name ?? PLACE_COPY.group.label}
+        title={several ? PLACE_COPY.group.label : (group?.name ?? PLACE_COPY.group.label)}
         root
         actions={group === undefined ? [] : [settings]}
       />
+      <GroupSwitcher />
       {group === undefined ? (
         <GroupStates query={query} />
       ) : (
-        <GroupChat group={group} groupRead={query} tap={tap} />
+        <GroupChat key={group.id} group={group} groupRead={query} tap={tap} />
       )}
     </ChatFrame>
   );

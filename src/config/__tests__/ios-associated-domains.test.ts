@@ -66,8 +66,11 @@ describe('withBuildEnvironment: the iOS associated domain is opt-in', () => {
   });
 });
 
-// The resolved config, as eas-cli and the fingerprint read it.
-describe('expo config: a server address set, IOS_ASSOCIATED_DOMAINS absent, then present', () => {
+// The resolved config, as eas-cli and the fingerprint read it. Each read starts Expo's CLI, which
+// takes seconds on a busy machine: these tests get a longer limit than the 5 s default.
+const CLI_LIMIT = { timeout: 60_000 };
+
+describe('expo config: IOS_ASSOCIATED_DOMAINS absent, then present', CLI_LIMIT, () => {
   const absent = evaluated({}, 'public');
   const present = evaluated({ IOS_ASSOCIATED_DOMAINS: 'true' }, 'public');
 

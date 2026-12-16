@@ -1,7 +1,8 @@
 // A private turn with one coach, for POST /v1/coaches/{coach}/turns and the pint button: the person's
 // words go to the coach's agent in the person's own conversation with it (the one the server keeps
 // the id of), and the reply comes back as a stream. Nothing about the person's group goes in: no
-// board, no other member's name, no event line. The server keeps none of the words.
+// board, no other member's name, no event line. With the week (chat/week.ts), its one sentence goes
+// as the turn's app context, for that reply only. The server keeps none of the words.
 
 import type { AutomatosError, Picture, RelayFrame } from '../automatos/index.js';
 import type { AppDeps } from '../deps.js';
@@ -15,16 +16,23 @@ export type PrivateDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log'
 
 export type TurnAsk = Readonly<{ personId: PersonId; coach: Coach; requestId: string }>;
 
+/** What may go with a turn's words: a picture for Chef, the week's sentence for its one reply. */
+export type TurnExtras = Readonly<{ picture?: Picture; appContext?: string }>;
+
 /** Opens the turn: its frames, or an AutomatosError before anything is sent. */
 export async function openPrivateTurn(
   deps: PrivateDeps,
   ask: TurnAsk,
   text: string,
-  picture?: Picture,
+  extras: TurnExtras = {},
 ): Promise<AsyncIterable<RelayFrame>> {
   const chatId = await deps.chat.coaches.chatIdOf(ask.personId, ask.coach);
   const turn = { agentId: agentOf(deps.coaches, ask.coach), personId: ask.personId, text, chatId };
-  return deps.automatos.privateTurn(picture === undefined ? turn : { ...turn, picture });
+  return deps.automatos.privateTurn({
+    ...turn,
+    ...(extras.picture === undefined ? {} : { picture: extras.picture }),
+    ...(extras.appContext === undefined ? {} : { appContext: extras.appContext }),
+  });
 }
 
 /** A failure of Automatos, logged by its kind, status and time only. */

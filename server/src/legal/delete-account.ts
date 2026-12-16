@@ -9,7 +9,7 @@
 // - the days are the privacy policy's (REPORT_RETENTION_DAYS, 90 on the live service);
 // - there is no promised time for a request by email: none is set anywhere, so none is given;
 // - a request by email is carried out as docs/release/delete-requests.md says: the same mark delete
-//   all sets, then the server's own job (src/__tests__/erase-by-hand.test.ts runs its SQL).
+//   all sets, then the server's own job (src/__tests__/erase-by-hand.test.ts runs its commands).
 
 import { LEGAL_PATHS, PRIVACY, UPDATED, type LegalPage } from './words.js';
 
@@ -76,13 +76,14 @@ export const DELETE_ACCOUNT: LegalPage = {
       heading: 'What is deleted',
       lines: [
         `Your ${APP_NAME} account and your sign-in, with your email.`,
-        'Your name, your place in your group, your targets, your dry-day answers, your check-ins, your presses of the pint button, and the scores worked out from them.',
+        'Your name, your place in every group you are in, your targets, your dry-day answers, your check-ins, your presses of the pint button, and the scores worked out from them.',
         'Your private chats with the coaches, and what they remember about you.',
-        'Your photos: the ones in your group, on your check-ins and the ones you sent a coach.',
-        "Your workouts and recipes, in your book and in your group's, the days you said you plan to train, and your cheers.",
+        'Your photos: the ones in your groups, on your check-ins and the ones you sent a coach.',
+        'Your weight percent, if you shared one with a group.',
+        "Your workouts and recipes, in your book and in your groups', the days you said you plan to train, and your cheers.",
         'The words of your messages in the group chat: each one shows as removed.',
-        "Your consent, your notification and sharing settings, your phone's notification address, and blocks you made or that were made of you.",
-        'If you owned your group, the member who joined first after you becomes its owner; if you were the last member, the group goes too.',
+        "Your consent, your notification and sharing settings, whether you had stepped back from a group, your phone's notification address, and blocks you made or that were made of you.",
+        'If you owned a group, the member who joined first after you becomes its owner; if you were its last member, the group goes too.',
         'If a step cannot finish at once, the app or our server tries it again until it is done.',
       ],
     },
@@ -100,9 +101,10 @@ export const DELETE_ACCOUNT: LegalPage = {
     {
       heading: 'What never reached us',
       lines: [
-        `Your weight never left your phone, and ${APP_NAME} never wrote to Apple Health or Health Connect. ${L.row} in the app clears what ${APP_NAME} kept on the phone, your weight included; what Apple Health or Health Connect holds stays there, for you to keep or delete.`,
+        `Your weight in kilos never left your phone, and ${APP_NAME} never wrote to Apple Health or Health Connect. ${L.row} in the app clears what ${APP_NAME} kept on the phone, your weight included; what Apple Health or Health Connect holds stays there, for you to keep or delete.`,
         'From a workout, only its kind, its length and its time were sent to us, as a check-in, and that is deleted with the rest.',
-        'Your steps, distances, sleep and resting heart rate, the kilos you lifted, the drinks you did not have and the money you kept were never sent to us.',
+        'The distance of a session, the kilos you lifted, the drinks you did not have and the money you kept were never sent to us.',
+        "Your steps, sleep and resting heart rate were never sent to us either, unless you let the coaches see your week. Then the week's averages went with each message for that one reply, and we kept none of them.",
       ],
     },
   ],

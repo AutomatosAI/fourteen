@@ -3,12 +3,18 @@
 // wording carries a version, CONSENT_VERSION, which POST /v1/consent records: a change to any word
 // here, or to the list of AI companies, is a new wording and needs a new version (the test in
 // __tests__/wording.test.ts fails until both move together, and the server's current version moves
-// with them).
+// with them). Each later version only adds lines to the one before: "2027-02" the photo lines
+// (US-209), "2027-03" the health lines (PRD-003 section 8: the weight percent, the week's averages,
+// Physio and Sleep), and it says "in kilos" of the weight that stays on the phone, since a percent
+// may now be shared.
 
 import aiCompaniesList from './ai-companies.json';
 
-/** The wording's version, as the server knows it (docs/api.md: "2027-02", which added photos). */
-export const CONSENT_VERSION = '2027-02';
+/** The wording's version, as the server knows it (docs/api.md: "2027-03", which added health). */
+export const CONSENT_VERSION = '2027-03';
+
+/** The wording that added photos: what the photo step agrees to (the server still takes it). */
+export const PHOTOS_VERSION = '2027-02';
 
 /** The wording before photos: a person who agreed to it is asked only for the photo lines. */
 export const BEFORE_PHOTOS_VERSION = '2027-01';
@@ -53,10 +59,7 @@ export const CONSENT_COPY = Object.freeze({
   coachesRunBy: 'Auto, Trainer and Chef are AI, run by Automatos AI',
   coachesRead: 'They read what you say to them and your numbers, to answer you.',
   messagesLine: 'Messages you send in Group and to a coach go through Automatos AI.',
-  staysOnPhone: Object.freeze({
-    heading: 'Stays on this phone',
-    lines: Object.freeze(['Your raw workouts from Health', 'Your weight']),
-  }),
+  staysHeading: 'Stays on this phone',
   /** "Full detail in the", the link, "." — drawn only when the build has the policy's address. */
   detailBefore: 'Full detail in the',
   privacyPolicy: 'Privacy policy',
@@ -64,6 +67,18 @@ export const CONSENT_COPY = Object.freeze({
   agree: 'Agree and continue',
   notNow: 'Not now',
 });
+
+/** What stays on the phone, as the wordings before "2027-03" said it. */
+export const STAYS_BEFORE_HEALTH: readonly string[] = Object.freeze([
+  'Your raw workouts from Health',
+  'Your weight',
+]);
+
+/** The same since "2027-03": a percent can be shared, so the weight that stays is the kilos. */
+export const STAYS_SINCE_HEALTH: readonly string[] = Object.freeze([
+  'Your raw workouts from Health',
+  'Your weight in kilos',
+]);
 
 /** What "2027-02" added to "2027-01", section by section: the photo lines (US-209). */
 export type AddedLines = Readonly<{
@@ -79,6 +94,22 @@ export const PHOTO_LINES: AddedLines = Object.freeze({
   ]),
   coachesRead: Object.freeze([
     "A photo you send a coach (a food photo for Chef, or one with a group post that asks a coach) goes to Automatos AI with that one message, and isn't kept there",
+  ]),
+});
+
+/**
+ * What "2027-03" added to "2027-02" (PRD-003 section 8): the group sees a weight percent if the
+ * person shares one; a coach can be sent the week's averages if they let it; Physio and Sleep are
+ * AI too, run the same way. Both switches stay off until the person turns them on.
+ */
+export const HEALTH_LINES: AddedLines = Object.freeze({
+  groupSees: Object.freeze([
+    'The change in your weight since the season began, as a percent, if you share it. Never your weight itself, and we keep only the figures the board shows, while you share it',
+  ]),
+  serversKeep: Object.freeze([]),
+  coachesRead: Object.freeze([
+    'Physio and Sleep are AI too, run by Automatos AI in the same way',
+    'Your week’s averages from Health (sessions, sleep, resting heart rate and steps) go with each message to Auto, Trainer, Physio or Sleep, if you let coaches see your week. They are used for that one reply and not kept, but a reply may mention them',
   ]),
 });
 
@@ -99,4 +130,16 @@ export const CONSENT_NOTES = Object.freeze({
   notFinished: 'We kept your answer but couldn’t finish recording it. Try again.',
   tryAgain: 'Try again',
   agreeing: 'Recording your answer…',
+});
+
+/**
+ * The short ask before either health switch goes on (PRD-003 section 8): only the lines the person
+ * has not agreed to yet, then Agree, which records "2027-03" and turns on only the switch touched.
+ */
+export const HEALTH_CONSENT_COPY = Object.freeze({
+  title: 'Before this goes on',
+  intro: 'This sends something new, so we added these lines to what you agreed to:',
+  agree: 'Agree and turn it on',
+  notNow: 'Not now',
+  notNowNote: 'Nothing changed. It stays off.',
 });

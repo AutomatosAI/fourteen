@@ -84,6 +84,8 @@ describe('POST /v1/groups/current/leave', () => {
       checkIns: true,
       dryDays: true,
       tellOnCheckIn: true,
+      steppedBack: false,
+      weight: null,
     });
     for (const who of [ana, bob]) expect((await leave(h, who)).statusCode).toBe(204);
     expect((await groupOf(h, sam)).nextOwner).toBeNull();

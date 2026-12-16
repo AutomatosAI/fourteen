@@ -43,8 +43,10 @@ describe('starting a group', () => {
     ]);
   });
 
-  it('a person with no name, or already in a group, is told so in words', async () => {
-    for (const code of ['name_required', 'already_in_group']) {
+  // PRD-003 US-301: starting a group is refused for a person in five (too_many_groups), no longer
+  // for a person in one.
+  it('a person with no name, or in five groups, is told so in words', async () => {
+    for (const code of ['name_required', 'too_many_groups']) {
       const server = fakeServer({ 'POST /v1/groups': refused(409, code) });
       const error = await startGroup(server.client, {
         name: 'x',
@@ -53,7 +55,7 @@ describe('starting a group', () => {
         forfeit: null,
       }).catch((caught: unknown) => caught);
       expect(refusalWords(error)).toBe(
-        code === 'name_required' ? GROUP_REFUSALS.nameRequired : GROUP_REFUSALS.alreadyInGroup,
+        code === 'name_required' ? GROUP_REFUSALS.nameRequired : GROUP_REFUSALS.tooManyGroups,
       );
     }
   });
@@ -165,6 +167,7 @@ describe('invites', () => {
     [404, 'invite_not_found', GROUP_REFUSALS.inviteNotFound],
     [409, 'group_full', GROUP_REFUSALS.groupFull],
     [409, 'already_in_group', GROUP_REFUSALS.alreadyInGroup],
+    [409, 'too_many_groups', GROUP_REFUSALS.tooManyGroups],
     [409, 'name_required', GROUP_REFUSALS.nameRequired],
     [409, 'name_taken', 'Someone in this group already uses that name. Pick another.'],
   ])('a %s %s on join has its own words', async (status, code, words) => {

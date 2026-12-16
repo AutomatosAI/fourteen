@@ -13,10 +13,13 @@ import {
   APP_SCHEMES,
   LINK_MAX_LENGTH,
   OUTSIDE_LINK_LOST,
+  PINT_SHEET_PATH,
   appPathForOutsideLink,
   isRootLink,
 } from '../outside-links';
 import { routes } from '../routes';
+import { opensPintSheet } from '../../pint/link';
+import { PINT_LINK, WEEK_LINK } from '../../widgets/names';
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const SCHEME = APP_IDENTITY.scheme;
@@ -126,6 +129,42 @@ describe('Your health data, the third row (Health Connect’s privacy link)', ()
 
   it('is the link the Health Connect plugin’s activity sends', () => {
     expect(open(`${SCHEME}://${PRIVACY_PATH}`)).toBe(routes.healthPrivacy);
+  });
+});
+
+describe('the pint sheet, the fourth row of the table (the Pint button widget, US-308)', () => {
+  it.each([
+    `${SCHEME}://pint`,
+    `${SCHEME}://pint/`,
+    `${SCHEME}:///pint`,
+    `${SCHEME.toUpperCase()}://PINT`,
+    `${BUNDLE_ID}://pint`,
+    `${SCHEME}://pint?from=anywhere`,
+  ])('opens Today with the sheet for %j, and nothing the link carried', (link) => {
+    expect(open(link)).toBe(PINT_SHEET_PATH);
+  });
+
+  it('is Today with ?sheet=pint, which the pint bar reads', () => {
+    expect(PINT_SHEET_PATH).toBe(`${routes.today}?sheet=pint`);
+    expect(opensPintSheet({ sheet: 'pint' })).toBe(true);
+    expect(opensPintSheet({ sheet: 'other' })).toBe(false);
+    expect(opensPintSheet({})).toBe(false);
+  });
+
+  it('only in the app’s own schemes: never a bare path, never https, never more after it', () => {
+    for (const link of [
+      '/pint',
+      'https://example.com/pint',
+      `${SCHEME}://pint/more`,
+      'other://pint',
+    ]) {
+      expect(open(link), link).toBe(OUTSIDE_LINK_LOST);
+    }
+  });
+
+  it('is what the widgets open: the pint link, and the root for Your week', () => {
+    expect(open(PINT_LINK)).toBe(PINT_SHEET_PATH);
+    expect(open(WEEK_LINK)).toBe(routes.home);
   });
 });
 

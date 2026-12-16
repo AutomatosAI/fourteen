@@ -16,6 +16,7 @@ import { sharedReads } from '../chat/shared-reads.js';
 import { tuningOf, type AppDeps } from '../deps.js';
 import { personLimit } from '../http/person-limit.js';
 import { getChat } from './chat.js';
+import { getChatLive } from './chat-live.js';
 import { postChatMessage } from './chat-post.js';
 import { postCoachTurn } from './coaches.js';
 import { deleteMemories, deleteMemory, getMemories } from './memories.js';
@@ -40,6 +41,7 @@ import { photosConsent } from '../photos/consent.js';
 import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPhoto } from '../photos/routes.js';
 import { postPhoto } from '../photos/upload.js';
 import { getBoards, getMyDays, getToday } from './today.js';
+import { deleteWeightShare, putWeightShare } from './weight-share.js';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -85,6 +87,15 @@ function sliceDRoutes(deps: AppDeps): readonly V1Route[] {
     { method: 'PUT', path: '/v1/blocks/:memberId', gated: true, before: writes, handler: putBlock(deps) },
     { method: 'DELETE', path: '/v1/blocks/:memberId', gated: true, before: writes, handler: deleteBlock(deps) },
     { method: 'POST', path: '/v1/reports', gated: true, before: writes, handler: postReport(deps) },
+  ];
+}
+
+/** PRD-003 US-303: Share as percent, behind the write limit. */
+function weightShareRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'PUT', path: '/v1/me/weight-share', gated: true, before: writes, handler: putWeightShare(deps) },
+    { method: 'DELETE', path: '/v1/me/weight-share', gated: true, before: writes, handler: deleteWeightShare(deps) },
   ];
 }
 
@@ -151,6 +162,7 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'DELETE', path: '/v1/memories', gated: true, handler: deleteMemories(deps) },
     { method: 'DELETE', path: '/v1/memories/:id', gated: true, handler: deleteMemory(deps) },
     { method: 'GET', path: '/v1/groups/current/chat', gated: true, handler: getChat(chat) },
+    { method: 'GET', path: '/v1/groups/current/chat/live', gated: true, handler: getChatLive(deps) },
     {
       method: 'POST',
       path: '/v1/groups/current/chat/messages',
@@ -163,5 +175,6 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     ...sliceDRoutes(deps),
     ...everyDayRoutes(deps),
     ...photoRoutes(deps, chat),
+    ...weightShareRoutes(deps),
   ];
 }

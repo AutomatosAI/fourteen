@@ -24,7 +24,7 @@ export interface Store {
   personForClerkUser(clerkUserId: ClerkUserId): Promise<Person | null>;
   /** The person for this Clerk user, made now if there is none (created true). */
   findOrCreatePerson(clerkUserId: ClerkUserId): Promise<Found>;
-  /** Sets the name, unless another current member of the person's group holds it (name_taken). */
+  /** Sets the name, unless another current member of any of the person's groups holds it (name_taken). */
   setDisplayName(personId: PersonId, displayName: string): Promise<'set' | 'name_taken'>;
 }
 
@@ -91,19 +91,30 @@ export function nameHeld(names: readonly string[], name: string): boolean {
 
 const GroupOfRow = z.object({ group_id: z.string() });
 
-/** In one transaction: the person's current group's row locked (as a join locks it), its other
- * members' names compared, then the name set. Two people taking one name at once wait in turn. */
+/** The person's current groups' rows locked, in group id order (the order a join takes one in). */
+async function lockGroupsOf(tx: Queryable, personId: PersonId): Promise<string[]> {
+  const found = await tx.query(
+    `SELECT g.id AS group_id FROM members m JOIN groups g ON g.id = m.group_id
+      WHERE m.person_id = $1 AND m.left_at IS NULL ORDER BY g.id FOR UPDATE OF g`,
+    [personId],
+  );
+  return found.rows.map((row) => GroupOfRow.parse(row).group_id);
+}
+
+/**
+ * In one transaction: every one of the person's current groups' rows locked in group id order (as a
+ * join locks the group it joins), then the person's row (as a join does before it reads the name),
+ * then the groups again (one joined while this waited is locked too), each one's other members'
+ * names compared, then the name set. Two people taking one name in a group at once, or a rename and
+ * a join, wait in turn, so no group ever holds one name twice.
+ */
 async function setDisplayName(db: Db, personId: PersonId, displayName: string): Promise<'set' | 'name_taken'> {
   return db.transaction(async (tx) => {
-    const found = await tx.query(
-      `SELECT g.id AS group_id FROM members m JOIN groups g ON g.id = m.group_id
-        WHERE m.person_id = $1 AND m.left_at IS NULL FOR UPDATE OF g`,
-      [personId],
-    );
-    const [row] = found.rows;
-    if (row !== undefined && nameHeld(await otherNamesIn(tx, GroupOfRow.parse(row).group_id, personId), displayName)) {
-      return 'name_taken';
-    }
+    await lockGroupsOf(tx, personId);
+    await tx.query('SELECT 1 FROM people WHERE id = $1 FOR UPDATE', [personId]);
+    const groupIds = await lockGroupsOf(tx, personId);
+    const others = await Promise.all(groupIds.map((groupId) => otherNamesIn(tx, groupId, personId)));
+    if (others.some((names) => nameHeld(names, displayName))) return 'name_taken';
     await tx.query('UPDATE people SET display_name = $2 WHERE id = $1', [personId, displayName]);
     return 'set';
   });

@@ -4,13 +4,22 @@
 // what Group settings reads from the group (for-you.ts: the leave words' asker with `nextOwner`,
 // and whom the owner may remove).
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { groupBody } from '../../group/__tests__/fixtures';
 import { GroupSchema } from '../../group/schemas';
 import { leaveAskerOf, memberNamed, removableOf } from '../../group/settings/for-you';
 import { fakeServer, refused } from '../../onboarding/__tests__/fake-server';
-import { LastGroupSchema, noticeAfter, watchGroup, type GroupNotice } from '../no-longer-in';
+import {
+  LastGroupSchema,
+  joinedOne,
+  noticeAfter,
+  watchGroups,
+  type GroupNotice,
+} from '../no-longer-in';
 import { LEAVING_COPY } from '../strings';
 import { isNoGroup, watchNoGroup } from '../watch-no-group';
 import { leaveWords } from '../words';
@@ -18,75 +27,97 @@ import { leaveWords } from '../words';
 const LADS = Object.freeze({ id: 'g-1', name: 'January, lads' });
 const OTHER = Object.freeze({ id: 'g-2', name: 'Sunday League' });
 
-describe('the gate’s watch on the group', () => {
-  it('changes nothing while the group is the one the phone saw, or there is none either way', () => {
-    expect(watchGroup(LADS, LADS, null)).toEqual({ kind: 'same' });
-    expect(watchGroup(null, null, null)).toEqual({ kind: 'same' });
+// PRD-003 US-301 changed the watch: it reads the list of the person's groups, and a group the
+// phone saw that the server no longer answers is lost (cleared, and told unless left here) even
+// when another group came at the same read. Before, one group taking another's place said nothing.
+describe('the gate’s watch on the groups', () => {
+  const lost = (group: typeof LADS, chosen: boolean) => ({
+    id: group.id,
+    name: group.name,
+    tell: !chosen,
+    clear: !chosen,
   });
 
-  it('keeps a group it had not seen: a first read, a new group, a new name', () => {
-    expect(watchGroup(null, LADS, null)).toEqual({ kind: 'seen', group: LADS });
-    expect(watchGroup(LADS, OTHER, null)).toEqual({ kind: 'seen', group: OTHER });
+  it('changes nothing while the groups are the ones the phone saw, or there are none either way', () => {
+    expect(watchGroups([LADS], [LADS], null)).toEqual({ kind: 'same' });
+    expect(watchGroups([], [], null)).toEqual({ kind: 'same' });
+    expect(watchGroups([LADS, OTHER], [LADS, OTHER], null)).toEqual({ kind: 'same' });
+  });
+
+  it('keeps groups it had not seen: a first read, a new group, a new name', () => {
+    expect(watchGroups([], [LADS], null)).toEqual({ kind: 'changed', seen: [LADS], lost: [] });
+    expect(watchGroups([LADS], [LADS, OTHER], null)).toEqual({
+      kind: 'changed',
+      seen: [LADS, OTHER],
+      lost: [],
+    });
     const renamed = { ...LADS, name: 'February, lads' };
-    expect(watchGroup(LADS, renamed, null)).toEqual({ kind: 'seen', group: renamed });
+    expect(watchGroups([LADS], [renamed], null)).toEqual({
+      kind: 'changed',
+      seen: [renamed],
+      lost: [],
+    });
   });
 
-  it('a removal: clears the group and says "You’re no longer in {group}."', () => {
-    expect(watchGroup(LADS, null, null)).toEqual({
-      kind: 'lost',
-      name: 'January, lads',
-      tell: true,
-      clear: true,
+  it('a removal: clears that group and says "You’re no longer in {group}."', () => {
+    expect(watchGroups([LADS], [], null)).toEqual({
+      kind: 'changed',
+      seen: [],
+      lost: [lost(LADS, false)],
     });
     expect(LEAVING_COPY.noLongerIn('January, lads')).toBe('You’re no longer in January, lads.');
   });
 
-  it('the person’s own leaving here: nothing said, nothing more to clear', () => {
-    expect(watchGroup(LADS, null, 'g-1')).toEqual({
-      kind: 'lost',
-      name: 'January, lads',
-      tell: false,
-      clear: false,
+  it('a removal from one of two: only that group is lost; the other stays', () => {
+    expect(watchGroups([LADS, OTHER], [OTHER], null)).toEqual({
+      kind: 'changed',
+      seen: [OTHER],
+      lost: [lost(LADS, false)],
     });
+    // one group lost while another came at the same read is still lost
+    expect(watchGroups([LADS], [OTHER], null)).toMatchObject({ lost: [lost(LADS, false)] });
+  });
+
+  it('the person’s own leaving here: nothing said, nothing more to clear', () => {
+    expect(watchGroups([LADS], [], 'g-1')).toMatchObject({ lost: [lost(LADS, true)] });
     // a mark for another group does not hide this one
-    expect(watchGroup(LADS, null, 'g-2')).toMatchObject({ tell: true, clear: true });
+    expect(watchGroups([LADS], [], 'g-2')).toMatchObject({ lost: [lost(LADS, false)] });
   });
 
   it('a group left here, joined again and then lost to a removal is told and cleared', () => {
     const NONE: GroupNotice = { line: null, leftHere: null };
     // the person leaves on this phone: the mark, then the read with no group
     const marked: GroupNotice = { ...NONE, leftHere: LADS.id };
-    const left = watchGroup(LADS, null, marked.leftHere);
-    expect(left).toMatchObject({ tell: false, clear: false });
-    const afterLeaving = noticeAfter(marked, left);
+    const left = watchGroups([LADS], [], marked.leftHere);
+    expect(left).toMatchObject({ lost: [{ tell: false, clear: false }] });
+    const afterLeaving = noticeAfter(marked, left, joinedOne([LADS], left));
     expect(afterLeaving).toEqual(marked);
     // they join the same group again: the mark ends with the line
-    const joined = watchGroup(null, LADS, afterLeaving.leftHere);
-    const afterJoining = noticeAfter(afterLeaving, joined);
+    const joined = watchGroups([], [LADS], afterLeaving.leftHere);
+    const afterJoining = noticeAfter(afterLeaving, joined, joinedOne([], joined));
     expect(afterJoining).toEqual(NONE);
     // the owner removes them: said, and the phone cleared
-    const removed = watchGroup(LADS, null, afterJoining.leftHere);
-    expect(removed).toMatchObject({ kind: 'lost', tell: true, clear: true });
+    const removed = watchGroups([LADS], [], afterJoining.leftHere);
+    expect(removed).toMatchObject({ lost: [{ tell: true, clear: true }] });
     expect(noticeAfter(afterJoining, removed)).toEqual({ line: 'January, lads', leftHere: null });
   });
 
-  it('the notice: a group seen ends the line, a step that changes nothing keeps it', () => {
+  it('the notice: a group joined ends the line, a step that changes nothing keeps it', () => {
     const told: GroupNotice = { line: 'January, lads', leftHere: null };
     expect(noticeAfter(told, { kind: 'same' })).toEqual(told);
-    expect(noticeAfter(told, { kind: 'seen', group: OTHER })).toEqual({
-      line: null,
-      leftHere: null,
-    });
+    const came = watchGroups([], [OTHER], null);
+    expect(noticeAfter(told, came, joinedOne([], came))).toEqual({ line: null, leftHere: null });
     // their own leaving of another group says nothing and leaves an earlier line standing
-    const own = { kind: 'lost', name: 'Sunday League', tell: false, clear: false } as const;
+    const own = watchGroups([LADS, OTHER], [LADS], 'g-2');
     expect(noticeAfter({ line: 'January, lads', leftHere: 'g-2' }, own)).toEqual({
       line: 'January, lads',
       leftHere: 'g-2',
     });
   });
 
-  it('reads the phone’s entry with zod: anything else is none', () => {
-    expect(LastGroupSchema.safeParse(LADS).success).toBe(true);
+  it('reads the phone’s entry with zod: one group (an older app’s), a list, or none', () => {
+    expect(LastGroupSchema.parse(LADS)).toEqual([LADS]);
+    expect(LastGroupSchema.parse([LADS, OTHER])).toEqual([LADS, OTHER]);
     expect(LastGroupSchema.safeParse(null).success).toBe(true);
     expect(LastGroupSchema.safeParse({ id: '' }).success).toBe(false);
   });
@@ -166,5 +197,14 @@ describe('Group settings’ “For you”', () => {
     expect(memberNamed(group(), 'm-1')).toBeNull();
     expect(memberNamed(group(), 'gone')).toBeNull();
     expect(memberNamed(group(), null)).toBeNull();
+  });
+});
+
+describe('the weight share of a group left (PRD-003 US-301)', () => {
+  it('goes with the group, from both ways out: leaving, and being told on another phone', () => {
+    for (const file of ['use-leaving.ts', 'use-no-longer-in.ts']) {
+      const text = readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+      expect(text, file).toContain('forgetShare: forgetGroupShare');
+    }
   });
 });

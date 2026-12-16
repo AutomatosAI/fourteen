@@ -11,7 +11,9 @@ import { createAutomatos, type StreamLimits, type Timers } from '../../automatos
 import { runRoundUps } from '../../chat/round-up.js';
 import { runJobs } from '../../jobs.js';
 import { createLater } from '../../later.js';
+import { createHub, createLiveStore, type HubTuning } from '../../live/index.js';
 import { createEraseStore } from '../../people/erase-store.js';
+import { createWeightStore } from '../../weight/store.js';
 import { createPostgresBlobs } from '../../photos/blobs.js';
 import { createPhotoStore } from '../../photos/store.js';
 import { createPushStore } from '../../push/store.js';
@@ -25,6 +27,7 @@ import { createClerk, keyIds, type KeyIdLimits } from '../../clerk/index.js';
 import { createConsentStore } from '../../consent/store.js';
 import { createDayStore } from '../../days/store.js';
 import type { AppDeps } from '../../deps.js';
+import type { AgentIds } from '../../settings.js';
 import { createGroupStore } from '../../groups/store.js';
 import { createInviteStore } from '../../invites/store.js';
 import { createLogger } from '../../logger.js';
@@ -43,14 +46,24 @@ export const INVITE_BASE = 'https://fourteen.test';
 export const RETENTION_DAYS = 400;
 /** The Automatos client's time limit in the tests: short, so a hanging core fails fast. */
 export const TEST_AUTOMATOS_TIMEOUT_MS = 50;
-/** The three coaches' agents (public ids, as Studio shows them). */
-export const TEST_AGENTS = Object.freeze({
+/** The coaches' agents (public ids, as Studio shows them): the three always there, with Physio and
+ * Sleep not set, as a server is before their settings are; FIVE_AGENTS sets them. */
+export const TEST_AGENTS: AgentIds = Object.freeze({
   auto: '5b0c9a3e-1f2d-4c6b-9e8a-7d6c5b4a3f21',
   trainer: '6c1d0b4f-2e3a-4d7c-8f9b-8e7d6c5b4a32',
   chef: '7d2e1c5a-3f4b-4e8d-9a0c-9f8e7d6c5b43',
+  physio: null,
+  sleep: null,
+});
+export const FIVE_AGENTS: AgentIds = Object.freeze({
+  ...TEST_AGENTS,
+  physio: '8e3f2d6b-4a5c-4f9e-8b1d-0a9f8e7d6c54',
+  sleep: '9f4a3e7c-5b6d-4a0f-9c2e-1b0a9f8e7d65',
 });
 
-export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning' | 'androidCertFingerprints'>> &
+export type HarnessOptions = Partial<
+  Pick<AppDeps, 'trustRealIp' | 'tuning' | 'androidCertFingerprints' | 'offer' | 'coaches' | 'commit'>
+> &
   Readonly<{
     store?: Store;
     authorizedParties?: readonly string[];
@@ -62,6 +75,8 @@ export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning' | 'a
     coachPhotos?: boolean;
     /** A person's reports an hour (REPORTS_PER_HOUR); 10 unless set. */
     reportsPerHour?: number;
+    /** The live chat's hub tuning; its wakes are 1 ms apart unless set. */
+    liveTuning?: Partial<HubTuning>;
     /** Changes the deps the app is made with: a test puts a step between two of a route's calls. */
     around?: (deps: AppDeps) => AppDeps;
   }>;
@@ -93,6 +108,17 @@ export type Harness = Readonly<{
 
 /** The Android app's certificates the test sets; none unless it does. */
 const certificatesOf = (options: HarnessOptions): readonly string[] => options.androidCertFingerprints ?? [];
+/** What the host tells the server: behind Railway's edge, and the commit it runs. */
+const hostOf = (options: HarnessOptions): Pick<AppDeps, 'trustRealIp' | 'commit'> => ({
+  trustRealIp: options.trustRealIp ?? false,
+  ...(options.commit === undefined ? {} : { commit: options.commit }),
+});
+
+/** The coaches' agents and the offer the test sets: the three coaches and no offer unless it does. */
+const settingsOf = (options: HarnessOptions): Pick<AppDeps, 'coaches' | 'offer'> => ({
+  coaches: options.coaches ?? TEST_AGENTS,
+  offer: options.offer ?? null,
+});
 
 export const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
 
@@ -108,6 +134,8 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
   const webhook: FakeWebhook = { posted: [], failing: false };
   const log = createLogger((line) => logs.push(line), () => clock.now);
   let ids = 0;
+  const liveStore = createLiveStore(db);
+  const liveHub = createHub({ store: liveStore, log, now: () => clock.now.getTime(), tuning: { coalesceMs: 1, ...options.liveTuning } });
   const deps: AppDeps = {
     store,
     consents: createConsentStore(db),
@@ -137,7 +165,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
       ...(options.streamLimits === undefined ? {} : { streamLimits: options.streamLimits }),
     }),
     chat: createChatStores(db),
-    coaches: TEST_AGENTS,
+    ...settingsOf(options),
     push: { store: createPushStore(db), expo },
     safety: {
       blocks: createBlockStore(db),
@@ -153,12 +181,14 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
       reportRetentionDays: 90,
     },
     photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: options.coachPhotos === true },
+    weights: createWeightStore(db),
     erasing: createEraseStore(db),
     later: createLater(log),
+    live: { store: liveStore, hub: liveHub },
     inviteLinkBase: INVITE_BASE,
     androidCertFingerprints: certificatesOf(options),
     log,
-    trustRealIp: options.trustRealIp ?? false,
+    ...hostOf(options),
     now: () => clock.now,
     newRequestId: () => `req-${++ids}`,
     ...(options.tuning === undefined ? {} : { tuning: options.tuning }),

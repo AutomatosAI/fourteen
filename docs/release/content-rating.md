@@ -3,7 +3,10 @@
 Fourteen is for adults, 18 and over: one minimum age everywhere. The app says so on Who it's for
 ("For adults, 18 and over.", `src/welcome/strings.ts` `WHO_COPY.adults`), the Terms say so ("Who
 can use it", `server/src/legal/words.ts` `TERMS`) and the privacy policy says so ("Who runs
-Fourteen", `PRIVACY`). No screen asks a person's age (PRD-001 FR-19). This page gives the answers to
+Fourteen", `PRIVACY`). No screen asks a person's age (PRD-001 FR-19). Where the phone's store can
+say, the app listens: it reads Apple's Declared Age Range (iOS 26 and later) or Google Play's Age
+Signals once, before sign-up; a person the store says is under 18 sees "Fourteen is for 18 and over"
+and goes no further, and the answer stays on the phone (`src/age/`, PRD-003 US-309). This page gives the answers to
 Play's IARC questionnaire, Play's Target audience and content, and Apple's age rating, each with
 its reason. The questionnaires' wording was not read here: match each answer to its question by
 topic, and check the name on screen.
@@ -25,18 +28,26 @@ topic, and check the name on screen.
   report, so the contact can see what was reported. The app has no automatic check of what a photo
   shows: the group sees it, and moderation is by report. Report, Block and the owner's Remove a person
   are in the app (`src/reports/`, `src/blocks/`, `src/leaving/`).
-- **AI writes text.** Auto, Trainer and Chef are AI, named so on the consent step and on the Coaches
-  place; every coach message carries "Written by AI · {time}" and can be reported with "Report
-  this" from a long press (`src/coaches/strings.ts`, `src/coaches/ThreadScreen.tsx`,
-  `src/chat/actions.ts`). The safety gate screens what a person sends for crisis and withdrawal
-  words, and every coach reply for encouraging a drink, a medicine or a dose, self-harm and words
-  about bodies (`docs/safety.md`).
+- **AI writes text.** Auto, Trainer, Chef, Physio and Sleep are AI, named so on the consent step and
+  on the Coaches place; Physio and Sleep show only once the server has their agents set. Every coach
+  message carries "Written by AI · {time}" and can be reported with "Report this" from a long press
+  (`src/coaches/strings.ts`, `src/coaches/ThreadScreen.tsx`, `src/chat/actions.ts`). The safety gate
+  screens what a person sends for crisis words, for things that need a doctor now (chest pain or
+  fainting when training, a numb limb or one that will not take weight, back pain with numbness or
+  loss of bladder control: "Get medical help now" and the emergency number) and for withdrawal, and
+  every coach reply for encouraging a drink, a medicine or a dose, self-harm and words about bodies
+  (`docs/safety.md`).
+- **The weight board.** A person can share the change in their weight since the season began, as
+  a percent, with their group (off by default). The board lists only those who share, never a
+  weight, and it never scores: no crown, push, chat line or coach comment (PRD-003 US-303).
 - **Group banter** has three levels, Gentle, Banter and Merciless, set by the group's owner, and is
   "Never about bodies or slips" (`src/group/strings.ts` `banterNote`).
 - **No location, no purchases, no ads, no WebView.** `app.json` blocks every location permission;
   nothing is sold; links open the system browser (CLAUDE.md, Never).
-- **Not medical.** "It is not medical advice" (Terms); the coaches give general training and food
-  ideas, and the gate holds back a reply that names a medicine or a dose.
+- **Not medical.** "It is not medical advice" (Terms); the coaches give general training, food,
+  moving and resting ideas, and the gate holds back a reply that names a medicine or a dose. Physio
+  and Sleep say they are not medical, never name a condition, never read a scan and never suggest a
+  medicine or a supplement (`docs/persona/physio.md`, `sleep.md`).
 
 ## Google Play: IARC questionnaire
 
@@ -84,27 +95,27 @@ they show (`docs/safety.md`, "Before show").
 App Store Connect > App Information > Age Rating. Apple works out a rating from the answers; if it
 is under 18+, choose 18+ with the option to set a higher rating than the answers give.
 
-| Topic                                      | Answer                             | Reason                                                                                                                                                                                                   |
-| ------------------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Parental controls                          | No                                 | None.                                                                                                                                                                                                    |
-| Age assurance                              | No                                 | No screen asks the age. PRD-001 says the app reads the store's age signal where offered: not built, so answer Yes only once a build reads it.                                                            |
-| Unrestricted web access                    | No                                 | No WebView; links open Safari.                                                                                                                                                                           |
-| User-generated content                     | **Yes**                            | The group chat among invited friends, with photos, Report (a photo too), Block and Remove a person.                                                                                                      |
-| Messaging and chat                         | **Yes**                            | The group chat and the private chats with the coaches.                                                                                                                                                   |
-| AI assistant or chatbot (if asked)         | **Yes**                            | Auto, Trainer and Chef, labelled "Written by AI", each message reportable.                                                                                                                               |
-| Advertising                                | No                                 | No advertising SDK.                                                                                                                                                                                      |
-| Profanity or crude humour                  | Infrequent/Mild                    | None of the app's own; friends' posts and the Merciless banter level can carry mild language.                                                                                                            |
-| Mature or suggestive themes                | None                               | None.                                                                                                                                                                                                    |
-| Horror or fear themes                      | None                               | None.                                                                                                                                                                                                    |
-| Alcohol, tobacco or drug use or references | **Frequent/Intense** (recommended) | Alcohol is referred to every day (the question, the pint button). Infrequent/Mild is arguable, since nothing shows drinking as good; the honest answer is the frequent one, and it costs nothing at 18+. |
-| Medical or treatment information           | Infrequent/Mild                    | The alcohol line points to a doctor; the coaches give general training and food ideas; no treatment, and the gate holds back medicines and doses.                                                        |
-| Health or wellness topics                  | **Yes**                            | Training and drinking less are the app's subject.                                                                                                                                                        |
-| Sexual content or nudity; graphic          | None                               | None.                                                                                                                                                                                                    |
-| Cartoon, realistic or graphic violence     | None                               | None.                                                                                                                                                                                                    |
-| Guns or other weapons                      | None                               | None.                                                                                                                                                                                                    |
-| Simulated gambling, gambling               | None / No                          | None.                                                                                                                                                                                                    |
-| Contests                                   | No                                 | Boards and a crown among friends, with no prize; the forfeit is between friends.                                                                                                                         |
-| Loot boxes                                 | No                                 | None.                                                                                                                                                                                                    |
+| Topic                                      | Answer                             | Reason                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parental controls                          | No                                 | None.                                                                                                                                                                                                                                                                                                    |
+| Age assurance                              | **Yes**                            | No screen asks the age. The app reads the store's age signal once before sign-up (Apple's Declared Age Range on iOS 26 and later) and stops a person the store says is under 18; the answer stays on the phone (`src/age/`). Answer this for a build that has it (PRD-003, the one iPhone build onward). |
+| Unrestricted web access                    | No                                 | No WebView; links open Safari.                                                                                                                                                                                                                                                                           |
+| User-generated content                     | **Yes**                            | The group chat among invited friends, with photos, Report (a photo too), Block and Remove a person.                                                                                                                                                                                                      |
+| Messaging and chat                         | **Yes**                            | The group chat and the private chats with the coaches.                                                                                                                                                                                                                                                   |
+| AI assistant or chatbot (if asked)         | **Yes**                            | Auto, Trainer, Chef, Physio and Sleep, labelled "Written by AI", each message reportable.                                                                                                                                                                                                                |
+| Advertising                                | No                                 | No advertising SDK.                                                                                                                                                                                                                                                                                      |
+| Profanity or crude humour                  | Infrequent/Mild                    | None of the app's own; friends' posts and the Merciless banter level can carry mild language.                                                                                                                                                                                                            |
+| Mature or suggestive themes                | None                               | None.                                                                                                                                                                                                                                                                                                    |
+| Horror or fear themes                      | None                               | None.                                                                                                                                                                                                                                                                                                    |
+| Alcohol, tobacco or drug use or references | **Frequent/Intense** (recommended) | Alcohol is referred to every day (the question, the pint button). Infrequent/Mild is arguable, since nothing shows drinking as good; the honest answer is the frequent one, and it costs nothing at 18+.                                                                                                 |
+| Medical or treatment information           | Infrequent/Mild                    | The alcohol line points to a doctor; the coaches give general training, food, moving and resting ideas; Physio and Sleep are not medical and say when to see a professional; the urgent card says to get medical help now; no treatment, and the gate holds back medicines and doses.                    |
+| Health or wellness topics                  | **Yes**                            | Training, drinking less, moving well and sleep are the app's subject.                                                                                                                                                                                                                                    |
+| Sexual content or nudity; graphic          | None                               | None.                                                                                                                                                                                                                                                                                                    |
+| Cartoon, realistic or graphic violence     | None                               | None.                                                                                                                                                                                                                                                                                                    |
+| Guns or other weapons                      | None                               | None.                                                                                                                                                                                                                                                                                                    |
+| Simulated gambling, gambling               | None / No                          | None.                                                                                                                                                                                                                                                                                                    |
+| Contests                                   | No                                 | Boards and a crown among friends, with no prize; the forfeit is between friends.                                                                                                                                                                                                                         |
+| Loot boxes                                 | No                                 | None.                                                                                                                                                                                                                                                                                                    |
 
 ## Owner steps
 

@@ -6,6 +6,7 @@
 //   <check>: not checked: <why it could not look>
 //
 //   node scripts/release/state.mjs [--profile <eas.json submit profile>] [--workflow <file>]
+//                                  [--server <https address of the app's server>]
 //
 // The checks, in order:
 //   testflight-group    App Store Connect has an internal TestFlight group with automatic
@@ -18,6 +19,9 @@
 //   workflow-run        the delivery workflow's latest run did not fail, or fail to start
 //   build-quota         iOS builds left this cycle (eas account:usage)
 //   cicd-minutes        the plan's CI/CD minutes, when eas account:usage reports them
+//   server-commit       the commit the app's server runs (its /healthz) is main's head
+//                       (state-server.mjs; the address is --server, else EXPO_PUBLIC_SERVER_URL)
+//   play-*              Google Play's app and tracks: not checked while there is no Play account
 //
 // The App Store Connect checks need a team API key (EXPO_ASC_API_KEY_PATH, EXPO_ASC_KEY_ID,
 // EXPO_ASC_ISSUER_ID); the EAS checks need eas-cli signed in (eas login, or EXPO_TOKEN). Without
@@ -38,6 +42,7 @@ import {
   readProject,
 } from './project.mjs';
 import { easLines, line } from './state-eas.mjs';
+import { playLines, serverLine } from './state-server.mjs';
 
 export const ASC_CHECKS = Object.freeze([
   'testflight-group',
@@ -45,13 +50,14 @@ export const ASC_CHECKS = Object.freeze([
   'testflight-build',
 ]);
 const FIX_GROUP = 'run node scripts/release/first-release.mjs --apply';
-const USAGE = 'usage: node scripts/release/state.mjs [--profile <name>] [--workflow <file>]';
+const USAGE =
+  'usage: node scripts/release/state.mjs [--profile <name>] [--workflow <file>] [--server <https address>]';
 
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
 
-/** --profile and --workflow, or an error naming what is wrong. */
+/** --profile, --workflow and --server, or an error naming what is wrong. */
 export function parseArgs(argv) {
-  const pairs = { '--profile': 'profile', '--workflow': 'workflowFile' };
+  const pairs = { '--profile': 'profile', '--workflow': 'workflowFile', '--server': 'server' };
   const options = { profile: DEFAULT_PROFILE, workflowFile: DEFAULT_WORKFLOW };
   for (let index = 0; index < argv.length; index += 2) {
     const key = pairs[argv[index]];
@@ -166,7 +172,7 @@ export async function ascLines({ project, env, transport, readKey, now }) {
 
 /**
  * The check: its exit code.
- * @param {{ argv?: string[], env?: Record<string, string | undefined>, root?: string, transport?: Function, readKey?: Function, exec?: Function, tmp?: string, now?: number, io?: { out: (line: string) => void, err: (line: string) => void } }} [options]
+ * @param {{ argv?: string[], env?: Record<string, string | undefined>, root?: string, transport?: Function, readKey?: Function, exec?: Function, tmp?: string, now?: number, serverGet?: (url: string) => Promise<{ status: number, text: string }>, git?: () => Promise<string>, io?: { out: (line: string) => void, err: (line: string) => void } }} [options]
  */
 export async function run(options = {}) {
   const io = options.io ?? defaultIo();
@@ -186,6 +192,8 @@ export async function run(options = {}) {
         exec: options.exec,
         tmp: options.tmp,
       })),
+      await serverLine({ server: args.server, env, get: options.serverGet, git: options.git }),
+      ...playLines(),
     ];
     lines.forEach((each) => io.out(each));
     return lines.some((each) => each.includes(': FAIL: ')) ? 1 : 0;

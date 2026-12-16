@@ -94,5 +94,6 @@ describe('the copy', () => {
   it('says what each kind is read for before it is asked for, and that only the person sees it', () => {
     for (const kind of MORE_KINDS) expect(KIND_COPY[kind].ask(store)).toContain(store);
     expect(MORE_COPY.kept).toContain('shown only to you');
+    expect(MORE_COPY.kept).toContain('only if you let coaches see your week');
   });
 });

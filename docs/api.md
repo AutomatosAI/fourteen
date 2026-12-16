@@ -10,9 +10,10 @@ Rules for every route under `/v1`:
 - An error is `{ "error": { "code", "message", "requestId" } }`, as `server/README.md` has it. `code` is what the app switches on; `message` is for a log, never shown.
 - A body that is not JSON, does not match its route, or has a field this page does not name is `400 invalid_request`.
 - A path that cannot be decoded (a broken `%`-escape, such as `/j/%ZZ`) is `400 invalid_request`.
-- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to a wording the server still takes (`2027-01` or `2027-02`). The routes that take a photo ([Photos](#photos)) also need the wording that names photos (`2027-02`): `403 photos_consent_required` until then.
+- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to a wording the server still takes (`2027-01`, `2027-02` or `2027-03`). The routes that take a photo ([Photos](#photos)) also need the wording that names photos (`2027-02` or later): `403 photos_consent_required` until then. The two things that carry a health figure ([Share as percent](#share-as-percent), [A coach and your week](#a-coach-and-your-week)) need the wording that names them (`2027-03`): `403 health_consent_required` until then.
+- A person may be in several groups. A route about one group takes `?group={groupId}` ([More than one group](#more-than-one-group)).
 - Times are ISO 8601 in UTC. Dates are `YYYY-MM-DD` in the group's time zone.
-- No request carries a weight, in kilos or as a percent (PRD-001 D11).
+- No request carries a weight in kilos (PRD-001 D11). One request carries the percent change, and only while the person shares it ([Share as percent](#share-as-percent)).
 - Another member is named by a `memberId` made for that group. A person's product id (`fourteen:…`) is never sent to anyone but that person.
 - Once a person's delete-all has begun ([Delete all my data](#delete-all-my-data)), every route but `DELETE /v1/me` answers them `409 erase_in_progress`.
 
@@ -26,34 +27,61 @@ The person for this session, made on their first call.
 {
   "id": "fourteen:…",
   "displayName": "Sam",
-  "consent": { "agreed": true, "version": "2027-02", "current": "2027-02", "photos": true },
+  "consent": {
+    "agreed": true,
+    "version": "2027-03",
+    "current": "2027-03",
+    "photos": true,
+    "health": true
+  },
   "group": { "id": "…", "name": "Sunday League", "role": "owner" },
+  "groups": [{ "id": "…", "name": "Sunday League", "role": "owner", "mark": "…" }],
   "targets": { "sessionsAWeek": 3, "dry": true },
-  "capabilities": { "chefPhotos": false }
+  "capabilities": {
+    "chefPhotos": false,
+    "coaches": ["auto", "trainer", "chef", "physio", "sleep"]
+  },
+  "offer": null
 }
 ```
 
-`displayName` is `null` until set. `consent.agreed` is true only when a wording the server still takes (`2027-01` or `2027-02`) is on record on the server **and** in Automatos. `consent.photos` is true when the wording that names photos (`2027-02`) is on record in both places: a person who agreed only to `2027-01` uses everything as before, and is asked for the new wording before their first photo. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `group` is `null` when the person is in none. `targets` is the person's latest targets in their current group (`PUT /v1/me/targets`), or `null` until set or while in no group. `capabilities.chefPhotos` is the server setting `COACH_PHOTOS` (off unless set): while it is false the app offers no photo to a coach. An app older than these two fields ignores them.
+`displayName` is `null` until set. `consent.agreed` is true only when a wording the server still takes (`2027-01`, `2027-02` or `2027-03`) is on record on the server **and** in Automatos. `consent.photos` is true when a wording that names photos (`2027-02` or later) is on record in both places: a person who agreed only to `2027-01` uses everything as before, and is asked for the new wording before their first photo. `consent.health` is the same for the wording that names the weight percent and the week's averages (`2027-03`): a person without it is asked before either switch is turned on. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `groups` are the person's current groups, the one joined first first, `[]` when in none; `mark` is opaque and changes when something new shows to the person on that group's timeline, for the dot beside a group with news (the phone keeps the last one it saw). It does not change for what the person did themselves, nor for a check-in, a plan or a challenge done of a member who keeps their check-ins private or has stepped back: the timeline does not show it, so nothing says when they trained. A line a [block](#block) hides does not change it either. `group` is the first of them without its `mark`, `null` when the person is in none: an app older than `groups` reads it as before. `targets` is the person's latest targets (`PUT /v1/me/targets`), the same in every group of theirs, or `null` until set or while in no group. `capabilities.chefPhotos` is the server setting `COACH_PHOTOS` (off unless set): while it is false the app offers no photo to a coach. `capabilities.coaches` are the coaches this server has, in this order: `auto`, `trainer` and `chef` always, `physio` and `sleep` each when its agent is set; the app shows no other. `offer` is the app the [offer card](#the-offer) names, or `null`. An app older than a field ignores it.
 
 ### `POST /v1/consent`
 
-Body `{ "version": "2027-02" }`. Records that the person agreed to that wording (`2027-01` is still taken, from an older app): on the server first, then in Automatos (the end user's consent record, with the product's retention). Safe to send twice.
+Body `{ "version": "2027-03" }`. Records that the person agreed to that wording (`2027-01` and `2027-02` are still taken, from an older app): on the server first, then in Automatos (the end user's consent record, with the product's retention). Safe to send twice.
 
 - `200 { "agreed": true, "version": "2027-01" }` when both are on record.
-- `409 consent_version_stale` when `version` is neither `2027-01` nor `2027-02`: the app shows the wording again. An app built before `2027-02` never sends `2027-01` to a new person: it reads `consent.current` (`2027-02`), sees its own wording is behind, and shows "Update the app to carry on" with no Agree. A person who agreed to `2027-01` on it carries on as before (`agreed` stays true), with no photos.
+- `409 consent_version_stale` when `version` is none of the three: the app shows the wording again. An older app never sends an older version to a new person: it reads `consent.current` (`2027-03`), sees its own wording is behind, and shows "Update the app to carry on" with no Agree. A person who agreed to `2027-01` on it carries on as before (`agreed` stays true), with no photos. `2027-03` only adds to `2027-02`, so a person who agreed to either older one is never stopped. A later agreement never takes an earlier one away: sending an older version after a newer one changes nothing.
 - `502 automatos_unavailable` when the server's record was kept and Automatos did not take it: the app offers "Try again", and the same call finishes it.
 - `503 automatos_busy` with `Retry-After` while another `POST /v1/consent` of the person is still recording the consent in Automatos: the server's record is kept, and the same call finishes it.
 - `400 invalid_request` when `version` is missing or not a string.
 
 ### `PUT /v1/me/name`
 
-Body `{ "displayName": "Sam" }`. What the group calls the person: 1 to 40 characters of letters (any alphabet, with their accents), digits, spaces, `.`, `'` (or the curly `’` a phone's keyboard types) and `-`, with at least one letter or digit, no more than three accents (combining marks) in a row, no line break, and no character that shows as nothing (Unicode's `Default_Ignorable_Code_Point`, such as the Hangul filler U+3164 or a variation selector: Automatos refuses a name that holds one). Spaces at either end are trimmed, and the name is kept in Unicode's composed form (NFC), so the answer may differ from what was sent. The 40 counts Unicode code points after trimming and NFC, as a group's name does (below). The rule is narrow on purpose: a display name is shown to a model beside other members' words. `200 { "displayName": "Sam" }` with the name as kept, `409 name_taken` when the person is in a group and another current member holds the same name ([Display names in a group](#display-names-in-a-group)), or `400 invalid_request`.
+Body `{ "displayName": "Sam" }`. What the group calls the person: 1 to 40 characters of letters (any alphabet, with their accents), digits, spaces, `.`, `'` (or the curly `’` a phone's keyboard types) and `-`, with at least one letter or digit, no more than three accents (combining marks) in a row, no line break, and no character that shows as nothing (Unicode's `Default_Ignorable_Code_Point`, such as the Hangul filler U+3164 or a variation selector: Automatos refuses a name that holds one). Spaces at either end are trimmed, and the name is kept in Unicode's composed form (NFC), so the answer may differ from what was sent. The 40 counts Unicode code points after trimming and NFC, as a group's name does (below). The rule is narrow on purpose: a display name is shown to a model beside other members' words. `200 { "displayName": "Sam" }` with the name as kept, `409 name_taken` when another current member of any of the person's groups holds the same name ([Display names in a group](#display-names-in-a-group)) or the name is a coach's, or `400 invalid_request`.
 
 `server/name-cases.json` lists cases of this rule and of a group's name: what a person types, what the server keeps and answers, and what it refuses. The server's tests and the app's are held to the same file.
 
 ## Groups
 
-In January a person is in one group, and a group holds up to 20 people.
+A person is in up to 5 groups at once, and a group holds up to 20 people.
+
+### More than one group
+
+Nothing tells a group's members that a person is in another: no answer, event line, push or word given to a coach names or counts one.
+
+**Which group a route means.** Every route about one group takes `?group={groupId}`: everything under `/v1/groups/current`, and `GET /v1/today`, `GET /v1/boards`, `GET /v1/me/days`, `/v1/me/sharing`, `/v1/me/weight-share`, `/v1/me/notifications` (for `muted`), `POST /v1/pint`, `GET /v1/book`, `/v1/book/{id}/share`, `POST /v1/book/{id}/copy` and `/v1/check-ins/{date}/photo`. A value without a group id's shape is `400 invalid_request`; a group the caller is not in now is `404 no_group`, the same as one that does not exist.
+
+With no `group`: for a person in one group, that one. For a person in several, a `GET` answers for the one they joined first, and any other method is `400 group_needed`: the server never guesses which group a write is for. In none: `404 no_group`.
+
+**What goes to every group.** One session, one dry answer, one set of targets, one plan. `POST /v1/check-ins`, `DELETE /v1/check-ins/{date}`, `PUT /v1/dry-days/{date}`, `PUT /v1/plans/{date}`, `DELETE /v1/plans/{date}` and `PUT /v1/me/targets` are kept in each of the person's groups, in one transaction. Each group judges the day on its own clock and season by its own rules ([The season's days](#the-seasons-days)), and one that does not take it is passed over. The answer is that of the group `?group=` names (the one joined first with none named) when it took the write, else of the first that did. It is a refusal only when no group took it: the named group's own. Taking something back takes it back wherever the day is open.
+
+**What belongs to one group.** Its season, targets bars, boards, crown, challenge, forfeit, chat, round-up and banter level; and the person's sharing switches, Step back, shared percent and mute in it. A photo on a check-in goes to one group, and so does a pint press told to a group.
+
+**Joining another group** copies the person's targets into it. Nothing else comes along: no past check-in, dry answer or plan. Their days in it start the day they join, as for anyone.
+
+**Pushes.** One thing a person does is pushed to another person once, however many groups they share.
 
 **Seasons.** A group starts with one season and may later hold more ([A season that starts any day](#a-season-that-starts-any-day)): never two on one day, and at most one running and one to come. **The current season** on a day of the group's clock is the one holding that day; if none does, the earliest one still to come; if none is to come, the last one that ended. Every route that speaks of "the season" (the group, Today, the season's days, Me's month, the boards, the crown, the round-up, the 18:00 push) means that one, read on the group's date at the time of the call. `members`, the invite and the chat belong to the group and do not change with the season. The server has one definition of it (`season_on` in the database, `server/src/groups/current-season.ts`).
 
@@ -76,7 +104,7 @@ Starts a group. The caller becomes its owner.
 - A target left `null` is "proposed": the server works it out from the number of people and the season's days, and it follows the group as people join. Sessions: people × round(3 × days ÷ 7). Dry days: people × days. A number is the owner's own and stays: a whole number from 1 to 1840 (20 people × 92 days).
 - The group starts with an open invite, in the answer's `invite`.
 - `201 { "group": <group> }` (the shape `GET /v1/groups/current` answers).
-- `409 name_required` when the person has no display name. `409 already_in_group`. `400 invalid_request`.
+- `409 name_required` when the person has no display name. `409 too_many_groups` for a person in 5 groups, held by the database when two requests race. `400 invalid_request`.
 - The season may start on any day, today included: a group started today answers the dry question and takes check-ins the same day. An older app sends 1 to 31 January 2027; that is still taken. The season a group is started with gets no `season` event line.
 
 ### `GET /v1/groups/current`
@@ -190,11 +218,11 @@ Joins the group. `200 { "group": <group> }`.
 - `404 invite_not_found`, as above, and the same limit. A person the owner removed from the group gets this answer for every code of it.
 - `409 group_full` for a 21st person, also when two people try for the last place at once.
 - `409 name_taken` when a current member of the group already holds the joiner's display name ([Display names in a group](#display-names-in-a-group)). Checked after `group_full`, and held when two people with one name join at once.
-- `409 name_required`. `409 already_in_group`. Both are answered before the code is looked at, in that order.
+- `409 name_required`, then `409 too_many_groups` for a person in 5 groups, both before the code is looked at. `409 already_in_group` when the code is for a group the person is in now, after `invite_not_found` and before `group_full`.
 
 ## The season's days
 
-Everything here needs the person to be in a group. Without one: `404 no_group`.
+Everything here needs the person to be in a group. Without one: `404 no_group`. For a person in several, what follows holds in each group on its own ([More than one group](#more-than-one-group)).
 
 **A day** is a calendar date in the group's time zone. A day is **open** for a person's answers from its start until noon the next day: today can be answered or changed all day, and yesterday until 12:00. After that the day is closed (`409 day_closed`); a day not yet begun is not open either, and gets the same answer. A day outside the current season, or before the person joined, takes nothing (`409 not_in_season`).
 
@@ -210,7 +238,7 @@ Body `{ "sessionsAWeek": 3, "dry": true }`. `sessionsAWeek` is 1 to 7. `dry` say
 
 Targets belong to the membership, not to a season: a change carries into the next season, and a change in a calendar week two seasons share counts for both parts. A change counts from the week it is made in. A week that is already final keeps its score. How: each change is kept with the Monday (in the group's zone) of the week it was made in, and a week is scored by the latest change made in or before it; a second change in one week replaces the first. Nothing is written for a week already begun before the change, so no past week's score moves. A change made before the season counts from its first week. Whether yesterday can still be answered as a dry day follows yesterday's week: on a Monday morning, Sunday still takes an answer under last week's targets.
 
-Weight is not here and never will be: "Off" or "Only me" is kept on the phone.
+Weight is not here and never will be: kilos are kept on the phone ([Share as percent](#share-as-percent)).
 
 ### `PUT /v1/dry-days/{date}`
 
@@ -273,7 +301,7 @@ Everything the Today place shows, worked out by the server.
     "forfeit": "Last place cooks dinner on 1 February.",
     "trainedToday": [{ "memberId": "…", "displayName": "Bob", "you": false, "trained": true }]
   },
-  "pint": null,
+  "pint": { "followUp": null, "lastSevenDays": 0 },
   "challenge": {
     "kind": "long_one",
     "endsOn": "2027-01-17",
@@ -309,7 +337,8 @@ Everything the Today place shows, worked out by the server.
 - `streak.state` says which words the app shows: `running` (the count stands), `waiting` (yesterday is still open and not answered), `restarts` (the last closed day was a drink or missed: it starts again tonight) or `starts` (nothing counted yet).
 - `streak.days` counts `dry` answers back from today: today unanswered is passed over; yesterday unanswered while open is passed over and makes the state `waiting`; a drink, or a closed day with no answer, ends it; so does a day in a week the person was not doing dry days (quietly: `starts` if nothing was counted). A dry answer today counts at once.
 - `yesterday.open` is true until noon.
-- `pint` says whether the pint button's follow-up is waiting ([The next morning](#the-next-morning)).
+- For a person in several groups, everything here is the named group's, with two exceptions that are the person's own: `dry.today`, `dry.yesterday` and `checkInDays` say what is open in any of their groups (a day's answer is the same in each that took it), and so do `plans` of the caller's own.
+- `pint` carries the follow-up, when one is waiting ([The next morning](#the-next-morning)), and the count of presses.
 - `challenge` is the current week's challenge, `null` when the week has none (yet); `challengesDone` counts the person's this season ([The week's challenge](#the-weeks-challenge)).
 - `plans` is who is in today and tomorrow on the group's clock, in the order the plans were made ([Plans](#plans)).
 
@@ -370,6 +399,7 @@ Every board in one answer (a group holds 20 at most).
     "season": { "score": [], "sessions": [], "dryDays": [] }
   },
   "crowns": [{ "week": 2, "holders": ["…"], "score": 13 }],
+  "weight": { "people": [{ "memberId": "…", "displayName": "Bob", "counts": -1.6, "rank": 1 }] },
   "end": null
 }
 ```
@@ -381,6 +411,7 @@ Every board in one answer (a group holds 20 at most).
 - `holdsCrown` is true for the holders of the latest final week's crown: they keep it until the next week is final (so through the Monday morning before it is). `heldCrownLastWeek` is true for the holders of the final week before that one (the app can say the crown was kept). `crowns.won` counts the crowns a person held alone, `crowns.shared` the ones they shared.
 - `mostImproved` is `{ "up": 5 }` for the person or people it names: the board week as it stands against the week before, among people with days in both, from the second week on.
 - `crowns` lists every final week's crown, oldest first; a week that gave none is not listed.
+- `weight` is the weight board ([Share as percent](#share-as-percent)): the members who share a percent in the current season, lowest `counts` first, ranked as any board; `null` when nobody does.
 - Before the season starts `week` is `null` and every board is empty; `people` are listed with nothing scored.
 - When the current season has ended and its last week is final, `end` is `{ "lastPlace": ["memberId"], "forfeit": "…", "sessions": { "done", "target", "met" }, "dryDays": { "done", "target", "met" } }`. `lastPlace` is the lowest season score among the current members; a tie names each, in name order. `met` is `done` at or over `target`. Until then it is `null`, and once another season has begun (so is current) it is `null` again: the season's end is shown while it is the current season.
 
@@ -390,7 +421,7 @@ A person's targets, dry answers and check-ins belong to their membership of the 
 
 ## Coaches
 
-Three coaches, named in the API by fixed names: `auto`, `trainer` and `chef`. Each is an agent in Automatos; the server holds which one (three settings), and the app never sees an agent's, a person's or a room's Automatos id. A message's `id` in the group chat is opaque to the app (it is the message's id in Automatos, and means nothing outside this API). A coach's name in a path or a body that is not one of the three is `400 invalid_request`.
+Five coaches, named in the API by fixed names: `auto`, `trainer`, `chef`, `physio` and `sleep`. Each is an agent in Automatos; the server holds which one (a setting each). `physio` and `sleep` are optional: while one's setting is empty the server does not have it, `GET /v1/me`'s `capabilities.coaches` leaves it out, and its name is refused as an unknown one is. Wherever this page says "the coaches" it means the ones the server has. The app never sees an agent's, a person's or a room's Automatos id. A message's `id` in the group chat is opaque to the app (it is the message's id in Automatos, and means nothing outside this API). A coach's name in a path or a body that is not one the server has is `400 invalid_request`.
 
 A coach's words reach the app only as a stream (below). The server keeps none of them.
 
@@ -426,6 +457,7 @@ A private turn with one coach. No group is needed.
 
 - `text`: 1 to 2,000 characters after trimming. Line breaks are allowed.
 - `photoId`: optional, Chef only and only while `COACH_PHOTOS` is on (`capabilities.chefPhotos`): one of the person's own uploads not yet used ([Photos](#photos)). It goes to Chef with this turn as a picture (the stored JPEG, base64, `image/jpeg`); Automatos keeps no bytes of it. Any other coach, or the setting off, is `400 invalid_request`; `403 photos_consent_required`; `404 photo_not_found`; `422 picture_refused` when Automatos would not take the picture (too big, or unreadable to the model), with one plain sentence. The server keeps the photo, for the person alone, for 90 days. Chef never puts a number on a picture: no calories, no portion and no weight.
+- `week`: optional, the last seven days from the phone's Health ([A coach and your week](#a-coach-and-your-week)). Not for Chef (`400 invalid_request`).
 - No other field: a body with any other field is `400 invalid_request`.
 - Nothing about the person's group goes into a private turn: no board, no other member's name, no event line.
 
@@ -434,6 +466,27 @@ The server keeps which Automatos conversation carries the person's thread with e
 The answer is a stream of `0:`, `withdraw`, `e:` and `d:{"type":"end","data":{"replyId":"…"}}`. `replyId` names the coach's reply as Automatos saved it, for a report ([Report](#report)); it is `null` when Automatos named none (the turn failed). It is opaque, and good only for a report by this person. The pint button's stream ends the same way.
 
 Refusals before the stream: `400 invalid_request`, `409 turn_in_progress`, `429 limit_reached`, `503 automatos_busy`, and `502 automatos_unavailable` when Automatos is down or refuses the turn (nothing kept, and the turn does not count).
+
+#### A coach and your week
+
+While the person has "Let coaches see my week" on, the app sends the last seven days with each private turn to `auto`, `trainer`, `physio` and `sleep`:
+
+```json
+{
+  "text": "Legs are heavy today.",
+  "week": {
+    "sessions": { "count": 4, "minutes": 190 },
+    "sleepMinutes": 400,
+    "restingHeartRate": 61,
+    "steps": 8200
+  }
+}
+```
+
+- Each of the four is always there, and `null` when the phone does not read it. `sessions` are the totals for the seven days (`count` 0 to 50, `minutes` 0 to 5,000); `sleepMinutes` the mean a night (0 to 1,000); `restingHeartRate` the mean (20 to 220); `steps` the mean a day (0 to 100,000). Whole numbers. All four `null`, any other field or any other kind of value is `400 invalid_request`: there is no field a weight, a time or a place could go in.
+- `403 health_consent_required` without the wording that names it (`2027-03`).
+- The server writes one sentence from the numbers, in fixed words, and gives it to Automatos as the turn's app context: for that reply only, kept nowhere by the server or by Automatos. No figure is in a log line, an error or a table. What the coach answers is kept in Automatos as every reply is, and may mention one.
+- The switch is on the phone, off until the person turns it on, and is not sent: a turn with no `week` is one without it. The pint button's turn, a draft and a group post never carry it.
 
 **There is no history route.** Automatos does not let the product's key read a conversation back, so the server serves no `GET /v1/coaches/{coach}/messages`. The phone keeps each thread. On a new phone a thread starts empty, and the coach still knows the person: what they told it is in their memories (below), and the next turn continues the same Automatos conversation.
 
@@ -463,7 +516,7 @@ Each route here answers `502 automatos_unavailable` when Automatos is down or do
 
 Everything here needs the person to be in a group (`404 no_group`).
 
-**The room.** Each group has one room in Automatos, holding every current member and the three coaches. The app never sees its id.
+**The room.** Each group has one room in Automatos, holding every current member and the coaches. The app never sees its id.
 
 - It is made the first time the group needs it (the first post, or the first round-up), not when the group is made.
 - It is brought up to date before every post and round-up. The server compares the group's current members and their display names with what it last put in the room, and adds, renames and removes the difference.
@@ -478,7 +531,8 @@ Everything here needs the person to be in a group (`404 no_group`).
 **This changes slice A's contract.** Display names are distinct within a group, compared as Automatos compares them: composed (NFC) and case folded (`Ana`, `ANA` and `ana` are one name), with `’` read as `'` (`O’Brien` and `O'Brien` are one name). Accents count: `Sean` and `Seán` are two names. A name is free again once its holder leaves.
 
 - `POST /v1/invites/{code}/join` answers `409 name_taken` when a current member holds the joiner's name.
-- `PUT /v1/me/name` answers `409 name_taken` when the person is in a group and another current member holds the name.
+- `PUT /v1/me/name` answers `409 name_taken` when another current member of any of the person's groups holds the name.
+- No new name may be a coach's (`Auto`, `Trainer`, `Chef`, `Physio`, `Sleep`, compared the same way), whether the server has that coach or not: `PUT /v1/me/name` answers `409 name_taken`. A name held before this rule stays.
 
 `server/name-cases.json` gains `oneNameInAGroup` (pairs that are one name) and `twoNamesInAGroup` (pairs that are two), and its `personNames.invalid` gains names with an invisible character: a name may not hold a Unicode default-ignorable character (for example U+3164, U+115F, U+FFA0, a variation selector, U+034F or a Mongolian variation selector), as Automatos refuses them.
 
@@ -540,7 +594,7 @@ When nothing has been posted in the room since `after`, the server answers from 
 ```
 
 - A coach's message has `"author": { "type": "coach", "coach": "auto", "ai": true }`.
-- `author` is `null` when the writer was erased, or is an agent that is none of the three coaches. In a stream's `turn`, `withdraw` and `turn-end` frames, `coach` is `null` for such an agent.
+- `author` is `null` when the writer was erased, or is an agent that is none of the coaches. In a stream's `turn`, `withdraw` and `turn-end` frames, `coach` is `null` for such an agent.
 - A member's `displayName` is the one the server holds now; a member who has left keeps the last one they had.
 - `removed: true` with `text: null`: the words were erased (their writer was erased, or Automatos's retention took them).
 - `failed: true` with `text: null`: a coach's note that it could not reply. The app shows its own words.
@@ -569,6 +623,18 @@ No event line holds a weight, a place, a route or a heart rate. No event line, p
 A line about a friend (`check_in`, `plan`, `book`, and `challenge_done` with a `member`) also carries `"cheers": { "count", "you", "by": [member] }` ([Cheers](#cheers)). An old app drops a line of a type it does not know and reads the fields it knows of the rest.
 
 What each reader sees is worked out per reader, after the page's cursors (`server/src/chat/visible.ts`): another member's check-in lines while that member shares check-ins ([What the group sees](#what-the-group-sees)), and nothing of a person the reader blocked ([Block](#block)). A `book`, `plan` or `challenge_done` line is not shown between two people when either blocked the other, and a `plan` or `challenge_done` line of another member follows their `checkIns` switch as a check-in line does. So a page can hold fewer than `limit` items while `more` is true; the cursors still move on. When a member switches `checkIns` off or on, their check-in lines come in the next poll: in `gone` for the others while off, as items again when on. A block or an unblock changes what the newest page and older pages show; the app reads the newest page again after either.
+
+### `GET /v1/groups/current/chat/live`
+
+While the chat is on screen the app holds this open, and reads the timeline (`?after=`) when it says so. It carries no message, name or id: what a person may see is decided by the timeline read, as before.
+
+`200` with `Content-Type: text/event-stream` and `Cache-Control: no-cache`, then:
+
+- `event: changed` with `data: {}`: something on the timeline changed (a message, a line, a cheer, a photo, anything taken back). Nothing is said of a check-in, a plan or a challenge done of a member who keeps their check-ins private or has stepped back, since the timeline does not show it. One is sent on opening. Several changes close together may be one.
+- `event: answering` with `data: {"coach":"chef","on":true}`, and `"on":false` when its reply has ended, however it ended. On opening, one for each coach answering now. The app shows "Chef is answering…" until it ends or 3 minutes pass.
+- `: keep` every 20 seconds.
+
+The server ends the stream after 15 minutes, and at once when the person's membership ends, they begin delete all, or they open a third (the oldest goes; two a person at most). The app opens another, after a wait with a random part when it was cut off, never while the chat is off the screen or the app is at the back. It is a help, never the only way: while it is open the app still reads the timeline once a minute, and while it is not, every 5 seconds. `404 no_group`, `403 consent_required`, `409 erase_in_progress` and `400 group_needed` as for any read.
 
 ### `POST /v1/groups/current/chat/messages`
 
@@ -669,7 +735,7 @@ If Automatos is down, the table still shows (it is the server's own line), and t
 
 Body `{ "tell": "auto" }` or `{ "tell": "group" }`.
 
-1. The server records the press. Every press is kept, whatever follows, up to 30 a member in any hour (below); nothing is built on them yet.
+1. The server records the press. Every press is kept, whatever follows, up to 30 a person in any hour (below). `GET /v1/today` counts the last seven days' ([The offer](#the-offer)).
 2. With `"group"` it also writes a `pint` event line in the group's timeline, at most once a member in 30 minutes (a second press inside that time is kept, with no second line).
 3. It runs a private turn with Auto, in the person's thread with Auto. The message is one fixed line the server sends as the person's: "I have just pressed the pint button: I am thinking about having a drink." The app shows its own line for the tap.
 
@@ -684,11 +750,15 @@ Refusals, before anything is kept: `400 invalid_request` and `404 no_group` only
 
 ### The next morning
 
-`GET /v1/today` carries `"pint": { "followUp": { "pressedAt": "…" } }` when the person pressed the button yesterday (in the group's time zone) and has not acknowledged it, and `"pint": { "followUp": null }` otherwise. The app asks its own question.
+`GET /v1/today` carries `"pint": { "followUp": { "pressedAt": "…" }, "lastSevenDays": 1 }` when the person pressed the button yesterday (in the group's time zone), whichever group the press was in, and has not acknowledged it, and `"followUp": null` otherwise. `lastSevenDays` is the person's presses in the last seven days, across their groups. Only the person sees either. The app asks its own question.
 
 ### `DELETE /v1/pint/follow-up`
 
 Acknowledges the waiting follow-up. `204`, also when none was waiting. `404 no_group`.
+
+### The offer
+
+In the private thread with Auto the app may draw a card of fixed words that names another app, for hard days (PRD-003 US-306). `GET /v1/me`'s `offer` is `{ "name": "…", "iosUrl": "https://apps.apple.com/…", "androidUrl": "https://play.google.com/store/apps/…" }` from three server settings, either address `null` when not set, and the whole `null` unless the name and at least one address are. When the card shows is the app's to work out, from `pint.lastSevenDays` and phrase lists on the phone. Nothing about it is ever sent.
 
 ## When Automatos is down or slow
 
@@ -766,7 +836,8 @@ An item: `{ "id", "content": <workout or recipe>, "by": "trainer" | "chef" | "ap
 - `POST /v1/book` `{ "content", "by" }` → `201 { "item" }`. At most 100 a person: `409 book_full`.
 - `by` is a claim the server checks, never taken on trust. The item is kept as `"trainer"` or `"chef"` only when that coach drafted this same content for this person in the last day (the server's receipt, [Drafts](#post-v1workoutsdrafts-post-v1recipesdrafts)); the content is compared after the schema's tidying, so spacing does not matter, but any edit does. A draft laid out from `{ text }` counts too: the coach wrote the layout, though the person chose the text, and what a model wrote keeps its AI caption. Anything else is kept with `by` `null`, and so is `"app"`, which the server cannot prove. The claim is never refused: the answer's `item.by` says what was kept. A report names the coach only for an item kept so.
 - `DELETE /v1/book/{id}` → `204` (also when the person has no such item). A shared one leaves the group's book and its line is taken back.
-- `PUT /v1/book/{id}/share` → `204`, the person's own item into their group's book, with a `book` line. `404 no_group`; `404 item_not_found` for one that is not theirs.
+- An item can be in the book of several of the person's groups, each shared and taken out on its own. `shared` and `addedBy` are about the group asked for; `sharedIn` (in `mine` only) lists the ids of the groups it is shared in.
+- `PUT /v1/book/{id}/share` → `204`, the person's own item into the group's book, with a `book` line. `404 no_group`; `404 item_not_found` for one that is not theirs.
 - `DELETE /v1/book/{id}/share` → `204`: the one who added it, or the group's owner, takes it out; its line is taken back (a poll lists it in `gone`). Another member is `403 owner_only`; one not in the caller's book or their group's as they see it is `404 item_not_found`.
 - `POST /v1/book/{id}/copy` → `201 { "item" }`, a copy of one in the group's book as the caller's own: `by` stays, nothing of who added it is kept. `404 item_not_found`; `409 book_full`.
 - A shared item leaves the group's book when the one who added it leaves, is removed, deletes everything or takes it out; copies others saved stay, with no name on them.
@@ -821,7 +892,7 @@ The line carries `"cheers": { "count", "you", "by": [member] }`, oldest cheer fi
 
 ### `GET /v1/me/sharing`, `PUT /v1/me/sharing`
 
-The person's switches in their current group, kept on their membership: `{ "checkIns": true, "dryDays": true, "tellOnCheckIn": true }`, all `true` when they join. `PUT` takes all three and answers the same shape. `404 no_group`. A new membership starts with all three on again.
+The person's switches in their current group, kept on their membership: `{ "checkIns": true, "dryDays": true, "tellOnCheckIn": true, "steppedBack": false, "weight": null }`. The first three are `true` when they join, and `PUT` takes all three; `steppedBack` ([Step back](#step-back)) may be left out, and then stays as it is. `weight` is what they share ([Share as percent](#share-as-percent)), `{ "counts": -1.6 }` or `null`; a `PUT` that carries it is `400 invalid_request`. The answer is the same shape. `404 no_group`. A new membership starts as if new.
 
 - `checkIns` off: the person's check-in, plan and challenge-done lines are on nobody else's timeline, in no push and in nothing sent to Automatos; their plans are in nobody else's Today, they are in no one else's `doneBy`, and `everyone_trains` does not count them. They are on no sessions board, not counted in the group's sessions bar, and other members read their `trained` in Today as `null`.
 - `dryDays` off: the person is on no dry-days board, not counted in the group's dry-days bar, and their dry days are in nothing sent to Automatos.
@@ -832,6 +903,27 @@ The person's switches in their current group, kept on their membership: `{ "chec
 - The person's own timeline, Today and month are unchanged: their own figures are theirs.
 
 In `GET /v1/boards` such a person is still in `people`, with `"onScoreBoard": false`, and with `null` for every figure they do not share: `week.score`, `week.outOf`, `season.score` when either switch is off; `week.sessions` and `season.sessions` with `checkIns` off; `week.dryDays` and `season.dryDays` with `dryDays` off. Their crowns, `holdsCrown`, `heldCrownLastWeek` and `mostImproved` are those of the live score board, so `0`, `false` and `null` while they are off it. `onScoreBoard` is `true` for everyone else. The boards answer is the same for every member apart from `you`, so a person reads their own row as the group does.
+
+#### Step back
+
+`steppedBack` takes the person out of the group's race and leaves them in its chat. While it is `true`, in that group:
+
+- To everyone else it is exactly as if `checkIns` and `dryDays` were both off: every answer another member can read, every line and every word given to a coach or the round-up is the same for the two. Nothing anywhere says that a person stepped back or came back. They are not on the weight board either. The group's targets do not move.
+- The race's pushes do not reach them: `check_in`, `plan`, `challenge_set` and `trained_today`. `mention`, `message`, `pint`, `round_up` and `cheer` do.
+- Their own Today, month and streak are unchanged.
+
+Their own switches and their shared percent are kept as they left them and hold again when they come back, past weeks included. The crown goes to the next person at once, as with the switches.
+
+#### Share as percent
+
+For a person who shares the percent change in their weight since the season's first day. The phone works it out; kilos are never sent.
+
+- `PUT /v1/me/weight-share` `{ "percent": -2.4, "start": true }` (from -30 to 30, one decimal at most) → `200 { "percent": -2.4, "counts": -1.6 }`. `start` is sent only for the person's own tap on the switch: it turns sharing on, or brings it up to date when it is on already. Without `start` it only brings up to date a share that is on: `409 not_sharing` when none is, and nothing is kept. So an update on its way when the person stops sharing, on this phone or another, can never turn it on again. `403 health_consent_required`; `409 not_in_season` unless the group's current season is running.
+- `DELETE /v1/me/weight-share` → `204`, also when nothing was shared. The server's figures go at once.
+
+`counts` is the figure the board shows. In a week (the season's weeks, above) it can go down by at most 1.0 from where it stood when the last week with an update ended, and in a person's first week of sharing from 0; a rise counts at once and in full; it never goes below -5.0. Weeks with no update give nothing to use later. So -0.6, then -2.4 a week later, counts -0.6 then -1.6; two weeks on with -2.4 again it counts -2.4; and -1.9 after that, -1.9.
+
+The server keeps `counts`, where the last updated week left it and which week that was, never the `percent` sent when the two differ. They go when the person stops sharing, leaves or deletes everything, when the group's next season begins, and 30 days after the season ends. A percent never scores, is never pushed, is on no timeline line, and is in nothing sent to Automatos: not who shares, not a figure.
 
 **Who sees each figure about the caller.** The app labels each "Only you" or "The group sees this" from this table, not from a field:
 
@@ -855,7 +947,9 @@ In `GET /v1/boards` such a person is still in `people`, with `"onScoreBoard": fa
 | `GET /v1/me`      | `targets.dry`                                                               | The group sees whether you do dry days (the dry-days board lists those who do) while `dryDays` is on   |
 | `GET /v1/boards`  | everything                                                                  | The group sees this: the answer is the same for every member                                           |
 
-A weight is never sent, so it is never in this table.
+| `GET /v1/boards` | `weight` | The group sees this while the person shares a percent in it |
+
+Kilos are never sent, so they are never in this table.
 
 ## Push
 
@@ -900,9 +994,10 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 - A person mentioned gets `mention`, not also `message`. Nobody is pushed about their own post, check-in or press, and the one whose mention started a coach's reply gets no push for that reply.
 - `muted` stops every kind for that group.
 - Nothing about a person is pushed to someone who blocked them, and a mention by a blocked person pushes nothing to the blocker. A `cheer` or a `plan` is not pushed to someone the person blocked either.
-- Nothing is pushed to, or about, a person who has not agreed to the current wording or whose delete-all has begun.
+- One thing a person does (a check-in, a plan) is pushed to another once, however many groups they share: through the one the receiver joined first. It does not go through a group where the one who did it does not share check-ins, or that the receiver has muted or stepped back from: the next shared group is tried.
+- Nothing is pushed to, or about, a person who has not agreed to a wording the server still takes or whose delete-all has begun.
 - **Quiet hours:** a push that falls in them is not sent and not kept for later: the timeline has it.
-- **The cap:** at most 12 pushes reach a person in a day (the group's day). Past that nothing is sent that day. A push held back by quiet hours, the mute, a block, the 15 minutes or the 60 minutes does not count.
+- **The cap:** at most 12 pushes reach a person in a day, across their groups (the day on the clock of the group the push is about). Past that nothing is sent that day. A push held back by quiet hours, the mute, a block, the 15 minutes or the 60 minutes does not count.
 - A push is sent after the route has answered: it never holds up an answer or a stream, and a failure to send is logged and dropped. A token Expo says is no longer registered is deleted.
 
 **Android and iPhone.** Both register the same Expo push token (`ExponentPushToken[…]`) and get the same message; a ticket's or a receipt's `DeviceNotRegistered` deletes the token on either, and any other error keeps it. Every message carries two more fields for Android (`server/src/push/expo.ts`):
@@ -914,7 +1009,7 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 
 ### `POST /v1/groups/current/leave`
 
-The caller leaves. `204`. `404 no_group`.
+The caller leaves the group. `204`. `404 no_group`. Their other groups are untouched: what they logged there stays there.
 
 ### `DELETE /v1/groups/current/members/{memberId}`
 
@@ -922,7 +1017,7 @@ The owner removes a current member. `204`. `403 owner_only`. `404 member_not_fou
 
 Both do the same to the membership:
 
-- It ends. Its photos (with their pictures), targets, dry answers, check-ins and pint presses are deleted. Its check-in, pint, joined, plan, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
+- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses and shared percent are deleted. Its check-in, pint, joined, plan, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
 - The person is taken out of the group's room in Automatos at once. If that call fails, the server keeps it owed and tries it again, further apart each time, until Automatos takes it; the next post or round-up puts it right too.
 - What they wrote in the group chat stays, under the name they had (delete all is what removes the words).
 - One `left` line says they are no longer in the group. Leaving and being removed write the same line, and it names nobody who removed anyone.
@@ -942,7 +1037,7 @@ Open before consent and with no group. `204` when everything is deleted. The ste
 1. The server marks that the delete has begun. From then on every other route answers the person `409 erase_in_progress` (the app shows "Deleting your data" and offers the same call again), and nothing is pushed to them or about them.
 2. Automatos erases the person: their memories, their private conversations (a draft's conversation, whose id the server never keeps, included: Automatos erases by person), the words of their messages in the group chat (each message shows `removed`), their place in the room and their consent record. `502 automatos_unavailable` or `503 automatos_busy` when it could not. While a request of the person's that began before step 1 is still running (a coach turn, a group post, a pint button's turn, a forget-all or a `POST /v1/consent`), this step waits: the call answers `503 automatos_busy` with `Retry-After` (at most 5 seconds) and erases nothing yet, because that request could still write a memory, a conversation or a consent record in Automatos after the erase, and it would stay. The same call carries on once it has finished, and so does the server's own job (below).
 3. Their Clerk account is deleted. `502 server_error` when Clerk could not be reached.
-4. The server deletes its own record: their membership as leaving does (so the group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
+4. The server deletes its own record: each of their memberships as leaving does (so a group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
 
 **What delete all leaves.** A report keeps the words (and the picture) it was made about until the report's own time is up (90 days unless the server is set otherwise). If the person made a report, it stays with no reporter. If a report is about a message they wrote, their id goes from it and the words they wrote stay in it until then. Nothing else of theirs is kept by the server, apart from the hash above for its hour: each of their event lines stays only as an empty row with no member and no data, so a poll can drop it. What other members, or a coach, wrote in the group chat stays as it was, even where it names them.
 

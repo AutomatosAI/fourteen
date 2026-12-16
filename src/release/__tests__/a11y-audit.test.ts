@@ -177,12 +177,16 @@ describe('nothing under 11 pt (D38)', () => {
     WHOLE_TREE_MS,
   );
 
-  it('still lints colour literals out of product code (the foundation’s D38 lint half)', async () => {
-    const eslint = new ESLint({ cwd: repoRoot() });
-    const config = await eslint.calculateConfigForFile(path.join(repoRoot(), 'src/ui/Text.tsx'));
-    const rule: unknown = config.rules?.['no-restricted-syntax'];
-    expect(JSON.stringify(rule)).toMatch(/Colour literal \(D-TOKENS\)/);
-  });
+  it(
+    'still lints colour literals out of product code (the foundation’s D38 lint half)',
+    async () => {
+      const eslint = new ESLint({ cwd: repoRoot() });
+      const config = await eslint.calculateConfigForFile(path.join(repoRoot(), 'src/ui/Text.tsx'));
+      const rule: unknown = config.rules?.['no-restricted-syntax'];
+      expect(JSON.stringify(rule)).toMatch(/Colour literal \(D-TOKENS\)/);
+    },
+    WHOLE_TREE_MS,
+  );
 });
 
 describe('every control says what it is to VoiceOver', () => {

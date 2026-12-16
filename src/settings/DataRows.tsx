@@ -1,4 +1,5 @@
-// Settings' rows for the person's data (US-117, US-119, US-120): "What the group sees", "Blocked
+// Settings' rows for the person's data (US-117, US-119, US-120): "What the group sees", "Step back"
+// (US-302, src/sharing: only from a server that has it), "Blocked
 // people" (only while there are any, from GET /v1/blocks) and, last on the screen, "Delete all my
 // data", a destructive row drawn in the danger tone.
 
@@ -11,6 +12,7 @@ import { useBlocks } from '../blocks/use-blocks';
 import { BLOCK_COPY } from '../blocks/strings';
 import { ERASE_COPY } from '../erase/strings';
 import { routes } from '../navigation/routes';
+import { StepBackRow } from '../sharing/StepBackRow';
 import { SHARING_COPY } from '../sharing/strings';
 import { useTokens } from '../styles/theme';
 import { ListRow, Section, Text } from '../ui';
@@ -29,6 +31,7 @@ export function PrivacySection() {
         icon={Eye}
         onPress={() => router.push(routes.sharing)}
       />
+      <StepBackRow />
       {blocked.length === 0 ? null : (
         <ListRow
           title={BLOCK_COPY.row}

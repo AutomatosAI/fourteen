@@ -1,10 +1,15 @@
 // What the group sees (US-117), pushed on Me's stack from Settings: three switches on GET and PUT
 // /v1/me/sharing. "Check-ins" and "Dry days" each show what a friend sees under them (preview.ts);
 // while either is off, the line that the person is off the score board and cannot hold the crown.
-// "Tell the group when I check in" sends nothing while Check-ins is off, and says so.
+// "Tell the group when I check in" sends nothing while Check-ins is off, and says so. While the
+// person has stepped back (US-302) the switches are kept as they are, and every preview and the
+// score board line say what the group really sees: nothing (seenSwitches).
+// Each group has its own switches (PRD-003 US-301): with several, the switcher under the title
+// names the group they are for and changes it (src/group/GroupSwitcher.tsx).
 
 import { View } from 'react-native';
 
+import { GroupSwitcher } from '../group/GroupSwitcher';
 import { routes } from '../navigation/routes';
 import { useMe } from '../onboarding/use-me';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
@@ -13,7 +18,7 @@ import { useToday } from '../today/use-today';
 import { Card, ErrorState, Header, LoadingState, Screen, SwitchRow, Text } from '../ui';
 import { useSaveSharing, useSharing } from './use-sharing';
 import { checkInPreview, dryDaysPreview, scoreBoardNote, type PreviewInput } from './preview';
-import type { Sharing } from './schemas';
+import { seenSwitches, type Sharing } from './schemas';
 import { SHARING_COPY } from './strings';
 
 const LINE_LEVEL = 4;
@@ -40,9 +45,16 @@ function Switches({ sharing }: { readonly sharing: Sharing }) {
     seasonDays: today?.dry.seasonDays ?? null,
   };
   const change = (next: Partial<Sharing>) => save.mutate({ ...sharing, ...next });
-  const note = scoreBoardNote(sharing.checkIns, sharing.dryDays);
+  const seen = seenSwitches(sharing);
+  const steppedBack = sharing.steppedBack === true;
+  const note = steppedBack ? null : scoreBoardNote(seen.checkIns, seen.dryDays);
   return (
     <View style={{ gap: spacing.space3 }}>
+      {steppedBack ? (
+        <Text level={LINE_LEVEL} tone="accent">
+          {SHARING_COPY.steppedBackNote}
+        </Text>
+      ) : null}
       <Card>
         <SwitchRow
           title={SHARING_COPY.checkIns}
@@ -50,14 +62,14 @@ function Switches({ sharing }: { readonly sharing: Sharing }) {
           value={sharing.checkIns}
           onChange={(checkIns) => change({ checkIns })}
         />
-        <Preview line={checkInPreview(sharing.checkIns, input)} />
+        <Preview line={checkInPreview(seen.checkIns, input)} />
         <SwitchRow
           title={SHARING_COPY.dryDays}
           detail={SHARING_COPY.dryDaysDetail}
           value={sharing.dryDays}
           onChange={(dryDays) => change({ dryDays })}
         />
-        <Preview line={dryDaysPreview(sharing.dryDays, input)} />
+        <Preview line={dryDaysPreview(seen.dryDays, input)} />
         {note === null ? null : (
           <Text level={LINE_LEVEL} tone="muted">
             {note}
@@ -83,6 +95,7 @@ export function SharingScreen() {
   return (
     <Screen scroll edges={TAB_SCREEN_EDGES}>
       <Header title={SHARING_COPY.title} backFallback={routes.settings} />
+      <GroupSwitcher />
       <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
         <Text level={LINE_LEVEL} tone="muted">
           {SHARING_COPY.intro}

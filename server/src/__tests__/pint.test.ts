@@ -128,12 +128,12 @@ describe('the next morning', () => {
     const sam = await inGroup(h);
     await press(h, sam);
     const today = await getJson<{ pint: unknown }>(h, sam, '/v1/today');
-    expect(today.pint).toEqual({ followUp: null });
+    expect(today.pint).toEqual({ followUp: null, lastSevenDays: 1 });
     setClock(h, '2027-01-17T08:00:00Z');
-    expect((await getJson<{ pint: unknown }>(h, sam, '/v1/today')).pint).toEqual({ followUp: { pressedAt: '2027-01-16T21:00:00.000Z' } });
+    expect((await getJson<{ pint: unknown }>(h, sam, '/v1/today')).pint).toEqual({ followUp: { pressedAt: '2027-01-16T21:00:00.000Z' }, lastSevenDays: 1 });
     const ack = await h.request({ method: 'DELETE', url: '/v1/pint/follow-up', headers: sam.headers });
     expect(ack.statusCode).toBe(204);
-    expect((await getJson<{ pint: unknown }>(h, sam, '/v1/today')).pint).toEqual({ followUp: null });
+    expect((await getJson<{ pint: unknown }>(h, sam, '/v1/today')).pint).toEqual({ followUp: null, lastSevenDays: 1 });
     expect((await h.request({ method: 'DELETE', url: '/v1/pint/follow-up', headers: sam.headers })).statusCode).toBe(204);
   });
 });

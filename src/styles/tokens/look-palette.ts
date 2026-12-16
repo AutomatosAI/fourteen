@@ -32,10 +32,12 @@ export type PaletteRole =
   /** A dry day. */
   | 'dry'
   | 'crown'
-  /** The three coaches' own colours. */
+  /** The coaches' own colours (Physio and Sleep: PRD-003 US-304). */
   | 'auto'
   | 'trainer'
   | 'chef'
+  | 'physio'
+  | 'sleep'
   /** The strongest button and the selected tab, and the ink on it. */
   | 'main'
   | 'onMain'

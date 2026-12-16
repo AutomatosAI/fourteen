@@ -25,4 +25,29 @@ export const SHARING_COPY = Object.freeze({
   you: 'You',
   notShared: 'Nothing. It’s only yours.',
   loading: 'Reading your switches…',
+  /** While the person has stepped back (US-302): the switches are kept, the group sees none of it. */
+  steppedBackNote:
+    'You’ve stepped back, so the group sees none of this. Your switches are kept for when you come back.',
+});
+
+/** Step back (US-302): the row in Settings, its sheet, and the line on Boards. */
+export const STEP_BACK_COPY = Object.freeze({
+  row: 'Step back',
+  /** With several groups (PRD-003 US-301): the group Step back is about. */
+  inGroup: (group: string) => `In ${group}`,
+  rowLine: 'Off the boards, still in the chat. Nobody is told.',
+  rowOn: 'On. You’re off the boards, still in the chat.',
+  title: 'Step back',
+  lead: 'Off the boards, still in the chat. Nobody is told.',
+  switchTitle: 'Step back in this group',
+  lines: Object.freeze([
+    'You’re on no board and hold no crown. Your check-ins, plans and dry days are on nobody else’s timeline.',
+    'You’re not told about the race: no check-ins, plans or nudges. Mentions, messages, the pint button and the round-up still reach you.',
+    'To everyone else it looks just like keeping your check-ins and dry days private.',
+    'Your own Today, week and month carry on. Come back any time and everything is as you left it.',
+  ]),
+  done: 'Done',
+  boardsTitle: 'You’ve stepped back',
+  boardsLine: 'You’re off the boards and still in the chat. Your own week carries on.',
+  comeBack: 'Come back',
 });

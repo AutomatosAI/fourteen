@@ -3,10 +3,12 @@
 // the person's switches, never from a field of an answer. One case for each row of the table:
 // __tests__/who-sees.test.ts walks every row. Until the switches are read, a figure the switches
 // could hide is labelled as the group seeing it: the label never claims a figure is private when it
-// may not be. A weight is never sent, so it is never here (src/weight labels it "Only you"). Pure.
+// may not be. While the person has stepped back (US-302) the group sees them as with both switches
+// off, and the labels say so. Kilos are never sent, so they are never here (src/weight labels them
+// "Only you"); the weight board's figure is, while the person shares a percent (US-303). Pure.
 
 import type { Seen } from '../today/WhoSees';
-import type { Sharing } from './schemas';
+import { seenSwitches, type Sharing } from './schemas';
 
 /** Every figure about the person the table names, by the answer it comes in. */
 export const FIGURES = [
@@ -56,11 +58,13 @@ export const FIGURES = [
   'me.targets.dry',
   /** GET /v1/boards: everything in it. */
   'boards',
+  /** GET /v1/boards `weight`: the person's row on the weight board (US-303). */
+  'boards.weight',
 ] as const;
 export type Figure = (typeof FIGURES)[number];
 
 /** Who sees a figure, given the switches: the same for every reading of the table. */
-type Rule = 'you' | 'group' | 'checkIns' | 'dryDays' | 'both';
+type Rule = 'you' | 'group' | 'checkIns' | 'dryDays' | 'both' | 'weight';
 
 const RULES: Readonly<Record<Figure, Rule>> = Object.freeze({
   'today.dry.answers': 'you',
@@ -86,22 +90,20 @@ const RULES: Readonly<Record<Figure, Rule>> = Object.freeze({
   'me.targets.sessionsAWeek': 'you',
   'me.targets.dry': 'dryDays',
   boards: 'group',
+  'boards.weight': 'weight',
 });
 
-function seenBy(rule: Rule, sharing: Sharing): Seen {
-  switch (rule) {
-    case 'you':
-      return 'you';
-    case 'group':
-      return 'group';
-    case 'checkIns':
-      return sharing.checkIns ? 'group' : 'you';
-    case 'dryDays':
-      return sharing.dryDays ? 'group' : 'you';
-    case 'both':
-      return sharing.checkIns && sharing.dryDays ? 'group' : 'you';
-  }
-}
+const seen = (shown: boolean): Seen => (shown ? 'group' : 'you');
+
+/** Each rule over the switches as the group meets them. */
+const SEEN_BY: Readonly<Record<Rule, (sharing: Sharing) => Seen>> = {
+  you: () => 'you',
+  group: () => 'group',
+  checkIns: (sharing) => seen(sharing.checkIns),
+  dryDays: (sharing) => seen(sharing.dryDays),
+  both: (sharing) => seen(sharing.checkIns && sharing.dryDays),
+  weight: (sharing) => seen(sharing.weight != null && sharing.steppedBack !== true),
+};
 
 /**
  * The label for a figure: 'group' ("The group sees this") or 'you' ("Only you"). `sharing` is the
@@ -110,5 +112,5 @@ function seenBy(rule: Rule, sharing: Sharing): Seen {
 export function whoSees(figure: Figure, sharing: Sharing | undefined): Seen {
   const rule = RULES[figure];
   if (rule === 'you' || rule === 'group') return rule;
-  return sharing === undefined ? 'group' : seenBy(rule, sharing);
+  return sharing === undefined ? 'group' : SEEN_BY[rule](seenSwitches(sharing));
 }

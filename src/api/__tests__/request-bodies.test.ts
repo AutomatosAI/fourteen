@@ -1,8 +1,11 @@
-// What leaves the phone (PRD 6.12, US-109, D11): every request body the app can send, walked key by
-// key, carries no weight, kilos, percent, place, route or heart rate. Each call is run over a fake
-// server that refuses everything (the body is sent all the same), and every POST, PUT and PATCH in
-// every src/**/routes.ts table must be run here: a new route that can carry a body fails this test
-// until its call is added below, so part 2's calls are held by it too.
+// What leaves the phone (PRD 6.12, US-109, D11; PRD-003 section 8): every request body the app can
+// send, walked key by key, carries no weight, kilos, place or route, and no query string names one.
+// Two things about health may go, each in one request only: the percent change in weight, as
+// `percent`, in PUT /v1/me/weight-share alone (US-303), and the week's averages, as `week`, in a
+// private coach turn alone (US-305: its `restingHeartRate` is the one heart rate key anywhere).
+// Each call is run over a fake server that refuses everything (the body is sent all the same), and
+// every POST, PUT and PATCH in every src/**/routes.ts table must be run here: a new route that can
+// carry a body fails this test until its call is added below, so part 2's calls are held by it too.
 
 import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -42,13 +45,15 @@ import { pressPint } from '../../pint/api';
 import { fakeServer } from '../../onboarding/__tests__/fake-server';
 import { saveTargets } from '../../targets/targets';
 import { answerDry, checkInByHand, checkInFromHealth, takeBackCheckIn } from '../../today/api';
-import type { ApiClient } from '../client';
+import { createApiClient, type ApiClient } from '../client';
+import { fakeTransport, reply, SERVER } from './fake-transport';
 import { block, unblock } from '../../blocks/api';
 import { deleteAll } from '../../erase/api';
 import { leaveGroup, removeMember } from '../../leaving/api';
 import { registerPushToken, saveNotifications, unregisterPushToken } from '../../push/api';
 import { sendReport } from '../../reports/api';
 import { saveSharing } from '../../sharing/api';
+import { deleteWeightShare, putWeightShare } from '../../weight-share/api';
 
 const SRC = join(__dirname, '..', '..');
 
@@ -96,11 +101,20 @@ function keysOf(value: unknown, at = ''): readonly Readonly<{ key: string; at: s
   });
 }
 
-function bannedKeys(body: unknown): readonly string[] {
+function bannedKeys(body: unknown, allowed: readonly string[] = []): readonly string[] {
   return keysOf(body)
-    .filter((each) => isBanned(each.key))
+    .filter((each) => isBanned(each.key) && !allowed.includes(each.at))
     .map((each) => each.at);
 }
+
+/** The one place each health figure may go: the call, and the key where it sits. */
+const HEALTH_FIGURES: readonly Readonly<{ call: RegExp; at: string }>[] = [
+  { call: /^PUT \/v1\/me\/weight-share$/, at: 'percent' },
+  { call: /^POST \/v1\/coaches\/(auto|trainer|physio|sleep)\/turns$/, at: 'week.restingHeartRate' },
+];
+
+const allowedFor = (call: string) =>
+  HEALTH_FIGURES.filter((each) => each.call.test(call)).map((each) => each.at);
 
 /** Every call the app makes, each with the fullest body it can send. */
 const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
@@ -165,6 +179,25 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       muted: true,
     }),
   (client) => saveSharing(client, { checkIns: false, dryDays: true, tellOnCheckIn: false }),
+  // PRD-003: Step back, Share as percent and the week
+  (client) =>
+    saveSharing(client, {
+      checkIns: true,
+      dryDays: true,
+      tellOnCheckIn: true,
+      steppedBack: true,
+      weight: { counts: -1.6 },
+    }),
+  (client) => putWeightShare(client, -2.4, 'g-1'),
+  (client) => putWeightShare(client, -2.4, 'g-1', { start: true }),
+  (client) => deleteWeightShare(client, 'g-1'),
+  (client) =>
+    sendTurn(client, 'trainer', 'Legs are heavy today.', undefined, undefined, {
+      sessions: { count: 4, minutes: 190 },
+      sleepMinutes: 400,
+      restingHeartRate: 61,
+      steps: 8200,
+    }),
   (client) => leaveGroup(client),
   (client) => removeMember(client, 'm-2'),
   (client) =>
@@ -213,6 +246,14 @@ async function sendEveryCall() {
   const server = fakeServer({});
   for (const call of CALLS) await call(server.client).catch(() => undefined);
   return server;
+}
+
+/** Every call again, keeping each request's whole address. */
+async function sendEveryCallWithUrls(): Promise<Readonly<{ urls: readonly string[] }>> {
+  const transport = fakeTransport(() => reply(404, JSON.stringify({ error: { code: 'x' } })));
+  const client = createApiClient({ server: SERVER, getToken: async () => 'token', transport });
+  for (const call of CALLS) await call(client).catch(() => undefined);
+  return { urls: transport.calls.map((request) => request.url) };
 }
 
 type RouteEntry = Readonly<{ method: string; path: string; file: string }>;
@@ -268,11 +309,36 @@ describe('what a request body may carry', () => {
     expect(bannedKeys({ sessionsAWeek: 3, dry: true, startedAt: 'x', background: 1 })).toEqual([]);
   });
 
-  it('no body the app sends carries a weight, kilos, percent, place, route or heart rate', async () => {
+  it('no body carries a weight or kilos; a percent or a heart rate only where each may go', async () => {
     const server = await sendEveryCall();
-    const sent = server.bodies().filter((body) => body !== undefined);
-    expect(sent.length).toBeGreaterThan(0);
-    for (const body of sent) expect(bannedKeys(body)).toEqual([]);
+    const calls = server.calls();
+    const sent = server.bodies().map((body, index) => ({ body, call: calls[index] ?? '' }));
+    expect(sent.filter((each) => each.body !== undefined).length).toBeGreaterThan(0);
+    for (const { body, call } of sent) expect(bannedKeys(body, allowedFor(call))).toEqual([]);
+  });
+
+  it('the percent is in PUT /v1/me/weight-share alone, and the week in a coach turn alone', async () => {
+    const server = await sendEveryCall();
+    const calls = server.calls();
+    const carrying = (key: string) =>
+      server
+        .bodies()
+        .map((body, index) => ({ keys: keysOf(body).map((each) => each.at), call: calls[index] }))
+        .filter((each) => each.keys.includes(key))
+        .map((each) => each.call);
+    expect(carrying('percent')).toEqual(['PUT /v1/me/weight-share', 'PUT /v1/me/weight-share']);
+    expect(carrying('week')).toEqual(['POST /v1/coaches/trainer/turns']);
+    expect(
+      bannedKeys({ week: { restingHeartRate: 61 } }, allowedFor('POST /v1/coaches/chef/turns')),
+    ).toEqual(['week.restingHeartRate']);
+    expect(bannedKeys({ percent: -2.4 }, allowedFor('PUT /v1/me/sharing'))).toEqual(['percent']);
+  });
+
+  it('no query string the app sends names a weight, kilos, percent, place or route', async () => {
+    const transport = (await sendEveryCallWithUrls()).urls;
+    const names = transport.flatMap((url) => [...new URL(url).searchParams.keys()]);
+    expect(names).toContain('group');
+    expect(names.filter(isBanned)).toEqual([]);
   });
 
   it('every route that can carry a body is run by this test', async () => {

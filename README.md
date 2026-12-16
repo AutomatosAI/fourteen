@@ -12,23 +12,29 @@ is under way. Built so far: the first run, sign-up and sign-in with an email cod
 person's name, starting a group and sharing its invite, joining by code or link, Group settings;
 targets, Today with the dry question and check-ins, the boards and the crown, Me's month and the
 season's end; workouts from Apple Health and Health Connect, weight kept on the phone, the daily dry
-reminder and the invite card; and the coaches (Auto, Trainer, Chef) in private threads, the group
+reminder and the invite card; and the coaches in private threads, the group
 chat with mentions and the Sunday round-up, the pint button, What Auto knows, and the safety gate
 that screens what is sent and shown (`docs/safety.md`); pushes from the group (with the person's
 permission), choosing what the group sees, muting a group, leaving a group and removing a person,
 reporting a message or a coach's reply and blocking a person, and deleting all your data. Every
 day (PRD-002): workouts you can follow one move at a time and recipes, from the app, Trainer and
 Chef, kept in your own book or the group's; the week's challenge; cheers and who's training; and
-the drinks not had and money kept, worked out on the phone; photos for the group, a check-in or a coach (a coach is sent one only when the server's setting is on); and steps, distance, sleep and resting heart rate read on the phone, never sent. The rest of the features come in later
-waves.
+the drinks not had and money kept, worked out on the phone; photos for the group, a check-in or a coach (a coach is sent one only when the server's setting is on); and steps, distance, sleep and resting heart rate, read on the phone and shown only to the person.
+The full app (PRD-003): up to five groups for one person; Step back (off the boards, still in the
+chat); a weight percent shared with a group, if the person chooses, never the kilos; two more
+coaches, Physio and Sleep; the week's averages sent to a coach with a private message, if the person
+chooses; a card that offers a kind way out; the group chat live; home-screen widgets; and the
+store's age signal, read on the phone. Real trainers are a later phase.
 
 ## Where things are
 
 - `docs/prd/PRD-001-FOURTEEN.md`: what the product is, its rules and its stories, wave by wave.
-- `docs/prd/PRD-002-EVERY-DAY.md`: the every-day features that come after the first release.
+- `docs/prd/PRD-002-EVERY-DAY.md`: the every-day features.
+- `docs/prd/PRD-003-THE-FULL-APP.md`: several groups, Step back, the percent, the two new coaches, the
+  live chat, the widgets and the rest of the full app.
 - `docs/design/`: the design's tokens and vectors, and how its step names map onto the app's.
-- `docs/persona/`: the personas of the three agents (Auto, Trainer, Chef), as they are given to
-  Automatos.
+- `docs/persona/`: the personas of the five agents (Auto, Trainer, Chef, Physio, Sleep), as they are
+  given to Automatos.
 - `docs/safety.md`: the safety gate, and the help content with the page each number was checked on.
 - `server/`: Fourteen's server, its own package (`server/README.md`).
 - `TEMPLATE.md`: what came from the template, and where the app differs from the app standard.

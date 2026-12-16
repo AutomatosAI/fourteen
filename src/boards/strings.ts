@@ -33,7 +33,7 @@ export const BOARDS_COPY = Object.freeze({
   crownsShared: (shared: number) => `${count(shared, 'crown', 'crowns')}, shared`,
   crownsBoth: (won: number, shared: number) => `${count(won, 'crown', 'crowns')}, ${shared} shared`,
   /** What a row says to VoiceOver and TalkBack: "Rank 3, Tom, You, 11". */
-  rowLabel: (rank: number, name: string, value: number, notes: readonly string[]) =>
+  rowLabel: (rank: number, name: string, value: number | string, notes: readonly string[]) =>
     [`Rank ${rank}`, name, ...notes, String(value)].join(', '),
   pinned: 'Pinned: your row',
   beforeSeason: (date: string) => `The boards start on ${date}.`,
@@ -45,6 +45,10 @@ export const BOARDS_COPY = Object.freeze({
   youNotSharing:
     'You’re not sharing this, so you’re not on this board. Change it in What the group sees.',
   outOfDate: 'The boards as this phone last had them. They update when you’re back online.',
+  /** The weight board (US-303): only those who share a percent, the figure that counts. */
+  weight: 'Weight',
+  weightLine: 'Change since the season began',
+  weightNote: 'Only people who share it are here. At most 1% a week counts, and nothing past 5%.',
 });
 
 export const SEASON_END_COPY = Object.freeze({

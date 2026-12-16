@@ -4,8 +4,9 @@
 //
 // Starting a group is one transaction: the group, its owner (the person, role 'owner'), its first
 // season and its first invite. A group's state carries THE current season (groups/current-season.ts)
-// and the rest of its seasons in date order. A person already in a group is refused by members_one_current_group, even
-// when they start two groups at once (groups/refusal.ts).
+// and the rest of its seasons in date order. A person may be in up to 5 groups: a sixth is refused by
+// members_person_cap, even when they start two groups at once (groups/refusal.ts). Starting a group
+// carries the person's targets into it (groups/carried-targets.ts).
 
 import { randomUUID } from 'node:crypto';
 
@@ -22,17 +23,18 @@ import { groupTodayOf, seasonsOf, type Season } from './current-season.js';
 export type { Season } from './current-season.js';
 import { leave, type Leaving, type Left } from './leaving.js';
 import { MEMBER_ORDER } from './order.js';
+import { carryTargetsIn } from './carried-targets.js';
 import { refusalOf } from './refusal.js';
+import { marksOf, membershipsOf, type Membership, type Role } from './several.js';
 import type { CreateGroup, PatchGroup } from './schemas.js';
 import { addSeasonIn, moveSeasonIn, patchTargetOf, type NewSeason, type SeasonChange, type SeasonDates } from './season-changes.js';
-import { setMuted, setSharing } from './switches.js';
+import type { Sharing } from './sharing.js';
+import { setMuted, setSharing, type SharingChange } from './switches.js';
 
-export type Role = 'owner' | 'member';
+export type { Membership, Role } from './several.js';
 
-export type Membership = Readonly<{ groupId: string; name: string; role: Role }>;
-
-/** A member's switches on what the group sees, and their mute of the group (docs/api.md). */
-export type Sharing = Readonly<{ checkIns: boolean; dryDays: boolean; tellOnCheckIn: boolean }>;
+/** A member's switches on what the group sees (docs/api.md): groups/sharing.ts reads them. */
+export type { Sharing } from './sharing.js';
 
 export type Member = Readonly<{
   memberId: string;
@@ -40,7 +42,11 @@ export type Member = Readonly<{
   displayName: string;
   role: Role;
   joinedAt: Date;
-  sharing: Sharing;
+  /** Their switches as they set them: only their own GET and PUT /v1/me/sharing read these. What
+   * anyone else sees of them is `sharingOf(member)` (groups/sharing.ts), which also reads Step back. */
+  switches: Sharing;
+  /** They stepped back in this group (docs/api.md, "Step back"). */
+  steppedBack: boolean;
   muted: boolean;
   /** Their delete all has begun: the room in Automatos never holds them again (chat/room-sync.ts). */
   erasing: boolean;
@@ -63,8 +69,12 @@ export type GroupState = Readonly<{
 }>;
 
 export interface GroupStore {
-  /** The person's current group and role, or null when they are in none. */
+  /** The person's first current group (the one joined first) and role, or null when they are in none. */
   membershipOf(personId: PersonId): Promise<Membership | null>;
+  /** Every current group of the person's, the one joined first first (groups/several.ts). */
+  membershipsOf(personId: PersonId): Promise<Membership[]>;
+  /** Each group's mark for GET /v1/me, by its id: opaque, and changed whenever its timeline is. */
+  marksOf(personId: PersonId, groupIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** The group as it stands at `at` (its open invite is one that has not expired by then). */
   stateOf(groupId: string, at: Date): Promise<GroupState>;
   /** Starts a group with the person as its owner, and its first invite; the group's id. */
@@ -74,7 +84,8 @@ export interface GroupStore {
   update(groupId: string, patch: PatchGroup, at: Date): Promise<void>;
   /** Ends a membership (groups/leaving.ts). */
   leave(leaving: Leaving): Promise<Left>;
-  setSharing(memberId: string, sharing: Sharing): Promise<void>;
+  /** The member's switches, and Step back when the change names it (left out: as it was). */
+  setSharing(memberId: string, change: SharingChange, at: Date): Promise<void>;
   setMuted(memberId: string, muted: boolean): Promise<void>;
   /** The owner adds a season (groups/season-changes.ts). Throws a SeasonRefusal. */
   addSeason(groupId: string, ownerId: PersonId, season: NewSeason, at: Date): Promise<SeasonChange>;
@@ -86,7 +97,6 @@ export interface GroupStore {
 }
 
 const role = z.enum(['owner', 'member']);
-const MembershipRow = z.object({ group_id: z.string(), name: z.string(), role });
 const GroupRow = z.object({
   id: z.string(),
   name: z.string(),
@@ -102,6 +112,7 @@ const MemberRow = z.object({
   shares_check_ins: z.boolean(),
   shares_dry_days: z.boolean(),
   tell_on_check_in: z.boolean(),
+  stepped_back: z.boolean(),
   muted: z.boolean(),
   erasing: z.boolean(),
 });
@@ -110,6 +121,7 @@ const InviteRow = z.object({ code: z.string(), expires_at: z.date() });
 /** A member as memberOf reads it; takes `m` as the members table's alias and `p` as people's. */
 export const MEMBER_COLUMNS =
   'm.id, m.person_id, p.display_name, m.role, m.joined_at, m.shares_check_ins, m.shares_dry_days, m.tell_on_check_in, m.muted, ' +
+  '(m.stepped_back_at IS NOT NULL) AS stepped_back, ' +
   '(p.erasing_at IS NOT NULL) AS erasing';
 
 export class GroupNotFound extends Error {
@@ -120,15 +132,8 @@ export class GroupNotFound extends Error {
 }
 
 async function membershipOf(db: Db, personId: PersonId): Promise<Membership | null> {
-  const result = await db.query(
-    `SELECT m.group_id, g.name, m.role FROM members m JOIN groups g ON g.id = m.group_id
-      WHERE m.person_id = $1 AND m.left_at IS NULL`,
-    [personId],
-  );
-  const [row] = result.rows;
-  if (row === undefined) return null;
-  const parsed = MembershipRow.parse(row);
-  return { groupId: parsed.group_id, name: parsed.name, role: parsed.role };
+  const [first] = await membershipsOf(db, personId);
+  return first ?? null;
 }
 
 function memberOf(row: Row): Member {
@@ -139,7 +144,8 @@ function memberOf(row: Row): Member {
     displayName: parsed.display_name,
     role: parsed.role,
     joinedAt: parsed.joined_at,
-    sharing: { checkIns: parsed.shares_check_ins, dryDays: parsed.shares_dry_days, tellOnCheckIn: parsed.tell_on_check_in },
+    switches: { checkIns: parsed.shares_check_ins, dryDays: parsed.shares_dry_days, tellOnCheckIn: parsed.tell_on_check_in },
+    steppedBack: parsed.stepped_back,
     muted: parsed.muted,
     erasing: parsed.erasing,
   };
@@ -190,10 +196,12 @@ async function createIn(tx: Queryable, ownerId: PersonId, group: CreateGroup, at
     group.timeZone,
     at,
   ]);
+  const memberId = randomUUID();
   await tx.query(
     `INSERT INTO members (id, group_id, person_id, role, joined_at) VALUES ($1, $2, $3, 'owner', $4)`,
-    [randomUUID(), groupId, ownerId, at],
+    [memberId, groupId, ownerId, at],
   );
+  await carryTargetsIn(tx, { memberId, personId: ownerId, zone: group.timeZone, at });
   await tx.query(
     `INSERT INTO seasons (id, group_id, starts_on, ends_on, sessions_target, dry_days_target, forfeit)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
@@ -258,6 +266,8 @@ async function seasonLineCandidates(db: Db, at: Date): Promise<string[]> {
 export function createGroupStore(db: Db): GroupStore {
   return Object.freeze({
     membershipOf: (personId: PersonId) => membershipOf(db, personId),
+    membershipsOf: (personId: PersonId) => membershipsOf(db, personId),
+    marksOf: (personId: PersonId, groupIds: readonly string[]) => marksOf(db, personId, groupIds),
     stateOf: (groupId: string, at: Date) => stateOf(db, groupId, at),
     create: async (ownerId: PersonId, group: CreateGroup, at: Date): Promise<string> => {
       try {
@@ -268,7 +278,7 @@ export function createGroupStore(db: Db): GroupStore {
     },
     update: (groupId: string, patch: PatchGroup, at: Date) => update(db, groupId, patch, at),
     leave: (leaving: Leaving) => leave(db, leaving),
-    setSharing: (memberId: string, sharing: Sharing) => setSharing(db, memberId, sharing),
+    setSharing: (memberId: string, change: SharingChange, at: Date) => setSharing(db, memberId, change, at),
     setMuted: (memberId: string, muted: boolean) => setMuted(db, memberId, muted),
     addSeason: (groupId: string, ownerId: PersonId, season: NewSeason, at: Date) =>
       db.transaction((tx) => addSeasonIn(tx, groupId, ownerId, season, at)),

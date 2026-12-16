@@ -23,7 +23,13 @@ safety gate (US-121, `docs/safety.md`). Slice D: push (US-116, C-21: the token s
 person's permission, the one ask shared with the daily question, a tap opening the chat at its
 item), what the group sees (C-16, US-117), mute and the notification settings (C-18), leaving a
 group and removing a person (US-119, US-120), report and block (C-10, US-120: Report this on every
-coach message, rule 9.2) and delete all my data (US-119). Later waves only on the owner's word.
+coach message, rule 9.2) and delete all my data (US-119).
+
+PRD-002 added every day: workouts and recipes, the player, the challenge, cheers, plans, drinks not
+had, photos, and steps, sleep and heart rate. PRD-003 is the full app: up to five groups a person
+(`?group=` on every route about one), Step back, the weight percent, Physio and Sleep, the week a
+coach may see, the way-out card, the chat live, the widgets and the store's age signal. Anything past
+it (real trainers first) only on the owner's word.
 
 ## The rule
 
@@ -58,10 +64,13 @@ talks to Automatos. Read `server/README.md` before working there.
 | `npx expo-doctor`                               | Expo's project checks                                                                                                           |
 | `node scripts/check-no-keys.mjs`                | no Automatos key, Clerk secret key or webhook signing secret in the repository (CI: `key-scan.yml`)                             |
 | `node scripts/generate-licences.mjs`            | rewrites `src/about/licences.json` after a dependency change                                                                    |
+| `npx tsx scripts/generate-widget-theme.ts`      | rewrites `targets/widget/Generated.swift` after a change to the looks or the widgets' words (a test fails when it is stale)     |
 
 CI (`.github/workflows/ci.yml`): jobs `typecheck · lint · test` and `expo-doctor · iOS bundle`
 (names are read by branch protection: do not rename). `key-scan.yml` runs the key scan;
-`server.yml` is the server's; `malware-scan.yml` is never edited. Actions are pinned by SHA
+`server.yml` is the server's; `native-compile.yml` compiles both phones natively, unsigned, by hand only
+(Run workflow, or the label `native-compile` put on a pull request);
+`malware-scan.yml` is never edited. Actions are pinned by SHA
 (`src/config/__tests__/workflow-pins.test.ts`).
 
 ## Environment
@@ -119,6 +128,7 @@ src/plans/            who's training: Today's "Training today?" card and the pla
 src/cheers/           cheers on a friend's event line in the group chat
 src/drinks/           drinks not had and money kept, private: kept in the encrypted store only
 src/safety/           the safety gate: checkBeforeSend, checkBeforeShow, the phrase lists and help content as data (docs/safety.md)
+src/way-out/          the card under Auto's reply (PRD-003 US-306): step back, or the other app; its phrase lists as data, kept on the phone only
 src/app-state/        the signed-in gate, the session's client, the persisted cache
 src/session/          leaving (leave.ts: the one clearing), the reinstall check
 src/storage/          the encrypted key-value store and the one keychain registry
@@ -129,6 +139,8 @@ src/me/               Me: the month and the tiles
 src/targets/          Your targets (sessions a week, the dry days switch, the weight row)
 src/health/           Apple Health and Health Connect behind one port (native.ts, native.android.ts), the ask, workouts sent as check-ins
 src/weight/           weight, private: kept in the encrypted store only, the percent worked out on the phone
+src/weight-share/     Share as percent (US-303): the percent alone is sent, with its own consent; never kilos, never a coach
+src/coach-week/       Let coaches see my week (US-305): the week's averages with a private turn, with its own consent; never weight
 src/reminders/        the daily dry question, a local notification (expo-notifications), its time in Settings
 src/push/             push: the token sent with permission, a tap opening the chat, mute and the settings
 src/sharing/          what the group sees: the sharing switches, the preview and the "Who sees this" lines
@@ -137,6 +149,8 @@ src/reports/          Report and Report this: the ReportSheet and its state mach
 src/blocks/           block and unblock: the BlockSheet and the Blocked people list
 src/erase/            delete all my data: the confirm, the deleting screen and the gate that clears the phone after
 src/settings/         the Settings screen; app/(app)/(tabs)/me/settings only mounts it
+src/age/              the store's age signal before sign-up (US-309): read on the phone, never sent; "Fourteen is for 18 and over"
+src/widgets/          the home-screen widgets (US-308): the note Today leaves, the iPhone's App Group port, Android's drawing and task
 src/about/            About and Licences (licences.json written by scripts/generate-licences.mjs)
 src/brand/            APP_NAME, POWERED_BY and the "Powered by Automatos AI" caption
 src/styles/, src/ui/  the fourteen palette, type and primitives (tokens only, no colour literals)
@@ -146,6 +160,9 @@ src/core/             vendored from Automatos at a pinned commit (check:core); n
 src/config/           tests only: app.json, the icons and splash, eas.json, the workflows
 src/release/__tests__ the release audits; what differs by app lives in settings/ (rule 14.2)
 plugins/              config plugins: build-environment (app.config.js), with-health-privacy, with-gradle-memory
+targets/widget/       the iPhone's WidgetKit extension (Swift), linked by @bacons/apple-targets; Generated.swift is written by
+                      scripts/generate-widget-theme.ts and held by a test
+index.ts              the entry (package.json "main"): expo-router's, then the widgets' task
 scripts/              release-env guard, key scan, sync-core, check-routes, licences, the Android icons; release/ (first release, state check, IPA and APK scans)
 server/               Fourteen's server, its own package
 ```
@@ -191,10 +208,17 @@ colour literals; copy in one `strings.ts` per feature.
   `react-dom` and `react-dom/client` to no-op shims in `shims/react-dom/`.
 - **Clerk ships `import.meta`.** `babel.config.js` keeps `unstable_transformImportMeta: true` and
   `react-native-worklets/plugin`.
-- **extraPods and iOS 17.** `expo-build-properties` keeps `ios.extraPods` GoogleUtilities and
-  RecaptchaInterop with `modular_headers: true` and `ios.deploymentTarget: "17.0"`: Clerk's
-  autolinked podspecs need both. Clerk's own config plugin is not wired (it adds Sign in with Apple
-  and Clerk's native UI packages).
+- **Clerk's native module is linked on neither phone, and iOS stays 17.** `package.json`
+  `expo.autolinking.{android,ios}.exclude` leaves `@clerk/expo`'s module out (it kept its own copy
+  of the token; `src/auth/__tests__/native-copy.test.ts`), so its Google Sign-In pods and the
+  `ios.extraPods` they needed are gone. `ios.deploymentTarget: "17.0"` stays, the app's and its
+  widget's minimum. Clerk's own config plugin is not wired (it adds Sign in with Apple and Clerk's
+  native UI packages).
+- **Xcode 26.** `expo-age-range` imports `DeclaredAgeRange`, which only the iOS 26 SDK has: an
+  iOS build needs Xcode 26 (the SDK 54 build image has it). `.github/workflows/native-compile.yml`
+  compiles both phones by hand, unsigned, before a paid build (Commands, above).
+- **Only `.android` files import `react-native-android-widget`**: its module throws when asked
+  for on an iPhone (`src/widgets/__tests__/widget-wiring.test.ts`).
 - **ITMS-90683.** App Store Connect bounces a binary that references a privacy framework without
   its usage string, even if the app never asks. Every referenced framework has an honest notice
   naming Fourteen (`docs/native-modules.md`, Symbols and usage keys).

@@ -2,13 +2,16 @@
 // will see), or "Never mind". Either choice posts the press and opens Auto's private thread, where
 // the fixed line and Auto's reply stream. A press that did not go (refused, or Auto still answering)
 // says so plainly and the sheet stays, so it can be tried again: it never looks like it worked
-// (outcome.ts).
+// (outcome.ts). With several groups (PRD-003 US-301) "Tell the group" names the group it tells, the
+// one on screen to start with, and Change picks another.
 
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { threadPath } from '../coaches/coaches';
+import { GroupChoice, useGroupChoice } from '../group/GroupChoice';
+import { useMyGroups } from '../group/use-on-screen';
 import { useMe } from '../onboarding/use-me';
 import { useTokens } from '../styles/theme';
 import { Button, ListRow, Sheet, Text, useAnnounce } from '../ui';
@@ -25,7 +28,10 @@ export type PintSheetProps = {
 function Body({ onClose }: Pick<PintSheetProps, 'onClose'>) {
   const { spacing } = useTokens();
   const router = useRouter();
-  const press = usePressPint();
+  const told = useGroupChoice();
+  const { groups, several } = useMyGroups();
+  const press = usePressPint(told.groupId);
+  const toldName = groups.find((group) => group.id === told.groupId)?.name;
   const name = useMe().data?.displayName ?? '';
   const [busy, setBusy] = useState<Tell | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -55,11 +61,14 @@ function Body({ onClose }: Pick<PintSheetProps, 'onClose'>) {
         disabled={busy !== null}
       />
       <ListRow
-        title={PINT_COPY.tellGroup}
+        title={
+          several && toldName !== undefined ? PINT_COPY.tellNamed(toldName) : PINT_COPY.tellGroup
+        }
         summary={PINT_COPY.tellGroupNote(name)}
         onPress={() => choose('group')}
         disabled={busy !== null}
       />
+      <GroupChoice groupId={told.groupId} onChange={told.setGroupId} words={PINT_COPY.tellsWhich} />
       {failed === null ? null : (
         <Text level={4} tone="danger" accessibilityLiveRegion="polite">
           {failed}

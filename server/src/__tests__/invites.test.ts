@@ -214,12 +214,13 @@ describe('POST /v1/invites/{code}/join', () => {
     expect(errorOf(await join(h, ana, 'not-a-code')).code).toBe('invite_not_found');
   });
 
-  it('answers name_required and already_in_group before the code is looked at', async () => {
+  it('answers name_required before the code is looked at; already_in_group only for a code of a group the person is in', async () => {
     const h = await harness(db);
-    const { sam } = await ownerWithGroup(h);
+    const { sam, code } = await ownerWithGroup(h);
     const unnamed = await consented(h);
     expect(errorOf(await join(h, unnamed, 'not-a-code')).code).toBe('name_required');
-    expect(errorOf(await join(h, sam, 'ZZZZZZ')).code).toBe('already_in_group');
+    expect(errorOf(await join(h, sam, 'ZZZZZZ')).code).toBe('invite_not_found');
+    expect(errorOf(await join(h, sam, code)).code).toBe('already_in_group');
   });
 
   it('refuses a 21st person 409 group_full, and shows the group full', async () => {

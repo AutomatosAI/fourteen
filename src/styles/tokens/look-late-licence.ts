@@ -3,6 +3,9 @@
 // file's names). a6 was added so six people have six fills, and unlit (the dot board's unlit dots,
 // drawn in the line) so they can be lifted apart from the hairlines. A colour moved so a contrast
 // test passes is in ADJUSTED with the drawn value and why; the palette below holds the drawn one.
+// physio and sleep (PRD-003 US-304) were added after the drawing: chosen to read at AA on a coach's
+// bubble and on a card, and to stand apart from the other coaches, a dry day, a session and the
+// crown (src/styles/tokens/__tests__/coach-colours.test.ts).
 
 import { withAdjusted, type Adjusted, type LookPalettes } from './look-palette';
 
@@ -21,6 +24,8 @@ const DRAWN: LookPalettes = Object.freeze({
     auto: '#AB3C85',
     trainer: '#D94610',
     chef: '#47821B',
+    physio: '#0257D0',
+    sleep: '#6816A1',
     main: '#4A1F5C',
     onMain: '#FFFFFF',
     yes: '#0A7681',
@@ -50,6 +55,8 @@ const DRAWN: LookPalettes = Object.freeze({
     auto: '#F79CCB',
     trainer: '#FF6F3C',
     chef: '#A4DC74',
+    physio: '#7DB5FF',
+    sleep: '#C487FF',
     main: '#FF6F3C',
     onMain: '#150B1A',
     yes: '#59D0D8',

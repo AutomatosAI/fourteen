@@ -90,7 +90,7 @@ export function createApp(deps: AppDeps): express.Express {
   // Refused sign-ins are limited per address in front of every /v1 route, unknown ones included.
   app.use('/v1', limits.refusals);
 
-  app.get('/healthz', limits.open, healthz);
+  app.get('/healthz', limits.open, healthz(deps));
   app.get('/readyz', limits.open, readyz(deps));
   app.get('/j/:code', limits.open, invitePage);
   app.get(LEGAL_PATHS.privacy, limits.open, privacyPage);

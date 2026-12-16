@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { useApiClient } from '../app-state/session';
+import { useGroupClient } from '../group/use-on-screen';
 import { liveNow } from '../session/generation';
 import { useToast } from '../ui';
 import { setCheer } from './api';
@@ -24,7 +24,7 @@ function without(map: ReadonlyMap<string, boolean>, key: string): ReadonlyMap<st
 }
 
 export function useCheers(readNow: () => void, items: readonly ChatItem[]): CheersOnPhone {
-  const client = useApiClient();
+  const { client } = useGroupClient();
   const toast = useToast();
   const [wanted, setWanted] = useState<ReadonlyMap<string, boolean>>(new Map());
   const out = useRef<ReadonlySet<string>>(new Set());

@@ -5,7 +5,7 @@
     {
       "key": "NSHealthShareUsageDescription",
       "kind": "used",
-      "string": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show only you on this phone. Your weight never leaves this phone.",
+      "string": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show you on this phone. Your weight in kilos never leaves this phone. Your week's averages go to the coaches you message only if you switch that on.",
       "needs": ["HealthKit: HKHealthStore"],
       "proposed": null
     },

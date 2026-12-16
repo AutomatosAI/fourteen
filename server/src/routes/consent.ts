@@ -3,7 +3,8 @@
 // the product's retention: automatos/client.ts). Safe to send twice: the first agreement's time is
 // kept, and once Automatos has taken the record it is not asked again.
 //
-//   200 { agreed: true, version }  both are on record
+//   200 { agreed: true, version }  both are on record (an older version than the person's latest
+//                                  records nothing new: the latest stands)
 //   409 consent_version_stale      `version` is not a wording the gate takes (GATE_CONSENT_VERSIONS:
 //                                  an app one wording behind still agrees to its own)
 //   502 automatos_unavailable      the server's record is kept; the same call finishes it
@@ -21,7 +22,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 
 import { AutomatosError } from '../automatos/index.js';
-import { GATE_CONSENT_VERSIONS } from '../consent/store.js';
+import { GATE_CONSENT_VERSIONS, type ConsentRecord } from '../consent/store.js';
 import type { AppDeps } from '../deps.js';
 import { clerkUserOf } from '../http/auth.js';
 import { bodyOf } from '../http/body.js';
@@ -52,18 +53,26 @@ async function recordInAutomatos(deps: Deps, res: Response, personId: PersonId):
   }
 }
 
+/** The wording to record: the one sent, or the person's later one already on the server. A later
+ * agreement never takes an earlier one away, so an older version sent after a newer one changes
+ * nothing; it still finishes the newer one's record in Automatos, which is the same call. */
+function versionToRecord(sent: string, latest: ConsentRecord | null): string {
+  return latest !== null && GATE_CONSENT_VERSIONS.includes(latest.version) && latest.version > sent ? latest.version : sent;
+}
+
 export function postConsent(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const { version } = bodyOf(ConsentBody, req);
     if (!GATE_CONSENT_VERSIONS.includes(version)) throw consentVersionStale();
     const { person, created } = await deps.store.findOrCreatePerson(clerkUserOf(res));
     if (created) deps.log.info('person.created', { person: person.id, requestId: requestIdOf(res) });
-    const record = await deps.consents.agree(person.id, version, deps.now());
+    const recorded = versionToRecord(version, await deps.consents.latestFor(person.id));
+    const record = await deps.consents.agree(person.id, recorded, deps.now());
     if (record.automatosRecordedAt === null) {
       const token = await leaseOrRefuse(deps, person.id, 'consent', deps.now());
       try {
         await recordInAutomatos(deps, res, person.id);
-        await deps.consents.markRecorded(person.id, version, deps.now());
+        await deps.consents.markRecorded(person.id, recorded, deps.now());
       } finally {
         await deps.chat.coaches.releaseLease(person.id, 'consent', token);
       }

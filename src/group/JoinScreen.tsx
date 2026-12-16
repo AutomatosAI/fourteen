@@ -5,7 +5,10 @@
 // so (C-Edge), and a full group, a person already in one and too many tries each have their words.
 // A name another member already uses (409 name_taken) asks for another name, then tries the same
 // join again (RenameToJoin.tsx). Editing the code or pressing Find forgets the last refusal, and a
-// refusal only ever speaks for the code it was made for (join-footer.ts).
+// refusal only ever speaks for the code it was made for (join-footer.ts). A person already in a
+// group joins another the same way (PRD-003 US-301) and lands in it; a code for a group they are in
+// (409 already_in_group) offers to open that group, and a sixth group (409 too_many_groups) says
+// why not.
 
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -18,10 +21,12 @@ import { Button, TextField } from '../ui';
 import { codeProblem, INVITE_CODE_LENGTH, normaliseCode } from './invite-code';
 import { InvitePreviewBody, PreviewNote } from './InvitePreviewBody';
 import { joinFooter } from './join-footer';
-import { refusalWords } from './refusals';
+import { refusalCode, refusalWords } from './refusals';
 import { RenameToJoin } from './RenameToJoin';
-import { JOIN_COPY } from './strings';
+import { GROUPS_COPY, JOIN_COPY } from './strings';
+import { backFromAdding, groupToOpen } from './switcher';
 import { useInvitePreview, useJoinGroup } from './use-group';
+import { useMyGroups, usePickGroup } from './use-on-screen';
 
 /** Room for the spaces and dashes a person may type around the six characters. */
 const TYPED_MOST = INVITE_CODE_LENGTH * 2;
@@ -39,7 +44,7 @@ function useJoin() {
   const router = useRouter();
   const join = useJoinGroup();
   const once = useOneAtATime();
-  // one join at a time: a second would come back already_in_group while the first worked
+  // one join at a time: a second would come back already_in_group (that group) while the first worked
   const send = (code: string) =>
     once((done) =>
       join.mutate(code, { onSuccess: () => router.replace(routes.group), onSettled: done }),
@@ -79,8 +84,31 @@ function JoinFooter({ looked, preview, join, onJoin, onFind }: JoinFooterProps) 
   return (
     <>
       <PreviewNote words={footer.error === undefined ? undefined : refusalWords(footer.error)} />
-      {button}
+      {refusalCode(footer.error) === 'already_in_group' ? (
+        <OpenGroup groupName={preview.data?.groupName} />
+      ) : (
+        button
+      )}
     </>
+  );
+}
+
+/** After 409 already_in_group: open that group, when the person's groups name it once. */
+function OpenGroup({ groupName }: { readonly groupName: string | undefined }) {
+  const router = useRouter();
+  const { groups } = useMyGroups();
+  const pick = usePickGroup();
+  const group = groupToOpen(groups, groupName);
+  if (group === null) return null;
+  return (
+    <Button
+      label={GROUPS_COPY.open(group.name)}
+      onPress={() => {
+        pick(group.id);
+        router.replace(routes.group);
+      }}
+      fullWidth
+    />
   );
 }
 
@@ -91,6 +119,7 @@ export function JoinScreen() {
   const [fieldError, setFieldError] = useState<string | undefined>();
   const preview = useInvitePreview(looked);
   const { join, send } = useJoin();
+  const { groups } = useMyGroups();
   const find = () => {
     join.reset();
     const problem = codeProblem(typed);
@@ -114,7 +143,11 @@ export function JoinScreen() {
     <JoinFooter looked={looked} preview={preview} join={join} onJoin={send} onFind={find} />
   );
   return (
-    <FlowScreen title={JOIN_COPY.title} backFallback={routes.startOrJoin} footer={footer}>
+    <FlowScreen
+      title={JOIN_COPY.title}
+      backFallback={backFromAdding(groups, routes.startOrJoin, routes.group)}
+      footer={footer}
+    >
       <TextField
         label={JOIN_COPY.codeLabel}
         value={typed}

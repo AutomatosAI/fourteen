@@ -16,12 +16,16 @@
         "light": "./assets/brand/icon.png",
         "dark": "./assets/brand/icon-dark.png"
       },
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.com.automatos.fourteen"],
+        "com.apple.developer.declared-age-range": true
+      },
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSHealthShareUsageDescription": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show only you on this phone. Your weight never leaves this phone.",
+        "NSHealthShareUsageDescription": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show you on this phone. Your weight in kilos never leaves this phone. Your week's averages go to the coaches you message only if you switch that on.",
         "NSCameraUsageDescription": "Fourteen uses the camera when you choose to take a photo for your group or for Chef.",
         "NSHealthUpdateUsageDescription": "Fourteen does not write to Apple Health; a bundled library references it, so Apple requires this notice; the app never asks for access.",
         "NSMicrophoneUsageDescription": "Fourteen does not use the microphone; a bundled library references it, so Apple requires this notice; the app never asks for access.",
@@ -114,7 +118,7 @@
           },
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
-            "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+            "NSPrivacyAccessedAPITypeReasons": ["1C8F.1", "CA92.1"]
           }
         ]
       }
@@ -231,17 +235,7 @@
             }
           },
           "ios": {
-            "deploymentTarget": "17.0",
-            "extraPods": [
-              {
-                "name": "GoogleUtilities",
-                "modular_headers": true
-              },
-              {
-                "name": "RecaptchaInterop",
-                "modular_headers": true
-              }
-            ]
+            "deploymentTarget": "17.0"
           }
         }
       ],
@@ -265,6 +259,39 @@
         {
           "cameraPermission": "Fourteen uses the camera when you choose to take a photo for your group or for Chef.",
           "microphonePermission": "Fourteen does not use the microphone; a bundled library references it, so Apple requires this notice; the app never asks for access."
+        }
+      ],
+      "@bacons/apple-targets",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "FourteenWeek",
+              "label": "Your week",
+              "description": "Your week’s score, your sessions and how many have trained today.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "320dp",
+              "maxResizeHeight": "220dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "widgetCategory": "home_screen"
+            },
+            {
+              "name": "FourteenPint",
+              "label": "Pint button",
+              "description": "One tap opens the pint sheet. Nothing is sent until you choose there.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "none",
+              "widgetCategory": "home_screen"
+            }
+          ]
         }
       ],
       "./plugins/with-gradle-memory"

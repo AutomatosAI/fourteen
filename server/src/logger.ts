@@ -98,7 +98,13 @@ export type LogEvent =
   | 'photo.uploaded'
   | 'photo.attached'
   | 'photo.deleted'
-  | 'photos.expired';
+  | 'photos.expired'
+  | 'weight_share.set'
+  | 'weight_share.removed'
+  | 'weight_shares.expired'
+  | 'live.listening'
+  | 'live.lost'
+  | 'live.failed';
 
 export type LogFields = Readonly<{
   requestId?: string;
@@ -108,7 +114,7 @@ export type LogFields = Readonly<{
   route?: string;
   method?: string;
   call?: string;
-  /** A coach's fixed name (auto, trainer, chef). */
+  /** A coach's fixed name (auto, trainer, chef, physio, sleep). */
   coach?: string;
   status?: number;
   ms?: number;

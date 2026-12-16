@@ -1,0 +1,44 @@
+// The store's age signal (PRD-003 US-309): what the phone's store says, and what the app does with
+// it. Fourteen is for 18 and over and never asks an age; where the store can say (Apple's Declared
+// Age Range on iOS 26 and later, Google's Play Age Signals), the app listens, once, between "Who
+// it's for" and sign-up. Pure: the platforms' readers (read.ts) turn each answer into a reading, and
+// decideAge turns a reading into one of three outcomes. Only a range whose top is under 18 stops the
+// app; a declined sheet, a failure, a phone too old to ask and a range with no bounds are no answer,
+// and not knowing is never treated as a no. Nothing here is sent or logged (never-sent.test.ts).
+
+/** The age the app is for: the threshold asked of Apple, and the line a range's top must reach. */
+export const ADULT_AGE = 18;
+
+/** What the store answered, in the app's words. */
+export type AgeReading =
+  /** A range: either bound may be missing (Apple's 18+ has no top; Play's UNKNOWN has neither). */
+  | {
+      readonly kind: 'range';
+      readonly lowerBound: number | null;
+      readonly upperBound: number | null;
+    }
+  /** The person declined Apple's sheet. */
+  | { readonly kind: 'declined' }
+  /** The store could not answer: not signed in, not installed from Play, no service, a timeout. */
+  | { readonly kind: 'failed' }
+  /** The phone cannot ask: an iPhone before iOS 26. */
+  | { readonly kind: 'unsupported' };
+
+/** What the app does: stop at "Fourteen is for 18 and over", or carry on (with or without an answer). */
+export type AgeDecision = 'under-18' | 'no-answer' | 'carry-on';
+
+const isAge = (value: number | null): value is number =>
+  value !== null && Number.isFinite(value) && value >= 0;
+
+/** The one rule: under 18 only when the store says the top of the person's range is under 18. */
+export function decideAge(reading: AgeReading): AgeDecision {
+  if (reading.kind !== 'range') return 'no-answer';
+  if (isAge(reading.upperBound) && reading.upperBound < ADULT_AGE) return 'under-18';
+  if (isAge(reading.lowerBound) && reading.lowerBound >= ADULT_AGE) return 'carry-on';
+  return 'no-answer';
+}
+
+/** True when the app may go on to sign-up. */
+export function mayCarryOn(decision: AgeDecision): boolean {
+  return decision !== 'under-18';
+}
