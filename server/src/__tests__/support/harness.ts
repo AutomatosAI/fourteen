@@ -96,6 +96,11 @@ export type Harness = Readonly<{
 
 /** The Android app's certificates the test sets; none unless it does. */
 const certificatesOf = (options: HarnessOptions): readonly string[] => options.androidCertFingerprints ?? [];
+/** What the host tells the server: behind Railway's edge, and the commit it runs. */
+const hostOf = (options: HarnessOptions): Pick<AppDeps, 'trustRealIp' | 'commit'> => ({
+  trustRealIp: options.trustRealIp ?? false,
+  ...(options.commit === undefined ? {} : { commit: options.commit }),
+});
 
 export const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
 
@@ -164,8 +169,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     inviteLinkBase: INVITE_BASE,
     androidCertFingerprints: certificatesOf(options),
     log,
-    trustRealIp: options.trustRealIp ?? false,
-    ...(options.commit === undefined ? {} : { commit: options.commit }),
+    ...hostOf(options),
     now: () => clock.now,
     newRequestId: () => `req-${++ids}`,
     ...(options.tuning === undefined ? {} : { tuning: options.tuning }),

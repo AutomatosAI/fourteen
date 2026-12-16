@@ -58,67 +58,90 @@ export function waitBefore(attempt: number, first = RECONNECT_FIRST_MS, most = R
 
 type Notification = Readonly<{ channel: string; payload?: string }>;
 
+/** One listener's own state, changed only by the functions below. */
+type ListenerState = {
+  readonly options: PgListenerOptions;
+  handlers: ListenHandlers | null;
+  client: ListenClient | null;
+  retry: NodeJS.Timeout | null;
+  attempt: number;
+  everUp: boolean;
+  stopped: boolean;
+};
+
+function lost(state: ListenerState, from: ListenClient, error: unknown): void {
+  if (state.stopped || state.client !== from) return;
+  state.client = null;
+  state.options.log.warn('live.lost', { kind: errorKindOf(error) });
+  from.end().catch(() => undefined); // already broken: its own end may fail too, and that changes nothing
+  later(state);
+}
+
+function later(state: ListenerState): void {
+  const wait = waitBefore(state.attempt, state.options.firstWaitMs, state.options.mostWaitMs);
+  state.attempt += 1;
+  state.retry = setTimeout(() => void connect(state), wait);
+  state.retry.unref();
+}
+
+/** A new client, its notifications handed on and its failures taken as the connection lost. */
+function clientFor(state: ListenerState, told: ListenHandlers): ListenClient {
+  const next = state.options.newClient();
+  next.on('notification', (message: Notification) => {
+    const notice = noticeOf(message.channel, message.payload ?? '');
+    if (notice !== null) told.notice(notice);
+  });
+  next.on('error', (error: unknown) => lost(state, next, error));
+  next.on('end', () => lost(state, next, new Error('ended')));
+  return next;
+}
+
+async function connect(state: ListenerState): Promise<void> {
+  state.retry = null;
+  if (state.stopped || state.handlers === null) return;
+  const told = state.handlers;
+  const next = clientFor(state, told);
+  state.client = next;
+  try {
+    await next.connect();
+    for (const channel of LIVE_CHANNELS) await next.query(`LISTEN ${channel}`);
+  } catch (error) {
+    lost(state, next, error);
+    return;
+  }
+  if (state.stopped) return;
+  state.options.log.info('live.listening', { count: state.attempt });
+  state.attempt = 0;
+  if (state.everUp) told.back();
+  state.everUp = true;
+}
+
+async function stop(state: ListenerState): Promise<void> {
+  state.stopped = true;
+  if (state.retry !== null) clearTimeout(state.retry);
+  const open = state.client;
+  state.client = null;
+  if (open !== null) {
+    await open.end().catch((error: unknown) => state.options.log.warn('live.lost', { kind: errorKindOf(error) }));
+  }
+}
+
 export function pgListener(options: PgListenerOptions): Listener {
-  let handlers: ListenHandlers | null = null;
-  let client: ListenClient | null = null;
-  let retry: NodeJS.Timeout | null = null;
-  let attempt = 0;
-  let everUp = false;
-  let stopped = false;
-
-  const lost = (from: ListenClient, error: unknown): void => {
-    if (stopped || client !== from) return;
-    client = null;
-    options.log.warn('live.lost', { kind: errorKindOf(error) });
-    from.end().catch(() => undefined); // already broken: its own end may fail too, and that changes nothing
-    later();
+  const state: ListenerState = {
+    options,
+    handlers: null,
+    client: null,
+    retry: null,
+    attempt: 0,
+    everUp: false,
+    stopped: false,
   };
-
-  function later(): void {
-    const wait = waitBefore(attempt, options.firstWaitMs, options.mostWaitMs);
-    attempt += 1;
-    retry = setTimeout(() => void connect(), wait);
-    retry.unref();
-  }
-
-  async function connect(): Promise<void> {
-    retry = null;
-    if (stopped || handlers === null) return;
-    const next = options.newClient();
-    const told = handlers;
-    next.on('notification', (message: Notification) => {
-      const notice = noticeOf(message.channel, message.payload ?? '');
-      if (notice !== null) told.notice(notice);
-    });
-    next.on('error', (error: unknown) => lost(next, error));
-    next.on('end', () => lost(next, new Error('ended')));
-    client = next;
-    try {
-      await next.connect();
-      for (const channel of LIVE_CHANNELS) await next.query(`LISTEN ${channel}`);
-    } catch (error) {
-      lost(next, error);
-      return;
-    }
-    if (stopped) return;
-    options.log.info('live.listening', { count: attempt });
-    attempt = 0;
-    if (everUp) told.back();
-    everUp = true;
-  }
-
   return Object.freeze({
     start: (given: ListenHandlers) => {
-      if (handlers !== null) return;
-      handlers = given;
-      void connect();
+      if (state.handlers !== null) return;
+      state.handlers = given;
+      void connect(state);
     },
-    stop: async () => {
-      stopped = true;
-      if (retry !== null) clearTimeout(retry);
-      const open = client;
-      client = null;
-      if (open !== null) await open.end().catch((error: unknown) => options.log.warn('live.lost', { kind: errorKindOf(error) }));
-    },
+    stop: () => stop(state),
   });
 }

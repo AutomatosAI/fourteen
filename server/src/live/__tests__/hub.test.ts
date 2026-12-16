@@ -183,7 +183,7 @@ describe('the live hub', () => {
     expect([ana.text, zed.text]).toEqual([CHANGED + CHANGED, CHANGED + CHANGED]);
   });
 
-  it('ends every stream and timer when it stops, and ends a stream opened after at once', async () => {
+  it('ends every stream and timer when it stops, and ends a stream opened after at once', () => {
     const { hub } = setUp();
     const ana = sink();
     hub.open({ personId: 'ana', groupId: G1 }, ana);
