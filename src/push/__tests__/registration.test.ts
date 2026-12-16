@@ -278,6 +278,8 @@ describe('a registration still on its way when the person leaves', () => {
     expect(transport.calls.map((call) => call.method)).toEqual(['PUT', 'PUT']);
     landing.open();
     await registering;
+    // the late one lands on a person still signed in: it is theirs, and is not taken back
+    expect(transport.calls.map((call) => call.method)).toEqual(['PUT', 'PUT']);
   });
 
   it('the phone gives up its token when the late one cannot be taken back', async () => {

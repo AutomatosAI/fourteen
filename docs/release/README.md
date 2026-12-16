@@ -187,7 +187,7 @@ npx eas-cli update --channel testflight --environment preview --platform ios --m
 ```
 
 Publish only when the fingerprint is the one of the build on the phones (`eas build:list`): an
-update for another fingerprint reaches nobody. The app downloads an update when it opens and runs it
+update for another fingerprint reaches nobody. They publish for the iPhone only. The app downloads an update when it opens and runs it
 the next time it is opened from closed. Settings, About then shows the update's id.
 
 ## State check

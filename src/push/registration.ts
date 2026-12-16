@@ -85,6 +85,17 @@ async function tokenToSend(ports: PushPorts, deviceToken?: DeviceToken): Promise
 const isFor = (held: Sent | null, client: ApiClient, token: string) =>
   held !== null && held.client === client && held.token === token;
 
+/** The server has the token; false when it refused it or could not be reached. */
+async function serverTook({ client, token }: Sent, platform: PushPlatform): Promise<boolean> {
+  try {
+    await registerPushToken(client, token, platform);
+    return true;
+  } catch (error) {
+    logger.warn('[push] could not register the push token', classOf(error));
+    return false;
+  }
+}
+
 async function bounded(call: (signal: AbortSignal) => Promise<void>, ms: number): Promise<void> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
@@ -142,8 +153,13 @@ export function createPushRegistration(
     leavings += 1;
     leftBy = asking;
   };
+  /** This client's token is on the server, or on its way there. */
+  const underway = (client: ApiClient, token: string) =>
+    isFor(sent, client, token) || isFor(sending, client, token);
   /** A registration that landed after its person left: undone, and sent afresh next time. */
   const undo = async (late: Sent) => {
+    // the person stayed, and their client has sent the same one again since: it is theirs to keep
+    if (underway(late.client, late.token)) return;
     if (sent !== null && sent.token === late.token) sent = null;
     if (!(await takenBack(late, timeoutMs))) await dropOnPhone(ports, timeoutMs);
   };
@@ -153,17 +169,12 @@ export function createPushRegistration(
     const began = leavings;
     const token = await tokenToSend(ports, deviceToken);
     if (token === null || began !== leavings) return;
-    if (isFor(sent, client, token) || isFor(sending, client, token)) return;
+    if (underway(client, token)) return;
     const landed: Sent = Object.freeze({ client, token });
     sending = landed;
-    try {
-      await registerPushToken(client, token, ports.platform);
-    } catch (error) {
-      logger.warn('[push] could not register the push token', classOf(error));
-      return;
-    } finally {
-      if (sending === landed) sending = null;
-    }
+    const took = await serverTook(landed, ports.platform);
+    if (sending === landed) sending = null;
+    if (!took) return;
     if (began !== leavings) return undo(landed);
     sent = landed;
   };
