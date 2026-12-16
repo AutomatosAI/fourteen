@@ -44,7 +44,13 @@ export function stateRunner(scratch: string) {
   return async (
     asc: AscState | undefined,
     eas: EasSpec,
-    options: { root?: string; env?: Record<string, string>; argv?: string[] } = {},
+    options: {
+      root?: string;
+      env?: Record<string, string>;
+      argv?: string[];
+      serverGet?: (url: string) => Promise<{ status: number; text: string }>;
+      git?: () => Promise<string>;
+    } = {},
   ) => {
     const fake = fakeAsc(asc ?? { groups: [] });
     const easFake = fakeEas(eas);
@@ -58,6 +64,8 @@ export function stateRunner(scratch: string) {
       exec: easFake.exec,
       tmp: scratch,
       io: captured.io,
+      ...(options.serverGet === undefined ? {} : { serverGet: options.serverGet }),
+      ...(options.git === undefined ? {} : { git: options.git }),
     });
     const lines = captured.out;
     const lineOf = (check: string) => lines.find((each) => each.startsWith(`${check}: `)) ?? '';
