@@ -26,7 +26,7 @@ bodies and the answers.
 
 | Route | Consent gate | What it does |
 | --- | --- | --- |
-| `GET /healthz` | (no sign-in) | 200 `{status: "ok"}` while the process is up. Touches nothing else |
+| `GET /healthz` | (no sign-in) | 200 `{status: "ok", commit}` while the process is up; `commit` is the host's `RAILWAY_GIT_COMMIT_SHA` when it looks like a commit (40 lower-case hex), else `null`. Touches nothing else |
 | `GET /readyz` | (no sign-in) | 200 `{status: "ready"}` when the database answers; 503 `not_ready` when it does not |
 | `GET /j/{code}` | (no sign-in) | The invite link's page: a static page with the code and a `fourteen://join/{code}` link. Never looks the code up |
 | `GET /privacy`, `GET /terms` | (no sign-in) | The privacy policy and the terms, two static pages the app links to. The words are `src/legal/words.ts`: a change to what is kept, who handles it or for how long changes them too |
@@ -58,6 +58,7 @@ bodies and the answers.
 | `DELETE /v1/memories` | gated | Forgets every one, one by one, until none is left |
 | `GET /v1/groups/current/chat` | gated | The timeline: the room's messages and the event lines; `?before=` and `?after=` (the poll) |
 | `POST /v1/groups/current/chat/messages` | gated | A post in the room; with a coach mentioned, the stream of the coaches' turns |
+| `GET /v1/groups/current/chat/live` | gated | The live chat: a `text/event-stream` saying `changed` (no ids, no words) when the timeline changes and `answering` while a coach's turn runs |
 | `POST /v1/pint` | gated | The pint button: the press kept, a line in the group if asked, Auto's reply as a stream |
 | `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up |
 | `GET /v1/me/sharing` | gated | The person's switches on what the group sees: check-ins, dry days, a push when they check in |
@@ -110,6 +111,26 @@ of crown and round-up lines, and everything that names them goes by `ON DELETE C
 report, which keeps its words with no reporter or author (`ON DELETE SET NULL`). A failed step
 stops the run there (502 or 503); the same call carries on. A job finishes an erase whose Clerk
 step is done (the phone can no longer call) or that was begun 10 minutes ago.
+
+**A delete request by email** (`src/erase-cli.ts`, `src/people/erase-command.ts`; the steps are
+`docs/release/delete-requests.md`): `npm run erase -- status <clerk user id>` says where the
+account stands, and `npm run erase -- start <clerk user id> --yes` sets the same mark `DELETE
+/v1/me` sets, so the same job finishes it. It prints ids and states only (never a name or an
+email), and starting twice changes nothing. `src/__tests__/erase-by-hand.test.ts` runs the page's
+own commands.
+
+**The live chat** (`src/live/`, `src/routes/chat-live.ts`): triggers
+(`migrations/1797465600003_fourteen-live.sql`) send `pg_notify('fourteen_chat', <group id>)` when
+a group's event lines, cheers, chat photos, room (`changed_seq`), members (leaving, the sharing
+switch) or a member's delete-all mark change; the server sends `fourteen_chat_answering` when a
+coach's turn in the group starts and ends (the post's stream, the round-up), and always an end
+however the turn ends. One connection per process, outside the pool, listens to both
+(`src/live/listener.ts`), reconnects with a growing wait and then tells every open stream
+`changed`. The hub (`src/live/hub.ts`) folds a burst per group (150 ms), reads the group's current,
+not-erasing members once, ends any stream whose person is no longer one, and writes to the rest;
+a keep-alive comment every 20 s, 15 minutes at most a stream, two a person (a third ends the
+oldest), and everything ends on SIGTERM. The stream says nothing a member could not already read
+with the poll: `changed` carries no id or word, and the app reads the timeline as before.
 
 **The consent gate** (`src/http/consent-gate.ts`): every gated route answers 403
 `consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01` and the
@@ -509,7 +530,8 @@ group, the kind, the count of messages), `push.failed` (`kind`), `push.token_dro
 (`kind`, the error's class in `call`), `room.owed_overdue` (an error: `kind`, days owed in
 `count`), `limit.reached` with `call: pint` (a press past 30 in an hour), `erase.step`
 (`call`: `begun`, `automatos` or `clerk`), `erase.done`, `erase.failed`, `block.set`,
-`block.removed`, `report.received` (`kind`: the target), `report.webhook_failed` (`kind`, status:
+`block.removed`, `live.listening` (`count`: the attempt), `live.lost` (`kind`), `live.failed` (the
+group, `kind`, `call`), `report.received` (`kind`: the target), `report.webhook_failed` (`kind`, status:
 never the address), `reports.deleted` (a count) and `later.failed` (work after an answer).
 
 PRD-002 part B's events hold ids, kinds and counts only, never a title, a note or a word of a
@@ -572,6 +594,7 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `challenges` | One a group a week (`migrations/1797292800002_fourteen-challenges.sql`): `week_monday` (the week's first day in its season, the key the crown and round-up use), `kind`, `swapped`, `set_at`. No person | An unknown kind; a second `challenge_set` line a week, or a second `challenge_done` a member a week |
 | `draft_receipts` | The server's witness of a coach's draft (`migrations/1797292800001_fourteen-book.sql`): person, coach, kind, a SHA-256 of the content, when. No word. Deleted after a day | An unknown coach or kind; a hash that is not 64 hex characters |
 | `cheers` | One a member a line (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member, when | A second cheer of one line by one member; a second `plan` line a member a day |
+| (the live chat) | Triggers only, no table or column (`migrations/1797465600003_fourteen-live.sql`): `chat_events`, `cheers`, `photos` shown in the chat, `group_rooms.changed_seq`, `members.left_at` and `shares_check_ins`, and `people.erasing_at` notify the group's id | |
 | `cheers_pushed` | That a member's cheer of a line was pushed, once ever (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member. Goes with the line and the membership | A second mark of one line by one member |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
@@ -653,7 +676,9 @@ CI (`.github/workflows/server.yml`, on every change under `server/`) runs two jo
   `/readyz` answer 200; `GET /v1/me` with no token, a malformed header, and a token with a JWT's
   shape that is not a JWT each answers 401 `unauthorized` in the envelope without asking Clerk; an
   unknown path is 404; the invite page answers 200 with its policy, no cookie and no script;
-  SIGTERM stops the server with exit code 0 and nothing called Automatos at start; a second boot
+  `/healthz` says `commit: null` with no `RAILWAY_GIT_COMMIT_SHA`; the live chat's own connection
+  LISTENs on the real Postgres; `npm run erase -- status` runs in the image and answers `none` for
+  an account the database does not hold, and a start without `--yes` is refused; SIGTERM stops the server with exit code 0 and nothing called Automatos at start; a second boot
   applies nothing; a missing or wrongly shaped setting (Automatos's included) stops the boot,
   named, never printed; the three agents' ids are required, and one without the other two stops
   the boot, naming them; and the

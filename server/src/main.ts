@@ -26,6 +26,7 @@ import { createPostgresBlobs } from './photos/blobs.js';
 import { createPhotoStore } from './photos/store.js';
 import { createExpo } from './push/expo.js';
 import { createPushStore } from './push/store.js';
+import { commitOf } from './routes/health.js';
 import { createBlockStore } from './safety/blocks-store.js';
 import { createReportStore } from './safety/reports-store.js';
 import { createWebhook } from './safety/webhook.js';
@@ -87,6 +88,7 @@ function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.Pro
     androidCertFingerprints: settings.androidCertFingerprints,
     log,
     trustRealIp: behindRailway(env),
+    commit: commitOf(env.RAILWAY_GIT_COMMIT_SHA),
     now: () => new Date(),
     tuning: { turnsPerDay: settings.chatTurnsPerDay },
   };

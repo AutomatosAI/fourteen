@@ -51,7 +51,7 @@ export const TEST_AGENTS = Object.freeze({
   chef: '7d2e1c5a-3f4b-4e8d-9a0c-9f8e7d6c5b43',
 });
 
-export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning' | 'androidCertFingerprints'>> &
+export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning' | 'androidCertFingerprints' | 'commit'>> &
   Readonly<{
     store?: Store;
     authorizedParties?: readonly string[];
@@ -165,6 +165,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     androidCertFingerprints: certificatesOf(options),
     log,
     trustRealIp: options.trustRealIp ?? false,
+    ...(options.commit === undefined ? {} : { commit: options.commit }),
     now: () => clock.now,
     newRequestId: () => `req-${++ids}`,
     ...(options.tuning === undefined ? {} : { tuning: options.tuning }),

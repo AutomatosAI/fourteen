@@ -58,6 +58,8 @@ export type AppDeps = Readonly<{
   log: Logger;
   /** True behind Railway's edge: the per-address limit reads X-Real-IP. */
   trustRealIp: boolean;
+  /** The running commit (RAILWAY_GIT_COMMIT_SHA when it looks like one), for /healthz; left out = null. */
+  commit?: string | null;
   now: () => Date;
   /** A fresh request id; leave out for a random UUID. */
   newRequestId?: () => string;
