@@ -33,7 +33,7 @@ import type { Today } from '../today/schemas';
 import { useToday } from '../today/use-today';
 import { WhoSees } from '../today/WhoSees';
 import { Card, Header, ListRow, OutOfDateNote, Screen, Text } from '../ui';
-import { WeightChoice } from '../weight/WeightChoice';
+import { WeightChoice } from '../weight-share/WeightChoice';
 import { WeightTile } from '../weight/WeightTile';
 import { monthCells, monthOf } from './month';
 import { MonthCard } from './MonthCard';

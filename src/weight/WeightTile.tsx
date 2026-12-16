@@ -8,16 +8,16 @@ import { StyleSheet, View } from 'react-native';
 import { useTokens } from '../styles/theme';
 import { WhoSees } from '../today/WhoSees';
 import { Button, Card, Text } from '../ui';
-import { percentChange, percentWords, sinceWords } from './percent';
+import { percentFor, percentWords, sinceWords } from './percent';
 import { WEIGHT_COPY } from './strings';
 import { useWeight } from './use-weight';
 import { WeightSheet } from './WeightSheet';
-import type { WeightState } from './weight';
+import { startOf, type WeightState } from './weight';
 
 type Missing = 'start' | 'latest' | null;
 
-function missingOf(weight: WeightState): Missing {
-  if (weight.start === null) return 'start';
+function missingOf(weight: WeightState, seasonStartsOn: string): Missing {
+  if (startOf(weight, seasonStartsOn) === null) return 'start';
   return weight.latest === null ? 'latest' : null;
 }
 
@@ -31,8 +31,8 @@ export function WeightTile({ seasonStartsOn }: { readonly seasonStartsOn: string
   const weight = useWeight(seasonStartsOn);
   const [typing, setTyping] = useState<'start' | 'latest' | null>(null);
   if (weight.mode === 'off') return null;
-  const change = percentChange(weight.start?.kg ?? null, weight.latest?.kg ?? null);
-  const missing = missingOf(weight);
+  const change = percentFor(weight, seasonStartsOn);
+  const missing = missingOf(weight, seasonStartsOn);
   return (
     <Card style={styles.tile} padding="space4">
       <View style={{ gap: spacing.space1 }}>
@@ -54,7 +54,7 @@ export function WeightTile({ seasonStartsOn }: { readonly seasonStartsOn: string
           />
         )}
       </View>
-      <WeightSheet which={typing} onClose={() => setTyping(null)} />
+      <WeightSheet which={typing} seasonStartsOn={seasonStartsOn} onClose={() => setTyping(null)} />
     </Card>
   );
 }

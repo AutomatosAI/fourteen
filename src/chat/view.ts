@@ -38,7 +38,7 @@ export type ChatRow =
   | Readonly<{ kind: 'roundUp'; key: string; roundUp: RoundUp }>
   | (Readonly<{ kind: 'own'; key: string; text: string; time: string; quote: Quote | null }> &
       Picture)
-  /** name: null when the writer was erased, or is none of the three coaches. */
+  /** name: null when the writer was erased, or is none of the coaches. */
   | (Readonly<{
       kind: 'friend';
       key: string;
@@ -118,7 +118,8 @@ const HIDDEN: Quote = Object.freeze({ kind: 'hidden' });
 
 function authorName(item: MessageItem): string {
   if (item.author === null) return CHAT_COPY.someone;
-  return item.author.type === 'coach' ? COACH_NAME[item.author.coach] : item.author.displayName;
+  if (item.author.type === 'member') return item.author.displayName;
+  return item.author.coach === null ? CHAT_COPY.someCoach : COACH_NAME[item.author.coach];
 }
 
 /** The quote a message shows, from the messages the timeline holds by id. */
@@ -130,7 +131,7 @@ export function quoteOf(item: MessageItem, byId: ReadonlyMap<string, MessageItem
   return { kind: 'shown', text: CHAT_COPY.quote(authorName(quoted), quoted.text) };
 }
 
-function coachRow(item: MessageItem, coach: Coach, time: string): ChatRow {
+function coachRow(item: MessageItem, coach: Coach | null, time: string): ChatRow {
   if (item.held) return { kind: 'held', key: item.id, time };
   const end = item.failed ? 'failed' : 'done';
   return { kind: 'coach', key: item.id, itemId: item.id, coach, text: item.text ?? '', time, end };
@@ -159,6 +160,7 @@ type Cheered = ReadonlyMap<string, boolean>;
 function messageRow(item: MessageItem, time: string, byId: ById): ChatRow {
   if (item.removed) return { kind: 'removed', key: item.id, time };
   if (item.author?.type === 'coach') return coachRow(item, item.author.coach, time);
+  if (item.held) return { kind: 'held', key: item.id, time };
   if (item.text === null) return { kind: 'removed', key: item.id, time };
   return personRow(item, item.text, time, quoteOf(item, byId));
 }

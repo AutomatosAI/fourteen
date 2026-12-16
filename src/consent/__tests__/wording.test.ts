@@ -15,11 +15,16 @@ import {
   BEFORE_PHOTOS_VERSION,
   CONSENT_COPY,
   CONSENT_VERSION,
+  HEALTH_LINES,
   NOTHING_ADDED,
   PHOTO_LINES,
+  PHOTOS_VERSION,
 } from '../strings';
 import {
+  addedFor,
   addedSections,
+  addedSince,
+  ALL_ADDED,
   coachesLine,
   consentSections,
   listInWords,
@@ -35,36 +40,69 @@ import {
  * After the first release any change of words is a new version, never a new digest for an old one.
  * '2027-02' added the three photo lines (US-209) and nothing else; recorded again once, before its
  * release, when its coaches' line came to name a photo sent with a group post as well as Chef's.
+ * '2027-03' added the health lines (PRD-003 section 8: the weight percent, the week's averages,
+ * Physio and Sleep) and nothing else.
  */
 const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
   '2027-01': 'f8cada4015b55a19af7e2231cf670954a310d2485dceb635a7dc519b35771839',
   '2027-02': 'd589370cdcf35ef9fa6a85c1c1a970ea2ac1a9735b65a154edc594320c712fa8',
+  '2027-03': '4d7ce6ce5b882ad02d66c78d9f2be9b76681c3d37103ec2ad86f05187aaabc56',
 });
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
 describe('the wording and its version', () => {
   it('is the version docs/api.md names', () => {
-    expect(CONSENT_VERSION).toBe('2027-02');
+    expect(CONSENT_VERSION).toBe('2027-03');
+    expect(PHOTOS_VERSION).toBe('2027-02');
     expect(BEFORE_PHOTOS_VERSION).toBe('2027-01');
   });
 
-  it('is 2027-01 word for word plus the photo lines: one who agreed is asked only for those', () => {
+  it('keeps every older version word for word: each is 2027-01 plus the lines it added', () => {
     expect(digest(wordingText(AI_COMPANIES, NOTHING_ADDED))).toBe(
       WORDING_DIGESTS[BEFORE_PHOTOS_VERSION],
     );
-    const added = addedSections().flatMap((section) => section.lines);
+    expect(digest(wordingText(AI_COMPANIES, PHOTO_LINES))).toBe(WORDING_DIGESTS[PHOTOS_VERSION]);
+    for (const version of Object.keys(WORDING_DIGESTS)) {
+      expect(digest(wordingText(AI_COMPANIES, addedFor(version) ?? undefined))).toBe(
+        WORDING_DIGESTS[version],
+      );
+    }
+  });
+
+  it('2027-03 only adds lines to 2027-02: one who agreed is asked only for those', () => {
+    const added = addedSections(addedSince(PHOTOS_VERSION)).flatMap((section) => section.lines);
     expect(added).toEqual([
-      ...PHOTO_LINES.groupSees,
-      ...PHOTO_LINES.serversKeep,
-      ...PHOTO_LINES.coachesRead,
+      ...HEALTH_LINES.groupSees,
+      ...HEALTH_LINES.serversKeep,
+      ...HEALTH_LINES.coachesRead,
     ]);
     const full = wordingText();
-    for (const line of added) expect(full).toContain(line);
+    for (const line of [...added, ...wordingText(AI_COMPANIES, PHOTO_LINES).split('\n')]) {
+      expect(full).toContain(line);
+    }
+  });
+
+  it('one who agreed before photos is asked for the photo lines and the health lines', () => {
+    expect(addedSince(BEFORE_PHOTOS_VERSION)).toEqual(ALL_ADDED);
+    expect(addedSections(addedSince(CONSENT_VERSION))).toEqual([]);
+    expect(addedSections(addedSince('2027-09'))).toEqual([]);
+    expect(addedFor('2027-09')).toBeNull();
+  });
+
+  it('names the percent, never the weight, the week to four coaches, and Physio and Sleep as AI', () => {
+    const added = addedSections(HEALTH_LINES)
+      .flatMap((section) => section.lines)
+      .join('\n');
+    expect(added).toContain('as a percent, if you share it');
+    expect(added).toContain('Never your weight itself');
+    expect(added).toContain('Auto, Trainer, Physio or Sleep, if you let coaches see your week');
+    expect(added).toContain('a reply may mention them');
+    expect(added).toContain('Physio and Sleep are AI too');
   });
 
   it('names photos, the 90 days, deleting one, and a coach taking one through Automatos AI', () => {
-    const added = addedSections()
+    const added = addedSections(PHOTO_LINES)
       .flatMap((section) => section.lines)
       .join('\n');
     expect(added).toContain('Photos you add to Group or to a check-in');

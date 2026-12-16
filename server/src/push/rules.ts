@@ -5,7 +5,8 @@
 // In order, for each listener the kind picks:
 // - nobody is pushed about their own act, and the one whose mention started a coach's reply gets no
 //   push for that reply;
-// - not to a person who has not agreed to the current wording, or whose delete-all has begun;
+// - the race's pushes (check_in, plan, challenge_set, trained_today) not to a member who stepped back;
+// - not to a person who has not agreed to a wording the gate takes, or whose delete-all has begun;
 // - not from a group the person muted (every kind);
 // - nothing about a person to someone who blocked them (a blocked person's mention included), and a
 //   cheer or a plan not to someone the person blocked either (they cannot see the line);
@@ -13,6 +14,7 @@
 // None of these counts towards the day's cap.
 
 import type { Coach } from '../chat/coaches.js';
+import { sharingOf } from '../groups/sharing.js';
 import type { GroupState } from '../groups/store.js';
 import type { PersonId } from '../people/ids.js';
 import type { CheckInType } from '../scoring/index.js';
@@ -61,7 +63,7 @@ function others(listeners: readonly Listener[], personId: PersonId): Listener[] 
 
 function checkInPlan(event: Extract<PushEvent, { kind: 'check_in' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
   const by = state.members.find((member) => member.personId === event.by);
-  if (by === undefined || !by.sharing.checkIns || !by.sharing.tellOnCheckIn) return [];
+  if (by === undefined || !sharingOf(by).checkIns || !sharingOf(by).tellOnCheckIn) return [];
   const body = PUSH_WORDS.checkIn(by.displayName, event.type, event.minutes);
   return others(listeners, event.by)
     .filter((listener) => listener.settings.friendsCheckIns)
@@ -87,13 +89,22 @@ function everyDayPlan(event: Extract<PushEvent, { kind: 'cheer' | 'plan' }>, sta
     const body = PUSH_WORDS.cheer(by.displayName);
     return open.filter((listener) => listener.personId === event.to).map((listener) => ({ personId: listener.personId, kind: 'cheer', body }));
   }
-  if (!by.sharing.checkIns) return [];
+  if (!sharingOf(by).checkIns) return [];
   const body = PUSH_WORDS.plan(by.displayName);
   return open.map((listener) => ({ personId: listener.personId, kind: 'plan', body }));
 }
 
-/** Each push the event makes, before the gates. */
+/** The race's pushes: none reaches a member who stepped back in the group (docs/api.md, "Step
+ * back"). Mentions, messages, the pint, the round-up and cheers still do. */
+export const RACE_KINDS: ReadonlySet<PushKind> = new Set<PushKind>(['check_in', 'plan', 'challenge_set', 'trained_today']);
+
+/** Each push the event makes, before the gates; the race's pushes not to a member who stepped back. */
 export function planOf(event: PushEvent, state: GroupState, listeners: readonly Listener[]): Planned[] {
+  const steppedBack = new Set(state.members.filter((member) => member.steppedBack).map((member) => member.personId));
+  return pushesOf(event, state, listeners).filter((push) => !(RACE_KINDS.has(push.kind) && steppedBack.has(push.personId)));
+}
+
+function pushesOf(event: PushEvent, state: GroupState, listeners: readonly Listener[]): Planned[] {
   switch (event.kind) {
     case 'post':
       return postPlan(event, state, listeners);

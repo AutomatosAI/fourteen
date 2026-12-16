@@ -11,6 +11,7 @@ import type { GroupStore } from './groups/store.js';
 import type { InviteStore } from './invites/store.js';
 import type { Later } from './later.js';
 import type { Logger } from './logger.js';
+import type { Offer } from './offer.js';
 import type { EraseStore } from './people/erase-store.js';
 import type { Store } from './people/store.js';
 import type { Expo } from './push/expo.js';
@@ -19,6 +20,7 @@ import type { PushStore } from './push/store.js';
 import type { BlockStore } from './safety/blocks-store.js';
 import type { ReportStore } from './safety/reports-store.js';
 import type { Webhook } from './safety/webhook.js';
+import type { WeightStore } from './weight/store.js';
 import { DEFAULT_CHAT_TURNS_PER_DAY, type AgentIds } from './settings.js';
 
 export type AppDeps = Readonly<{
@@ -34,7 +36,7 @@ export type AppDeps = Readonly<{
   automatos: Automatos;
   /** The coaches' threads and turns, the event lines, the room, the pint presses and the round-up. */
   chat: ChatStores;
-  /** The three coaches' agents in Automatos. */
+  /** The coaches' agents in Automatos: physio and sleep null while not set (chat/coaches.ts). */
   coaches: AgentIds;
   /** Push: the tokens, settings and log, and Expo's push service. */
   push: Readonly<{ store: PushStore; expo: Expo }>;
@@ -42,6 +44,8 @@ export type AppDeps = Readonly<{
   safety: Safety;
   /** Photos: their records and bytes; coachPhotos is COACH_PHOTOS (off unless set). */
   photos: Readonly<{ store: PhotoStore; coachPhotos: boolean }>;
+  /** The shared percents of the weight board, in tenths (weight/store.ts). */
+  weights: WeightStore;
   /** The marks and the last step of a person's delete-all. */
   erasing: EraseStore;
   /** Work started after a route has answered. */
@@ -51,6 +55,8 @@ export type AppDeps = Readonly<{
   /** The Android app's signing certificates' SHA-256 (ANDROID_CERT_SHA256), for
    * /.well-known/assetlinks.json; empty when not set. */
   androidCertFingerprints: readonly string[];
+  /** The other app the offer card names (OFFER_APP_*), or null (offer.ts). */
+  offer: Offer | null;
   log: Logger;
   /** True behind Railway's edge: the per-address limit reads X-Real-IP. */
   trustRealIp: boolean;

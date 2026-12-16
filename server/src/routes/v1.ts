@@ -40,6 +40,7 @@ import { photosConsent } from '../photos/consent.js';
 import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPhoto } from '../photos/routes.js';
 import { postPhoto } from '../photos/upload.js';
 import { getBoards, getMyDays, getToday } from './today.js';
+import { deleteWeightShare, putWeightShare } from './weight-share.js';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -85,6 +86,15 @@ function sliceDRoutes(deps: AppDeps): readonly V1Route[] {
     { method: 'PUT', path: '/v1/blocks/:memberId', gated: true, before: writes, handler: putBlock(deps) },
     { method: 'DELETE', path: '/v1/blocks/:memberId', gated: true, before: writes, handler: deleteBlock(deps) },
     { method: 'POST', path: '/v1/reports', gated: true, before: writes, handler: postReport(deps) },
+  ];
+}
+
+/** PRD-003 US-303: Share as percent, behind the write limit. */
+function weightShareRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'PUT', path: '/v1/me/weight-share', gated: true, before: writes, handler: putWeightShare(deps) },
+    { method: 'DELETE', path: '/v1/me/weight-share', gated: true, before: writes, handler: deleteWeightShare(deps) },
   ];
 }
 
@@ -163,5 +173,6 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     ...sliceDRoutes(deps),
     ...everyDayRoutes(deps),
     ...photoRoutes(deps, chat),
+    ...weightShareRoutes(deps),
   ];
 }

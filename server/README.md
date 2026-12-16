@@ -33,9 +33,9 @@ bodies and the answers.
 | `GET /delete-account` | (no sign-in) | How to delete an account, in the app or by email, and what is deleted and kept: the page the store listing links to. The words are `src/legal/delete-account.ts`, true to delete all (below); the in-app labels are held equal to the app's strings files by its test |
 | `GET /.well-known/assetlinks.json` | (no sign-in) | Android App Links: the app `com.automatos.fourteen` may open this host's links, signed with a certificate in `ANDROID_CERT_SHA256` (none listed when unset). `application/json`, no redirect |
 | `GET /.well-known/apple-app-site-association` | (no sign-in) | iOS universal links: the app `KGVA9933BG.com.automatos.fourteen` opens `/j/*`. `application/json`, no redirect. The ids are `src/routes/app-links.ts`'s, held equal to `app.json` and `eas.json` |
-| `GET /v1/me` | open | The person (made on their first call): id, display name, consent, group, targets |
+| `GET /v1/me` | open | The person (made on their first call): id, display name, consent (with `photos` and `health`), group, targets, `capabilities` (`chefPhotos`, `coaches`: the coaches the server has) and `offer` (the other app the offer card names, from the `OFFER_APP_*` settings, or null) |
 | `POST /v1/consent` | open | Records the agreement here, then in Automatos (below) |
-| `PUT /v1/me/name` | gated | The name the group sees |
+| `PUT /v1/me/name` | gated | The name the group sees. No new name may be a coach's (`Auto`, `Trainer`, `Chef`, `Physio`, `Sleep`, compared as names in a group are): 409 `name_taken`; a name held before stays |
 | `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite |
 | `GET /v1/groups/current` | gated | The caller's group as they see it |
 | `PATCH /v1/groups/current` | gated | The owner changes the name, a season's targets and forfeit (the current one, or the one `seasonId` names), or the banter level |
@@ -52,7 +52,7 @@ bodies and the answers.
 | `GET /v1/today` | gated | Everything the Today place shows |
 | `GET /v1/me/days` | gated | The person's own days, from a date to a date |
 | `GET /v1/boards` | gated | Every board, the crowns, and the season's end |
-| `POST /v1/coaches/{coach}/turns` | gated | A private turn with `auto`, `trainer` or `chef`: the stream of the reply |
+| `POST /v1/coaches/{coach}/turns` | gated | A private turn with `auto`, `trainer`, `chef`, or `physio` and `sleep` while their settings are set: the stream of the reply. `week` (the last seven days from the phone, `src/chat/week.ts`) goes to the agent as one sentence of fixed words in the turn's app context: not for Chef (400), and 403 `health_consent_required` without `2027-03` |
 | `GET /v1/memories` | gated | What Auto knows about the person (their memories in Automatos) |
 | `DELETE /v1/memories/{id}` | gated | Forgets one |
 | `DELETE /v1/memories` | gated | Forgets every one, one by one, until none is left |
@@ -60,8 +60,10 @@ bodies and the answers.
 | `POST /v1/groups/current/chat/messages` | gated | A post in the room; with a coach mentioned, the stream of the coaches' turns |
 | `POST /v1/pint` | gated | The pint button: the press kept, a line in the group if asked, Auto's reply as a stream |
 | `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up |
-| `GET /v1/me/sharing` | gated | The person's switches on what the group sees: check-ins, dry days, a push when they check in |
-| `PUT /v1/me/sharing` | gated | Sets the three |
+| `GET /v1/me/sharing` | gated | The person's switches on what the group sees: check-ins, dry days, a push when they check in; `steppedBack`; and `weight` (`{counts}` or null, read only) |
+| `PUT /v1/me/sharing` | gated | Sets the three, and `steppedBack` when sent (left out: as it was). Step back takes the person out of the race (`src/groups/sharing.ts`, below) |
+| `PUT /v1/me/weight-share` | gated | Share as percent: `{percent, start?}`, the percent change since the season's first day, never kilos. `start: true` (the person's own tap) turns it on; without it, only a share that is on is brought up to date (409 `not_sharing`). The figure that counts (`src/weight/counts.ts`) is kept, never the percent sent. 403 `health_consent_required`; 409 `not_in_season` |
+| `DELETE /v1/me/weight-share` | gated | Stops sharing: the server's figures go at once. 204 also when nothing was shared |
 | `GET /v1/me/notifications` | gated | Friends' check-ins, quiet hours (the group's clock) and the mute of their group |
 | `PUT /v1/me/notifications` | gated | Sets the three |
 | `PUT /v1/me/push-token` | open | Registers the phone's Expo push token for the person (at most 5; the token moves to its last registrant) |
@@ -112,14 +114,26 @@ stops the run there (502 or 503); the same call carries on. A job finishes an er
 step is done (the phone can no longer call) or that was begun 10 minutes ago.
 
 **The consent gate** (`src/http/consent-gate.ts`): every gated route answers 403
-`consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01` and the
-current `2027-02`, in `src/consent/store.ts`) is on record here AND Automatos has taken the record.
-The routes marked "photos" also need `PHOTOS_CONSENT_VERSION` (`2027-02`, the wording that names
-photos) on record in both places: 403 `photos_consent_required` (`src/photos/consent.ts`), so a
-person who agreed to `2027-01` keeps everything else. `src/routes/v1.ts` is
+`consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01`, `2027-02`
+and the current `2027-03`, in `src/consent/store.ts`) is on record here AND Automatos has taken the
+record. The routes marked "photos" also need `PHOTOS_CONSENT_VERSION` (`2027-02` or later, the
+wording that names photos) on record in both places: 403 `photos_consent_required`
+(`src/photos/consent.ts`), so a person who agreed to `2027-01` keeps everything else. The two that
+carry a health figure (a shared percent, a coach turn with the week) need `HEALTH_CONSENT_VERSION`
+(`2027-03`): 403 `health_consent_required` (`src/consent/health.ts`). An older wording sent after a
+newer one changes nothing: the later one stays on record. Pushes and the round-up reach every
+member who agreed to a wording the gate takes, not only the current one. `src/routes/v1.ts` is
 the one table of `/v1` routes, each marked gated or open; `src/__tests__/consent-gate.test.ts`
 walks `route-manifest.json` and calls every route, and `route-manifest.test.ts` holds the file
 equal to the router.
+
+**What the group sees, and Step back** (`src/groups/sharing.ts`): every reader of a member's
+`checkIns` and `dryDays` (the boards, Today, the timeline, photos, pushes, plans, the challenge,
+what a coach and the round-up are given) reads them through `sharingOf(member)`, which answers both
+off while the member has stepped back. A member's stored switches (`Member.switches`) are read
+only by `GET` and `PUT /v1/me/sharing`. So a person who stepped back is, to everyone else, byte for
+byte a person with both switches off (`src/__tests__/step-back.test.ts`), is on no weight board, and
+gets none of the race's pushes (`check_in`, `plan`, `challenge_set`, `trained_today`).
 
 **Automatos** (`src/automatos/`, the only place allowed `fetch`). **Consent**: `PUT
 {AUTOMATOS_API_URL}/api/memory/end-users/{person id}` with `Authorization: Bearer <server key>`
@@ -275,6 +289,8 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `unauthorized` | 401 | No bearer token, a malformed one, one with a bad `kid`, one Clerk does not accept (wrong signature, expired, another authorized party), one that is not an active session's, one that lives over an hour, or one made before its account deleted its data. Sent with `WWW-Authenticate: Bearer` |
 | `consent_required` | 403 | A gated route before the person has agreed to the current wording here and in Automatos |
 | `photos_consent_required` | 403 | A route that takes a photo before the person has agreed to the wording that names photos |
+| `health_consent_required` | 403 | A shared percent or a coach turn with the week before the person has agreed to the wording that names health figures (`2027-03`) |
+| `not_sharing` | 409 | `PUT /v1/me/weight-share` without `start` when no share of the current season is on; nothing is kept |
 | `photo_too_large` | 413 | An upload over 2 MiB (counted while it is read) or with a side over 4,096 pixels |
 | `photo_not_supported` | 415 | An upload that is not a JPEG by its first bytes, or cannot be read |
 | `photo_not_found` | 404 | A photo the caller may not see or use, whatever the reason |
@@ -440,6 +456,11 @@ go in the host's settings.
 | `AUTOMATOS_AGENT_AUTO_ID` | yes | The public id (UUID, as Studio shows it) of the Auto agent |
 | `AUTOMATOS_AGENT_TRAINER_ID` | yes | The public id of the trainer agent |
 | `AUTOMATOS_AGENT_CHEF_ID` | yes | The public id of the chef agent |
+| `AUTOMATOS_AGENT_PHYSIO_ID` | no | The public id of the physio agent. Not set: the server has no Physio (`src/chat/coaches.ts`): `physio` is refused everywhere as an unknown name, left out of `capabilities.coaches`, and its agent is taken out of every room at the room's next sync |
+| `AUTOMATOS_AGENT_SLEEP_ID` | no | The public id of the sleep agent, the same way |
+| `OFFER_APP_NAME` | no | The other app the offer card names, 1 to 40 characters on one line (`src/offer.ts`). `GET /v1/me`'s `offer` is null unless it and one address are set |
+| `OFFER_APP_IOS_URL` | no | That app's App Store page: https on `apps.apple.com` only, no sign-in or fragment. Another host stops the server, named |
+| `OFFER_APP_ANDROID_URL` | no | That app's Google Play page: https on `play.google.com` only, the same way |
 | `CHAT_TURNS_PER_DAY` | no | A person's coach turns in any 24 hours, 1 to 10,000. Default 60 |
 | `EXPO_PUSH_URL` | no | Expo's push service, https with no sign-in, query or fragment. Default `https://exp.host/--/api/v2/push` (`/send` and `/getReceipts` hang off it) |
 | `EXPO_ACCESS_TOKEN` | no | Expo's access token, sent as the bearer when the project requires one. A secret: never logged |
@@ -452,7 +473,9 @@ go in the host's settings.
 **Automatos's address, key and retention are required** because every route but two waits on
 consent, and consent is recorded in Automatos. Nothing calls Automatos at start: the first call is
 a person's `POST /v1/consent`, or the round-up once a group's week is due. **The three agents'
-ids** are required: a missing one stops the server, named. `CLERK_WEBHOOK_SECRET` is optional
+ids** are required: a missing one stops the server, named. Physio's and Sleep's are optional, and
+checked as the three are when set; a room made before they were set gains their agents at its next
+sync. `CLERK_WEBHOOK_SECRET` is optional
 until the webhook's story.
 
 ## What must be true before the server runs
@@ -469,7 +492,8 @@ Settings alone are not enough. In Automatos, before the first person signs in:
   either off, the chat and the round-up fail as above; private turns and memories still work.
 - **Three lean agents**, Auto, the trainer and the chef, made in the workspace the key belongs to,
   each able to answer (a model set, nothing that needs a person to approve a step), with their
-  public ids in the three settings.
+  public ids in the three settings; and the physio and the sleep agents, made the same way, before
+  their two optional settings are set.
 
 ## Logs
 
@@ -522,6 +546,11 @@ Photos' events hold ids, kinds and counts only, never a byte, an alt text or a c
 `photo.uploaded`, `photo.attached` (`kind`: `chat` or `check_in`), `photo.deleted` and
 `photos.expired` (a count).
 
+PRD-003's events never hold a figure: `weight_share.set` and `weight_share.removed` (the person and
+the group only, never the percent or the figure that counts), `weight_shares.expired` (a count). A
+coach turn with the week logs as any turn: the sentence and its figures are in no line, error or
+table (`src/__tests__/coach-week.test.ts`).
+
 ## Migrations
 
 `migrations/*.sql`, applied by `node-pg-migrate` on every boot before the server listens
@@ -573,6 +602,9 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `draft_receipts` | The server's witness of a coach's draft (`migrations/1797292800001_fourteen-book.sql`): person, coach, kind, a SHA-256 of the content, when. No word. Deleted after a day | An unknown coach or kind; a hash that is not 64 hex characters |
 | `cheers` | One a member a line (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member, when | A second cheer of one line by one member; a second `plan` line a member a day |
 | `cheers_pushed` | That a member's cheer of a line was pushed, once ever (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member. Goes with the line and the membership | A second mark of one line by one member |
+| `members.stepped_back_at` | When the member stepped back, null when not (`migrations/1797465600001_fourteen-step-back-and-percent.sql`). Read only through `src/groups/sharing.ts` | |
+| `weight_shares` | One shared percent a membership: the season, the week of the last update, `counts` and `base` (the figure that counts and where the week started, in tenths of a percent). Never the percent sent, never kilos. Goes with the membership, on a stop, when the group's next season begins and 30 days after the season ends | A figure outside -5.0 to 30.0 or lower than a week allows (`weight_shares_within_a_week`) |
+| `coach_threads`, `reports` | `physio` and `sleep` added to the coaches the two checks take (`migrations/1797465600002_fourteen-more-coaches.sql`) | An unknown coach |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
 `reports`, which keeps its words with the reporter and the author set to null, and `seasons.added_by`,
@@ -603,6 +635,8 @@ once by a claim in the database, and one's failure never stops the others:
   a trigger.
 - **Erases** (`src/people/erase.ts`): finishes a delete-all the server owns (above), once no lease
   or request mark of the person's is held.
+- **Shared percents** (`src/weight/store.ts`): a `weight_shares` row goes once its group's next
+  season has begun on the group's clock, or 30 days after its own season's last day.
 - **Owed room calls** (`src/groups/room-work.ts`): a room's delete or sync that failed when a member
   left is tried again, claimed in one statement that counts the try and doubles the wait (1 minute,
   then up to an hour), until Automatos takes it (a delete's 404 is done). One owed for 7 days is

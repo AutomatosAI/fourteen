@@ -3,7 +3,8 @@
 // /v1/consent). The gate shows this screen, and only this screen, until the person has agreed:
 // GET /v1/me and this call are all the app sends before then. Not now signs out through the one
 // clearing (nothing was sent but the address Clerk holds). An app whose wording is behind the
-// server's says so and does not offer Agree. The logic is consent.ts.
+// server's says so and does not offer Agree; against a server still on an older wording this app
+// knows, it shows and records that one (wordingVersion). The logic is consent.ts.
 
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -18,20 +19,20 @@ import { useMe, useRefreshPerson } from '../onboarding/use-me';
 import { useApiClient } from '../app-state/session';
 import { useTokens } from '../styles/theme';
 import { Button, Card, Text, useAnnounce } from '../ui';
-import { agree, agreeRefusal, appIsBehind } from './consent';
+import { agree, agreeRefusal, appIsBehind, wordingVersion } from './consent';
 import { CONSENT_COPY, CONSENT_NOTES } from './strings';
-import { consentSections } from './wording';
+import { addedFor, consentSections } from './wording';
 
 const HEADING_LEVEL = 5;
 const LINE_LEVEL = 2;
 const NOTE_LEVEL = 3;
 
-function Sections() {
+function Sections({ version }: { readonly version: string }) {
   const { spacing } = useTokens();
   return (
     <Card padding="space5">
       <View style={{ gap: spacing.space5 }}>
-        {consentSections().map((section) => (
+        {consentSections(undefined, addedFor(version) ?? undefined).map((section) => (
           <View key={section.heading} style={{ gap: spacing.space2 }}>
             <Text variant="title" level={HEADING_LEVEL} accessibilityRole="header">
               {section.heading}
@@ -77,14 +78,14 @@ function Note({ words }: { readonly words: string | undefined }) {
   );
 }
 
-function useAgree() {
+function useAgree(version: string) {
   const client = useApiClient();
   const refresh = useRefreshPerson();
   const [note, setNote] = useState<string | undefined>();
   const [unfinished, setUnfinished] = useState(false);
   const once = useOneAtATime();
   const mutation = useMutation({
-    mutationFn: () => agree(client),
+    mutationFn: () => agree(client, version),
     onMutate: () => setNote(undefined),
     onSuccess: () => refresh(),
     onError: (error) => {
@@ -104,7 +105,8 @@ function useAgree() {
 export function ConsentScreen() {
   const me = useMe();
   const signOut = useSignOut();
-  const { note, label, agreeNow, busy } = useAgree();
+  const version = wordingVersion(me.data?.consent.current);
+  const { note, label, agreeNow, busy } = useAgree(version);
   const behind = me.data !== undefined && appIsBehind(me.data.consent.current);
   const footer = (
     <>
@@ -122,7 +124,7 @@ export function ConsentScreen() {
   );
   return (
     <FlowScreen title={CONSENT_COPY.title} back={false} footer={footer}>
-      <Sections />
+      <Sections version={version} />
       <PolicyLine />
     </FlowScreen>
   );

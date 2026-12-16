@@ -28,6 +28,8 @@
   { "method": "DELETE", "path": "/v1/pint/follow-up" },
   { "method": "GET", "path": "/v1/me/sharing" },
   { "method": "PUT", "path": "/v1/me/sharing" },
+  { "method": "PUT", "path": "/v1/me/weight-share" },
+  { "method": "DELETE", "path": "/v1/me/weight-share" },
   { "method": "GET", "path": "/v1/me/notifications" },
   { "method": "PUT", "path": "/v1/me/notifications" },
   { "method": "PUT", "path": "/v1/me/push-token" },
@@ -57,5 +59,7 @@
   { "method": "DELETE", "path": "/v1/photos/{id}" },
   { "method": "POST", "path": "/v1/groups/current/chat/photos" },
   { "method": "PUT", "path": "/v1/check-ins/{date}/photo" },
-  { "method": "DELETE", "path": "/v1/check-ins/{date}/photo" }
+  { "method": "DELETE", "path": "/v1/check-ins/{date}/photo" },
+  { "method": "PUT", "path": "/v1/me/weight-share" },
+  { "method": "DELETE", "path": "/v1/me/weight-share" }
 ]

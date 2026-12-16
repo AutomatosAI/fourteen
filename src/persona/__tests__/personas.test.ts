@@ -1,11 +1,11 @@
-// The three agents' personas (docs/persona/). Each is pasted into its agent's instructions on
-// Automatos, so this holds what must never drift: the same shared rules in all three, the fixed
+// The five agents' personas (docs/persona/; Physio and Sleep, PRD-003 US-304). Each is pasted into its agent's instructions on
+// Automatos, so this holds what must never drift: the same shared rules in all five, the fixed
 // lines word for word, the app named only as {{NAME}}, and nothing a persona must never carry
 // (a link, a phone number, a second placeholder).
 //
 // The shared rules are also held whole, by a digest: a rule cannot be emptied, softened or dropped
 // without this file changing in the same pull request, where the change is read. To change a rule
-// on purpose: edit it in all three personas, run the test, and put the digest it prints here.
+// on purpose: edit it in all five personas, run the test, and put the digest it prints here.
 
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,17 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const PERSONA_DIR = path.resolve(__dirname, '../../../docs/persona');
-const AGENTS = ['auto', 'trainer', 'chef'] as const;
+const AGENTS = ['auto', 'trainer', 'chef', 'physio', 'sleep'] as const;
+/** The coaches a private turn can carry the person's week to (PRD-003 US-305): never Chef. */
+const SEE_THE_WEEK = ['auto', 'trainer', 'physio', 'sleep'] as const;
+/** The two that keep to general advice in the group. */
+const GENERAL_IN_GROUP = ['physio', 'sleep'] as const;
+const OWN_LINE = '"Ask me on your own about that."';
+const WEEK_LINES = [
+  "one line of app context about the person's last seven days",
+  'Never read a figure as good, bad or a sign of illness.',
+  'Never guess a figure that is not there.',
+] as const;
 
 const PERSONA_HEADING = '## Persona';
 const RULES_OPEN = '<!-- shared-rules -->';
@@ -113,8 +123,52 @@ describe.each(AGENTS)("%s's persona", (agent) => {
   });
 });
 
+describe.each(SEE_THE_WEEK)("%s's persona and the person's week", (agent) => {
+  it('says what to do with the line about the last seven days', () => {
+    const text = oneLine(pastedPartOf(read(agent)));
+    WEEK_LINES.forEach((line) => expect(text).toContain(line));
+  });
+});
+
+describe("Chef's persona", () => {
+  it('is never told of a week: Chef is not sent one', () => {
+    expect(oneLine(read('chef'))).not.toContain(WEEK_LINES[0]);
+  });
+});
+
+describe.each(GENERAL_IN_GROUP)("%s's persona", (agent) => {
+  const text = oneLine(pastedPartOf(read(agent)));
+
+  it('keeps to general advice in the group, word for word', () => {
+    expect(text).toContain(OWN_LINE);
+  });
+
+  it('is not medical, and names no condition, scan, medicine or supplement', () => {
+    expect(text).toContain('You are not medical, and you say so.');
+    expect(text).toMatch(/never name a condition/);
+    expect(text).toMatch(/supplement/);
+  });
+});
+
+describe("Sleep's persona", () => {
+  it('knows the first weeks without a drink, and leaves stopping to the shared rule', () => {
+    const text = oneLine(pastedPartOf(read('sleep')));
+    expect(text).toContain('Sleep is often rough in the first weeks without a drink.');
+    expect(text).toContain('the rule below about stopping holds: say its words, no others.');
+  });
+});
+
+describe("Auto's persona and a person who wants out", () => {
+  it('points to stepping back in Settings, never argues and never names another app', () => {
+    const text = oneLine(pastedPartOf(read('auto')));
+    expect(text).toContain('tell them they can step back in Settings');
+    expect(text).toContain('Do not argue them into staying.');
+    expect(text).toContain('Never name another app.');
+  });
+});
+
 describe('the shared rules', () => {
-  it('are the same text in all three personas', () => {
+  it('are the same text in all five personas', () => {
     const [first, ...rest] = AGENTS.map((agent) => sharedRulesOf(read(agent)));
     expect(first?.trim().length ?? 0).toBeGreaterThan(0);
     rest.forEach((rules) => expect(rules).toBe(first));

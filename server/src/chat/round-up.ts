@@ -7,7 +7,7 @@
 // 1. Every final week's crown gets its `crown` line, once (the line's unique index is the claim).
 // 2. A week whose round-up is due (from 19:00 on its last day until it is final, Monday at noon)
 //    gets its `round_up` line, once: the week's table as it stands, among the current members who
-//    have agreed to the current wording. Writing the line is the claim, so however many servers
+//    have agreed to a wording the gate takes. Writing the line is the claim, so however many servers
 //    run, a week has one round-up. The ask to Auto is opened with it.
 // Then every ask that is due is claimed (one statement: the try counted, the next one 30 minutes
 // on) and sent: Auto posts in the room, with the facts in words and no figure, under a key made of

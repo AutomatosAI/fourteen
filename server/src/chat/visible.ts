@@ -15,6 +15,7 @@
 // reply to a blocked person is the coach's.
 
 import type { AppDeps } from '../deps.js';
+import { onScoreBoardOf, sharingOf } from '../groups/sharing.js';
 import type { GroupState } from '../groups/store.js';
 import type { PersonId } from '../people/ids.js';
 import { NOTHING_BLOCKED } from '../safety/blocks-store.js';
@@ -52,9 +53,9 @@ export async function viewFor(deps: Pick<AppDeps, 'safety'>, state: GroupState, 
   const blocked = await deps.safety.blocks.viewOf(personId, state.id);
   const apart = await deps.safety.blocks.apartIn(personId, state.id);
   const privateCheckIns = state.members
-    .filter((member) => member.personId !== personId && !member.sharing.checkIns)
+    .filter((member) => member.personId !== personId && !sharingOf(member).checkIns)
     .map((member) => member.memberId);
-  const offBoard = state.members.filter((member) => !(member.sharing.checkIns && member.sharing.dryDays)).map((member) => member.memberId);
+  const offBoard = state.members.filter((member) => !onScoreBoardOf(member)).map((member) => member.memberId);
   return {
     blockedMembers: blocked.members,
     blockedPosts: blocked.posts,

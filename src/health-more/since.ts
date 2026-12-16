@@ -57,3 +57,12 @@ export function sinceYouStopped(
   const was = meanWithin(figures, windows.before, BEFORE_FLOOR);
   return now === null || was === null ? null : { now, was };
 }
+
+/**
+ * The last seven days' average to today (the same days and the same floor as the "now" side
+ * above, with no season to start from): what "Let coaches see my week" sends (src/coach-week).
+ * Null with figures on fewer than NOW_FLOOR of the days.
+ */
+export function lastWeekMean(figures: readonly DayFigure[], today: string): number | null {
+  return meanWithin(figures, [addDays(today, -(NOW_DAYS - 1)), today], NOW_FLOOR);
+}

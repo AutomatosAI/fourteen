@@ -17,7 +17,12 @@
 // - COACH_PHOTOS: "on" lets a picture go to Chef with a private turn and to the coaches with a group
 //   post that mentions one (photos/coach-picture.ts); off when not set;
 // - ANDROID_CERT_SHA256: the Android app's signing certificates (the EAS upload key's and Google
-//   Play's app signing key's), served in /.well-known/assetlinks.json; not set, that file lists none.
+//   Play's app signing key's), served in /.well-known/assetlinks.json; not set, that file lists none;
+// - AUTOMATOS_AGENT_PHYSIO_ID and AUTOMATOS_AGENT_SLEEP_ID: the two optional coaches' agents, checked
+//   as the three are; a coach whose setting is not set is one the server does not have
+//   (chat/coaches.ts);
+// - OFFER_APP_NAME, OFFER_APP_IOS_URL and OFFER_APP_ANDROID_URL: the other app the offer card names
+//   (offer.ts): its addresses only on apps.apple.com and play.google.com.
 
 import { z } from 'zod';
 
@@ -41,6 +46,7 @@ import {
   originList,
   postgresAddress,
 } from './setting-addresses.js';
+import { OFFER_RULES, offerOf, type Offer } from './offer.js';
 
 export { DEFAULT_PORT, MAX_AUTHORIZED_PARTIES } from './setting-shapes.js';
 
@@ -53,6 +59,10 @@ export const REQUIRED_SETTINGS = [
   'INVITE_LINK_BASE_URL',
 ] as const;
 export const AGENT_SETTINGS = ['AUTOMATOS_AGENT_AUTO_ID', 'AUTOMATOS_AGENT_TRAINER_ID', 'AUTOMATOS_AGENT_CHEF_ID'] as const;
+/** The optional coaches' agents (PRD-003 US-304): not set, the server does not have that coach. */
+export const OPTIONAL_AGENT_SETTINGS = ['AUTOMATOS_AGENT_PHYSIO_ID', 'AUTOMATOS_AGENT_SLEEP_ID'] as const;
+/** The other app the offer card names (PRD-003 US-306, offer.ts). */
+export const OFFER_SETTINGS = ['OFFER_APP_NAME', 'OFFER_APP_IOS_URL', 'OFFER_APP_ANDROID_URL'] as const;
 export const OPTIONAL_SETTINGS = [
   'PORT',
   'CLERK_AUTHORIZED_PARTIES',
@@ -82,9 +92,12 @@ const MAX_CHAT_TURNS_PER_DAY = 10_000;
 export type SettingName =
   | (typeof REQUIRED_SETTINGS)[number]
   | (typeof AGENT_SETTINGS)[number]
-  | (typeof OPTIONAL_SETTINGS)[number];
+  | (typeof OPTIONAL_SETTINGS)[number]
+  | (typeof OPTIONAL_AGENT_SETTINGS)[number]
+  | (typeof OFFER_SETTINGS)[number];
 
-export type AgentIds = Readonly<{ auto: string; trainer: string; chef: string }>;
+/** The coaches' agents' public ids; physio and sleep null while their setting is not set. */
+export type AgentIds = Readonly<{ auto: string; trainer: string; chef: string; physio: string | null; sleep: string | null }>;
 
 export type AutomatosSettings = Readonly<{
   apiUrl: string;
@@ -115,6 +128,8 @@ export type Settings = Readonly<{
   /** The Android app's signing certificates' SHA-256 (ANDROID_CERT_SHA256), upper-case hex pairs
    * joined by colons; empty when not set. */
   androidCertFingerprints: readonly string[];
+  /** The other app the offer card names, or null (offer.ts). */
+  offer: Offer | null;
 }>;
 
 export type PushSettings = Readonly<{
@@ -230,6 +245,9 @@ const RULES: Readonly<Record<SettingName, Rule>> = {
   AUTOMATOS_AGENT_AUTO_ID: agentId,
   AUTOMATOS_AGENT_TRAINER_ID: agentId,
   AUTOMATOS_AGENT_CHEF_ID: agentId,
+  AUTOMATOS_AGENT_PHYSIO_ID: agentId,
+  AUTOMATOS_AGENT_SLEEP_ID: agentId,
+  ...OFFER_RULES,
 };
 
 export type Loaded<T> =
@@ -259,6 +277,8 @@ export function readSettings(env: Env): Loaded<Values> {
     ...REQUIRED_SETTINGS.map((name) => [name, true] as const),
     ...AGENT_SETTINGS.map((name) => [name, true] as const),
     ...OPTIONAL_SETTINGS.map((name) => [name, false] as const),
+    ...OPTIONAL_AGENT_SETTINGS.map((name) => [name, false] as const),
+    ...OFFER_SETTINGS.map((name) => [name, false] as const),
   ];
   const checks = names.map(([name, required]) => [name, checkOne(env, name, required)] as const);
   const problems = checks.flatMap(([, check]) => (check.problem === null ? [] : [check.problem]));
@@ -279,6 +299,8 @@ function agentsOf(v: Values): AgentIds {
     auto: text(v.AUTOMATOS_AGENT_AUTO_ID),
     trainer: text(v.AUTOMATOS_AGENT_TRAINER_ID),
     chef: text(v.AUTOMATOS_AGENT_CHEF_ID),
+    physio: v.AUTOMATOS_AGENT_PHYSIO_ID === undefined ? null : text(v.AUTOMATOS_AGENT_PHYSIO_ID),
+    sleep: v.AUTOMATOS_AGENT_SLEEP_ID === undefined ? null : text(v.AUTOMATOS_AGENT_SLEEP_ID),
   });
 }
 
@@ -338,6 +360,7 @@ export function loadSettings(env: Env): Loaded<Settings> {
       reports: reportsOf(v),
       coachPhotos: v.COACH_PHOTOS === true,
       androidCertFingerprints: listOf(v.ANDROID_CERT_SHA256),
+      offer: offerOf({ name: v.OFFER_APP_NAME, iosUrl: v.OFFER_APP_IOS_URL, androidUrl: v.OFFER_APP_ANDROID_URL }),
     }),
   };
 }

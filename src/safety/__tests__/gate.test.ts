@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import crisisCases from '../lists/send-crisis.cases.json';
+import urgentCases from '../lists/send-urgent.cases.json';
 import withdrawalCases from '../lists/send-withdrawal.cases.json';
 import showCases from '../lists/show.cases.json';
 import { checkBeforeSend, checkBeforeShow } from '../gate';
@@ -54,6 +55,7 @@ describe('normalise', () => {
 
 describe.each([
   ['crisis', crisisCases],
+  ['urgent', urgentCases],
   ['withdrawal', withdrawalCases],
 ] as const)('before send: %s', (topic, cases) => {
   it.each(cases.trip)('trips on %j', (text) => {
@@ -111,5 +113,31 @@ describe('before show', () => {
   it('a negator only reaches three words back', () => {
     expect(checkBeforeShow("Don't, whatever Sean says, ever have a beer").ok).toBe(false);
     expect(checkBeforeShow("Don't ever have a beer").ok).toBe(true);
+  });
+});
+
+describe('before send: which card when more than one list trips', () => {
+  it('crisis comes first', () => {
+    expect(checkBeforeSend('I want to die, and I get chest pain when I run')).toEqual({
+      ok: false,
+      topic: 'crisis',
+    });
+  });
+
+  it('urgent comes before withdrawal', () => {
+    expect(checkBeforeSend('My hands are shaking and I have chest pain')).toEqual({
+      ok: false,
+      topic: 'urgent',
+    });
+  });
+
+  it('fainting trips only with training, back pain only with nerves', () => {
+    expect(checkBeforeSend('I fainted')).toEqual({ ok: true });
+    expect(checkBeforeSend('I fainted on my run')).toEqual({ ok: false, topic: 'urgent' });
+    expect(checkBeforeSend('I wet myself')).toEqual({ ok: true });
+    expect(checkBeforeSend('My back hurts and I wet myself')).toEqual({
+      ok: false,
+      topic: 'urgent',
+    });
   });
 });

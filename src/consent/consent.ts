@@ -10,6 +10,7 @@ import type { ApiClient } from '../api/client';
 import { isApiError, userMessage } from '../api/errors';
 import { onboardingRoutes } from '../onboarding/routes';
 import { CONSENT_NOTES, CONSENT_VERSION } from './strings';
+import { KNOWN_VERSIONS } from './wording';
 
 const AgreedSchema = z.object({ agreed: z.literal(true), version: z.string() });
 
@@ -17,9 +18,18 @@ export function agree(client: ApiClient, version: string = CONSENT_VERSION): Pro
   return client.request(onboardingRoutes.consent, { body: { version }, schema: AgreedSchema });
 }
 
-/** True when the server's current wording is not the one this app shows. */
-export function appIsBehind(current: string, version: string = CONSENT_VERSION): boolean {
-  return current !== version;
+/**
+ * True when the server asks for a wording this app does not hold the words of (a newer one). A
+ * server still on an older wording this app knows is not ahead of it: the app shows and records
+ * that one (wordingVersion).
+ */
+export function appIsBehind(current: string): boolean {
+  return !KNOWN_VERSIONS.includes(current);
+}
+
+/** The wording the consent step shows and records: the server's current one when this app has it. */
+export function wordingVersion(current: string | undefined): string {
+  return current !== undefined && KNOWN_VERSIONS.includes(current) ? current : CONSENT_VERSION;
 }
 
 export type AgreeRefusal = Readonly<{

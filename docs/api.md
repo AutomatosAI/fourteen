@@ -594,7 +594,7 @@ When nothing has been posted in the room since `after`, the server answers from 
 ```
 
 - A coach's message has `"author": { "type": "coach", "coach": "auto", "ai": true }`.
-- `author` is `null` when the writer was erased, or is an agent that is none of the three coaches. In a stream's `turn`, `withdraw` and `turn-end` frames, `coach` is `null` for such an agent.
+- `author` is `null` when the writer was erased, or is an agent that is none of the coaches. In a stream's `turn`, `withdraw` and `turn-end` frames, `coach` is `null` for such an agent.
 - A member's `displayName` is the one the server holds now; a member who has left keeps the last one they had.
 - `removed: true` with `text: null`: the words were erased (their writer was erased, or Automatos's retention took them).
 - `failed: true` with `text: null`: a coach's note that it could not reply. The app shows its own words.
@@ -918,7 +918,7 @@ Their own switches and their shared percent are kept as they left them and hold 
 
 For a person who shares the percent change in their weight since the season's first day. The phone works it out; kilos are never sent.
 
-- `PUT /v1/me/weight-share` `{ "percent": -2.4 }` (from -30 to 30, one decimal at most) → `200 { "percent": -2.4, "counts": -1.6 }`. It turns sharing on, and each later one brings it up to date. `403 health_consent_required`; `409 not_in_season` unless the group's current season is running.
+- `PUT /v1/me/weight-share` `{ "percent": -2.4, "start": true }` (from -30 to 30, one decimal at most) → `200 { "percent": -2.4, "counts": -1.6 }`. `start` is sent only for the person's own tap on the switch: it turns sharing on, or brings it up to date when it is on already. Without `start` it only brings up to date a share that is on: `409 not_sharing` when none is, and nothing is kept. So an update on its way when the person stops sharing, on this phone or another, can never turn it on again. `403 health_consent_required`; `409 not_in_season` unless the group's current season is running.
 - `DELETE /v1/me/weight-share` → `204`, also when nothing was shared. The server's figures go at once.
 
 `counts` is the figure the board shows. In a week (the season's weeks, above) it can go down by at most 1.0 from where it stood when the last week with an update ended, and in a person's first week of sharing from 0; a rise counts at once and in full; it never goes below -5.0. Weeks with no update give nothing to use later. So -0.6, then -2.4 a week later, counts -0.6 then -1.6; two weeks on with -2.4 again it counts -2.4; and -1.9 after that, -1.9.

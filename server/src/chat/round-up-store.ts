@@ -5,7 +5,7 @@
 
 import { z } from 'zod';
 
-import { CURRENT_CONSENT_VERSION } from '../consent/store.js';
+import { GATE_CONSENT_VERSIONS } from '../consent/store.js';
 import type { Db } from '../people/db.js';
 import { isPersonId, type PersonId } from '../people/ids.js';
 
@@ -20,7 +20,7 @@ export interface RoundUpStore {
   /** Groups with a season on around `at` (from a day before it starts to two days after it ends):
    * the candidates; each job then reads the group's own seasons on its own clock. */
   groupsAround(at: Date): Promise<string[]>;
-  /** The group's current members who have agreed to the current wording, in both places. */
+  /** The group's current members who have agreed to a wording the gate takes, in both places. */
   agreedIn(groupId: string): Promise<ReadonlySet<PersonId>>;
   openAsk(groupId: string, weekMonday: string, at: Date): Promise<void>;
   /** The asks due at `at`, each claimed for this try. */
@@ -49,9 +49,9 @@ export function createRoundUpStore(db: Db): RoundUpStore {
     agreedIn: async (groupId: string): Promise<ReadonlySet<PersonId>> => {
       const result = await db.query(
         `SELECT m.person_id FROM members m
-           JOIN consents c ON c.person_id = m.person_id AND c.version = $2 AND c.automatos_recorded_at IS NOT NULL
+           JOIN consents c ON c.person_id = m.person_id AND c.version = ANY($2::text[]) AND c.automatos_recorded_at IS NOT NULL
           WHERE m.group_id = $1 AND m.left_at IS NULL`,
-        [groupId, CURRENT_CONSENT_VERSION],
+        [groupId, [...GATE_CONSENT_VERSIONS]],
       );
       return new Set(result.rows.map((row) => PersonRow.parse(row).person_id));
     },

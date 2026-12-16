@@ -3,7 +3,10 @@
 // board, and the person's own row pinned at the foot while it is off screen on a long board. Once
 // the season has ended and its last week is final, the place is the season's end (C-20). People
 // who do not share a board's figure sit under its ranked rows with "Not sharing" (US-117). After a
-// failed refresh it keeps what the phone holds under the out-of-date line.
+// failed refresh it keeps what the phone holds under the out-of-date line. While the person has
+// stepped back (US-302), "You've stepped back" with "Come back" sits over the boards. While someone
+// shares a percent, Weight joins the boards to choose from (US-303, weight-board.ts): the season's
+// figure that counts, so it has no Week or Season of its own.
 
 import { useRef, useState } from 'react';
 import { FlatList, View, type ViewToken } from 'react-native';
@@ -16,32 +19,36 @@ import { Header, OutOfDateNote, Screen, SegmentedControl, Text } from '../ui';
 import { DayStates } from '../today/DayStates';
 import { DAY_STATE_COPY } from '../today/strings';
 import { WhoSees } from '../today/WhoSees';
+import { SteppedBackCard } from '../sharing/SteppedBackCard';
 import { useWhoSees } from '../sharing/use-who-sees';
 import { useBoards } from './use-boards';
-import {
-  boardLine,
-  boardNote,
-  MEASURE_WORDS,
-  notSharingRows,
-  pinnedRow,
-  rowsOf,
-  type BoardRow,
-} from './board-view';
+import { boardLine, boardNote, notSharingRows, pinnedRow, type BoardRow } from './board-view';
 import { BoardRowView, NotSharingRowView } from './BoardRowView';
-import type { Boards, Measure, Period } from './schemas';
+import type { Boards, Period, Shown } from './schemas';
 import { SeasonEnd } from './SeasonEnd';
 import { BOARDS_COPY } from './strings';
+import { shownChoices, shownOf, shownRows } from './weight-board';
 
 const PERIODS = [
   { value: 'week', label: BOARDS_COPY.week },
   { value: 'season', label: BOARDS_COPY.season },
 ] as const;
-const MEASURES = (['score', 'sessions', 'dryDays'] as const).map((value) => ({
-  value,
-  label: MEASURE_WORDS[value],
-}));
+type Choice = Readonly<{ period: Period; measure: Shown }>;
 
-type Choice = Readonly<{ period: Period; measure: Measure }>;
+/** The line over the board and the note under it, for the board chosen. */
+function headWords(
+  boards: Boards,
+  choice: Choice,
+): Readonly<{ line: string; note: string | null }> {
+  if (choice.measure === 'weight') {
+    return { line: BOARDS_COPY.weightLine, note: BOARDS_COPY.weightNote };
+  }
+  const rows = shownRows(boards, choice.period, choice.measure);
+  return {
+    line: boardLine(boards, choice.period, choice.measure),
+    note: boardNote(boards, rows, choice.measure),
+  };
+}
 
 function BoardHead(props: {
   readonly boards: Boards;
@@ -52,25 +59,28 @@ function BoardHead(props: {
   const { spacing } = useTokens();
   const label = useWhoSees();
   const { boards, choice, onChoice } = props;
-  const note = boardNote(boards, rowsOf(boards, choice.period, choice.measure), choice.measure);
+  const { line, note } = headWords(boards, choice);
   return (
     <View style={{ gap: spacing.space3, paddingBottom: spacing.space2 }}>
       {props.outOfDate ? <OutOfDateNote words={BOARDS_COPY.outOfDate} /> : null}
+      <SteppedBackCard />
+      {choice.measure === 'weight' ? null : (
+        <SegmentedControl
+          options={PERIODS}
+          value={choice.period}
+          onChange={(period) => onChoice({ ...choice, period })}
+          accessibilityLabel={BOARDS_COPY.period}
+        />
+      )}
       <SegmentedControl
-        options={PERIODS}
-        value={choice.period}
-        onChange={(period) => onChoice({ ...choice, period })}
-        accessibilityLabel={BOARDS_COPY.period}
-      />
-      <SegmentedControl
-        options={MEASURES}
+        options={shownChoices(boards)}
         value={choice.measure}
         onChange={(measure) => onChoice({ ...choice, measure })}
         accessibilityLabel={BOARDS_COPY.measure}
       />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.space3 }}>
         <Text variant="eyebrow" tone="muted">
-          {boardLine(boards, choice.period, choice.measure)}
+          {line}
         </Text>
         <WhoSees seen={label('boards')} />
       </View>
@@ -85,13 +95,15 @@ function BoardHead(props: {
 
 function Board({ boards, outOfDate }: { readonly boards: Boards; readonly outOfDate: boolean }) {
   const { spacing } = useTokens();
-  const [choice, setChoice] = useState<Choice>({ period: 'week', measure: 'score' });
+  const [chosen, setChoice] = useState<Choice>({ period: 'week', measure: 'score' });
+  const choice: Choice = { ...chosen, measure: shownOf(boards, chosen.measure) };
   const [onScreen, setOnScreen] = useState<ReadonlySet<string>>(new Set());
   const seen = useRef(({ viewableItems }: { viewableItems: ViewToken<BoardRow>[] }) =>
     setOnScreen(new Set(viewableItems.map((token) => token.item.memberId))),
   );
-  const rows = rowsOf(boards, choice.period, choice.measure);
-  const unshared = notSharingRows(boards, choice.period, choice.measure);
+  const rows = shownRows(boards, choice.period, choice.measure);
+  const unshared =
+    choice.measure === 'weight' ? [] : notSharingRows(boards, choice.period, choice.measure);
   const pinned = pinnedRow(rows, onScreen);
   return (
     <View style={{ flex: 1 }}>

@@ -196,5 +196,9 @@
     ["Ana", "Anna"],
     ["Ann-Marie", "Ann Marie"],
     ["Declan 2", "Declan"]
-  ]
+  ],
+  "coachNames": {
+    "taken": ["Auto", "trainer", "CHEF", "Physio", "physio", "Sleep", "SLEEP"],
+    "free": ["Autumn", "Physio Pete", "Sleepy", "Coach", "Chefs"]
+  }
 }

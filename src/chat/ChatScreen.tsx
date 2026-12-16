@@ -1,6 +1,7 @@
 // The group chat (C-10, C-11; US-112, US-114, US-116, US-120): the Group place's root. The header:
-// the group's name, the members' initials, "{n} friends · Auto, Trainer, Chef", the "Muted" chip
-// while the person has muted the group, and Group settings. The timeline (ChatTimeline.tsx). A long
+// the group's name, the members' initials, "{n} friends · Auto, Trainer, Chef" (the coaches the
+// server has, PRD-003 US-304), the "Muted" chip while the person has muted the group, and Group
+// settings. The timeline (ChatTimeline.tsx). A long
 // press on a friend's or a coach's message opens its actions (MessageActions.tsx: Report, Block);
 // after a block the timeline starts again from its newest page. While it is on screen a push
 // about this group shows no banner and makes it read again at once (src/push/on-screen.ts); a tap
@@ -22,6 +23,7 @@ import { ChatFrame } from '../coaches/ChatFrame';
 import { Composer } from '../coaches/Composer';
 import { refusalOf, type Refusal } from '../coaches/refusals';
 import { COACH_NAME } from '../coaches/strings';
+import { useCoachRoster } from '../coaches/use-roster';
 import { GroupStates } from '../group/GroupStates';
 import { Initials } from '../group/Initials';
 import type { Group } from '../group/schemas';
@@ -65,13 +67,17 @@ const LINE_LEVEL = 5;
 function ChatHead({ group }: { readonly group: Group }) {
   const { spacing } = useTokens();
   const { muted } = useMuted();
+  const roster = useCoachRoster();
   const friends = group.members.filter((member) => !member.you).length;
   return (
     <View style={{ paddingHorizontal: spacing.space4, gap: spacing.space2 }}>
       <Initials names={group.members.map((member) => member.displayName)} />
       <View style={[styles.row, { gap: spacing.space2 }]}>
         <Text level={LINE_LEVEL} tone="muted">
-          {CHAT_COPY.friends(friends)}
+          {CHAT_COPY.friends(
+            friends,
+            roster.map((coach) => COACH_NAME[coach]),
+          )}
         </Text>
         {muted === true ? <Chip label={CHAT_COPY.muted} tone="muted" /> : null}
       </View>
@@ -91,7 +97,8 @@ function useBox(chat: Chat, group: Group, photo: PhotoBox) {
   const [held, setHeld] = useState<readonly Held[]>([]);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [posted, setPosted] = useState(hasPosted);
-  const options = useMemo(() => mentionOptions(group.members), [group.members]);
+  const roster = useCoachRoster();
+  const options = useMemo(() => mentionOptions(group.members, roster), [group.members, roster]);
   const query = mentionQuery(text, cursor);
   const shown = query === null ? [] : optionsFor(options, query);
   const onPick = (option: MentionOption) => {
