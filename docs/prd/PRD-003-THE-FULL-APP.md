@@ -1,12 +1,12 @@
 # PRD-003: The full app
 
-| Field    | Value                                                                                                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status   | Written 16 December 2026. **Spec only: nothing on this page is built.** Gerard: "I want to build the full app so I can test when I am ready", and "just build the spec for now" |
-| Extends  | [PRD-001](PRD-001-FOURTEEN.md) and [PRD-002](PRD-002-EVERY-DAY.md). Their decisions and rules stand. Where this page changes one, section 8 says so                             |
-| Contract | Each story's routes are below. The build moves them into [docs/api.md](../api.md), which is the page the app and the server are held to                                         |
-| Delivery | One branch, one pull request, one merge, then **one iPhone build**. Nothing reaches a phone in between. An Android build only when Gerard asks                                  |
-| Needs    | No change in Automatos (section 7). Two new agents in the workspace, four clicks in Apple's developer portal before the build (section 9)                                       |
+| Field    | Value                                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status   | Written 16 December 2026. Being built since the same day, on Gerard's yes. Gerard: "I want to build the full app so I can test when I am ready"     |
+| Extends  | [PRD-001](PRD-001-FOURTEEN.md) and [PRD-002](PRD-002-EVERY-DAY.md). Their decisions and rules stand. Where this page changes one, section 8 says so |
+| Contract | Each story's routes are below. The build moves them into [docs/api.md](../api.md), which is the page the app and the server are held to             |
+| Delivery | One branch, one pull request, one merge, then **one iPhone build**. Nothing reaches a phone in between. An Android build only when Gerard asks      |
+| Needs    | No change in Automatos (section 7). Two new agents in the workspace, four clicks in Apple's developer portal before the build (section 9)           |
 
 ## 1. What is still missing
 
@@ -213,7 +213,7 @@ This was planned as a change in Automatos (PRD-001, C6). It does not need one: e
 - [ ] The stream closes when the chat leaves the screen, the app goes to the back, the person leaves, is removed, signs out or starts delete all
 - [ ] A server restart brings the phones back spread over a few seconds, not all at once
 
-**Contract.** `GET /v1/groups/current/chat/live` → `text/event-stream`: `changed` with no data, `answering` with `{ "coach", "on" }`, and a comment every 20 seconds to keep the line open. The server ends it after 15 minutes and the app opens another, so a stream never outlives its sign-in by long. Two a person at most; a third closes the oldest. **Data.** Triggers on the chat's tables send Postgres `NOTIFY` with the group's id and nothing else. Each server listens on one connection of its own, so this works with more than one server.
+**Contract.** `GET /v1/groups/current/chat/live` → `text/event-stream`: `changed` with no data, `answering` with `{ "coach", "on" }`, and a comment every 20 seconds to keep the line open. The server ends it after 15 minutes and the app opens another, so a stream never outlives its sign-in by long. Two a person at most; a third closes the oldest. **Data.** Triggers on the chat's tables send Postgres `NOTIFY` with the group's id, and the coach's name for `answering`, and nothing else. Each server listens on one connection of its own, so this works with more than one server.
 
 ### US-308: Home-screen widgets
 
