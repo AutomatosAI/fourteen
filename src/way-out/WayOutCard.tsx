@@ -1,7 +1,8 @@
 // The way-out card under Auto's reply in the private thread with Auto, and nowhere else (PRD-003
 // US-306). Fixed words, no AI caption (strings.ts). "Step back": Step back opens what the group sees
 // in Settings (routes.sharing, where Step back is), Leave the group opens Group settings, Not now
-// closes it. The offer: Have a look opens the other app's store page through the checked way
+// closes it. Both are about the group on screen, named when the person is in several (PRD-003
+// US-301); nothing of any group goes into the thread. The offer: Have a look opens the other app's store page through the checked way
 // (src/navigation/open-page.ts openStorePage), Not now rests it for 90 days. When the store does not
 // open, the card says so and stays. Nothing about it is sent or logged (use-way-out.ts).
 
@@ -11,6 +12,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { ThreadEntry } from '../coaches/thread';
 import type { Passing } from '../coaches/turns';
+import { useMyGroups } from '../group/use-on-screen';
 import { openStorePage } from '../navigation/open-page';
 import { routes } from '../navigation/routes';
 import { useTokens } from '../styles/theme';
@@ -25,17 +27,21 @@ type Close = (notNow: boolean) => void;
 
 function StepBack({ close }: { readonly close: Close }) {
   const router = useRouter();
+  const { onScreen, several } = useMyGroups();
+  const named = several ? (onScreen?.name ?? null) : null;
   const open = (route: string) => {
     close(false);
     router.push(route);
   };
   return (
     <>
-      <Text level={LINE_LEVEL}>{WAY_OUT_COPY.stepBack}</Text>
+      <Text level={LINE_LEVEL}>
+        {named === null ? WAY_OUT_COPY.stepBack : WAY_OUT_COPY.stepBackFrom(named)}
+      </Text>
       <Buttons>
         <Button label={WAY_OUT_COPY.stepBackButton} onPress={() => open(routes.sharing)} />
         <Button
-          label={WAY_OUT_COPY.leave}
+          label={named === null ? WAY_OUT_COPY.leave : WAY_OUT_COPY.leaveNamed(named)}
           variant="outline"
           onPress={() => open(routes.groupSettings)}
         />

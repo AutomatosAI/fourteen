@@ -3,7 +3,8 @@
 // says so. Choosing Share opens the sheet first (ShareSheet.tsx); choosing Only me or Off while the
 // percent is shared stops it on the server first, and says so if it could not (nothing changes
 // then). While shared, the person sees both figures: their own change and what the board counts.
-// Mounted here, the shared figure is kept up to date (use-weight-share.ts).
+// Mounted here, the shared figure is kept up to date (use-weight-share.ts), in every group shared
+// with. With several groups (PRD-003 US-301) the choice is the group on screen's, and says so.
 
 import { View } from 'react-native';
 
@@ -68,6 +69,9 @@ export function WeightChoice() {
         <Text variant="title" level={5}>
           {WEIGHT_SHARE_COPY.title}
         </Text>
+        {group.groupName === null ? null : (
+          <Text level={4}>{WEIGHT_SHARE_COPY.forGroup(group.groupName)}</Text>
+        )}
         <Text level={4} tone="muted">
           {shared ? WEIGHT_SHARE_COPY.detailShared : WEIGHT_SHARE_COPY.detail}
         </Text>

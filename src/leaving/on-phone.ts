@@ -3,8 +3,8 @@
 // (the group, Today, the boards, the person's days, the person's switches and blocks, the group's
 // part of the book: group-data.ts; and the person, read again so the gate moves to start or join), the dry answers still waiting to be sent
 // for it (src/today/outbox.ts), and the daily dry question, cancelled until the next group (Today
-// schedules it again once there is one, src/reminders). Kept: the weight (src/weight) and the
-// private coach threads, both the person's. A store another feature owns (the group chat, say)
+// schedules it again once there is one, src/reminders). Kept: the weights (src/weight) and the
+// private coach threads, both the person's; the group's share of the percent goes (forgetShare). A store another feature owns (the group chat, say)
 // is cleared through a "clear this" step the caller passes. Every step is tried, each failure
 // logged by its class only, and none stops the others: the person has left on the server whatever
 // the phone manages. With several groups (PRD-003 US-301) the group is named: only its answers, its
@@ -31,6 +31,8 @@ export type GroupClearDeps = Readonly<{
   groupId?: string;
   /** Still in another group: what is the person's for every group stays (default false). */
   othersLeft?: boolean;
+  /** Forgets what the weight store keeps for the group: its share (src/weight). */
+  forgetShare?: (groupId: string) => void;
 }>;
 
 /**
@@ -59,8 +61,14 @@ export async function clearGroupFromPhone(deps: GroupClearDeps): Promise<number>
         ['the waiting dry answers', () => deps.storage().removeItem(OUTBOX_STORAGE_KEY)],
         ['the daily question', deps.cancelReminder],
       ];
+  const { forgetShare, groupId } = deps;
+  const share: readonly (readonly [string, ClearStep])[] =
+    forgetShare === undefined || groupId === undefined
+      ? []
+      : [['the weight share', () => forgetShare(groupId)]];
   const steps: readonly (readonly [string, ClearStep])[] = [
     ['the cached answers', () => dropGroupData(deps.queryClient, deps.groupId)],
+    ...share,
     ...lastGroup,
     ...(deps.alsoClear ?? []).map((step) => ['a feature’s store', step] as const),
     ['the person', () => deps.queryClient.invalidateQueries({ queryKey: queryKeys.me() })],

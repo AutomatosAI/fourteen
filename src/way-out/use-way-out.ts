@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 import { useAuthSession } from '../auth/AuthRoot';
 import type { ThreadEntry } from '../coaches/thread';
 import type { Passing } from '../coaches/turns';
+import { groupsOf } from '../group/on-screen';
 import type { Me } from '../onboarding/me';
 import { useMe } from '../onboarding/use-me';
 import { appStorage } from '../storage/mmkv';
@@ -60,12 +61,14 @@ function useMemory(personId: string | null) {
 /** What the decision reads besides the thread: the offer for this phone and whether in a group. */
 function fromMe(me: Me | undefined): Pick<WayOutInput, 'offer' | 'inGroup'> {
   if (me === undefined) return { offer: null, inGroup: false };
-  return { offer: offerLinkOf(me.offer, PHONE), inGroup: me.group !== null };
+  // in any group: an older server's `group`, or a newer one's list (PRD-003 US-301)
+  return { offer: offerLinkOf(me.offer, PHONE), inGroup: groupsOf(me).length > 0 };
 }
 
 export function useWayOut(source: WayOutSource): WayOutState {
   const personId = useAuthSession().ownerId;
   const me = useMe().data;
+  // the person's own presses: the same in every group's Today, so the one on screen will do
   const presses = useToday().data?.pint.lastSevenDays ?? null;
   const [memory, keep] = useMemory(personId);
   const reply = source.streaming ? null : latestReply(source.entries);

@@ -33,6 +33,8 @@ export const SHARING_COPY = Object.freeze({
 /** Step back (US-302): the row in Settings, its sheet, and the line on Boards. */
 export const STEP_BACK_COPY = Object.freeze({
   row: 'Step back',
+  /** With several groups (PRD-003 US-301): the group Step back is about. */
+  inGroup: (group: string) => `In ${group}`,
   rowLine: 'Off the boards, still in the chat. Nobody is told.',
   rowOn: 'On. You’re off the boards, still in the chat.',
   title: 'Step back',

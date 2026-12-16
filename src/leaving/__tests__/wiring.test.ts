@@ -4,6 +4,9 @@
 // what Group settings reads from the group (for-you.ts: the leave words' asker with `nextOwner`,
 // and whom the owner may remove).
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { groupBody } from '../../group/__tests__/fixtures';
@@ -194,5 +197,14 @@ describe('Group settings’ “For you”', () => {
     expect(memberNamed(group(), 'm-1')).toBeNull();
     expect(memberNamed(group(), 'gone')).toBeNull();
     expect(memberNamed(group(), null)).toBeNull();
+  });
+});
+
+describe('the weight share of a group left (PRD-003 US-301)', () => {
+  it('goes with the group, from both ways out: leaving, and being told on another phone', () => {
+    for (const file of ['use-leaving.ts', 'use-no-longer-in.ts']) {
+      const text = readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+      expect(text, file).toContain('forgetShare: forgetGroupShare');
+    }
   });
 });

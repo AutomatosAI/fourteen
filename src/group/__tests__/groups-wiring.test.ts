@@ -103,3 +103,19 @@ describe('a write to every group', () => {
     }
   });
 });
+
+describe('Step back and the way-out card', () => {
+  it('Step back names the group on screen when there are several, and acts on it', () => {
+    const row = source('sharing/StepBackRow.tsx');
+    expect(row).toContain('STEP_BACK_COPY.inGroup(named)');
+    expect(row).toContain('useSaveSharing()');
+    expect(source('sharing/use-sharing.ts')).toContain('useGroupClient()');
+  });
+
+  it('the way-out card names the group for Step back and Leave, and reads any group', () => {
+    const card = source('way-out/WayOutCard.tsx');
+    expect(card).toContain('WAY_OUT_COPY.stepBackFrom(named)');
+    expect(card).toContain('WAY_OUT_COPY.leaveNamed(named)');
+    expect(source('way-out/use-way-out.ts')).toContain('groupsOf(me).length > 0');
+  });
+});

@@ -19,6 +19,7 @@ import type { Me } from '../onboarding/me';
 import { cancelReminder } from '../reminders/native';
 import { currentGeneration } from '../session/generation';
 import { appStorage } from '../storage/mmkv';
+import { forgetGroupShare } from '../weight/use-weight';
 import { groupsOf } from '../group/on-screen';
 import { forgetGroupOnPhone, useGroupOwner } from '../group/use-on-screen';
 import { useToast } from '../ui';
@@ -109,6 +110,7 @@ async function clearLost(
       alsoClear: ports.chatClearing(group.id),
       groupId: group.id,
       othersLeft,
+      forgetShare: forgetGroupShare,
     });
     if (failed > 0) logger.warn('[leaving] a group the person is no longer in was not all cleared');
   }

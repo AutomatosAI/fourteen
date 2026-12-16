@@ -5,6 +5,8 @@
 
 export const WEIGHT_SHARE_COPY = Object.freeze({
   title: 'Weight',
+  /** With several groups (PRD-003 US-301): the group the choice is about. */
+  forGroup: (group: string) => `For ${group}. Each group has its own.`,
   detail: 'Your weight in kilos never leaves this phone.',
   detailShared: 'Your weight in kilos never leaves this phone. Your group sees the percent.',
   off: 'Off',
