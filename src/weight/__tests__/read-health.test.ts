@@ -43,7 +43,7 @@ afterEach(() => {
 describe('reading the season’s weights', () => {
   it('keeps the start and the latest from Health', async () => {
     const entry = await read(fakePort({ weights: [READING] }));
-    expect(entry.get()).toMatchObject({ start: { kg: 87.3, source: 'health' } });
+    expect(entry.get()).toMatchObject({ starts: { '2027-01-01': { kg: 87.3, source: 'health' } } });
   });
 
   it('reads nothing when the store does not allow weight', async () => {

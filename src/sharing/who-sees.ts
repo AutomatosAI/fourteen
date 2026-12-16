@@ -93,22 +93,17 @@ const RULES: Readonly<Record<Figure, Rule>> = Object.freeze({
   'boards.weight': 'weight',
 });
 
-function seenBy(rule: Rule, sharing: Sharing): Seen {
-  switch (rule) {
-    case 'you':
-      return 'you';
-    case 'group':
-      return 'group';
-    case 'checkIns':
-      return sharing.checkIns ? 'group' : 'you';
-    case 'dryDays':
-      return sharing.dryDays ? 'group' : 'you';
-    case 'both':
-      return sharing.checkIns && sharing.dryDays ? 'group' : 'you';
-    case 'weight':
-      return sharing.weight != null && sharing.steppedBack !== true ? 'group' : 'you';
-  }
-}
+const seen = (shown: boolean): Seen => (shown ? 'group' : 'you');
+
+/** Each rule over the switches as the group meets them. */
+const SEEN_BY: Readonly<Record<Rule, (sharing: Sharing) => Seen>> = {
+  you: () => 'you',
+  group: () => 'group',
+  checkIns: (sharing) => seen(sharing.checkIns),
+  dryDays: (sharing) => seen(sharing.dryDays),
+  both: (sharing) => seen(sharing.checkIns && sharing.dryDays),
+  weight: (sharing) => seen(sharing.weight != null && sharing.steppedBack !== true),
+};
 
 /**
  * The label for a figure: 'group' ("The group sees this") or 'you' ("Only you"). `sharing` is the
@@ -117,5 +112,5 @@ function seenBy(rule: Rule, sharing: Sharing): Seen {
 export function whoSees(figure: Figure, sharing: Sharing | undefined): Seen {
   const rule = RULES[figure];
   if (rule === 'you' || rule === 'group') return rule;
-  return sharing === undefined ? 'group' : seenBy(rule, seenSwitches(sharing));
+  return sharing === undefined ? 'group' : SEEN_BY[rule](seenSwitches(sharing));
 }

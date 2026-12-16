@@ -5,7 +5,7 @@
 
 import { CALENDAR_COPY } from '../lib/strings';
 import { partsOf } from '../lib/calendar';
-import { KG_FEWEST, KG_MOST } from './weight';
+import { KG_FEWEST, KG_MOST, startOf, type WeightState } from './weight';
 import { WEIGHT_COPY } from './strings';
 
 const TENTHS = 10;
@@ -20,6 +20,12 @@ export function percentChange(startKg: number | null, latestKg: number | null): 
   const tenths = Number((((latestKg - startKg) / startKg) * 100 * TENTHS).toFixed(KEPT_DIGITS));
   const rounded = Math.sign(tenths) * Math.round(Math.abs(tenths));
   return rounded / TENTHS === 0 ? 0 : rounded / TENTHS;
+}
+
+/** The change since this season's starting value to the latest, to one decimal; null without both. */
+export function percentFor(state: WeightState, seasonStartsOn: string): number | null {
+  if (state.mode === 'off') return null;
+  return percentChange(startOf(state, seasonStartsOn)?.kg ?? null, state.latest?.kg ?? null);
 }
 
 /** "−1.8%", "+0.4%", "0.0%". */

@@ -1,13 +1,10 @@
-// User-facing copy for weight (C-07 Your targets' Weight row, C-15 Me's weight tile), word for word
-// as the frames have them where they have them. "Share as percent" is not offered (US-109: not
-// until the weight board exists).
+// User-facing copy for weight (C-15 Me's weight tile, the typed weight), word for word as the
+// frames have them where they have them. Kilos never leave the phone; the percent can, only from
+// Share as percent (US-303, whose words and the Weight row's are src/weight-share/strings.ts).
 
 export const WEIGHT_COPY = Object.freeze({
   title: 'Weight',
-  detail: 'Your weight never leaves this phone.',
-  off: 'Off',
-  onlyMe: 'Only me',
-  choiceLabel: 'Weight: off or only me',
+  detail: 'Your weight in kilos never leaves this phone.',
   since: (day: string) => `Weight since ${day}`,
   noStart: 'Add your starting weight',
   noStartDetail: 'Your weight on the season’s first day, or the nearest you have.',
