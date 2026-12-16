@@ -93,6 +93,28 @@ describe('which group a route means', () => {
     expect(after[1]).not.toBe(madrid);
   });
 
+  it('never moves a mark for a line a block hides: any line of someone the person blocked, a plan of someone who blocked them', async () => {
+    const h = await harness(db, TUNING);
+    setClock(h, '2027-01-12T10:00:00Z');
+    const { ana, cat } = await twoGroups(h);
+    const madrid = async (): Promise<string | undefined> => (await call(h, ana, 'GET', '/v1/me')).json<Me>().groups[1]?.mark;
+    const run = { startedAt: '2027-01-12T07:00:00Z', minutes: 42, type: 'run', source: 'manual' };
+    const plan = { part: 'evening', type: 'run' };
+    await db.query('INSERT INTO blocks (blocker_id, blocked_id, blocked_at) VALUES ($1, $2, now())', [ana.id, cat.id]);
+    const blocking = await madrid();
+    expect((await call(h, cat, 'POST', '/v1/check-ins', run)).statusCode).toBe(201);
+    expect((await call(h, cat, 'PUT', '/v1/plans/2027-01-13', plan)).statusCode).toBe(204);
+    expect(await madrid()).toBe(blocking);
+    await db.query('DELETE FROM blocks WHERE blocker_id = $1', [ana.id]);
+    expect(await madrid()).not.toBe(blocking);
+
+    expect((await call(h, cat, 'DELETE', '/v1/plans/2027-01-13')).statusCode).toBe(204);
+    await db.query('INSERT INTO blocks (blocker_id, blocked_id, blocked_at) VALUES ($1, $2, now())', [cat.id, ana.id]);
+    const blocked = await madrid();
+    expect((await call(h, cat, 'PUT', '/v1/plans/2027-01-13', plan)).statusCode).toBe(204);
+    expect(await madrid()).toBe(blocked);
+  });
+
   it('lets a person join or start up to 5 groups: the fifth and sixth joined at once leave one 409 too_many_groups', async () => {
     const h = await harness(db, TUNING);
     setClock(h, '2027-01-12T10:00:00Z');
