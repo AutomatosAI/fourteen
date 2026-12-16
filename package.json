@@ -10,6 +10,11 @@
         "exclude": [
           "@clerk/expo"
         ]
+      },
+      "ios": {
+        "exclude": [
+          "@clerk/expo"
+        ]
       }
     }
   },

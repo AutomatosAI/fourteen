@@ -71,22 +71,19 @@ describe('app.json plugins', () => {
     );
   });
 
-  it('keeps the Clerk extraPods with modular headers', () => {
-    expect(pluginOptions(plugins, 'expo-build-properties')).toMatchObject({
-      ios: {
-        extraPods: expect.arrayContaining([
-          { name: 'GoogleUtilities', modular_headers: true },
-          { name: 'RecaptchaInterop', modular_headers: true },
-        ]),
-      },
-    });
+  // PRD-003 US-311 changed this rule: @clerk/expo's native module is linked on neither phone
+  // (src/auth/__tests__/native-copy.test.ts), so its ClerkGoogleSignIn pod and Google Sign-In's
+  // GoogleUtilities and RecaptchaInterop are not installed, and no extraPods are needed for them.
+  it('carries no extraPods: nothing the iOS app links needs Google Sign-In’s pods', () => {
+    const options = pluginOptions(plugins, 'expo-build-properties') as { ios?: object };
+    expect(options.ios).not.toHaveProperty('extraPods');
   });
 
-  // @clerk/expo >= 3.2 autolinks a ClerkExpo pod that needs iOS 17.0 and pulls
-  // clerk-android with a duplicate META-INF entry. Clerk's own config plugin
-  // would set both but also adds Sign in with Apple (D-SIGNIN), so
-  // expo-build-properties carries them instead.
-  it('raises iOS to 17.0 for the ClerkExpo pod', () => {
+  // iOS 17.0 was raised for @clerk/expo's ClerkExpo pod; it stays the minimum for the app and its
+  // widget (targets/widget: SwiftUI's containerBackground is iOS 17). The duplicate META-INF entry
+  // comes from clerk-android, a Gradle dependency of @clerk/expo. Clerk's own config plugin would
+  // set both but also adds Sign in with Apple (D-SIGNIN), so expo-build-properties carries them.
+  it('keeps iOS at 17.0, the minimum of the app and its widget', () => {
     expect(pluginOptions(plugins, 'expo-build-properties')).toMatchObject({
       ios: { deploymentTarget: '17.0' },
     });
