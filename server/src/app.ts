@@ -1,7 +1,8 @@
 // The Express app, built from its deps and never listening by itself (main.ts listens; the tests
 // inject requests). In order: a request id, one log line per request, the JSON body parser with
 // its limit, the limit on refused sign-ins in front of /v1, the open routes behind the per-address
-// limit (the health checks, the invite page, the legal pages and the two app-link files), the /v1
+// limit (the health checks, the invite page, the legal pages and the two app-link files), the public
+// website behind a wider limit of its own (one view of it is some thirty files), the /v1
 // routes (routes/v1.ts) behind the sign-in check, the per-person limit, the guard that refuses a
 // person whose delete-all has begun (all but DELETE /v1/me) and, where a route says so, the consent
 // gate, a 404 for anything else, and the error handler that answers every failure in the one
@@ -25,19 +26,17 @@ import { invitePage } from './routes/invite-page.js';
 import { LEGAL_PATHS } from './legal/words.js';
 import { appleAppSiteAssociation, assetLinks } from './routes/app-links.js';
 import { deleteAccountPage, privacyPage, termsPage } from './routes/legal-pages.js';
+import { sendSiteFile, siteFiles } from './routes/site.js';
 import { v1Routes, type V1Route } from './routes/v1.js';
 
 function limitsOf(deps: AppDeps) {
   const tuning = tuningOf(deps);
   const now = (): number => deps.now().getTime();
+  const perAddress = (perWindow: number): RequestHandler =>
+    addressLimit({ perWindow, windowMs: tuning.addressWindowMs, trustRealIp: deps.trustRealIp, now, log: deps.log });
   return {
-    open: addressLimit({
-      perWindow: tuning.addressPerWindow,
-      windowMs: tuning.addressWindowMs,
-      trustRealIp: deps.trustRealIp,
-      now,
-      log: deps.log,
-    }),
+    open: perAddress(tuning.addressPerWindow),
+    site: perAddress(tuning.sitePerWindow),
     person: personLimit({ burst: tuning.personBurst, refillMs: tuning.personRefillMs, now, log: deps.log }),
     refusals: refusalLimit({
       perWindow: tuning.refusalsPerWindow,
@@ -98,6 +97,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.get(LEGAL_PATHS.deleteAccount, limits.open, deleteAccountPage);
   app.get('/.well-known/assetlinks.json', limits.open, assetLinks(deps.androidCertFingerprints));
   app.get('/.well-known/apple-app-site-association', limits.open, appleAppSiteAssociation);
+  for (const file of siteFiles(deps.inviteLinkBase)) app.get(file.path, limits.site, sendSiteFile(file));
   for (const route of v1Routes(deps)) mount(app, route, chainOf(deps, limits, route));
 
   app.use(unmatched);

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en-GB" data-look="night" data-light="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fourteen Fitness: get fit with your mates</title>
+<meta name="description" content="Dry days and sessions, scored out of 14 every week. Top of the table takes the crown. Last place owes the forfeit.">
+<link rel="canonical" href="__ORIGIN__/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fourteen Fitness">
+<meta property="og:url" content="__ORIGIN__/">
+<meta property="og:title" content="Get fit with your mates">
+<meta property="og:description" content="Dry days and sessions, scored out of 14 every week. Top of the table takes the crown. Last place owes the forfeit.">
+<meta property="og:image" content="__ORIGIN__/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A stadium dot board at 14 with the crown lit above it">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#090E1F">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preload" as="font" type="font/woff2" href="fonts/InterTight-ExtraBold.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fonts/Inter-Regular.woff2" crossorigin>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/sections.css">
+<link rel="stylesheet" href="css/people.css">
+<link rel="stylesheet" href="css/footer.css">
+<script src="js/first-paint.js"></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#how">Skip to how it works</a>
+
+<nav class="nav" aria-label="Site">
+  <a class="mark" href="#top" aria-label="Fourteen, back to the top"><span class="mark-crown" data-crown="26"></span><span class="wordmark" data-dots="FOURTEEN"></span></a>
+  <div class="navlinks"><a href="#how">How it works</a><a href="#season">The season</a><a href="#coaches">Coaches</a><a href="#looks">Looks</a></div>
+  <button class="lights" id="lights" type="button" aria-pressed="false" aria-label="Daylight"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path class="sun" d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="4"/></svg></button>
+  <a class="btn small" href="__JOIN__">Join the test</a>
+  <div class="progress" id="progress" aria-hidden="true"></div>
+</nav>
+
+<main>
+<header class="hero" id="top">
+  <canvas id="heroboard" role="img" aria-label="A stadium dot board counts a week up to 14: seven dry days, five sessions and two for the target. At 14 the crown lights."></canvas>
+  <div class="copy">
+    <h1>Get fit with your mates.</h1>
+    <p class="lede">Dry days and sessions, scored every week. Top of the table takes the crown. Last place owes the forfeit.</p>
+    <div class="cta"><a class="btn" href="__JOIN__">Join the test</a><span class="mono">iPhone and Android, in testing</span></div>
+    <div class="tally">
+      <div class="pips" id="pips" aria-hidden="true"></div>
+      <p class="mono"><span id="tallyline">7 dry + 5 sessions + 2 target = 14</span><button class="textbtn" id="replay" type="button">Play it again</button></p>
+    </div>
+  </div>
+  <div class="phone" role="img" aria-label="The app's Today screen: dry today, 12 out of 14 this week, and the group's season so far.">
+    <div class="screen" aria-hidden="true">
+      <div class="p-top"><b>Today</b><span>Week 6</span></div>
+      <div class="p-card p-dry"><i><svg viewBox="0 0 24 24" width="12" height="12"><path d="M20 6 9 17l-5-5"/></svg></i><span><b>Dry today</b><small>Counted at 21:34</small></span></div>
+      <div class="p-card">
+        <div class="p-row"><b>Your week</b><small>The group sees this</small></div>
+        <div class="p-score"><span data-dots="12" data-board></span><b>/ 14</b></div>
+        <div class="p-week" id="phoneweek"></div>
+        <div class="p-row p-rule"><span>Dry streak: <b>9 days</b></span><small>Only you</small></div>
+      </div>
+      <div class="p-card">
+        <b>The season so far</b>
+        <div class="p-row"><span>Sessions</span><b>82 / 90</b></div><progress class="ses" value="82" max="90"></progress>
+        <div class="p-row"><span>Dry days</span><b>155 / 210</b></div><progress class="dry" value="155" max="210"></progress>
+        <p>Last place cooks dinner for everyone.</p>
+      </div>
+      <div class="p-drink">Thinking about a drink?</div>
+      <div class="p-tabs"><b>Today</b><span>Group</span><span>Boards</span><span>Coaches</span><span>Me</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="band how" id="how" aria-labelledby="howh">
+  <div class="wrap split">
+    <div>
+      <h2 id="howh">Your week is fourteen dots. Your mates can see how many you lit.</h2>
+      <p class="lead">Tap the days. The board does the sums.</p>
+      <ul class="rules">
+        <li><i class="k dry"></i>1 point for each dry day, up to 7</li>
+        <li><i class="k ses"></i>1 point for each day you train, up to 5</li>
+        <li><i class="k tgt"></i>2 points for hitting your own target. Here it’s 3 sessions.</li>
+        <li><span data-crown="20"></span>14 is a perfect week</li>
+      </ul>
+    </div>
+    <div class="card week">
+      <canvas id="weekboard" role="img" aria-label="Score"></canvas>
+      <p class="sum" id="weeksum" aria-live="polite">Dry <b>5</b> + trained <b>3</b> + target <b>2</b> = <b>10</b></p>
+      <p class="note" id="weeknote"></p>
+      <div class="days" id="days" role="group" aria-label="Mark each day"></div>
+      <div class="chips"><button class="chip" type="button" data-week="clear">Start again</button><button class="chip" type="button" data-week="decent">A decent week</button><button class="chip" type="button" data-week="perfect">A perfect week</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="season" aria-labelledby="seasonh">
+  <div class="wrap">
+    <h2 id="seasonh">Maya took the week. Tom leads the season by a point.</h2>
+    <p class="lead">Six weeks of one group. The week’s top score wears the crown for the next one. Over the season, it all adds up.</p>
+    <div class="race">
+      <div class="card">
+        <div class="ctrl">
+          <div class="seg" role="group" aria-label="Chart shows"><button type="button" data-mode="week" aria-pressed="true">Each week</button><button type="button" data-mode="season" aria-pressed="false">Season total</button></div>
+          <button class="textbtn" id="racereplay" type="button">Run it again</button>
+        </div>
+        <svg id="racechart" role="img" aria-label="Line chart of five friends’ scores over six weeks. The table beside it has the numbers."></svg>
+        <div class="weeks" role="group" aria-label="Pick a week" id="weekbtns"></div>
+      </div>
+      <div class="card table">
+        <h3 id="tabh">Week 6</h3>
+        <p class="mono" id="tabsub">Out of 14</p>
+        <table id="tab" aria-labelledby="tabh"></table>
+        <p class="note" id="tabnote"></p>
+        <p class="sr" id="racesaid" aria-live="polite"></p>
+      </div>
+    </div>
+    <p class="mono made">A made-up group.</p>
+  </div>
+</section>
+
+<section class="band forfeit" id="forfeit" aria-labelledby="forfeith">
+  <div class="wrap split">
+    <div>
+      <h2 id="forfeith">Last place owes.</h2>
+      <p class="lead">You agree one line at the start. Everyone sees it all season. At the end the app names who owes it, and stays out of the rest.</p>
+      <div class="chips"><button class="btn" id="draw" type="button">Draw a forfeit</button></div>
+      <p class="mono made">Ideas to steal. You write your own.</p>
+    </div>
+    <div class="slip">
+      <div class="slip-top"><span class="av a5">L</span><p><b>Leo owes the forfeit.</b><span>Fifth of five, on 44</span></p></div>
+      <p class="slip-line" id="forfeitline" aria-live="polite">Last place cooks dinner for everyone.</p>
+      <p class="mono">The forfeit you all agreed</p>
+    </div>
+  </div>
+</section>
+
+<section class="band chat" id="chat" aria-labelledby="chath">
+  <div class="wrap split even">
+    <div>
+      <h2 id="chath">The group chat, with the score kept.</h2>
+      <p class="lead">Let your phone or watch check your workouts in for you. The banter you do yourselves.</p>
+      <ul class="points">
+        <li><b>Nobody marks their own homework.</b> A session from your watch posts itself. One typed in by hand says so.</li>
+        <li><b>Sunday, 7pm.</b> Auto, the group’s coach, writes the round-up. Gentle, banter or merciless: the group picks.</li>
+        <li><b>Monday, noon.</b> The week closes and the crown changes heads.</li>
+      </ul>
+      <p class="mono made">A made-up group. Anything a coach writes is marked as AI.</p>
+    </div>
+    <div class="phone chatphone" id="chatphone">
+      <div class="screen">
+        <div class="c-head"><b>Saturday club</b><span class="faces" aria-hidden="true"><i class="av a1">T</i><i class="av a2">M</i><i class="av a3">P</i><i class="av a4">S</i><i class="av a5">L</i></span></div>
+        <ol class="msgs" id="msgs">
+          <li class="ev"><i class="k ses"></i><span>Tom checked in: strength, 48 min.</span><time>07:12</time></li>
+          <li class="say"><i class="av a2" aria-hidden="true">M</i><div><b>Maya</b><p>Fair play. I’m going at six.</p></div></li>
+          <li class="say"><i class="av a3" aria-hidden="true">P</i><div><b>Priya</b><div class="pic"><svg viewBox="0 0 180 112" role="img" aria-label="Photo: four lunch boxes of rice, greens and chicken"><rect class="p-bg" width="180" height="112"/><g id="lunches"></g></svg><p>Four lunches. Nobody talk to me till Thursday.</p></div></div></li>
+          <li class="say"><i class="av a5" aria-hidden="true">L</i><div><b>Leo</b><p>Some of us have a sofa to look after.</p></div></li>
+          <li class="say"><i class="av a4" aria-hidden="true">S</i><div><b>Sam</b><p>That sofa’s had more sessions than you, Leo.</p></div></li>
+          <li class="ev"><i class="k ses hand"></i><span>Leo checked in: run, 30 min. <em>Self-reported.</em></span><time>18:40</time></li>
+          <li class="say ai"><i class="av auto" aria-hidden="true">A</i><div><b>Auto</b><p>That’s the week. Maya leads, Tom’s close enough to be annoying, and Leo went outside. Write it down.</p><small>Written by AI · 19:00</small></div></li>
+          <li class="day">Monday</li>
+          <li class="ev won"><span data-crown="18"></span><span>Maya won the crown.</span><time>12:00</time></li>
+          <li class="say me"><div><p>Enjoy it. I want it back by Sunday.</p></div></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band drink" id="drink" aria-labelledby="drinkh">
+  <div class="wrap">
+    <h2 id="drinkh">One button for the wobbly moment.</h2>
+    <p class="lead">It sits on the app’s front screen. Press it before the first one, not after.</p>
+    <button class="bigbtn" id="pint" type="button" aria-expanded="false" aria-controls="pintsheet">
+      <span class="pint" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M17 11h1a3 3 0 0 1 0 6h-1M9 12v6M13 12v6M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/></svg></span>
+      Thinking about a drink?
+      <svg class="chev" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+    <div id="pintsheet" hidden>
+      <p class="sheetq">Fair enough. Who do you want to tell?</p>
+      <div class="choices">
+        <button class="choice" type="button" data-tell="auto" aria-pressed="false"><b>Just Auto</b><span>Private. The group never sees it.</span></button>
+        <button class="choice" type="button" data-tell="group" aria-pressed="false"><b>Tell the group</b><span>They’ll see: “Tom is thinking about a pint. Talk them out of it.”</span></button>
+      </div>
+      <div aria-live="polite">
+        <ol class="msgs answer" id="tell-auto" hidden>
+          <li class="say ai"><i class="av auto" aria-hidden="true">A</i><div><b>Auto, only you see this</b><p>What’s the occasion? If it’s habit, give it ten minutes and a pint of water first. I’m here.</p><small>Written by AI</small></div></li>
+        </ol>
+        <ol class="msgs answer" id="tell-group" hidden>
+          <li class="ev"><i class="k dry"></i><span>Tom is thinking about a pint. Talk them out of it.</span><time>19:12</time></li>
+          <li class="say"><i class="av a3" aria-hidden="true">P</i><div><b>Priya</b><p>Sparkling water, lime, sit on your hands.</p></div></li>
+          <li class="say"><i class="av a2" aria-hidden="true">M</i><div><b>Maya</b><p>Do it. I’d love another crown. (Don’t. Walk? I’m out the door in five.)</p></div></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band coaches" id="coaches" aria-labelledby="coachh">
+  <div class="wrap">
+    <h2 id="coachh">Five coaches in your pocket.</h2>
+    <p class="lead">Each one is an AI. Talk one to one and the group never sees it, or mention one in the group chat. They only know your week if you turn that on, and Chef never does.</p>
+    <div class="squad" tabindex="0" role="group" aria-label="The five coaches">
+      <article class="coach auto"><h3>Auto</h3><p>Your coach. Writes Sunday’s round-up for the group.</p><div class="ex"><p class="you">Wedding on Saturday.</p><p class="them">Drive there. Lime and soda in hand before anyone asks, and be first on the dance floor.</p></div></article>
+      <article class="coach trainer"><h3>Trainer</h3><p>Sessions built round the time and kit you’ve got.</p><div class="ex"><p class="you">Forty minutes, no gym.</p><p class="them">Four rounds: 12 squats, 10 press-ups, a 40-second plank, a two-minute brisk walk. Done.</p></div></article>
+      <article class="coach chef"><h3>Chef</h3><p>Food that fits the week, from what’s in the fridge.</p><div class="ex"><p class="you">Chicken thighs, tin of chickpeas.</p><p class="them">Tray bake. Paprika, garlic, oil, 200°C until the chicken’s cooked through. Lemon at the end.</p></div></article>
+      <article class="coach physio"><h3>Physio</h3><p>Warming up and easing back in. Not medical.</p><div class="ex"><p class="you">First run in a month tomorrow.</p><p class="them">Walk five minutes. Then one minute running, one walking, eight times. Slow enough to chat.</p></div></article>
+      <article class="coach sleep"><h3>Sleep</h3><p>Winding down after a late one. Not medical.</p><div class="ex"><p class="you">Wired after a late class.</p><p class="them">Lights low, phone in the other room, same alarm tomorrow. Earlier class on Thursday?</p></div></article>
+    </div>
+    <p class="mono made">Examples of what a coach might say.</p>
+  </div>
+</section>
+
+<section class="band yours" id="yours" aria-labelledby="yoursh">
+  <div class="wrap split">
+    <h2 id="yoursh">Yours stays yours.</h2>
+    <ul class="facts">
+      <li>Groups are private and by invite only, up to 20 people.</li>
+      <li>You choose what the group sees.</li>
+      <li>The kilos you weigh and the kilos you lift stay on your phone.</li>
+      <li>Your private chats with the coaches are never shown to the group.</li>
+      <li>Need a breather? Step back from the boards and stay in the chat. Nobody is told.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band looks" id="looks" aria-labelledby="looksh">
+  <div class="wrap">
+    <div class="lookhead"><div><h2 id="looksh">Pick your look.</h2><p class="lead">The app has four, each for day and night. Pick one and this whole page changes with it.</p></div>
+      <div class="seg" role="group" aria-label="Day or night"><button type="button" data-light-pick="night" aria-pressed="true">Night</button><button type="button" data-light-pick="day" aria-pressed="false">Day</button></div></div>
+    <div class="lookgrid" role="group" aria-labelledby="looksh" id="lookgrid"></div>
+  </div>
+</section>
+
+<section class="band last" id="join" aria-labelledby="lasth">
+  <div class="wrap">
+    <canvas id="lastboard" role="img" aria-label="The dot board"></canvas>
+    <label class="namer"><span>Put your group on the board</span><input id="groupname" type="text" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Saturday club"><small>It stays on this page. Nothing is sent.</small></label>
+    <h2 id="lasth">Who’s in?</h2>
+    <p class="lead">One of you starts the group and sends the invite. Scoring starts the same day.</p>
+    <div class="cta"><a class="btn" href="__JOIN__">Join the test</a><button class="btn ghost" id="share" type="button">Send it to your mates</button></div>
+    <p class="mono" id="shared" aria-live="polite">iPhone and Android</p>
+  </div>
+</section>
+</main>
+
+<footer class="foot" aria-label="Site footer">
+  <div class="wrap">
+    <div class="health"><p>This is for cutting out social drinking. If you drink heavily most days, talk to a doctor before you stop: stopping suddenly can be dangerous.</p><p>Fourteen is not a medical device and does not diagnose, treat, cure or prevent any medical condition. For adults, 18 and over.</p></div>
+    <div class="footgrid">
+      <div class="brand">
+        <a class="mark" href="#top" aria-label="Fourteen, back to the top"><span class="mark-crown" data-crown="28"></span><span class="wordmark" data-dots="FOURTEEN"></span></a>
+        <p class="tag">Get fit with your mates.</p>
+        <a class="pill" href="https://automatos.app" target="_blank" rel="noopener"><img src="img/automatos-sail.png" width="12" height="14" alt="">Powered by <b>Automatos AI</b></a>
+      </div>
+      <nav aria-labelledby="f1"><h2 id="f1">Fourteen</h2><ul><li><a href="#how">How it works</a></li><li><a href="#season">The season</a></li><li><a href="#chat">The group chat</a></li><li><a href="#coaches">Coaches</a></li><li><a href="#looks">Looks</a></li></ul></nav>
+      <nav aria-labelledby="f2"><h2 id="f2">Automatos AI</h2><ul><li><a class="ext" href="https://automatos.app/field-notes" target="_blank" rel="noopener">Field notes</a></li><li><a class="ext" href="https://automatos.app/contact" target="_blank" rel="noopener">Contact</a></li><li><a class="ext" href="https://docs.automatos.app/" target="_blank" rel="noopener">Documentation</a></li></ul></nav>
+      <nav aria-labelledby="f3"><h2 id="f3">Legal</h2><ul><li><a href="/privacy">Privacy policy</a></li><li><a href="/terms">Terms</a></li><li><a href="/delete-account">Delete your account</a></li><li><a class="ext" href="https://automatos.app/eu-ai-act" target="_blank" rel="noopener">EU AI Act</a></li></ul></nav>
+    </div>
+    <div class="footline">
+      <p>© 2026 Automatos AI. Fourteen Fitness is a product of Automatos AI.</p>
+      <ul class="social"><li><a href="https://x.com/automatosai" target="_blank" rel="noopener">X</a></li><li><a href="https://www.instagram.com/automatosai" target="_blank" rel="noopener">Instagram</a></li><li><a href="https://www.linkedin.com/company/automatos-ai" target="_blank" rel="noopener">LinkedIn</a></li><li><a href="https://github.com/AutomatosAI" target="_blank" rel="noopener">GitHub</a></li></ul>
+    </div>
+    <nav class="family" aria-labelledby="fam"><span id="fam">The Automatos AI family</span><ul><li><a href="https://automatos.app">Automatos AI</a></li><li><a href="https://studio.automatos.app">Automatos Studio</a></li><li><a href="https://academy.automatos.app">Automatos Academy</a></li><li><a href="https://markets.automatos.app">Automatos Markets</a></li><li><a href="https://phylax.automatos.app">Automatos Phylax</a></li><li><span aria-current="page">Fourteen</span></li></ul></nav>
+  </div>
+</footer>
+<div class="flood" id="flood" aria-hidden="true"></div>
+</body>
+</html>

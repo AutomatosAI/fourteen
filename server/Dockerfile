@@ -3,7 +3,7 @@
 # On Railway: the service's root directory set to server/. What the build may read is limited by
 # server/.dockerignore. Comments stay plain ASCII.
 # Stage one compiles the TypeScript. Stage two holds only what runs: production dependencies,
-# dist/ and migrations/. node-pg-migrate is a production dependency because migrations run on
+# dist/, migrations/ and site/ (the public website). node-pg-migrate is a production dependency because migrations run on
 # every boot (src/migrate.ts); moving it to devDependencies would break every boot.
 
 FROM node:22-alpine AS build
@@ -21,6 +21,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
+COPY site ./site
 USER node
 ENV PORT=8080
 EXPOSE 8080
