@@ -4,9 +4,13 @@
 // and for the owner "Remove a person": pick one, then confirm (src/leaving/RemoveSheet.tsx). The
 // owner's member rows open the same confirm (MembersCard). After leaving, the group goes from the
 // phone (the chat's newest page and posts with it; the private threads and the weight stay) and
-// the gate shows start or join.
+// the gate shows start or join; with several groups (PRD-003 US-301) only that group goes, the next
+// comes on screen and the Group place opens. "Start or join another group" is here for everyone
+// (the groups sheet's start and join), and at five groups one plain line says why it is not.
 
+import { useRouter } from 'expo-router';
 import LogOut from 'lucide-react-native/icons/log-out';
+import Plus from 'lucide-react-native/icons/plus';
 import UserMinus from 'lucide-react-native/icons/user-minus';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -17,10 +21,14 @@ import { RemoveSheet } from '../../leaving/RemoveSheet';
 import { LEAVING_COPY } from '../../leaving/strings';
 import { useLeaveGroup, useRemoveMember } from '../../leaving/use-leaving';
 import { useMuted } from '../../push/use-notifications';
+import { routes } from '../../navigation/routes';
 import { useTokens } from '../../styles/theme';
+import { GroupsSheet } from '../GroupsSheet';
+import { canAddGroup } from '../on-screen';
+import { useMyGroups } from '../use-on-screen';
 import { Card, ListRow, Sheet, SwitchRow, Text } from '../../ui';
 import type { Group } from '../schemas';
-import { GROUP_SETTINGS_COPY } from '../strings';
+import { GROUP_SETTINGS_COPY, GROUPS_COPY } from '../strings';
 import { leaveAskerOf, memberNamed, removableOf } from './for-you';
 
 function MuteRow({ group }: { readonly group: Group }) {
@@ -39,7 +47,9 @@ function MuteRow({ group }: { readonly group: Group }) {
 
 function LeaveRow({ group }: { readonly group: Group }) {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
   const leave = useLeaveGroup({ groupId: group.id, alsoClear: useChatClearing() });
+  const { several } = useMyGroups();
   const close = () => {
     setOpen(false);
     leave.reset();
@@ -51,7 +61,12 @@ function LeaveRow({ group }: { readonly group: Group }) {
         visible={open}
         groupName={group.name}
         asker={leaveAskerOf(group)}
-        onConfirm={() => leave.mutate()}
+        onConfirm={() =>
+          leave.mutate(undefined, {
+            // one of several: the next group is on screen, its chat opens
+            onSuccess: () => (several ? router.navigate(routes.group) : undefined),
+          })
+        }
         onClose={close}
         busy={leave.isPending}
         error={leave.error ?? null}
@@ -133,12 +148,32 @@ function RemoveRow({ group, onRemoving }: Omit<RemovingProps, 'removing'>) {
   );
 }
 
+/** Start or join another group, for everyone; at five groups, the line that says why not. */
+function AnotherRow() {
+  const { groups } = useMyGroups();
+  const [open, setOpen] = useState(false);
+  if (!canAddGroup(groups)) {
+    return (
+      <Text level={5} tone="muted">
+        {GROUPS_COPY.atMost}
+      </Text>
+    );
+  }
+  return (
+    <>
+      <ListRow title={GROUPS_COPY.startOrJoin} icon={Plus} onPress={() => setOpen(true)} />
+      <GroupsSheet visible={open} onClose={() => setOpen(false)} addOnly />
+    </>
+  );
+}
+
 export function ForYouCard({ group, onRemoving }: Omit<RemovingProps, 'removing'>) {
   return (
     <Card header={{ label: GROUP_SETTINGS_COPY.forYou }} padding="space2">
       <MuteRow group={group} />
       <LeaveRow group={group} />
       <RemoveRow group={group} onRemoving={onRemoving} />
+      <AnotherRow />
     </Card>
   );
 }

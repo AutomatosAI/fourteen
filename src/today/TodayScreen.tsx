@@ -6,12 +6,16 @@
 // button sits at the foot, outside the scroll, so it is in reach without scrolling (src/pint), and
 // the next morning's follow-up comes first when it is waiting; both only for a person doing dry
 // days (pint-shown.ts). A workout under way comes first of all ("Carry on"); after the week, the
-// challenge, who's training and, outside a season, something to do (EveryDayCards.tsx).
+// challenge, who's training and, outside a season, something to do (EveryDayCards.tsx). With two
+// or more groups the switcher sits under the title (src/group/GroupSwitcher.tsx, nothing with one),
+// and Today is the group on screen's, drawn afresh for each group.
 
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { GroupSwitcher } from '../group/GroupSwitcher';
+import { useMyGroups } from '../group/use-on-screen';
 import { localDateOf } from '../lib/local-day';
 import { StepsLine } from '../health-more/StepsLine';
 import { FollowUpCard } from '../pint/FollowUpCard';
@@ -133,6 +137,7 @@ export function TodayScreen() {
   const dayGone = today !== undefined && !readOnSameDay(now, query.dataUpdatedAt);
   const localDate = localDateOf(new Date(now));
   const { refetch } = query;
+  const groupId = useMyGroups().onScreen?.id;
   useEffect(() => {
     // a new day on the phone's clock asks the server again (once a local day, not on each tick);
     // until it answers, Today is out of date
@@ -142,6 +147,7 @@ export function TodayScreen() {
     <Screen edges={TAB_SCREEN_EDGES}>
       <ScrollView style={styles.grow} contentContainerStyle={{ paddingBottom: spacing.space4 }}>
         <Header title={PLACE_COPY.today.label} root />
+        <GroupSwitcher />
         {today === undefined ? (
           <DayStates query={query} loading={DAY_STATE_COPY.loadingToday} />
         ) : (
@@ -158,6 +164,7 @@ export function TodayScreen() {
               />
             ) : null}
             <TodayBody
+              key={groupId}
               today={today}
               now={now}
               fresh={query.isFetchedAfterMount ? today : undefined}

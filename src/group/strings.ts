@@ -143,7 +143,9 @@ export const GROUP_REFUSALS = Object.freeze({
   inviteNotFound:
     'It might be old, or the invite has been used up. Ask whoever sent it for a fresh code.',
   groupFull: 'That group is full: a group holds up to 20. Ask the owner, or start your own.',
-  alreadyInGroup: 'You’re already in a group. In January a person is in one group.',
+  alreadyInGroup: 'You’re already in this group.',
+  /** 409 too_many_groups (PRD-003 US-301). */
+  tooManyGroups: 'You’re in five groups, the most there can be. Leave one, then try again.',
   limitReached: 'Too many tries. Wait a minute, then try again.',
   nameRequired: 'Add your name first: your friends see it beside your numbers.',
   ownerOnly: 'Only the owner can change that.',
@@ -267,4 +269,30 @@ export const GROUP_STATE_COPY = Object.freeze({
   loading: 'Loading your group…',
   offlineTitle: `Can’t reach ${APP_NAME}`,
   offlineMessage: 'Nothing is lost. Try again when you have a signal.',
+});
+
+/** More than one group (PRD-003 US-301): the switcher, its sheet, and each choice's group. */
+export const GROUPS_COPY = Object.freeze({
+  /** The switcher at the top of Today, Group and Boards, read by VoiceOver. */
+  switchLabel: (name: string) => `${name}, change group`,
+  switchHint: 'Lists your groups',
+  sheetTitle: 'Your groups',
+  onScreen: 'Showing now',
+  news: 'Something new in the chat',
+  open: (name: string) => `Open ${name}`,
+  startAnother: 'Start another group',
+  startAnotherSummary: 'Name it, then send the invite.',
+  joinWithCode: 'Join with a code',
+  joinSummary: 'Six characters, from a friend.',
+  /** Group settings' row, for everyone. */
+  startOrJoin: 'Start or join another group',
+  /** In place of start and join at five groups. */
+  atMost: 'You’re in five groups, the most there can be. Leave one to start or join another.',
+  /** Which group a choice is about, with several. */
+  forGroup: (name: string) => `For ${name}`,
+  goesTo: (name: string) => `Goes to ${name}`,
+  change: 'Change',
+  changeLabel: (name: string) => `Goes to ${name}. Change the group`,
+  pickTitle: 'Which group?',
+  sharedIn: (names: string) => `Shared in ${names}`,
 });

@@ -1,13 +1,10 @@
-// The person's own days (docs/api.md GET /v1/me/days) through the one client, parsed by zod, and
-// through TanStack Query for Me's month. Only the person's days come back: a date outside the season
-// or before they joined is left out. The month is the group on screen's (src/group/use-on-screen.ts).
+// The person's own days (docs/api.md GET /v1/me/days) through the one client, parsed by zod. Only
+// the person's days come back: a date outside the season or before they joined is left out. Me's
+// month asks through src/me/use-my-days.ts, in the group on screen.
 
-import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 
 import type { ApiClient } from '../api/client';
-import { queryKeys } from '../api/query-keys';
-import { useGroupClient } from '../group/use-on-screen';
 import { CheckInTypeSchema, DayDrySchema, DaySchema } from '../today/schemas';
 import { meRoutes } from './routes';
 
@@ -37,14 +34,4 @@ export async function readMyDays(client: ApiClient, range: DayRange): Promise<re
     schema: MyDaysSchema,
   });
   return answer.days;
-}
-
-/** The person's days in a range; nothing is asked until there is a range. */
-export function useMyDays(range: DayRange | null) {
-  const { client, groupId } = useGroupClient();
-  return useQuery({
-    queryKey: queryKeys.days(range?.from ?? '', range?.to ?? '', groupId),
-    queryFn: () => readMyDays(client, range ?? { from: '', to: '' }),
-    enabled: range !== null,
-  });
 }

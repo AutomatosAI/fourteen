@@ -1,6 +1,8 @@
 // What one workout or recipe offers under it (item.ts offersOf): save it, add it to the group's
 // book or take it out, save a copy, delete it (after asking), report it. Each change reads the book
-// again; a refusal says why in a toast (refusals.ts). Deleting goes back to the list.
+// again; a refusal says why in a toast (refusals.ts). Deleting goes back to the list. With several
+// groups (PRD-003 US-301) Share on the person's own item asks which group (the ones it is not in
+// yet), and a line says where it is shared (ShareSheet.tsx ShareChoice).
 
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -11,6 +13,7 @@ import { useTokens } from '../styles/theme';
 import { Button, Sheet, Text, useToast } from '../ui';
 import { byOf, contentOf, idOf, offersOf, type Found } from './item';
 import { bookRefusalWords } from './refusals';
+import { ShareChoice } from './ShareSheet';
 import { ASK_COPY, ITEM_COPY } from './strings';
 import { useItemChange, useKeep, type ItemChange } from './use-book';
 
@@ -62,10 +65,10 @@ export function ItemActions({ found, group, onRemoved }: ItemActionsProps) {
   const offers = offersOf(found, group);
   const content = contentOf(found);
   const id = idOf(found);
-  const run = (wanted: ItemChange) =>
+  const run = (wanted: ItemChange, groupId?: string) =>
     once((settled) =>
       change.mutate(
-        { change: wanted, id },
+        { change: wanted, id, groupId },
         {
           onSuccess: () => {
             toast.show(DONE_WORDS[wanted]);
@@ -102,15 +105,12 @@ export function ItemActions({ found, group, onRemoved }: ItemActionsProps) {
           fullWidth
         />
       ) : null}
-      {offers.share ? (
-        <Button
-          label={ITEM_COPY.share}
-          variant="outline"
-          onPress={() => run('share')}
-          disabled={busy}
-          fullWidth
-        />
-      ) : null}
+      <ShareChoice
+        mine={found.kind === 'mine' ? found.item : null}
+        offered={offers.share}
+        busy={busy}
+        onShare={(groupId) => run('share', groupId)}
+      />
       {offers.unshare ? (
         <Button
           label={ITEM_COPY.unshare}

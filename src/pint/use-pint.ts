@@ -6,6 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import { useApiClient } from '../app-state/session';
+import { useGroupClient } from '../group/use-on-screen';
 import { useAuthSession } from '../auth/AuthRoot';
 import type { SendResult } from '../coaches/turns';
 import { sessionTurns } from '../coaches/use-thread';
@@ -13,8 +14,9 @@ import { liveNow } from '../session/generation';
 import { useRefreshDays } from '../today/use-today';
 import { acknowledgeFollowUp, pressPint, type Tell } from './api';
 
-export function usePressPint(): (tell: Tell) => Promise<SendResult> {
-  const client = useApiClient();
+/** A press, sent for `groupId` (the group "Tell the group" names; the one on screen when left out). */
+export function usePressPint(groupId?: string): (tell: Tell) => Promise<SendResult> {
+  const { client } = useGroupClient(groupId);
   const personId = useAuthSession().ownerId;
   return useCallback(
     (tell: Tell) => {

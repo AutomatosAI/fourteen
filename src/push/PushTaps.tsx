@@ -1,14 +1,17 @@
 // A tap on a push (US-116, C-21), mounted once in the tabs layout, where the group chat can be
-// opened: for a push about the person's current group it opens the Group place at the item the push
-// names, or at the chat's newest page (tap.ts); a push for a group the person is no longer in opens
-// nothing. The week's challenge and a friend's plan open Today. The person's group is GET /v1/me's: unknown while it loads (the tap that opened the app
-// waits for it), none when they are in no group.
+// opened: for a push about one of the person's groups it puts that group on screen (PRD-003
+// US-301), then opens the Group place at the item the push names, or at the chat's newest page
+// (tap.ts); a push for a group the person is no longer in opens nothing. The week's challenge and
+// a friend's plan open Today, of that group. The person's groups are GET /v1/me's: unknown while
+// it loads (the tap that opened the app waits for them), none when they are in no group.
 
 import { useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { chatTapParams } from '../chat/params';
 import { routes } from '../navigation/routes';
+import { groupsOf } from '../group/on-screen';
+import { usePickGroup } from '../group/use-on-screen';
 import { useMe } from '../onboarding/use-me';
 import type { TapTarget } from './tap';
 import { usePushTaps } from './use-push';
@@ -18,9 +21,14 @@ let taps = 0;
 export function PushTaps() {
   const router = useRouter();
   const me = useMe().data;
-  const groupId = me === undefined ? undefined : (me.group?.id ?? null);
+  const pick = usePickGroup();
+  const groupIds = useMemo(
+    () => (me === undefined ? undefined : groupsOf(me).map((group) => group.id)),
+    [me],
+  );
   const open = useCallback(
-    (target: Exclude<TapTarget, { kind: 'nowhere' }>) => {
+    (target: Exclude<TapTarget, { kind: 'nowhere' }>, groupId: string) => {
+      pick(groupId);
       if (target.kind === 'today') {
         router.navigate(routes.today);
         return;
@@ -29,8 +37,8 @@ export function PushTaps() {
       const itemId = target.kind === 'chat_item' ? target.itemId : null;
       router.navigate({ pathname: routes.group, params: chatTapParams(String(taps), itemId) });
     },
-    [router],
+    [router, pick],
   );
-  usePushTaps(groupId, open);
+  usePushTaps(groupIds, open);
   return null;
 }

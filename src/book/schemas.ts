@@ -27,6 +27,11 @@ const RawItemSchema = z.object({
   by: BySchema.catch(null),
   shared: z.boolean(),
   addedBy: MemberRefSchema.nullable().catch(null),
+  /**
+   * The person's own item: the ids of the groups it is shared in (PRD-003 US-301). Absent from a
+   * server before several groups, and from the group's part.
+   */
+  sharedIn: z.array(z.string().min(1).max(200)).max(10).optional().catch(undefined),
   createdAt: z.string().datetime({ offset: true }),
 });
 export type BookItem = z.infer<typeof RawItemSchema>;

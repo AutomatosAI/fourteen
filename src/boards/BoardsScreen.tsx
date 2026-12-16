@@ -11,6 +11,7 @@ import { FlatList, View, type ViewToken } from 'react-native';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
+import { GroupSwitcher } from '../group/GroupSwitcher';
 import { Header, OutOfDateNote, Screen, SegmentedControl, Text } from '../ui';
 import { DayStates } from '../today/DayStates';
 import { DAY_STATE_COPY } from '../today/strings';
@@ -130,6 +131,7 @@ export function BoardsScreen() {
     return (
       <Screen edges={TAB_SCREEN_EDGES} scroll>
         <Header title={PLACE_COPY.boards.label} root />
+        <GroupSwitcher />
         <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
           {query.isRefetchError ? <OutOfDateNote words={BOARDS_COPY.outOfDate} /> : null}
           <SeasonEnd boards={boards} end={boards.end} />
@@ -140,6 +142,7 @@ export function BoardsScreen() {
   return (
     <Screen edges={TAB_SCREEN_EDGES}>
       <Header title={PLACE_COPY.boards.label} root />
+      <GroupSwitcher />
       {boards === undefined ? (
         <DayStates query={query} loading={DAY_STATE_COPY.loadingBoards} />
       ) : (

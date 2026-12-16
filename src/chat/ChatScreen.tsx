@@ -8,7 +8,10 @@
 // notifications may show (ChatAsk.tsx). The message box: typing `@` opens "Mention someone"; a
 // post clears the box at once and shows as sending, so its text is never lost (a failure keeps it
 // as "Not sent" with Try again), and a refusal says why. Add a photo (US-209): the sheet, then the
-// photo's preview, its words and Remove above the box (use-photo-box.ts).
+// photo's preview, its words and Remove above the box (use-photo-box.ts). With two or more groups
+// (PRD-003 US-301) the bar says "Group" and the switcher under it names the group on screen
+// (src/group/GroupSwitcher.tsx); the chat is drawn afresh for each group, and while it is on
+// screen its mark is the last one this phone saw (no dot).
 
 import { useRouter } from 'expo-router';
 import Settings from 'lucide-react-native/icons/settings';
@@ -22,7 +25,9 @@ import { COACH_NAME } from '../coaches/strings';
 import { GroupStates } from '../group/GroupStates';
 import { Initials } from '../group/Initials';
 import type { Group } from '../group/schemas';
+import { GroupSwitcher } from '../group/GroupSwitcher';
 import { useGroup } from '../group/use-group';
+import { useChatSeen, useMyGroups } from '../group/use-on-screen';
 import { routes } from '../navigation/routes';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
@@ -144,6 +149,7 @@ function GroupChat({ group, groupRead, tap }: GroupChatProps) {
   const [sheet, setSheet] = useState<ActionSheet>(NO_SHEET);
   const focus = useTapFocus(tap, chat.readNow);
   useShownToPushes(group.id, chat);
+  useChatSeen(group.id, chat.onScreen);
   useAnnounce(box.refusal?.words, box.refusal !== null);
   const send = () => {
     focus.clear();
@@ -194,6 +200,7 @@ export function ChatScreen({ tap = null }: { readonly tap?: ChatTap | null }) {
   const router = useRouter();
   const query = useGroup();
   const group = query.data;
+  const { several } = useMyGroups();
   const settings = {
     icon: Settings,
     accessibilityLabel: CHAT_COPY.settings,
@@ -202,14 +209,15 @@ export function ChatScreen({ tap = null }: { readonly tap?: ChatTap | null }) {
   return (
     <ChatFrame edges={TAB_SCREEN_EDGES}>
       <Header
-        title={group?.name ?? PLACE_COPY.group.label}
+        title={several ? PLACE_COPY.group.label : (group?.name ?? PLACE_COPY.group.label)}
         root
         actions={group === undefined ? [] : [settings]}
       />
+      <GroupSwitcher />
       {group === undefined ? (
         <GroupStates query={query} />
       ) : (
-        <GroupChat group={group} groupRead={query} tap={tap} />
+        <GroupChat key={group.id} group={group} groupRead={query} tap={tap} />
       )}
     </ChatFrame>
   );
