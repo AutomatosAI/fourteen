@@ -88,11 +88,12 @@ Each item says whether it is done, what is left and whose it is. The Android ste
 - **Left, the owner's:** the values of `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`, `EXPO_PUBLIC_SERVER_URL`,
   `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_TERMS_URL` in each EAS environment
   (`docs/release/eas-env.json`), and the file variable `GOOGLE_SERVICES_JSON` for Android push.
-- **Left, a later change:** a state-check line for the server's deployed commit, with the server's
-  first deploy (`docs/release/README.md`, State check), and state-check lines for Google Play.
-- **Done by hand, left a later change:** a delete request sent by email is carried out by the
-  server's own erase, started with one SQL mark (`docs/release/delete-requests.md`, its SQL run by
-  `server/src/__tests__/erase-by-hand.test.ts`). Left: an admin tool or server command for it.
+- **Done (PRD-003 US-313):** the state check compares the commit the server runs (`/healthz`) with
+  `main`'s, and has lines for Google Play, "not checked" until there is a Play account
+  (`docs/release/README.md`, State check).
+- **Done (PRD-003 US-312):** a delete request sent by email is started with a server command,
+  `npm run erase` (`docs/release/delete-requests.md`, its commands run by
+  `server/src/__tests__/erase-by-hand.test.ts`), and finished by the server's own erase.
 - **Done (rule 15.1, PRD-003 US-311):** `@clerk/expo`'s native module is left out on iOS too, so
   neither phone keeps a copy of the token outside the keychain registry, and `ios.extraPods` (for
   its Google Sign-In pod) went with it.

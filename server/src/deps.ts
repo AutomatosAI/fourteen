@@ -10,6 +10,7 @@ import type { DayStore } from './days/store.js';
 import type { GroupStore } from './groups/store.js';
 import type { InviteStore } from './invites/store.js';
 import type { Later } from './later.js';
+import type { Live } from './live/index.js';
 import type { Logger } from './logger.js';
 import type { Offer } from './offer.js';
 import type { EraseStore } from './people/erase-store.js';
@@ -50,6 +51,9 @@ export type AppDeps = Readonly<{
   erasing: EraseStore;
   /** Work started after a route has answered. */
   later: Later;
+  /** The live chat: this process's streams and the coaches' answering notice (src/live/). Left out,
+   * GET /v1/groups/current/chat/live answers 503 not_ready and nothing is told. */
+  live?: Live;
   /** The https address invite links start with (INVITE_LINK_BASE_URL), no trailing slash. */
   inviteLinkBase: string;
   /** The Android app's signing certificates' SHA-256 (ANDROID_CERT_SHA256), for
@@ -60,6 +64,8 @@ export type AppDeps = Readonly<{
   log: Logger;
   /** True behind Railway's edge: the per-address limit reads X-Real-IP. */
   trustRealIp: boolean;
+  /** The running commit (RAILWAY_GIT_COMMIT_SHA when it looks like one), for /healthz; left out = null. */
+  commit?: string | null;
   now: () => Date;
   /** A fresh request id; leave out for a random UUID. */
   newRequestId?: () => string;

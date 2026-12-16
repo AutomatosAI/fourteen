@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createStore, type Store } from '../people/store.js';
+import { commitOf } from '../routes/health.js';
 import { MESSAGES } from '../strings.js';
 import { errorOf, harness } from './support/harness.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
@@ -20,8 +21,25 @@ describe('health', () => {
     const h = await harness(db);
     const answer = await h.request({ method: 'GET', url: '/healthz' });
     expect(answer.statusCode).toBe(200);
-    expect(answer.json()).toEqual({ status: 'ok' });
+    expect(answer.json()).toEqual({ status: 'ok', commit: null });
     expect(h.clerk.calls()).toBe(0);
+  });
+
+  it('GET /healthz says the running commit when the host gave one', async () => {
+    const sha = 'a'.repeat(40);
+    const h = await harness(db, { commit: sha });
+    expect((await h.request({ method: 'GET', url: '/healthz' })).json()).toEqual({ status: 'ok', commit: sha });
+  });
+
+  it('the running commit is read only when it looks like a commit', () => {
+    const sha = '0123456789abcdef0123456789abcdef01234567';
+    expect(commitOf(sha)).toBe(sha);
+    expect(commitOf(undefined)).toBeNull();
+    expect(commitOf('')).toBeNull();
+    expect(commitOf(sha.slice(0, 7))).toBeNull();
+    expect(commitOf(sha.toUpperCase())).toBeNull();
+    expect(commitOf(`${sha}\n`)).toBeNull();
+    expect(commitOf('main')).toBeNull();
   });
 
   it('GET /readyz is 200 when the database answers', async () => {

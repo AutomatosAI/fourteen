@@ -101,7 +101,10 @@ export type LogEvent =
   | 'photos.expired'
   | 'weight_share.set'
   | 'weight_share.removed'
-  | 'weight_shares.expired';
+  | 'weight_shares.expired'
+  | 'live.listening'
+  | 'live.lost'
+  | 'live.failed';
 
 export type LogFields = Readonly<{
   requestId?: string;

@@ -9,7 +9,7 @@
 // - the days are the privacy policy's (REPORT_RETENTION_DAYS, 90 on the live service);
 // - there is no promised time for a request by email: none is set anywhere, so none is given;
 // - a request by email is carried out as docs/release/delete-requests.md says: the same mark delete
-//   all sets, then the server's own job (src/__tests__/erase-by-hand.test.ts runs its SQL).
+//   all sets, then the server's own job (src/__tests__/erase-by-hand.test.ts runs its commands).
 
 import { LEGAL_PATHS, PRIVACY, UPDATED, type LegalPage } from './words.js';
 
