@@ -20,6 +20,7 @@ import { eventItemOf } from '../chat/items.js';
 import { seenAs } from '../chat/visible.js';
 import { inGroupOrRefuse, type ChatDeps } from '../routes/chat.js';
 import { contextOrRefuse, dateParamOf, refuseUnlessOpen } from '../routes/days.js';
+import { groupAskOf } from '../routes/which-group.js';
 import { mayRead } from './access.js';
 import { checkInNotFound, photoNotFound } from './failures.js';
 import { altSchema, captionSchema } from './words.js';
@@ -65,16 +66,17 @@ export function deletePhoto(deps: Deps) {
 export function postChatPhoto(deps: ChatDeps & Pick<AppDeps, 'photos'>) {
   return async (req: Request, res: Response): Promise<void> => {
     const body = bodyOf(ChatPhotoBody, req);
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    const group = await inGroupOrRefuse(deps, person);
-    const ask = {
+    const group = await inGroupOrRefuse(deps, person, ask);
+    const attach = {
       personId: person.id,
       groupId: group.reader.groupId,
       memberId: group.memberId,
       at: deps.now(),
     };
     const attached = await deps.photos.store.attachToChat({
-      ...ask,
+      ...attach,
       photoId: body.photoId,
       alt: body.alt,
       caption: body.caption,
@@ -98,13 +100,14 @@ export function putCheckInPhoto(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const date = dateParamOf(req);
     const body = bodyOf(CheckInPhotoBody, req);
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    const context = await contextOrRefuse(deps, person);
+    const context = await contextOrRefuse(deps, person, ask);
     const at = deps.now();
     refuseUnlessOpen(context, date, at);
-    const ask = { personId: person.id, groupId: context.groupId, memberId: context.memberId, at };
+    const attach = { personId: person.id, groupId: context.groupId, memberId: context.memberId, at };
     const attached = await deps.photos.store.attachToCheckIn({
-      ...ask,
+      ...attach,
       photoId: body.photoId,
       alt: body.alt,
       day: date,
@@ -125,8 +128,9 @@ export function putCheckInPhoto(deps: Deps) {
 export function deleteCheckInPhoto(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const date = dateParamOf(req);
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    const context = await contextOrRefuse(deps, person);
+    const context = await contextOrRefuse(deps, person, ask);
     const at = deps.now();
     refuseUnlessOpen(context, date, at);
     await deps.photos.store.detachFromCheckIn({

@@ -10,8 +10,8 @@
 import type { AppDeps } from '../deps.js';
 import { localNowOf } from '../scoring/index.js';
 import { PUSH_CHANNEL_ID, PUSH_PRIORITY, PushError, type ExpoMessage, type Ticket } from './expo.js';
-import { aboutOf, itemOf, passesGates, planOf, type Planned, type PushEvent } from './rules.js';
-import type { KeptTicket } from './store.js';
+import { aboutOf, inQuietHours, itemOf, opensToPush, planOf, type Planned, type PushEvent } from './rules.js';
+import type { KeptTicket, Listener } from './store.js';
 import type { PushKind } from './words.js';
 
 /** At most this many pushes reach a person in the group's day. */
@@ -85,19 +85,57 @@ async function deliver(deps: PushDeps, event: PushEvent, title: string, sendable
   }
 }
 
-/** Sends the event's pushes now. */
-export async function sendPush(deps: PushDeps, event: PushEvent): Promise<void> {
-  const at = deps.now();
+/** One group's pushes for an act, before quiet hours: who, and when it is on that group's clock. */
+type GroupPlan = Readonly<{ event: PushEvent; title: string; local: Readonly<{ date: string; minutes: number }>; planned: readonly Planned[]; quiet: ReadonlyMap<string, Listener> }>;
+
+async function groupPlanOf(deps: PushDeps, event: PushEvent, at: Date): Promise<GroupPlan | null> {
   const state = await deps.groups.stateOf(event.groupId, at);
   const about = aboutOf(event);
   const listeners = await deps.push.store.listenersIn(event.groupId, about);
   const subject = about === null ? null : listeners.find((listener) => listener.personId === about);
-  if (subject === undefined || (subject !== null && (!subject.agreed || subject.erasing))) return;
-  const local = localNowOf(at, state.timeZone);
-  const open = listeners.filter((listener) => passesGates(listener, local.minutes));
-  const planned = await withTokens(deps, planOf(event, state, open));
-  const pushes = await claimed(deps, planned, local.date, at);
-  await deliver(deps, event, state.name, pushes, at);
+  if (subject === undefined || (subject !== null && (!subject.agreed || subject.erasing))) return null;
+  const open = listeners.filter(opensToPush);
+  const quiet = new Map(open.map((listener) => [listener.personId, listener] as const));
+  return { event, title: state.name, local: localNowOf(at, state.timeZone), planned: planOf(event, state, open), quiet };
+}
+
+/** Each person keeps their push only in the first group (in the order given) that plans one for them. */
+function firstOnly(plans: readonly GroupPlan[]): GroupPlan[] {
+  return plans.map((plan, index) => {
+    const earlier = new Set(plans.slice(0, index).flatMap((one) => one.planned.map((push) => push.personId)));
+    return { ...plan, planned: plan.planned.filter((push) => !earlier.has(push.personId)) };
+  });
+}
+
+async function sendPlan(deps: PushDeps, plan: GroupPlan, at: Date): Promise<void> {
+  const awake = plan.planned.filter((push) => {
+    const listener = plan.quiet.get(push.personId);
+    return listener !== undefined && !inQuietHours(listener.settings.quiet, plan.local.minutes);
+  });
+  const pushes = await claimed(deps, await withTokens(deps, awake), plan.local.date, at);
+  await deliver(deps, plan.event, plan.title, pushes, at);
+}
+
+/**
+ * One act kept in several groups (a check-in, a plan: docs/api.md, "More than one group"): each
+ * other person is pushed once, from the first group in the order given that would push them (its
+ * mute, blocks and words), and then only outside their quiet hours on that group's clock.
+ */
+export async function sendPushOnce(deps: PushDeps, events: readonly PushEvent[]): Promise<void> {
+  const at = deps.now();
+  const plans = await Promise.all(events.map((event) => groupPlanOf(deps, event, at)));
+  for (const plan of firstOnly(plans.filter((one): one is GroupPlan => one !== null))) await sendPlan(deps, plan, at);
+}
+
+/** Sends the event's pushes now. */
+export async function sendPush(deps: PushDeps, event: PushEvent): Promise<void> {
+  await sendPushOnce(deps, [event]);
+}
+
+/** Sends one act's pushes, kept in several groups, after the route has answered. */
+export function pushOnceLater(deps: PushDeps, events: readonly PushEvent[]): void {
+  if (events.length === 0) return;
+  deps.later.run('push', () => sendPushOnce(deps, events));
 }
 
 /** Sends the event's pushes after the route has answered. */

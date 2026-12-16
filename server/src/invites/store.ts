@@ -8,20 +8,24 @@
 // A code that never existed, has expired, was cancelled or was replaced reads the same way: one
 // query by the code and the time, which finds no row. The preview and the join both go through it.
 //
-// A join is one transaction: the invite's group is found and its row locked (FOR UPDATE), its
-// current members counted, and the person inserted only when there are fewer than 20. Two joins for
+// A join is one transaction: the invite's group is found and its row locked (FOR UPDATE), the person
+// refused when they are in that group now (already_in_group), its current members counted, and the
+// person inserted only when there are fewer than 20. Two joins for
 // the last place wait for each other on the lock, so the second sees 20 and is refused. Then the
 // joiner's display name is compared with the current members' (people/store.ts `nameHeld`): one
 // already held is refused, name_taken, and two joins with one name wait on the same lock. The
-// database's own members_cap trigger and members_one_current_group index refuse the same cases
-// should anything get past this code (groups/refusal.ts). The group's `joined` event line is written
-// in the same transaction. Nothing here asks Automatos: the room catches up at its next call.
+// database's own members_cap trigger and members_one_current_membership index refuse the same
+// cases should anything get past this code, and members_person_cap a sixth group for the person,
+// however many joins race (groups/refusal.ts). The person's targets are carried into the new
+// membership (groups/carried-targets.ts), and the group's `joined` event line is written in the same
+// transaction. Nothing here asks Automatos: the room catches up at its next call.
 
 import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
 
 import { joinedLine } from '../chat/events-store.js';
+import { carryTargetsIn } from '../groups/carried-targets.js';
 import { nextOf, seasonsOf } from '../groups/current-season.js';
 import { MEMBER_ORDER } from '../groups/order.js';
 import { GroupRefusal, refusalOf } from '../groups/refusal.js';
@@ -63,7 +67,7 @@ const PreviewRow = z.object({
   owner_name: z.string(),
   member_names: z.array(z.string()),
 });
-const GroupIdRow = z.object({ id: z.string() });
+const GroupIdRow = z.object({ id: z.string(), time_zone: z.string() });
 const CountRow = z.object({ people: z.number().int() });
 const NameRow = z.object({ display_name: z.string().nullable() });
 
@@ -147,18 +151,22 @@ async function preview(db: Db, code: InviteCode, personId: PersonId, at: Date): 
 
 async function joinIn(tx: Queryable, code: InviteCode, personId: PersonId, at: Date): Promise<string> {
   const found = await tx.query(
-    `SELECT g.id FROM invites i JOIN groups g ON g.id = i.group_id WHERE ${VALID_INVITE} AND ${NOT_BANNED} FOR UPDATE OF g`,
+    `SELECT g.id, g.time_zone FROM invites i JOIN groups g ON g.id = i.group_id WHERE ${VALID_INVITE} AND ${NOT_BANNED} FOR UPDATE OF g`,
     [code, at, personId],
   );
   const [row] = found.rows;
   if (row === undefined) throw new GroupRefusal('invite_not_found');
-  const groupId = GroupIdRow.parse(row).id;
+  const { id: groupId, time_zone: zone } = GroupIdRow.parse(row);
+  const already = await tx.query('SELECT 1 FROM members WHERE group_id = $1 AND person_id = $2 AND left_at IS NULL', [groupId, personId]);
+  if (already.rows.length > 0) throw new GroupRefusal('already_in_group');
   const counted = await tx.query(
     'SELECT count(*)::int AS people FROM members WHERE group_id = $1 AND left_at IS NULL',
     [groupId],
   );
   if (CountRow.parse(counted.rows[0]).people >= GROUP_MAX_PEOPLE) throw new GroupRefusal('group_full');
-  const name = NameRow.parse((await tx.query('SELECT display_name FROM people WHERE id = $1', [personId])).rows[0]);
+  // The person's row locked before the name is read, as a rename locks it: a rename and a join that
+  // race wait in turn (people/store.ts setDisplayName).
+  const name = NameRow.parse((await tx.query('SELECT display_name FROM people WHERE id = $1 FOR UPDATE', [personId])).rows[0]);
   if (name.display_name !== null && nameHeld(await otherNamesIn(tx, groupId, personId), name.display_name)) {
     throw new GroupRefusal('name_taken');
   }
@@ -167,6 +175,7 @@ async function joinIn(tx: Queryable, code: InviteCode, personId: PersonId, at: D
     `INSERT INTO members (id, group_id, person_id, role, joined_at) VALUES ($1, $2, $3, 'member', $4)`,
     [memberId, groupId, personId, at],
   );
+  await carryTargetsIn(tx, { memberId, personId, zone, at });
   await joinedLine(tx, groupId, memberId, at);
   return groupId;
 }

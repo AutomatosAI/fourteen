@@ -55,13 +55,20 @@ describe('members', () => {
     expect(refusalOf(error)).toEqual(new GroupRefusal('group_full'));
   });
 
-  it('puts a person in one current group, and gives a group one owner', async () => {
+  it('puts a person in a group once, in at most 5 groups, and gives a group one owner', async () => {
     const [a, b] = [await group(), await group('Other')];
     const sam = await person();
     await member(a, sam, 'owner');
-    const second = await errorOf(member(b, sam));
-    expect(second).toMatchObject({ code: '23505', constraint: 'members_one_current_group' });
-    expect((refusalOf(second) as GroupRefusal).reason).toBe('already_in_group');
+    const again = await errorOf(member(a, sam));
+    expect(again).toMatchObject({ code: '23505', constraint: 'members_one_current_membership' });
+    expect((refusalOf(again) as GroupRefusal).reason).toBe('already_in_group');
+    await member(b, sam);
+    for (const name of ['Third', 'Fourth', 'Fifth']) await member(await group(name), sam);
+    const sixth = await errorOf(member(await group('Sixth'), sam));
+    expect(sixth).toMatchObject({ code: '23514', constraint: 'members_person_cap' });
+    expect((refusalOf(sixth) as GroupRefusal).reason).toBe('too_many_groups');
+    await db.query('UPDATE members SET left_at = $2 WHERE group_id = $1 AND person_id = $3', [b, AT, sam]);
+    expect(await errorOf(member(await group('Sixth again'), sam))).toBeNull();
     const other = new Error('a fault');
     expect(refusalOf(other)).toBe(other);
     expect(await errorOf(member(a, await person('Ana'), 'owner'))).toMatchObject({ code: '23505' });

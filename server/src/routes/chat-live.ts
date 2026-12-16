@@ -3,7 +3,8 @@
 //
 // GET /v1/groups/current/chat/live   text/event-stream: `changed` and `answering`, and `: keep`.
 //
-// The group is the one the other chat routes read (membershipOrRefuse): 404 no_group outside one.
+// The group is the one the other chat routes read (?group=, routes/which-group.ts): 404 no_group
+// outside one.
 // Once open, the stream is the hub's (live/hub.ts): it says only that something changed, or which
 // coach is answering, never what; the app reads the timeline as before, so who sees what is still
 // decided by the timeline's read alone. The phone going away closes it.
@@ -14,7 +15,7 @@ import type { AppDeps } from '../deps.js';
 import { personOf } from '../http/consent-gate.js';
 import { notReady } from '../http/failure.js';
 import type { Sink } from '../live/index.js';
-import { membershipOrRefuse } from './groups.js';
+import { groupAskOf, membershipFor } from './which-group.js';
 
 type Deps = Pick<AppDeps, 'groups' | 'live'>;
 
@@ -30,9 +31,9 @@ function sinkOf(res: Response): Sink {
 }
 
 export function getChatLive(deps: Deps) {
-  return async (_req: Request, res: Response): Promise<void> => {
+  return async (req: Request, res: Response): Promise<void> => {
     const person = personOf(res);
-    const membership = await membershipOrRefuse(deps, person);
+    const membership = await membershipFor(deps, person.id, groupAskOf(req));
     if (deps.live === undefined) throw notReady();
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');

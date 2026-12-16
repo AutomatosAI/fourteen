@@ -18,6 +18,7 @@ import { requestIdOf } from '../http/request-id.js';
 import type { SeasonChange } from '../groups/season-changes.js';
 import { newSeasonBody, seasonDatesBody } from '../groups/schemas.js';
 import { ownedOrRefuse, viewFor } from './groups.js';
+import { groupAskOf } from './which-group.js';
 import { refusedOr } from './season-refusals.js';
 
 type Deps = Pick<AppDeps, 'groups' | 'chat' | 'inviteLinkBase' | 'log' | 'now'>;
@@ -33,8 +34,9 @@ async function lineIfBegun(deps: Deps, groupId: string, change: SeasonChange, at
 export function postSeason(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const body = bodyOf(newSeasonBody, req);
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    const membership = await ownedOrRefuse(deps, person);
+    const membership = await ownedOrRefuse(deps, person, ask);
     const at = deps.now();
     const change = await refusedOr(deps.groups.addSeason(membership.groupId, person.id, body, at));
     if (!change.again) {
@@ -48,8 +50,9 @@ export function postSeason(deps: Deps) {
 export function putSeasonDates(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const dates = bodyOf(seasonDatesBody, req);
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    const membership = await ownedOrRefuse(deps, person);
+    const membership = await ownedOrRefuse(deps, person, ask);
     const at = deps.now();
     const move = { seasonId: String(req.params.id), dates };
     const change = await refusedOr(deps.groups.moveSeason(membership.groupId, person.id, move, at));

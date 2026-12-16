@@ -21,6 +21,7 @@ import { GROUP_MAX_PEOPLE } from '../groups/season.js';
 import { inviteViewOf } from '../groups/view.js';
 import { inviteCodeOf, type InviteCode } from '../invites/codes.js';
 import { failureOfRefusal, ownedOrRefuse, refuseUnlessFree, viewFor } from './groups.js';
+import { groupAskOf } from './which-group.js';
 
 type Deps = Pick<AppDeps, 'groups' | 'invites' | 'inviteLinkBase' | 'log' | 'now'>;
 
@@ -37,8 +38,8 @@ function notFoundLogged(deps: Pick<AppDeps, 'log'>, res: Response): Error {
 }
 
 export function postInvite(deps: Deps) {
-  return async (_req: Request, res: Response): Promise<void> => {
-    const membership = await ownedOrRefuse(deps, personOf(res));
+  return async (req: Request, res: Response): Promise<void> => {
+    const membership = await ownedOrRefuse(deps, personOf(res), groupAskOf(req));
     const invite = await deps.invites.replace(membership.groupId, deps.now());
     deps.log.info('invite.created', { group: membership.groupId, requestId: requestIdOf(res) });
     res.status(201).json(inviteViewOf(invite, deps.inviteLinkBase));
@@ -46,8 +47,8 @@ export function postInvite(deps: Deps) {
 }
 
 export function deleteInvite(deps: Deps) {
-  return async (_req: Request, res: Response): Promise<void> => {
-    const membership = await ownedOrRefuse(deps, personOf(res));
+  return async (req: Request, res: Response): Promise<void> => {
+    const membership = await ownedOrRefuse(deps, personOf(res), groupAskOf(req));
     await deps.invites.cancel(membership.groupId, deps.now());
     deps.log.info('invite.cancelled', { group: membership.groupId, requestId: requestIdOf(res) });
     res.status(204).end();

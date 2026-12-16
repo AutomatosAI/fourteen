@@ -6,7 +6,11 @@
 // POST   /v1/check-ins           a session; the day is worked out from startedAt in the group's zone.
 // DELETE /v1/check-ins/{date}    takes back the person's check-in for an open day.
 //
-// Every one needs a current group (404 no_group). A check-in must have finished: one ending more
+// Each is kept in every group of the person's that takes it, in one transaction, each group judging
+// the day on its own clock and season (docs/api.md, "More than one group"; routes/fan-out.ts): the
+// answer is the named group's (the one joined first with none named) when it took it, else the first
+// that did, and a refusal only when none took it, the named group's own. Every one needs a current
+// group (404 no_group). A check-in must have finished: one ending more
 // than CHECK_IN_CLOCK_SKEW_MS after the server's clock is 409 session_not_finished, before the
 // day rules. A day is checked in this order: in the current season (or the last day of the one
 // before, the morning after, while the current one has not begun: scoring/streak.ts)
@@ -25,14 +29,17 @@ import type { Request, Response } from 'express';
 import type { AppDeps } from '../deps.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
-import { dayClosed, invalidRequest, noGroup, notDoingDry, notInSeason, sessionNotFinished } from '../http/failure.js';
+import { dayClosed, invalidRequest, noGroup, notDoingDry, notInSeason, sessionNotFinished, type Failure } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import type { Person } from '../people/store.js';
 import type { DayContext } from '../days/store.js';
+import type { CheckInWritten, TakeBack } from '../days/every-group.js';
 import { checkInBody, dateSchema, dryDayBody, targetsBody } from '../days/schemas.js';
 import { dayRefusalOf, joinedOnOf, localDateOf, localNowOf, mondayOf, targetsIn, type DayRefusal } from '../scoring/index.js';
-import { pushLater } from '../push/send.js';
+import { pushOnceLater } from '../push/send.js';
 import { syncChallengesLater } from '../challenges/week.js';
+import { fanOutOf } from './fan-out.js';
+import { asRead, chosenOf, groupAskOf, type GroupAsk } from './which-group.js';
 
 type Deps = Pick<AppDeps, 'days' | 'chat' | 'groups' | 'push' | 'log' | 'now' | 'later' | 'photos'>;
 
@@ -45,11 +52,20 @@ function refuseUnlessFinished(startedAt: Date, minutes: number, now: Date): void
   if (startedAt.getTime() + minutes * MS_PER_MINUTE > now.getTime() + CHECK_IN_CLOCK_SKEW_MS) throw sessionNotFinished();
 }
 
-/** The person's current group's context at `at` (its current season then), or 404 no_group. */
-export async function contextOrRefuse(deps: Pick<AppDeps, 'days' | 'now'>, person: Person, at = deps.now()): Promise<DayContext> {
-  const context = await deps.days.contextOf(person.id, at);
-  if (context === null) throw noGroup();
-  return context;
+/** The person's group the ask means, its context at `at` (its current season then): 404 no_group, or
+ * 400 group_needed for a write unnamed by a person in several. */
+export async function contextOrRefuse(
+  deps: Pick<AppDeps, 'days' | 'now'>,
+  person: Person,
+  ask: GroupAsk,
+  at = deps.now(),
+): Promise<DayContext> {
+  return chosenOf(await deps.days.contextsOf(person.id, at), ask);
+}
+
+/** Every one of the person's groups' contexts at `at`, joined first, first. */
+async function contextsOf(deps: Pick<AppDeps, 'days'>, person: Person, at: Date): Promise<DayContext[]> {
+  return deps.days.contextsOf(person.id, at);
 }
 
 export function dateParamOf(req: Request): string {
@@ -63,16 +79,25 @@ function refusalOf(context: DayContext, date: string, now: Date): DayRefusal | n
   return dayRefusalOf(seasons, joinedOnOf(context, context.zone), date, localNowOf(now, context.zone));
 }
 
-function refuseUnlessInSeason(context: DayContext, date: string, now: Date): void {
+/** The day rule as a refusal, or null when the day is open. */
+function openRefusalOf(context: DayContext, date: string, now: Date): Failure | null {
   const refusal = refusalOf(context, date, now);
-  if (refusal === 'not_in_season') throw notInSeason();
+  if (refusal === 'not_in_season') return notInSeason();
+  if (refusal === 'day_closed') return dayClosed();
+  return null;
 }
 
 /** The day rule GET /v1/today's checkInDays is worked out by (scoring/streak.ts openDaysOf). */
 export function refuseUnlessOpen(context: DayContext, date: string, now: Date): void {
-  const refusal = refusalOf(context, date, now);
-  if (refusal === 'not_in_season') throw notInSeason();
-  if (refusal === 'day_closed') throw dayClosed();
+  const refusal = openRefusalOf(context, date, now);
+  if (refusal !== null) throw refusal;
+}
+
+/** A dry answer's rules in their order: in the season, doing dry days that week, then open. */
+function dryRefusalOf(context: DayContext, date: string, now: Date): Failure | null {
+  if (refusalOf(context, date, now) === 'not_in_season') return notInSeason();
+  if (!targetsIn(context.targets, mondayOf(date)).dry) return notDoingDry();
+  return openRefusalOf(context, date, now);
 }
 
 export function putTargets(deps: Deps) {
@@ -80,9 +105,10 @@ export function putTargets(deps: Deps) {
     const targets = bodyOf(targetsBody, req);
     const person = personOf(res);
     const at = deps.now();
-    const context = await contextOrRefuse(deps, person, at);
-    await deps.days.setTargets(context.memberId, mondayOf(localDateOf(at, context.zone)), targets, at);
-    deps.log.info('targets.set', { person: person.id, group: context.groupId, requestId: requestIdOf(res) });
+    const { takers, answering } = fanOutOf(await contextsOf(deps, person, at), groupAskOf(req), () => null);
+    const every = takers.map((context) => ({ ...context, fromMonday: mondayOf(localDateOf(at, context.zone)) }));
+    await deps.days.setTargetsEvery(every, targets, at);
+    deps.log.info('targets.set', { person: person.id, group: answering.groupId, count: takers.length, requestId: requestIdOf(res) });
     res.status(200).json(targets);
   };
 }
@@ -93,14 +119,25 @@ export function putDryDay(deps: Deps) {
     const { answer } = bodyOf(dryDayBody, req);
     const person = personOf(res);
     const at = deps.now();
-    const context = await contextOrRefuse(deps, person, at);
-    refuseUnlessInSeason(context, date, at);
-    if (!targetsIn(context.targets, mondayOf(date)).dry) throw notDoingDry();
-    refuseUnlessOpen(context, date, at);
-    const kept = await deps.days.answerDry(context.memberId, date, answer, at);
-    deps.log.info('dry_day.answered', { person: person.id, group: context.groupId, requestId: requestIdOf(res) });
-    res.status(200).json({ date, answer: kept.answer, answeredAt: kept.answeredAt.toISOString() });
+    const judge = (context: DayContext): Failure | null => dryRefusalOf(context, date, at);
+    const { takers, answering } = fanOutOf(await contextsOf(deps, person, at), groupAskOf(req), judge);
+    await deps.days.answerDryEvery(takers.map((context) => ({ ...context, date })), answer, at);
+    deps.log.info('dry_day.answered', { person: person.id, group: answering.groupId, count: takers.length, requestId: requestIdOf(res) });
+    res.status(200).json({ date, answer, answeredAt: at.toISOString() });
   };
+}
+
+/** A day's first check-in in a group is pushed to it (once a person, however many groups they share);
+ * a change to it is not. Each group's challenge lines are put right after. */
+function afterCheckIn(deps: Deps, person: Person, takers: readonly DayContext[], written: readonly (CheckInWritten | null)[]): void {
+  const events = takers.flatMap((context, index) => {
+    const one = written[index];
+    if (one === null || one === undefined || one.outcome !== 'created' || one.lineId === null) return [];
+    const { type, minutes } = one.checkIn;
+    return [{ kind: 'check_in' as const, groupId: context.groupId, by: person.id, type, minutes, itemId: one.lineId }];
+  });
+  pushOnceLater(deps, events);
+  for (const context of takers) syncChallengesLater(deps, context.groupId);
 }
 
 export function postCheckIn(deps: Deps) {
@@ -108,31 +145,38 @@ export function postCheckIn(deps: Deps) {
     const body = bodyOf(checkInBody, req);
     const person = personOf(res);
     const at = deps.now();
-    const context = await contextOrRefuse(deps, person, at);
+    const ask = groupAskOf(req);
+    const contexts = await contextsOf(deps, person, at);
+    chosenOf(contexts, asRead(ask)); // 404 no_group before the session is judged
     const startedAt = new Date(body.startedAt);
     refuseUnlessFinished(startedAt, body.minutes, at);
-    const date = localDateOf(startedAt, context.zone);
-    refuseUnlessOpen(context, date, at);
-    const { outcome, checkIn } = await deps.days.recordCheckIn(context.memberId, { ...body, date, startedAt }, at);
-    // Written for every outcome, so a retry after a failure here puts the line right.
-    const photo = await deps.photos.store.checkInPhoto(context.memberId, date);
-    const line = { type: checkIn.type, minutes: checkIn.minutes, source: checkIn.source, ...(photo === null ? {} : { photo }) };
-    const lineId = await deps.chat.events.checkInLine(context.groupId, context.memberId, date, line, at);
-    deps.log.info('check_in.recorded', {
-      person: person.id,
-      group: context.groupId,
-      kind: outcome,
-      requestId: requestIdOf(res),
+    const dayIn = (context: DayContext): string => localDateOf(startedAt, context.zone);
+    const { takers, answering } = fanOutOf(contexts, ask, (context) => openRefusalOf(context, dayIn(context), at));
+    const targets = takers.map((context) => ({ ...context, date: dayIn(context) }));
+    const written = await deps.days.checkInEvery(targets, { ...body, startedAt }, at);
+    const answer = written[takers.indexOf(answering)] ?? written.find((one) => one !== null) ?? null;
+    if (answer === null) throw noGroup();
+    const fields = { person: person.id, group: answering.groupId, count: takers.length, kind: answer.outcome };
+    deps.log.info('check_in.recorded', { ...fields, requestId: requestIdOf(res) });
+    res.status(answer.outcome === 'created' ? 201 : 200).json({
+      checkIn: { ...answer.checkIn, startedAt: answer.checkIn.startedAt.toISOString() },
     });
-    res.status(outcome === 'created' ? 201 : 200).json({
-      checkIn: { ...checkIn, startedAt: checkIn.startedAt.toISOString() },
-    });
-    // A day's first check-in is pushed to the group; a change to it is not.
-    if (outcome === 'created' && lineId !== null) {
-      pushLater(deps, { kind: 'check_in', groupId: context.groupId, by: person.id, type: checkIn.type, minutes: checkIn.minutes, itemId: lineId });
-    }
-    syncChallengesLater(deps, context.groupId);
+    afterCheckIn(deps, person, takers, written);
   };
+}
+
+/**
+ * What a taking back takes, in each group: the session the named group's check-in on the date holds
+ * (on its own day in each other group, where that day is open), or, with none there, the date's
+ * check-in wherever the date is open.
+ */
+async function takeBacksOf(deps: Deps, person: Person, ask: GroupAsk, date: string, at: Date): Promise<TakeBack[]> {
+  const contexts = await contextsOf(deps, person, at);
+  const named = chosenOf(contexts, asRead(ask));
+  const session = openRefusalOf(named, date, at) === null ? await deps.days.checkInOn(named.memberId, date) : null;
+  const dayIn = (context: DayContext): string => (session === null ? date : localDateOf(session.startedAt, context.zone));
+  const { takers } = fanOutOf(contexts, ask, (context) => openRefusalOf(context, dayIn(context), at));
+  return takers.map((context) => ({ ...context, date: dayIn(context), startedAt: session?.startedAt ?? null }));
 }
 
 export function deleteCheckIn(deps: Deps) {
@@ -140,12 +184,10 @@ export function deleteCheckIn(deps: Deps) {
     const date = dateParamOf(req);
     const person = personOf(res);
     const at = deps.now();
-    const context = await contextOrRefuse(deps, person, at);
-    refuseUnlessOpen(context, date, at);
-    await deps.days.deleteCheckIn(context.memberId, date);
-    await deps.chat.events.removeCheckInLine(context.memberId, date, at);
-    deps.log.info('check_in.deleted', { person: person.id, group: context.groupId, requestId: requestIdOf(res) });
+    const takeBacks = await takeBacksOf(deps, person, groupAskOf(req), date, at);
+    await deps.days.deleteCheckInEvery(takeBacks, at);
+    deps.log.info('check_in.deleted', { person: person.id, group: takeBacks[0]?.groupId, count: takeBacks.length, requestId: requestIdOf(res) });
     res.status(204).end();
-    syncChallengesLater(deps, context.groupId);
+    for (const target of takeBacks) syncChallengesLater(deps, target.groupId);
   };
 }

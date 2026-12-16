@@ -44,6 +44,9 @@ export const ERROR_CODES = [
   'photo_not_found',
   'check_in_not_found',
   'picture_refused',
+  // more than one group (docs/api.md, "More than one group")
+  'group_needed',
+  'too_many_groups',
   // health figures: the shared percent and the week's averages (src/consent/health.ts)
   'health_consent_required',
   'not_sharing',
@@ -74,7 +77,7 @@ export const MESSAGES = {
   noGroup: "You're not in a group yet.",
   inviteNotFound: "That code doesn't work. It may have expired or been replaced: ask for a new one.",
   nameRequired: 'Pick the name your group will see first.',
-  alreadyInGroup: "You're already in a group.",
+  alreadyInGroup: "You're already in that group.",
   groupFull: 'That group is full: it has 20 people.',
   dayClosed: "That day isn't open: today can be answered all day, and yesterday until noon.",
   notInSeason: "That day isn't one of your days in the season.",
@@ -103,6 +106,8 @@ export const MESSAGES = {
   seasonNotFound: "That season isn't one of your group's.",
   seasonDatePassed: "That first day has gone by on the group's clock. Pick the dates again.",
   seasonEnded: 'That season has ended, so it stays as it was.',
+  groupNeeded: 'Say which of your groups this is for.',
+  tooManyGroups: "You're in 5 groups, the most there can be. Leave one first.",
 } as const;
 
 /** The invite page (GET /j/{code}), opened in a browser. Plain text: the page escapes it. */

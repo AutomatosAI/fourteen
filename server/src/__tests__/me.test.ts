@@ -36,6 +36,7 @@ describe('GET /v1/me', () => {
       displayName: null,
       consent: { agreed: false, version: null, current: CURRENT_CONSENT_VERSION, photos: false, health: false },
       group: null,
+      groups: [],
       targets: null,
       capabilities: { chefPhotos: false, coaches: ['auto', 'trainer', 'chef'] },
       offer: null,
@@ -50,12 +51,15 @@ describe('GET /v1/me', () => {
     const h = await harness(db);
     const sam = await consented(h, 'Sam');
     const group = await startGroup(h, sam);
-    const me = (await h.request({ method: 'GET', url: '/v1/me', headers: sam.headers })).json<Me>();
+    const me = (await h.request({ method: 'GET', url: '/v1/me', headers: sam.headers })).json<Me & { groups: { mark: string }[] }>();
+    const mark = me.groups[0]?.mark ?? '';
+    expect(mark).toMatch(/^[A-Za-z0-9_-]{22}$/);
     expect(me).toEqual({
       id: sam.id,
       displayName: 'Sam',
       consent: { agreed: true, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION, photos: true, health: true },
       group: { id: group.id, name: 'Sunday League', role: 'owner' },
+      groups: [{ id: group.id, name: 'Sunday League', role: 'owner', mark }],
       targets: null,
       capabilities: { chefPhotos: false, coaches: ['auto', 'trainer', 'chef'] },
       offer: null,

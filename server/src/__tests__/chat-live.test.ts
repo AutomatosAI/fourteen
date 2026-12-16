@@ -15,8 +15,10 @@ import { consented, type Someone } from './support/people.js';
 import { listenOn, type Heard } from './support/pglite-listener.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { checkIn, joinsNow, seasonGroup, setClock } from './support/season.js';
+import { call, inGroup, twoGroups } from './support/several.js';
 
 const LIVE = '/v1/groups/current/chat/live';
+const POST = '/v1/groups/current/chat/messages';
 const CHANGED = 'event: changed\ndata: {}\n\n';
 
 let db: TestDb;
@@ -47,9 +49,9 @@ async function two(start = '2027-01-12T10:00:00Z'): Promise<Two> {
 }
 
 /** Opens a stream and waits until the hub holds it; `ended` is the answer, once the stream ends. */
-async function open(h: Harness, hub: LiveHub, who: Someone): Promise<Readonly<{ ended: Promise<Injected> }>> {
+async function open(h: Harness, hub: LiveHub, who: Someone, url = LIVE): Promise<Readonly<{ ended: Promise<Injected> }>> {
   const before = hub.size();
-  const ended = h.request({ method: 'GET', url: LIVE, headers: who.headers });
+  const ended = h.request({ method: 'GET', url, headers: who.headers });
   await vi.waitFor(() => expect(hub.size()).toBe(before + 1));
   return { ended };
 }
@@ -99,6 +101,26 @@ describe('the live chat stream', () => {
     expect(answer.payload.startsWith(CHANGED)).toBe(true);
     expect(eventsIn(answer.payload)).toEqual(['changed {}', 'changed {}']);
     for (const word of [groupId, bob.id, sam.id, 'Bob', 'run']) expect(answer.payload).not.toContain(word);
+  });
+
+  it('is about the group named: news in the person’s other group says nothing on it; a group not theirs is 404', async () => {
+    const h = await harness(db, { tuning: { writeBurst: 200 } });
+    setClock(h, '2027-01-12T10:00:00Z');
+    const { sam, cat, ana, lisbon, madrid } = await twoGroups(h);
+    await h.idle();
+    const hub = h.deps.live?.hub;
+    if (hub === undefined) throw new Error('The harness has no live hub.');
+    heard = await listenOn(db, hub.notice);
+    expect(errorOf(await call(h, sam, 'GET', inGroup(LIVE, madrid))).code).toBe('no_group');
+    const stream = await open(h, hub, ana, inGroup(LIVE, madrid));
+    expect((await call(h, sam, 'POST', inGroup(POST, lisbon), { text: 'Lisbon only' })).statusCode).toBe(201);
+    await settle();
+    expect((await call(h, cat, 'POST', inGroup(POST, madrid), { text: 'Morning' })).statusCode).toBe(201);
+    await settle();
+    expect((await leave(h, sam)).statusCode).toBe(204);
+    await settle();
+    hub.stop();
+    expect(eventsIn((await stream.ended).payload)).toEqual(['changed {}', 'changed {}']);
   });
 
   it('tells every member a coach is answering, then that it has ended', async () => {

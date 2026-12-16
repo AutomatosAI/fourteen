@@ -43,6 +43,7 @@ import { pictureFailureOf } from '../photos/coach-picture.js';
 import { roomPictureFor } from '../photos/room-picture.js';
 import type { PhotoRef } from '../photos/rows.js';
 import { inGroupOrRefuse, type ChatDeps, type InGroup } from './chat.js';
+import { groupAskOf } from './which-group.js';
 import { groupInputOf } from './today.js';
 
 /** A coach still answering when the server stopped waiting is looked for this long by polls. */
@@ -192,9 +193,10 @@ function coachesIn(body: PostBody): Coach[] {
 export function postChatMessage(deps: ChatDeps) {
   return async (req: Request, res: Response): Promise<void> => {
     const body = bodyOf(postBody, req);
+    const ask = groupAskOf(req);
     if (!coachesIn(body).every((coach) => hasCoach(deps.coaches, coach))) throw invalidRequest();
     const person = personOf(res);
-    const group = await inGroupOrRefuse(deps, person);
+    const group = await inGroupOrRefuse(deps, person, ask);
     const mentions = coreMentionsOf(deps, group, body.mentions ?? []);
     const at = deps.now();
     const withCoach = coachesIn(body).length > 0;

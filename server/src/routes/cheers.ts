@@ -25,6 +25,7 @@ import { invalidRequest, notFound } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import { pushLater } from '../push/send.js';
 import { inGroupOrRefuse, type InGroup } from './chat.js';
+import { groupAskOf } from './which-group.js';
 
 type Deps = Pick<AppDeps, 'chat' | 'coaches' | 'groups' | 'now' | 'safety' | 'push' | 'log' | 'later'>;
 
@@ -34,7 +35,7 @@ type Cheered = InGroup & Readonly<{ line: EventLine & { memberId: string } }>;
 async function cheerableOrRefuse(deps: Deps, req: Request, res: Response): Promise<Cheered> {
   const id = z.uuid().safeParse(req.params.id);
   if (!id.success) throw notFound();
-  const group = await inGroupOrRefuse(deps, personOf(res));
+  const group = await inGroupOrRefuse(deps, personOf(res), groupAskOf(req));
   const line = await deps.chat.events.lineById(group.reader.groupId, id.data);
   if (line === null || !seesToCheer(group.reader, line)) throw notFound();
   const memberId = line.memberId;
