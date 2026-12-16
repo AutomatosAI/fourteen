@@ -4,11 +4,13 @@
 // the store lets Fourteen read is changed in the store itself (Health Connect opens from here; on an
 // iPhone the Health app holds it, and the row says so). A phone without the store is told so. When
 // Health Connect does not allow reading workouts (refused at the prompt, or taken back in Health
-// Connect), the row shows off and switching on opens the ask again.
+// Connect), the row shows off and switching on opens the ask again. Under it, "Let coaches see my
+// week" (US-305, src/coach-week), from a server that takes it.
 
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
+import { CoachWeekRow } from '../coach-week/CoachWeekRow';
 import { routes } from '../navigation/routes';
 import { useTokens } from '../styles/theme';
 import { Button, Section, SwitchRow, Text } from '../ui';
@@ -60,6 +62,7 @@ export function HealthSection() {
             disabled={missing}
           />
         )}
+        <CoachWeekRow />
       </View>
     </Section>
   );

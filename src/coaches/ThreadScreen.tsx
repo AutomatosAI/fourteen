@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ChatFrame } from './ChatFrame';
+import { WeekBar } from '../coach-week/WeekBar';
 
 import { routes } from '../navigation/routes';
 import { SafetyCard } from '../safety/SafetyCard';
@@ -195,6 +196,7 @@ export function ThreadScreen({ coach }: { readonly coach: Coach }) {
           {THREAD_COPY.privateLine}
         </Text>
       </View>
+      <WeekBar coach={coach} />
       <ScrollView
         ref={scroll}
         style={styles.grow}
