@@ -21,6 +21,7 @@ import { pageOf, pollOf, type Reader } from '../chat/timeline.js';
 import { viewFor } from '../chat/visible.js';
 import { withPhotos } from '../photos/timeline.js';
 import { membershipOrRefuse } from './groups.js';
+import { groupAskOf, queryWithoutGroup, type GroupAsk } from './which-group.js';
 
 export type ChatDeps = Pick<
   AppDeps,
@@ -30,12 +31,14 @@ export type ChatDeps = Pick<
 
 export type InGroup = Readonly<{ reader: Reader; state: GroupState; memberId: string }>;
 
-/** The person's group as the chat reads it: its state, its roster, and the person's memberId. */
+/** The person's group the ask means, as the chat reads it: its state, its roster, and the person's
+ * memberId. */
 export async function inGroupOrRefuse(
   deps: Pick<AppDeps, 'chat' | 'coaches' | 'groups' | 'now' | 'safety'>,
   person: Person,
+  ask: GroupAsk,
 ): Promise<InGroup> {
-  const membership = await membershipOrRefuse(deps, person);
+  const membership = await membershipOrRefuse(deps, person, ask);
   const state = await deps.groups.stateOf(membership.groupId, deps.now());
   const me = state.members.find((member) => member.personId === person.id);
   if (me === undefined) throw noGroup(); // left between the two reads
@@ -46,9 +49,10 @@ export async function inGroupOrRefuse(
 
 export function getChat(deps: ChatDeps) {
   return async (req: Request, res: Response): Promise<void> => {
-    const query = chatQuery.safeParse(req.query);
+    const ask = groupAskOf(req);
+    const query = chatQuery.safeParse(queryWithoutGroup(req));
     if (!query.success) throw invalidRequest();
-    const { reader } = await inGroupOrRefuse(deps, personOf(res));
+    const { reader } = await inGroupOrRefuse(deps, personOf(res), ask);
     const limit = query.data.limit ?? PAGE_LIMIT_DEFAULT;
     if (query.data.after !== undefined) {
       const polled = await pollOf(deps, reader, afterCursorOf(query.data.after, reader.groupId), limit);

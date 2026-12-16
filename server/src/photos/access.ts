@@ -3,7 +3,8 @@
 // there, so an id tells nothing.
 //
 // - Its own person always (an upload not yet attached, Chef's picture, their own posts).
-// - Anyone else only while it is attached in a group, and only a current member of that group:
+// - Anyone else only while it is attached in a group, and only a current member of that group (any
+//   of the reader's groups: the photo's own group decides, never the one on the reader's screen):
 //   never one who blocked its person (any membership that person had in the group), and for a
 //   check-in's picture never while its person does not share check-ins, as for the check-in line.
 // - Never a public or guessable address: every read is signed in, and an id is a random UUID.
@@ -32,8 +33,8 @@ async function memberMayRead(
   reader: PersonId,
   photo: Photo & Readonly<{ groupId: string; memberId: string }>,
 ): Promise<boolean> {
-  const membership = await deps.groups.membershipOf(reader);
-  if (membership === null || membership.groupId !== photo.groupId) return false;
+  const memberships = await deps.groups.membershipsOf(reader);
+  if (!memberships.some((membership) => membership.groupId === photo.groupId)) return false;
   const blocked = await deps.safety.blocks.viewOf(reader, photo.groupId);
   if (blocked.members.has(photo.memberId)) return false;
   if (photo.use !== 'check_in') return true;

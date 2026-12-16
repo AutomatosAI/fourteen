@@ -33,15 +33,17 @@ import { requestIdOf } from '../http/request-id.js';
 import { logAutomatosFailure } from '../chat/private-turn.js';
 import { LeaseHeld, runErase, type EraseDeps } from '../people/erase.js';
 import { mineOrRefuse } from './groups.js';
+import { groupAskOf } from './which-group.js';
 
 type Deps = EraseDeps & Pick<AppDeps, 'store'>;
 
 const MemberParam = z.uuid();
 
 export function postLeave(deps: Deps) {
-  return async (_req: Request, res: Response): Promise<void> => {
+  return async (req: Request, res: Response): Promise<void> => {
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    const { state, me } = await mineOrRefuse(deps, person);
+    const { state, me } = await mineOrRefuse(deps, person, ask);
     await endMembership(deps, { memberId: me.memberId, at: deps.now(), banned: false });
     deps.log.info('group.left', { person: person.id, group: state.id, requestId: requestIdOf(res) });
     res.status(204).end();
@@ -52,8 +54,9 @@ export function deleteMember(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const memberId = MemberParam.safeParse(req.params.memberId);
     if (!memberId.success) throw memberNotFound();
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    const { state, me } = await mineOrRefuse(deps, person);
+    const { state, me } = await mineOrRefuse(deps, person, ask);
     if (me.role !== 'owner') throw ownerOnly();
     if (memberId.data === me.memberId) throw invalidRequest();
     if (!state.members.some((member) => member.memberId === memberId.data)) throw memberNotFound();

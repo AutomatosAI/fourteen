@@ -31,6 +31,8 @@ import { weightBoardOf } from '../weight/board.js';
 import { pintFollowUpOf, pintLastSevenDaysOf } from './pint.js';
 import { membershipOrRefuse } from './groups.js';
 import { contextOrRefuse } from './days.js';
+import { acrossGroups } from './today-several.js';
+import { groupAskOf, queryWithoutGroup, type GroupAsk } from './which-group.js';
 
 type Deps = Pick<AppDeps, 'groups' | 'days' | 'chat' | 'now' | 'safety'>;
 type TodayDeps = Deps & Pick<AppDeps, 'photos'>;
@@ -38,8 +40,8 @@ type TodayDeps = Deps & Pick<AppDeps, 'photos'>;
 type Scoring = Readonly<{ input: GroupInput; memberId: string; state: GroupState }>;
 
 /** The caller's group as the scoring takes it, and the caller's memberId. */
-async function scoringOf(deps: Deps, person: Person): Promise<Scoring> {
-  const membership = await membershipOrRefuse(deps, person);
+async function scoringOf(deps: Deps, person: Person, ask: GroupAsk): Promise<Scoring> {
+  const membership = await membershipOrRefuse(deps, person, ask);
   const now = deps.now();
   const state = await deps.groups.stateOf(membership.groupId, now);
   const viewer = state.members.find((member) => member.personId === person.id);
@@ -74,31 +76,35 @@ export async function groupInputOf(
   };
 }
 
-/** Today's answer for the person (GET /v1/today, and the challenge swap's answer). */
-export async function todayAnswerOf(deps: TodayDeps, person: Person): Promise<Readonly<Record<string, unknown>>> {
-  const { input, memberId, state } = await scoringOf(deps, person);
+/** Today's answer for the person in the group the ask means (GET /v1/today, and the challenge swap's
+ * answer), with what is the person's own from all their groups (today-several.ts). */
+export async function todayAnswerOf(deps: TodayDeps, person: Person, ask: GroupAsk): Promise<Readonly<Record<string, unknown>>> {
+  const { input, memberId, state } = await scoringOf(deps, person, ask);
   const today = localDateOf(input.now, input.zone);
-  const pint = { ...(await pintFollowUpOf(deps, memberId, today)), lastSevenDays: await pintLastSevenDaysOf(deps, person.id) };
+  const pint = { ...(await pintFollowUpOf(deps, person, today)), lastSevenDays: await pintLastSevenDaysOf(deps, person.id) };
   const viewer = { personId: person.id, memberId, view: await viewFor(deps, state, person.id) };
+  const named = { groupId: state.id, memberId, date: today };
+  const plans = await plansTodayOf(deps, state, localNowOf(input.now, input.zone), viewer);
+  const own = await acrossGroups(deps, person, named, todayOf(input, memberId), plans, input.now);
   return {
-    ...todayOf(input, memberId),
+    ...own.view,
     checkInPhoto: await deps.photos.store.checkInPhoto(memberId, today),
     pint,
     challenge: await challengeTodayOf(deps, state, input, viewer),
     challengesDone: await challengesDoneOf(deps, state, input, viewer),
-    plans: await plansTodayOf(deps, state, localNowOf(input.now, input.zone), viewer),
+    plans: own.plans,
   };
 }
 
 export function getToday(deps: TodayDeps) {
-  return async (_req: Request, res: Response): Promise<void> => {
-    res.status(200).json(await todayAnswerOf(deps, personOf(res)));
+  return async (req: Request, res: Response): Promise<void> => {
+    res.status(200).json(await todayAnswerOf(deps, personOf(res), groupAskOf(req)));
   };
 }
 
 export function getBoards(deps: Deps & Pick<AppDeps, 'weights'>) {
-  return async (_req: Request, res: Response): Promise<void> => {
-    const { input, memberId, state } = await scoringOf(deps, personOf(res));
+  return async (req: Request, res: Response): Promise<void> => {
+    const { input, memberId, state } = await scoringOf(deps, personOf(res), groupAskOf(req));
     const weight = weightBoardOf(await deps.weights.sharedIn(state.id, state.season.id), state.members);
     res.status(200).json({ ...boardsOf(input, memberId), weight });
   };
@@ -106,11 +112,12 @@ export function getBoards(deps: Deps & Pick<AppDeps, 'weights'>) {
 
 export function getMyDays(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
-    const range = daysQuery.safeParse(req.query);
+    const ask = groupAskOf(req);
+    const range = daysQuery.safeParse(queryWithoutGroup(req));
     if (!range.success) throw invalidRequest();
     const person = personOf(res);
     const now = deps.now();
-    const context = await contextOrRefuse(deps, person, now);
+    const context = await contextOrRefuse(deps, person, ask, now);
     const record = await deps.days.recordOf({
       memberId: context.memberId,
       displayName: person.displayName ?? '',

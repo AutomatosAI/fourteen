@@ -6,7 +6,8 @@
 // automatos_erased_at and clerk_deleted_at (those steps done), and erase_claimed_at (a run holding
 // the erase, so two never run it at once; a claim older than ERASE_CLAIM_MS is taken over).
 //
-// The last step, after the membership has ended as leaving ends it, in one transaction:
+// The last step, after every membership has ended as leaving ends it (each group gets a new owner,
+// or goes), in one transaction that refuses to run while any membership is still current:
 // - every event line of any membership the person had becomes a tombstone: a removed `left` line
 //   with no member, no day and no data, under a new seq, so a poll lists it in `gone`;
 // - their memberId is taken out of every crown and round-up line (a crown left with no holder is
@@ -75,9 +76,10 @@ export interface EraseStore {
   /** When the last of the person's leases and request marks held at `at` (a turn, a forget-all, a
    * consent call, a group post) runs out, or null when none is held. */
   leaseHeldUntil(personId: PersonId, at: Date): Promise<Date | null>;
-  /** The person's current membership, if any. */
-  currentMemberOf(personId: PersonId): Promise<string | null>;
-  /** The last step: the tombstones, the scrubs and the person's row. */
+  /** Every one of the person's current memberships, in group id order. */
+  currentMembersOf(personId: PersonId): Promise<string[]>;
+  /** The last step: the tombstones, the scrubs and the person's row. Throws MembershipsRemain, and
+   * changes nothing, while any membership of the person's has not ended. */
   removePerson(personId: PersonId, at: Date): Promise<void>;
 }
 
@@ -169,8 +171,23 @@ async function scrubWeekLines(tx: Queryable, groupIds: readonly string[], member
   }
 }
 
+/** The last step found a membership still current (a join that raced the erase): every group must
+ * have its new owner, or have gone, before the person's row goes. The run stops; the next carries on. */
+export class MembershipsRemain extends Error {
+  constructor() {
+    super('A membership of the person has not ended.');
+    this.name = 'MembershipsRemain';
+  }
+}
+
 async function removePerson(db: Db, personId: PersonId, at: Date): Promise<void> {
   await db.transaction(async (tx) => {
+    // The person's row first: a join takes it (members_person_cap) before it writes its line, so
+    // one that raced the erase has either committed (and is seen below) or waits and then finds
+    // no person. Then the groups' lines, in group id order.
+    await tx.query('SELECT 1 FROM people WHERE id = $1 FOR UPDATE', [personId]);
+    const current = await tx.query('SELECT 1 FROM members WHERE person_id = $1 AND left_at IS NULL LIMIT 1', [personId]);
+    if (current.rows.length > 0) throw new MembershipsRemain();
     const members = (await tx.query('SELECT id, group_id FROM members WHERE person_id = $1', [personId])).rows.map((row) =>
       MemberRow.parse(row),
     );
@@ -230,11 +247,10 @@ async function leaseHeldUntil(db: Db, personId: PersonId, at: Date): Promise<Dat
   return HeldRow.parse(result.rows[0]).until;
 }
 
-/** The person's current membership's id, or null when they are in no group. */
-async function currentMemberOf(db: Db, personId: PersonId): Promise<string | null> {
-  const result = await db.query('SELECT id FROM members WHERE person_id = $1 AND left_at IS NULL', [personId]);
-  const [row] = result.rows;
-  return row === undefined ? null : z.object({ id: z.string() }).parse(row).id;
+/** The ids of the person's current memberships, in group id order: empty when they are in no group. */
+async function currentMembersOf(db: Db, personId: PersonId): Promise<string[]> {
+  const result = await db.query('SELECT id FROM members WHERE person_id = $1 AND left_at IS NULL ORDER BY group_id', [personId]);
+  return result.rows.map((row) => z.object({ id: z.string() }).parse(row).id);
 }
 
 /** Sets the delete-all mark on the person with this Clerk user id, when none is set: their id, else null. */
@@ -291,7 +307,7 @@ export function createEraseStore(db: Db): EraseStore {
       return result.rows.map((row) => PersonRow.parse(row).id);
     },
     leaseHeldUntil: (personId: PersonId, at: Date) => leaseHeldUntil(db, personId, at),
-    currentMemberOf: (personId: PersonId) => currentMemberOf(db, personId),
+    currentMembersOf: (personId: PersonId) => currentMembersOf(db, personId),
     removePerson: (personId: PersonId, at: Date) => removePerson(db, personId, at),
   });
 }

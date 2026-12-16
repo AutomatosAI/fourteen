@@ -4,7 +4,8 @@
 // checked with zod; every statement is parameterised.
 //
 // A write takes the group's lines, then the member's row (the order leaving takes them), and writes
-// only while the membership has not ended. Plans older than PLANS_KEPT_DAYS are deleted by the jobs:
+// only while the membership has not ended. One plan goes to each of a person's groups that takes it
+// (docs/api.md, "More than one group"), in one transaction, the groups in id order (inEveryGroup). Plans older than PLANS_KEPT_DAYS are deleted by the jobs:
 // each becomes a tombstone (a removed line with no member, day or data, as delete all leaves), so a
 // poll can still say it went, and its cheers go.
 
@@ -14,12 +15,15 @@ import { z } from 'zod';
 
 import { COLUMNS, lineOf, lockLines, NEXT_SEQ, type EventLine } from '../chat/events-store.js';
 import type { PlanData } from '../chat/event-data.js';
-import { lockCurrent } from '../groups/current-member.js';
-import type { Db } from '../people/db.js';
+import { inEveryGroup, lockCurrent, type GroupTarget } from '../groups/current-member.js';
+import type { Db, Queryable } from '../people/db.js';
 
 export const PLANS_KEPT_DAYS = 7;
 
 export type PlanWritten = Readonly<{ lineId: string; created: boolean }>;
+
+/** A group a plan goes to, and the plan on that group's own day. */
+export type PlanTarget = GroupTarget & Readonly<{ data: PlanData }>;
 
 export interface PlanStore {
   /** Writes the member's plan for a day: the line's id, and whether the day had none showing before.
@@ -27,6 +31,11 @@ export interface PlanStore {
   put(groupId: string, memberId: string, data: PlanData, at: Date): Promise<PlanWritten>;
   /** Takes the member's plan for a day back. */
   remove(groupId: string, memberId: string, day: string, at: Date): Promise<void>;
+  /** One plan kept in each of a person's groups that takes it, in one transaction (inEveryGroup): null
+   * for a group passed over. Throws MembershipEnded when every membership has ended. */
+  putEvery(targets: readonly PlanTarget[], at: Date): Promise<(PlanWritten | null)[]>;
+  /** The day's plan taken back in each of a person's groups given, in one transaction. */
+  removeEvery(targets: readonly GroupTarget[], day: string, at: Date): Promise<void>;
   /** The group's plans for these days that stand, as lines. */
   plansOn(groupId: string, days: readonly string[]): Promise<EventLine[]>;
   /** Deletes the plans for days before `day`: how many. */
@@ -37,43 +46,53 @@ const HeldRow = z.object({ id: z.string(), removed: z.boolean() });
 const IdRow = z.object({ id: z.string() });
 const GroupRow = z.object({ group_id: z.string() });
 
+/** Inside a transaction holding the group's lines and the member's row: the plan written. */
+async function putIn(tx: Queryable, groupId: string, memberId: string, data: PlanData, at: Date): Promise<PlanWritten> {
+  const found = await tx.query(
+    `SELECT id, (removed_at IS NOT NULL) AS removed FROM chat_events WHERE member_id = $1 AND day = $2 AND type = 'plan'`,
+    [memberId, data.date],
+  );
+  const held = found.rows[0] === undefined ? null : HeldRow.parse(found.rows[0]);
+  if (held === null) {
+    const lineId = randomUUID();
+    await tx.query(
+      `INSERT INTO chat_events (id, group_id, member_id, type, day, data, created_at) VALUES ($1, $2, $3, 'plan', $4, $5, $6)`,
+      [lineId, groupId, memberId, data.date, JSON.stringify(data), at],
+    );
+    return { lineId, created: true };
+  }
+  await tx.query(
+    `UPDATE chat_events SET data = $2, removed_at = NULL, seq = ${NEXT_SEQ},
+            created_at = CASE WHEN removed_at IS NULL THEN created_at ELSE $3 END
+      WHERE id = $1`,
+    [held.id, JSON.stringify(data), at],
+  );
+  return { lineId: held.id, created: held.removed };
+}
+
 async function put(db: Db, groupId: string, memberId: string, data: PlanData, at: Date): Promise<PlanWritten> {
   return db.transaction(async (tx) => {
     await lockLines(tx, groupId);
     await lockCurrent(tx, memberId);
-    const found = await tx.query(
-      `SELECT id, (removed_at IS NOT NULL) AS removed FROM chat_events WHERE member_id = $1 AND day = $2 AND type = 'plan'`,
-      [memberId, data.date],
-    );
-    const held = found.rows[0] === undefined ? null : HeldRow.parse(found.rows[0]);
-    if (held === null) {
-      const lineId = randomUUID();
-      await tx.query(
-        `INSERT INTO chat_events (id, group_id, member_id, type, day, data, created_at) VALUES ($1, $2, $3, 'plan', $4, $5, $6)`,
-        [lineId, groupId, memberId, data.date, JSON.stringify(data), at],
-      );
-      return { lineId, created: true };
-    }
-    await tx.query(
-      `UPDATE chat_events SET data = $2, removed_at = NULL, seq = ${NEXT_SEQ},
-              created_at = CASE WHEN removed_at IS NULL THEN created_at ELSE $3 END
-        WHERE id = $1`,
-      [held.id, JSON.stringify(data), at],
-    );
-    return { lineId: held.id, created: held.removed };
+    return putIn(tx, groupId, memberId, data, at);
   });
+}
+
+/** Inside a transaction holding the group's lines: the plan taken back, its cheers with it. */
+async function removeIn(tx: Queryable, memberId: string, day: string, at: Date): Promise<void> {
+  const taken = await tx.query(
+    `UPDATE chat_events SET removed_at = $3, seq = ${NEXT_SEQ}
+      WHERE member_id = $1 AND day = $2 AND type = 'plan' AND removed_at IS NULL RETURNING id`,
+    [memberId, day, at],
+  );
+  const ids = taken.rows.map((row) => IdRow.parse(row).id);
+  if (ids.length > 0) await tx.query('DELETE FROM cheers WHERE event_id = ANY($1::uuid[])', [ids]);
 }
 
 async function remove(db: Db, groupId: string, memberId: string, day: string, at: Date): Promise<void> {
   await db.transaction(async (tx) => {
     await lockLines(tx, groupId);
-    const taken = await tx.query(
-      `UPDATE chat_events SET removed_at = $3, seq = ${NEXT_SEQ}
-        WHERE member_id = $1 AND day = $2 AND type = 'plan' AND removed_at IS NULL RETURNING id`,
-      [memberId, day, at],
-    );
-    const ids = taken.rows.map((row) => IdRow.parse(row).id);
-    if (ids.length > 0) await tx.query('DELETE FROM cheers WHERE event_id = ANY($1::uuid[])', [ids]);
+    await removeIn(tx, memberId, day, at);
   });
 }
 
@@ -117,6 +136,11 @@ export function createPlanStore(db: Db): PlanStore {
   return Object.freeze({
     put: (groupId: string, memberId: string, data: PlanData, at: Date) => put(db, groupId, memberId, data, at),
     remove: (groupId: string, memberId: string, day: string, at: Date) => remove(db, groupId, memberId, day, at),
+    putEvery: (targets: readonly PlanTarget[], at: Date) =>
+      inEveryGroup(db, targets, (tx, target) => putIn(tx, target.groupId, target.memberId, target.data, at)),
+    removeEvery: async (targets: readonly GroupTarget[], day: string, at: Date): Promise<void> => {
+      await inEveryGroup(db, targets, (tx, target) => removeIn(tx, target.memberId, day, at));
+    },
     plansOn: (groupId: string, days: readonly string[]) => plansOn(db, groupId, days),
     deleteBefore: (day: string, at: Date) => deleteBefore(db, day, at),
   });

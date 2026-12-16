@@ -39,6 +39,10 @@ export const inviteNotFound = (): Failure => new Failure(404, 'invite_not_found'
 export const nameRequired = (): Failure => new Failure(409, 'name_required', MESSAGES.nameRequired);
 export const alreadyInGroup = (): Failure => new Failure(409, 'already_in_group', MESSAGES.alreadyInGroup);
 export const groupFull = (): Failure => new Failure(409, 'group_full', MESSAGES.groupFull);
+/** A person in several groups wrote without naming which one the write is for. */
+export const groupNeeded = (): Failure => new Failure(400, 'group_needed', MESSAGES.groupNeeded);
+/** A sixth group for a person, started or joined. */
+export const tooManyGroups = (): Failure => new Failure(409, 'too_many_groups', MESSAGES.tooManyGroups);
 /** A day not open to answers: closed (after noon the next day) or not yet begun. */
 export const dayClosed = (): Failure => new Failure(409, 'day_closed', MESSAGES.dayClosed);
 /** A day outside the season, or before the person joined the group. */

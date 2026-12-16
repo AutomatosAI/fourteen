@@ -13,7 +13,7 @@ import { WORKOUT } from '../book/__tests__/support/fixtures.js';
 import { putCheckInPhoto, uploaded } from '../photos/__tests__/support/photo-calls.js';
 import { harness, type Harness } from './support/harness.js';
 import { memberIdOf, postMessage, pushedTo, putSharing, putToken, timeline, tokenFor } from './support/actions.js';
-import type { Someone } from './support/people.js';
+import { consented, GROUP_BODY, inviteCodeIn, joined, startGroup, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { answerDry, checkIn, joinsNow, seasonGroup, setClock, setTargets } from './support/season.js';
 
@@ -145,6 +145,34 @@ describe('a person who stepped back', () => {
     const [mention, roundUp] = steppedWords;
     expect(mention).not.toContain('"Ana" checked in');
     expect(roundUp).not.toContain('Ana');
+  });
+
+  it('is the same in a group she stepped back from while she still shares in a second group', async () => {
+    const h = await harness(db, { tuning: { personBurst: 1000, writeBurst: 100 } });
+    const world = await aGroupWithAna(h);
+    const first = (await h.request({ method: 'GET', url: '/v1/groups/current', headers: world.sam.headers })).json<{ group: { id: string } }>().group.id;
+    const cat = await consented(h, 'Cat');
+    const second = await startGroup(h, cat, { ...GROUP_BODY, name: 'Second Wind' });
+    await joined(h, world.ana, inviteCodeIn(second));
+    await expectOk(checkIn(h, world.ana, turn('2027-01-11T07:00:00Z')));
+    const sharingIn = (group: string, payload: object) =>
+      h.request({ method: 'PUT', url: `/v1/me/sharing?group=${group}`, headers: world.ana.headers, payload });
+    expect((await putSharing(h, world.ana, STEPPED_BACK)).statusCode).toBe(400);
+    await expectOk(sharingIn(first, STEPPED_BACK));
+    const stepped = [await readAs(h, world, world.sam), await readAs(h, world, world.bob)];
+    await expectOk(sharingIn(first, BOTH_OFF));
+    const off = [await readAs(h, world, world.sam), await readAs(h, world, world.bob)];
+    expect(stepped).toEqual(off);
+    await expectOk(sharingIn(first, STEPPED_BACK));
+    const steppedWords = await coachWords(h, world);
+    await expectOk(sharingIn(first, BOTH_OFF));
+    const offWords = await coachWords(h, world);
+    expect(steppedWords).toEqual(offWords);
+    const inSecond = (await h.request({ method: 'GET', url: `/v1/me/sharing?group=${second.id}`, headers: world.ana.headers })).json<object>();
+    expect(inSecond).toMatchObject({ ...ALL_ON });
+    type Today = { group: { trainedToday: { displayName: string; trained: boolean | null }[] } };
+    const catToday = (await h.request({ method: 'GET', url: '/v1/today', headers: cat.headers })).json<Today>();
+    expect(catToday.group.trainedToday.find((row) => row.displayName === 'Ana')?.trained).toBe(true);
   });
 
   it("keeps her own Today and month as they were, and her switches for when she comes back", async () => {

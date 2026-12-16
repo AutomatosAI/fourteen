@@ -144,11 +144,19 @@ export async function joinedLine(q: Queryable, groupId: string, memberId: string
 
 const IdRow = z.object({ id: z.string() });
 
-async function checkInLine(db: Db, groupId: string, memberId: string, day: string, data: CheckInData, at: Date): Promise<string | null> {
-  return db.transaction(async (tx) => {
-    await lockLines(tx, groupId);
-    await lockCurrent(tx, memberId);
-    const written = await tx.query(
+/**
+ * Inside a transaction that holds the group's lines and the member's row (in that order): the
+ * member's check-in line for the day, written or put back; null when it was already as it is.
+ */
+export async function checkInLineIn(
+  tx: Queryable,
+  groupId: string,
+  memberId: string,
+  day: string,
+  data: CheckInData,
+  at: Date,
+): Promise<string | null> {
+  const written = await tx.query(
     `INSERT INTO chat_events AS e (id, group_id, member_id, type, day, data, created_at)
      VALUES ($1, $2, $3, 'check_in', $4, $5, $6)
      ON CONFLICT (member_id, day) WHERE type = 'check_in' DO UPDATE
@@ -156,10 +164,29 @@ async function checkInLine(db: Db, groupId: string, memberId: string, day: strin
             created_at = CASE WHEN e.removed_at IS NULL THEN e.created_at ELSE EXCLUDED.created_at END
       WHERE e.data IS DISTINCT FROM EXCLUDED.data OR e.removed_at IS NOT NULL
      RETURNING e.id`,
-      [randomUUID(), groupId, memberId, day, JSON.stringify(data), at],
-    );
-    return written.rows[0] === undefined ? null : IdRow.parse(written.rows[0]).id;
+    [randomUUID(), groupId, memberId, day, JSON.stringify(data), at],
+  );
+  return written.rows[0] === undefined ? null : IdRow.parse(written.rows[0]).id;
+}
+
+async function checkInLine(db: Db, groupId: string, memberId: string, day: string, data: CheckInData, at: Date): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    await lockLines(tx, groupId);
+    await lockCurrent(tx, memberId);
+    return checkInLineIn(tx, groupId, memberId, day, data, at);
   });
+}
+
+/** Inside a transaction that holds the group's lines: the member's check-in line for the day taken back, with its cheers. */
+export async function removeCheckInLineIn(tx: Queryable, memberId: string, day: string, at: Date): Promise<void> {
+  const taken = await tx.query(
+    `UPDATE chat_events SET removed_at = $3, seq = ${NEXT_SEQ}
+      WHERE member_id = $1 AND day = $2 AND type = 'check_in' AND removed_at IS NULL RETURNING id`,
+    [memberId, day, at],
+  );
+  // A line taken back takes its cheers with it (cheers/store.ts).
+  const ids = taken.rows.map((row) => IdRow.parse(row).id);
+  if (ids.length > 0) await tx.query('DELETE FROM cheers WHERE event_id = ANY($1::uuid[])', [ids]);
 }
 
 async function removeCheckInLine(db: Db, memberId: string, day: string, at: Date): Promise<void> {
@@ -168,14 +195,7 @@ async function removeCheckInLine(db: Db, memberId: string, day: string, at: Date
     const groupId = z.object({ group_id: z.string() }).safeParse(group.rows[0]);
     if (!groupId.success) return;
     await lockLines(tx, groupId.data.group_id);
-    const taken = await tx.query(
-      `UPDATE chat_events SET removed_at = $3, seq = ${NEXT_SEQ}
-        WHERE member_id = $1 AND day = $2 AND type = 'check_in' AND removed_at IS NULL RETURNING id`,
-      [memberId, day, at],
-    );
-    // A line taken back takes its cheers with it (cheers/store.ts).
-    const ids = taken.rows.map((row) => IdRow.parse(row).id);
-    if (ids.length > 0) await tx.query('DELETE FROM cheers WHERE event_id = ANY($1::uuid[])', [ids]);
+    await removeCheckInLineIn(tx, memberId, day, at);
   });
 }
 
