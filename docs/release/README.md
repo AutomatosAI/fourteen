@@ -172,6 +172,24 @@ npx eas-cli env:set --environment preview --name EXPO_PUBLIC_SERVER_URL --value 
   both (`--scope project` and `--scope account`).
 - **The `preview` environment holds public values only** (CLAUDE.md, Traps).
 
+## Over the air, without a build
+
+A change to the app's JavaScript alone reaches the phones that have a build with the same
+fingerprint. `eas workflow:run testflight.yml` needs the EAS project linked to GitHub; until it is,
+it answers "No repository found for appId". These commands need no link and can never start a build.
+Run them on the owner's word, from a clean checkout of `main` after `npm ci --ignore-scripts`:
+
+```bash
+export EXPO_NO_CAPABILITY_SYNC=1
+npx eas-cli fingerprint:generate -p ios -e preview --json --non-interactive
+npx eas-cli env:exec preview "node scripts/check-release-env.js testflight" --non-interactive
+npx eas-cli update --channel testflight --environment preview --platform ios --message "<what changed>" --non-interactive
+```
+
+Publish only when the fingerprint is the one of the build on the phones (`eas build:list`): an
+update for another fingerprint reaches nobody. They publish for the iPhone only. The app downloads an update when it opens and runs it
+the next time it is opened from closed. Settings, About then shows the update's id.
+
 ## State check
 
 `scripts/release/state.mjs` reads the state of the release and changes nothing. It prints one line

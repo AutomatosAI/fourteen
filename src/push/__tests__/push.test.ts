@@ -127,7 +127,7 @@ describe('the EAS project id', () => {
   it('comes from the app’s config at run time and is never a literal in the code', () => {
     const native = readFileSync(path.resolve(__dirname, '../native.ts'), 'utf8');
     expect(native).toContain('projectIdOf(Constants.expoConfig)');
-    expect(native).toContain('getExpoPushTokenAsync({ projectId })');
+    expect(native).toContain('getExpoPushTokenAsync({ projectId, devicePushToken })');
     const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
     for (const file of ['native.ts', 'project-id.ts', 'registration.ts', 'use-push.ts']) {
       const source = readFileSync(path.resolve(__dirname, '..', file), 'utf8');

@@ -15,6 +15,7 @@ import { useApiClient } from '../app-state/session';
 import { showWhileOpen } from '../reminders/native';
 import { appPushRegistration, lastTap, onArrive, onTap, onTokenChange, type Tap } from './native';
 import { pushArrived } from './on-screen';
+import type { DeviceToken } from './registration';
 import { onceEach, tapGroup, tapTarget, type TapTarget } from './tap';
 
 /** The taps already handled in this run of the app, whichever mount of the tabs handled them. */
@@ -24,7 +25,7 @@ export function usePushRegistration(): void {
   const client = useApiClient();
   useEffect(() => {
     showWhileOpen();
-    const register = () => void appPushRegistration.register(client);
+    const register = (token?: DeviceToken) => void appPushRegistration.register(client, token);
     register();
     const front = AppState.addEventListener('change', (state) => state === 'active' && register());
     const stopTokens = onTokenChange(register);

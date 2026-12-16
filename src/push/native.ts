@@ -11,24 +11,31 @@ import { Platform } from 'react-native';
 
 import { makeAndroidChannels, permission } from '../reminders/native';
 import { projectIdOf } from './project-id';
-import { createPushRegistration } from './registration';
+import { createPushRegistration, type DeviceToken } from './registration';
+
+const platform = Platform.OS === 'android' ? 'android' : 'ios';
 
 /** The app's one registration: use-push.ts registers through it, the leave path takes it back. */
 export const appPushRegistration = createPushRegistration({
   projectId: () => projectIdOf(Constants.expoConfig),
   permission,
   // the group's channel first: Android drops a push that names a channel the phone has not made
-  expoToken: async (projectId) => {
+  expoToken: async (projectId, devicePushToken) => {
     await makeAndroidChannels();
-    return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    return (await Notifications.getExpoPushTokenAsync({ projectId, devicePushToken })).data;
   },
   dropDeviceToken: () => Notifications.unregisterForNotificationsAsync(),
-  platform: Platform.OS === 'android' ? 'android' : 'ios',
+  platform,
 });
 
-/** The phone says its push token changed (the system moved it): the listener is told. */
-export function onTokenChange(listener: () => void): () => void {
-  const subscription = Notifications.addPushTokenListener(() => listener());
+/**
+ * The phone says its push token changed, and the listener is given the new one. An iPhone says so
+ * after every ask for the token too, so the listener must never ask for it again (registration.ts).
+ */
+export function onTokenChange(listener: (token: DeviceToken) => void): () => void {
+  const subscription = Notifications.addPushTokenListener((token) => {
+    if (typeof token.data === 'string') listener({ type: platform, data: token.data });
+  });
   return () => subscription.remove();
 }
 

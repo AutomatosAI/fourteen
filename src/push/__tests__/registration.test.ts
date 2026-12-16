@@ -262,6 +262,26 @@ describe('a registration still on its way when the person leaves', () => {
     expect(transport.calls.map((call) => call.method)).toEqual(['PUT', 'DELETE', 'PUT']);
   });
 
+  it('is sent afresh by the same client when the person stayed while it was on its way', async () => {
+    const landing = gate();
+    const transport = fakeTransport(async (request) => {
+      if (request.method === 'PUT' && transport.calls.length === 1) await landing.opened;
+      return reply(204);
+    });
+    const client = createApiClient({ server: SERVER, getToken: async () => 't', transport });
+    const registration = createPushRegistration(ports());
+    const registering = registration.register(client);
+    await vi.waitFor(() => expect(transport.calls).toHaveLength(1));
+    await registration.unregister();
+    registration.stayed();
+    await registration.register(client);
+    expect(transport.calls.map((call) => call.method)).toEqual(['PUT', 'PUT']);
+    landing.open();
+    await registering;
+    // the late one lands on a person still signed in: it is theirs, and is not taken back
+    expect(transport.calls.map((call) => call.method)).toEqual(['PUT', 'PUT']);
+  });
+
   it('the phone gives up its token when the late one cannot be taken back', async () => {
     const landing = gate();
     const transport = fakeTransport(async (request) => {

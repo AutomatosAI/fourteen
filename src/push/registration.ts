@@ -16,6 +16,12 @@
 // session starts to leave its client registers nothing more (the app coming back to the front, or
 // the token changing, while the rest of the leaving runs); when the provider could not sign the
 // person out they are still signed in, and the leave path opens it again (stayed).
+//
+// On an iPhone every ask for the device token also fires the "token changed" event, with the token
+// just given. So a registration the event started uses the event's own token and never asks the
+// phone for one: asking would fire the event again, without end. Two registrations at the same
+// moment for the same client and token (the app opening, and the event its own ask fired) send one
+// PUT.
 
 import type { ApiClient } from '../api/client';
 import { logger } from '../lib/logger';
@@ -26,21 +32,30 @@ import { isExpoPushToken, type PushPlatform } from './schemas';
 /** How long leaving waits for the token's DELETE before it goes on without it. */
 export const UNREGISTER_TIMEOUT_MS = 5_000;
 
+/** The phone's own push token (Apple's or Google's), as its "token changed" event gives it. */
+export type DeviceToken = Readonly<{ type: PushPlatform; data: string }>;
+
 export type PushPorts = Readonly<{
   /** The EAS project id from the app's config (project-id.ts); null when there is none. */
   projectId: () => string | null;
   /** The phone's notification permission, as it stands. */
   permission: () => Promise<Permission>;
-  /** The phone's Expo push token for that project; never shows a prompt. */
-  expoToken: (projectId: string) => Promise<string>;
+  /**
+   * The phone's Expo push token for that project; never shows a prompt. Given the phone's own token
+   * it is made from that one, and the phone is not asked.
+   */
+  expoToken: (projectId: string, deviceToken?: DeviceToken) => Promise<string>;
   /** The phone gives up its push token: nothing sent to it arrives until it registers again. */
   dropDeviceToken: () => Promise<void>;
   platform: PushPlatform;
 }>;
 
 export type PushRegistration = Readonly<{
-  /** Sends the phone's token when there is one to send and it was not sent for this client. */
-  register: (client: ApiClient) => Promise<void>;
+  /**
+   * Sends the phone's token when there is one to send and it was not sent for this client. The
+   * "token changed" event hands on the token it carries.
+   */
+  register: (client: ApiClient, deviceToken?: DeviceToken) => Promise<void>;
   /** Leaving: the token taken back on the server, or given up by the phone, then forgotten. */
   unregister: () => Promise<void>;
   /** Forgets the token without a call (the server dropped it: delete-all). */
@@ -54,16 +69,30 @@ type Sent = Readonly<{ client: ApiClient; token: string }>;
 const classOf = (error: unknown) => (error instanceof Error ? error.name : typeof error);
 
 /** The token to send now, or null: no project, no permission, or the phone has none. */
-async function tokenToSend(ports: PushPorts): Promise<string | null> {
+async function tokenToSend(ports: PushPorts, deviceToken?: DeviceToken): Promise<string | null> {
   const projectId = ports.projectId();
   if (projectId === null) return null;
   if ((await ports.permission()) !== 'granted') return null;
   try {
-    const token = await ports.expoToken(projectId);
+    const token = await ports.expoToken(projectId, deviceToken);
     return isExpoPushToken(token) ? token : null;
   } catch (error) {
     logger.warn('[push] the phone gave no push token', classOf(error));
     return null;
+  }
+}
+
+const isFor = (held: Sent | null, client: ApiClient, token: string) =>
+  held !== null && held.client === client && held.token === token;
+
+/** The server has the token; false when it refused it or could not be reached. */
+async function serverTook({ client, token }: Sent, platform: PushPlatform): Promise<boolean> {
+  try {
+    await registerPushToken(client, token, platform);
+    return true;
+  } catch (error) {
+    logger.warn('[push] could not register the push token', classOf(error));
+    return false;
   }
 }
 
@@ -111,6 +140,8 @@ export function createPushRegistration(
   timeoutMs = UNREGISTER_TIMEOUT_MS,
 ): PushRegistration {
   let sent: Sent | null = null;
+  /** The one on its way to the server now: the same one is not sent beside it. */
+  let sending: Sent | null = null;
   /** Counts the leavings: a registration that began before one belongs to the session that left. */
   let leavings = 0;
   /** The session's client that last asked, and the one whose session is leaving. */
@@ -118,28 +149,32 @@ export function createPushRegistration(
   let leftBy: ApiClient | null = null;
   const beginLeaving = () => {
     sent = null;
+    sending = null;
     leavings += 1;
     leftBy = asking;
   };
+  /** This client's token is on the server, or on its way there. */
+  const underway = (client: ApiClient, token: string) =>
+    isFor(sent, client, token) || isFor(sending, client, token);
   /** A registration that landed after its person left: undone, and sent afresh next time. */
   const undo = async (late: Sent) => {
+    // the person stayed, and their client has sent the same one again since: it is theirs to keep
+    if (underway(late.client, late.token)) return;
     if (sent !== null && sent.token === late.token) sent = null;
     if (!(await takenBack(late, timeoutMs))) await dropOnPhone(ports, timeoutMs);
   };
-  const register = async (client: ApiClient) => {
+  const register = async (client: ApiClient, deviceToken?: DeviceToken) => {
     if (client === leftBy) return;
     asking = client;
     const began = leavings;
-    const token = await tokenToSend(ports);
+    const token = await tokenToSend(ports, deviceToken);
     if (token === null || began !== leavings) return;
-    if (sent !== null && sent.client === client && sent.token === token) return;
-    try {
-      await registerPushToken(client, token, ports.platform);
-    } catch (error) {
-      logger.warn('[push] could not register the push token', classOf(error));
-      return;
-    }
+    if (underway(client, token)) return;
     const landed: Sent = Object.freeze({ client, token });
+    sending = landed;
+    const took = await serverTook(landed, ports.platform);
+    if (sending === landed) sending = null;
+    if (!took) return;
     if (began !== leavings) return undo(landed);
     sent = landed;
   };
