@@ -1,17 +1,67 @@
 // The consent wording as the person reads it: the sections in order, the coaches' line naming the
 // AI companies when the list has any (and reading correctly when it has none), and the wording as
-// one text, which the version guard hashes (__tests__/wording.test.ts). Pure.
+// one text, which the version guard hashes (__tests__/wording.test.ts). Each version is "2027-01"
+// with the lines later versions added (addedFor), so a person who agreed to an older one is shown
+// only what is new to them (addedSince). Pure.
 
 import { listInWords } from '../lib/words';
 import {
   AI_COMPANIES,
+  BEFORE_PHOTOS_VERSION,
   CONSENT_COPY,
+  CONSENT_VERSION,
+  HEALTH_LINES,
+  NOTHING_ADDED,
   PHOTO_LINES,
+  PHOTOS_VERSION,
   type AddedLines,
   type ConsentSection,
 } from './strings';
 
 export { listInWords };
+
+const joined = (first: AddedLines, second: AddedLines): AddedLines =>
+  Object.freeze({
+    groupSees: Object.freeze([...first.groupSees, ...second.groupSees]),
+    serversKeep: Object.freeze([...first.serversKeep, ...second.serversKeep]),
+    coachesRead: Object.freeze([...first.coachesRead, ...second.coachesRead]),
+  });
+
+/** Everything "2027-03" adds to "2027-01": the photo lines, then the health lines. */
+export const ALL_ADDED: AddedLines = joined(PHOTO_LINES, HEALTH_LINES);
+
+const ADDED_BY_VERSION: Readonly<Record<string, AddedLines>> = Object.freeze({
+  [BEFORE_PHOTOS_VERSION]: NOTHING_ADDED,
+  [PHOTOS_VERSION]: PHOTO_LINES,
+  [CONSENT_VERSION]: ALL_ADDED,
+});
+
+/** The versions this app holds the words of, oldest first. */
+export const KNOWN_VERSIONS: readonly string[] = Object.freeze(Object.keys(ADDED_BY_VERSION));
+
+/** The lines a version adds to "2027-01"; null for a version this app does not know. */
+export function addedFor(version: string): AddedLines | null {
+  return ADDED_BY_VERSION[version] ?? null;
+}
+
+const notIn = (lines: readonly string[], had: readonly string[]) =>
+  Object.freeze(lines.filter((line) => !had.includes(line)));
+
+/**
+ * The lines in `to` that a person who agreed to `agreed` has not seen: for "2027-02", the health
+ * lines; for "2027-01", the photo lines and the health lines. Nothing for a version this app does
+ * not know (a newer one) or for the same version.
+ */
+export function addedSince(agreed: string | null, to: string = CONSENT_VERSION): AddedLines {
+  const had = agreed === null ? null : addedFor(agreed);
+  const wanted = addedFor(to);
+  if (had === null || wanted === null) return NOTHING_ADDED;
+  return Object.freeze({
+    groupSees: notIn(wanted.groupSees, had.groupSees),
+    serversKeep: notIn(wanted.serversKeep, had.serversKeep),
+    coachesRead: notIn(wanted.coachesRead, had.coachesRead),
+  });
+}
 
 /**
  * "Auto, Trainer and Chef are AI, run by Automatos AI." then, with companies, "…, on models from A
@@ -27,11 +77,11 @@ const withLines = (section: ConsentSection, added: readonly string[]): ConsentSe
 
 /**
  * The four sections, in the frame's order, with what later versions added at the end of each
- * (`added`: the photo lines of "2027-02" by default; NOTHING_ADDED gives "2027-01"'s wording).
+ * (`added`: every line "2027-03" adds by default; addedFor gives each version's).
  */
 export function consentSections(
   companies: readonly string[] = AI_COMPANIES,
-  added: AddedLines = PHOTO_LINES,
+  added: AddedLines = ALL_ADDED,
 ): readonly ConsentSection[] {
   const coaches = Object.freeze({
     heading: CONSENT_COPY.coachesHeading,
@@ -45,8 +95,8 @@ export function consentSections(
   ]);
 }
 
-/** Only what "2027-02" added, under its sections' headings: what a person who agreed before sees. */
-export function addedSections(added: AddedLines = PHOTO_LINES): readonly ConsentSection[] {
+/** Only the lines given, under their sections' headings: what a person who agreed before sees. */
+export function addedSections(added: AddedLines): readonly ConsentSection[] {
   return Object.freeze(
     [
       { heading: CONSENT_COPY.groupSees.heading, lines: added.groupSees },
@@ -67,7 +117,7 @@ export function policyLine(): string {
  */
 export function wordingText(
   companies: readonly string[] = AI_COMPANIES,
-  added: AddedLines = PHOTO_LINES,
+  added: AddedLines = ALL_ADDED,
 ): string {
   const sections = consentSections(companies, added).map(
     (section) => `${section.heading}\n${section.lines.join('\n')}`,

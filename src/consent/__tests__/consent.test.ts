@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 import { API_ERROR_COPY } from '../../api/strings';
 import { fakeServer, refused } from '../../onboarding/__tests__/fake-server';
-import { agree, agreeRefusal, appIsBehind } from '../consent';
+import { agree, agreeRefusal, appIsBehind, wordingVersion } from '../consent';
+import { healthOffered, needsHealthConsent } from '../health';
 import { CONSENT_NOTES, CONSENT_VERSION } from '../strings';
 
 async function refusalOf(status: number, code: string) {
@@ -52,7 +53,39 @@ describe('agree', () => {
   });
 
   it('knows when the server has moved past this app’s wording', () => {
+    expect(appIsBehind('2027-03')).toBe(false);
+    expect(appIsBehind('2027-04')).toBe(true);
+  });
+
+  it('against a server still on an older wording it knows, shows and records that one', () => {
     expect(appIsBehind('2027-02')).toBe(false);
-    expect(appIsBehind('2027-03')).toBe(true);
+    expect(appIsBehind('2027-01')).toBe(false);
+    expect(wordingVersion('2027-02')).toBe('2027-02');
+    expect(wordingVersion('2027-03')).toBe('2027-03');
+    expect(wordingVersion('2027-04')).toBe(CONSENT_VERSION);
+    expect(wordingVersion(undefined)).toBe(CONSENT_VERSION);
+  });
+});
+
+describe('the health wording (PRD-003 section 8)', () => {
+  const consent = (over: Record<string, unknown>) => ({
+    agreed: true,
+    version: '2027-02',
+    current: '2027-03',
+    photos: true,
+    ...over,
+  });
+
+  it('is offered by a server that names it; an older server offers neither switch', () => {
+    expect(healthOffered(consent({ health: false }))).toBe(true);
+    expect(healthOffered(consent({ health: true }))).toBe(true);
+    expect(healthOffered(consent({}))).toBe(false);
+    expect(healthOffered(consent({ health: false, current: '2027-02' }))).toBe(false);
+  });
+
+  it('is asked for until the person agreed to it', () => {
+    expect(needsHealthConsent(consent({ health: false }))).toBe(true);
+    expect(needsHealthConsent(consent({}))).toBe(true);
+    expect(needsHealthConsent(consent({ health: true }))).toBe(false);
   });
 });
