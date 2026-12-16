@@ -133,13 +133,14 @@ describe('weight stays on the phone', () => {
     expect(cache).not.toContain(String(START_KG));
   });
 
-  it('src/weight-share sends one body, the percent, and reads no kilos', () => {
+  it('src/weight-share sends one body, the percent (and start on a tap), and reads no kilos', () => {
     const files = sourceFiles(join(SRC, 'weight-share'));
     expect(files.length).toBeGreaterThan(0);
-    const bodies = files.flatMap(
-      (file) => readFileSync(file, 'utf8').match(/body: [^,\n]+/g) ?? [],
-    );
-    expect(bodies).toEqual(['body: { percent }']);
+    const bodies = files.flatMap((file) => readFileSync(file, 'utf8').match(/body: .+/g) ?? []);
+    expect(bodies).toHaveLength(1);
+    // the objects it can send: `{ percent, start: true }` on the person's tap, else `{ percent }`
+    const sent = (bodies[0] ?? '').match(/\{[^}]*\}/g) ?? [];
+    expect(sent).toEqual(['{ percent, start: true }', '{ percent }']);
     // kilos are read only through `.kg`: nothing there reads one (the percent comes from percent.ts)
     const kilos = files.filter((file) => /\.kg\b/.test(readFileSync(file, 'utf8')));
     expect(kilos.map((file) => relative(SRC, file))).toEqual([]);

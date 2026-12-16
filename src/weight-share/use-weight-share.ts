@@ -1,13 +1,15 @@
 // Share as percent wired to the app (sync.ts, share.ts): the group on screen (the person's group,
 // its season from Today, and what the server says the person shares there), the kept shares kept
 // in step with the server, the update sent when a newer weight is read or typed while the season
-// runs (one at a time for a group, tried again quietly a few times, further apart), and the
-// choice's actions with what each says. Every answer the server gives is written into the cached
-// switches, so the choice and the labels never show a share that has gone. Tests never import this
-// file: they test sync.ts and share.ts.
+// runs (one request at a time for a group, lanes.ts; tried again quietly a few times, further
+// apart), and the choice's actions with what each says. Every answer the server gives is written
+// into the cached switches in the same step as the phone's share, and sharing reads on their way
+// are cancelled first, so the choice and the labels never show a share that has gone and an older
+// answer never undoes a newer change. Tests never import this file: they test sync.ts, lanes.ts
+// and share.ts.
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 
 import { userMessage } from '../api/errors';
@@ -24,6 +26,7 @@ import { useToday } from '../today/use-today';
 import { useToast } from '../ui';
 import { setWeightMode, weightEntry } from '../weight/use-weight';
 import { deleteWeightShare, putWeightShare } from './api';
+import { createLanes } from './lanes';
 import { choiceOf, followServer, percentToSend, type Choice, type SeasonNow } from './share';
 import { WEIGHT_SHARE_COPY } from './strings';
 import { startSharing, stopSharing, updateShare, type SharePorts } from './sync';
@@ -31,8 +34,8 @@ import { startSharing, stopSharing, updateShare, type SharePorts } from './sync'
 /** How long after a failed update it is tried again; then not until the next change or visit. */
 const RETRY_AFTER_MS = Object.freeze([15_000, 60_000, 300_000]);
 
-/** Groups with an update in flight: two screens never send the same figure twice. */
-const sending = new Set<string>();
+/** The app's one set of lanes: every screen's requests for a group wait their turn here. */
+const appLanes = createLanes();
 
 export type WeightGroup = Readonly<{
   groupId: string | null;
@@ -40,6 +43,8 @@ export type WeightGroup = Readonly<{
   groupIds: readonly string[] | null;
   season: SeasonNow | null;
   server: Sharing['weight'];
+  /** When the server's sharing answer was fetched (ms); 0 before. */
+  serverAt: number;
   name: string | null;
   /** The server takes the percent (an older one offers no Share as percent). */
   offered: boolean;
@@ -56,7 +61,11 @@ function groupIdsOf(me: Me | undefined): readonly string[] | null {
 
 /** The group on screen, as far as weight needs it. */
 export function useWeightGroup(): WeightGroup {
-  return weightGroupOf(useMe().data, useToday().data?.season, useSharing().data?.weight);
+  const sharing = useSharing();
+  return weightGroupOf(useMe().data, useToday().data?.season, {
+    server: sharing.data?.weight,
+    serverAt: sharing.dataUpdatedAt,
+  });
 }
 
 /** The person's consent, as far as Share as percent needs it. */
@@ -72,36 +81,39 @@ function consentOf(me: Me | undefined) {
 function weightGroupOf(
   me: Me | undefined,
   season: SeasonNow | undefined,
-  server: Sharing['weight'],
+  heard: Readonly<{ server: Sharing['weight']; serverAt: number }>,
 ): WeightGroup {
   return {
     groupId: me?.group?.id ?? null,
     groupIds: groupIdsOf(me),
     season: season === undefined ? null : { state: season.state, startsOn: season.startsOn },
-    server,
+    ...heard,
     name: me?.displayName ?? null,
     ...consentOf(me),
   };
 }
 
-function useSharePorts(): SharePorts {
+function useSharePorts(onScreen: string | null): SharePorts {
   const client = useApiClient();
+  const queryClient = useQueryClient();
   return {
     entry: weightEntry,
-    put: (percent, groupId) => putWeightShare(client, percent, groupId),
+    put: (percent, groupId, how) => putWeightShare(client, percent, groupId, how),
     stop: (groupId) => deleteWeightShare(client, groupId),
+    reads: {
+      hold: () => queryClient.cancelQueries({ queryKey: queryKeys.sharing() }),
+      note: (groupId, counts) => {
+        if (groupId !== onScreen) return;
+        queryClient.setQueryData<Sharing>(queryKeys.sharing(), (before) =>
+          before === undefined
+            ? before
+            : { ...before, weight: counts === null ? null : { counts } },
+        );
+        void queryClient.invalidateQueries({ queryKey: queryKeys.boards() });
+      },
+    },
+    lanes: appLanes,
     live: liveNow(),
-  };
-}
-
-/** Writes what the server now holds into the cached switches, and reads the boards again. */
-function useNoteShared(): (counts: number | null) => void {
-  const queryClient = useQueryClient();
-  return (counts) => {
-    queryClient.setQueryData<Sharing>(queryKeys.sharing(), (before) =>
-      before === undefined ? before : { ...before, weight: counts === null ? null : { counts } },
-    );
-    void queryClient.invalidateQueries({ queryKey: queryKeys.boards() });
   };
 }
 
@@ -114,38 +126,62 @@ function useLatest<T>(value: T): MutableRefObject<T> {
   return held;
 }
 
-/** Keeps the shares in step with the server, and sends an update when the figure changed. */
-export function useWeightShareSync(group: WeightGroup): void {
-  const state = useKept(weightEntry);
-  const latest = useLatest({
-    ports: useSharePorts(),
-    noteShared: useNoteShared(),
-    season: group.season,
-  });
-  const [tick, setTick] = useState(0);
-  const tries = useRef(0);
-  const { groupId, groupIds, season, server } = group;
+/** The season as two plain values, so an effect runs when it really changes. */
+function useStableSeason(season: SeasonNow | null): SeasonNow | null {
+  const state = season?.state ?? null;
+  const startsOn = season?.startsOn ?? null;
+  return useMemo(
+    () => (state === null || startsOn === null ? null : { state, startsOn }),
+    [state, startsOn],
+  );
+}
+
+/** The person's groups, the same array until the ids change. */
+function useStableIds(groupIds: readonly string[] | null): readonly string[] | null {
+  const key = groupIds === null ? null : groupIds.join('\n');
+  return useMemo(() => (key === null ? null : key.split('\n').filter(Boolean)), [key]);
+}
+
+/** Keeps the shares in step with the server: never while a stop is in hand, never on an old answer. */
+function useFollowServer(group: WeightGroup): void {
+  const { groupId, server, serverAt } = group;
+  const groupIds = useStableIds(group.groupIds);
+  const season = useStableSeason(group.season);
   useEffect(() => {
     if (groupIds === null) return;
     const kept = weightEntry.get();
-    const next = followServer(kept, { groupIds, groupId, season, server });
+    const next = followServer(kept, {
+      groupIds,
+      groupId,
+      season,
+      server,
+      serverAt,
+      changedAt: groupId === null ? 0 : appLanes.changedAt(groupId),
+      stopping: groupId !== null && appLanes.stopping(groupId),
+    });
     if (next !== kept) weightEntry.set(next);
-  }, [groupIds, groupId, season, server]);
+  }, [groupIds, groupId, season, server, serverAt]);
+}
+
+/** Keeps the shares in step with the server, and sends an update when the figure changed. */
+export function useWeightShareSync(group: WeightGroup): void {
+  useFollowServer(group);
+  const state = useKept(weightEntry);
+  const season = useStableSeason(group.season);
+  const latest = useLatest({ ports: useSharePorts(group.groupId), season });
+  const [tick, setTick] = useState(0);
+  const tries = useRef(0);
+  const { groupId } = group;
   const pending = groupId === null ? null : percentToSend(state, groupId, season);
   useEffect(() => {
-    if (pending === null || groupId === null || sending.has(groupId)) return;
+    if (pending === null || groupId === null) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const { ports, noteShared } = latest.current;
-    sending.add(groupId);
-    void updateShare(ports, groupId, latest.current.season)
-      .then((outcome) => {
-        if (outcome === 'sent') noteShared(weightEntry.get().shares[groupId]?.counts ?? null);
-        const wait = RETRY_AFTER_MS[tries.current];
-        if (outcome !== 'retry' || wait === undefined) return;
-        tries.current += 1;
-        timer = setTimeout(() => setTick((count) => count + 1), wait);
-      })
-      .finally(() => sending.delete(groupId));
+    void updateShare(latest.current.ports, groupId, latest.current.season).then((outcome) => {
+      const wait = RETRY_AFTER_MS[tries.current];
+      if (outcome !== 'retry' || wait === undefined) return;
+      tries.current += 1;
+      timer = setTimeout(() => setTick((count) => count + 1), wait);
+    });
     return () => clearTimeout(timer);
   }, [pending, groupId, tick, latest]);
 }
@@ -170,9 +206,8 @@ function sharedGroups(group: WeightGroup): readonly string[] {
 
 export function useWeightChoice(group: WeightGroup): ChoiceActions {
   const state = useKept(weightEntry);
-  const ports = useSharePorts();
+  const ports = useSharePorts(group.groupId);
   const toast = useToast();
-  const noteShared = useNoteShared();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const choice = choiceOf(state, group.groupId, group.server);
@@ -181,7 +216,6 @@ export function useWeightChoice(group: WeightGroup): ChoiceActions {
     const outcome = await stopSharing(ports, groupIds, then);
     setBusy(false);
     if (outcome.kind === 'failed') return toast.show(WEIGHT_SHARE_COPY.couldNotStop);
-    noteShared(null);
     if (groupIds.length > 0) toast.show(WEIGHT_SHARE_COPY.stopped);
   };
   const choose = (next: Choice) => {
@@ -198,7 +232,6 @@ export function useWeightChoice(group: WeightGroup): ChoiceActions {
     setBusy(false);
     if (outcome.kind === 'consent') return 'consent';
     if (outcome.kind === 'on') {
-      noteShared(outcome.counts);
       toast.show(WEIGHT_SHARE_COPY.started);
       return 'on';
     }

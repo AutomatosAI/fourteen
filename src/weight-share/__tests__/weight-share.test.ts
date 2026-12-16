@@ -8,8 +8,6 @@ import { describe, expect, it } from 'vitest';
 
 import { createApiClient } from '../../api/client';
 import { fakeTransport, jsonReply, reply, SERVER } from '../../api/__tests__/fake-transport';
-import { ApiError } from '../../api/errors';
-import { ALWAYS_LIVE } from '../../session/generation';
 import {
   shareOf,
   WEIGHT_OFF,
@@ -18,7 +16,7 @@ import {
   withTyped,
   type WeightState,
 } from '../../weight/weight';
-import { deleteWeightShare, putWeightShare, type Shared } from '../api';
+import { deleteWeightShare, putWeightShare } from '../api';
 import {
   blockerOf,
   bothFigures,
@@ -26,47 +24,12 @@ import {
   firstWeekCounts,
   followServer,
   percentToSend,
-  type SeasonNow,
 } from '../share';
-import { startSharing, stopSharing, updateShare, type SharePorts } from '../sync';
-
-const MAY = '2027-05-01';
-const RUNNING: SeasonNow = { state: 'running', startsOn: MAY };
-const weighed = (start: number, latest: number): WeightState =>
-  withTyped(
-    withTyped(withMode(WEIGHT_OFF, 'only_me'), 'start', start, 1, MAY),
-    'latest',
-    latest,
-    2,
-    MAY,
-  );
-const SHARED = withShare(weighed(100, 97.6), 'g-1', { season: MAY, sent: -2.4, counts: -1.6 });
-
-const refusal = (status: number, code: string) =>
-  new ApiError(status === 403 ? 'forbidden' : 'conflict', { status, code });
-
-function ports(first: WeightState, answers: Partial<Record<'put' | 'stop', unknown>> = {}) {
-  let state = first;
-  const puts: { percent: number; groupId: string }[] = [];
-  const stops: string[] = [];
-  const port: SharePorts = {
-    entry: { get: () => state, set: (next) => (state = next) },
-    put: async (percent, groupId) => {
-      puts.push({ percent, groupId });
-      if (answers.put instanceof Error) throw answers.put;
-      return { percent, counts: firstWeekCounts(percent) } satisfies Shared;
-    },
-    stop: async (groupId) => {
-      stops.push(groupId);
-      if (answers.stop instanceof Error && groupId === 'g-2') throw answers.stop;
-    },
-    live: ALWAYS_LIVE,
-  };
-  return { port, puts, stops, state: () => state };
-}
+import { startSharing, stopSharing, updateShare } from '../sync';
+import { MAY, ports, refusal, RUNNING, SHARED, weighed } from './share-ports';
 
 describe('the one request', () => {
-  it('PUT carries { percent } alone, for the group named; DELETE carries nothing', async () => {
+  it('an update carries { percent } alone, for the group named; DELETE carries nothing', async () => {
     const transport = fakeTransport((request) =>
       request.method === 'PUT' ? jsonReply(200, { percent: -2.4, counts: -1.6 }) : reply(204),
     );
@@ -78,6 +41,8 @@ describe('the one request', () => {
     expect(new URL(String(put?.url)).pathname).toBe('/v1/me/weight-share');
     expect(new URL(String(put?.url)).searchParams.get('group')).toBe('g-1');
     expect(stop?.method).toBe('DELETE');
+    await putWeightShare(client, -2.4, 'g-1', { start: true });
+    expect(JSON.parse(String(transport.calls[2]?.body))).toEqual({ percent: -2.4, start: true });
     expect(stop?.body).toBeUndefined();
     expect(new URL(String(stop?.url)).searchParams.get('group')).toBe('g-1');
   });
@@ -116,7 +81,7 @@ describe('what is sent, and when', () => {
   it('turning it on sends the percent once and keeps the share, never kilos', async () => {
     const run = ports(weighed(100, 97.6));
     expect(await startSharing(run.port, 'g-1', RUNNING)).toEqual({ kind: 'on', counts: -1 });
-    expect(run.puts).toEqual([{ percent: -2.4, groupId: 'g-1' }]);
+    expect(run.puts).toEqual([{ percent: -2.4, groupId: 'g-1', start: true }]);
     expect(shareOf(run.state(), 'g-1')).toEqual({ season: MAY, sent: -2.4, counts: -1 });
     expect(await updateShare(run.port, 'g-1', RUNNING)).toBe('none');
     expect(run.puts).toHaveLength(1);
@@ -126,7 +91,7 @@ describe('what is sent, and when', () => {
     const run = ports(withTyped(SHARED, 'latest', 97, 3, MAY));
     expect(await updateShare(run.port, 'g-1', RUNNING)).toBe('sent');
     expect(await updateShare(run.port, 'g-1', RUNNING)).toBe('none');
-    expect(run.puts).toEqual([{ percent: -3, groupId: 'g-1' }]);
+    expect(run.puts).toEqual([{ percent: -3, groupId: 'g-1', start: false }]);
     const failing = ports(withTyped(SHARED, 'latest', 97, 3, MAY), { put: new Error('offline') });
     expect(await updateShare(failing.port, 'g-1', RUNNING)).toBe('retry');
     expect(shareOf(failing.state(), 'g-1')?.sent).toBe(-2.4);
@@ -191,7 +156,10 @@ describe('the phone kept right', () => {
       groupIds: ['g-1'],
       groupId: 'g-1',
       season: RUNNING,
-      server: null,
+      server: undefined,
+      serverAt: 2_000,
+      changedAt: 1_000,
+      stopping: false,
       ...over,
     });
 

@@ -1,10 +1,12 @@
 // Share as percent (US-303), decided on the phone: what the weight choice shows for the group on
 // screen (Off, Only me or Share as percent), whether the percent can be shared now, the one figure
 // to send (only when it changed since the server last took one, never kilos), what the board would
-// show in the person's first week of sharing, and how the kept shares follow the server: a group
-// left takes its share, a new season ends it (the server drops it then too), and a share the server
+// show in the person's first week of sharing, and how the kept shares follow the server, which is
+// the truth: a group left takes its share, a new season ends it (the server drops it then too), a
+// server that says it holds none (turned off on another phone) ends it here, and a share the server
 // holds that this phone does not know (signed in again, or a new phone) is taken up so updates go
-// on. Pure.
+// on. An answer fetched before the phone last started or stopped the share says nothing, and while
+// a stop is in hand the phone does not follow at all. Pure.
 
 import { dayAndMonth } from '../lib/calendar';
 import type { SharedWeight } from '../sharing/schemas';
@@ -74,25 +76,41 @@ export function taken(season: string, percent: number, counts: number): Share {
   return { season, sent: percent, counts };
 }
 
+export type FollowInput = Readonly<{
+  groupIds: readonly string[];
+  groupId: string | null;
+  season: SeasonNow | null;
+  /** The cached sharing answer's `weight`: `null` the server holds none, `undefined` not known. */
+  server: SharedWeight | null | undefined;
+  /** When that answer was fetched, and when the phone last started or stopped the share (ms). */
+  serverAt: number;
+  changedAt: number;
+  /** A stop for the group is in hand. */
+  stopping: boolean;
+}>;
+
+/** The server's word, if it was fetched after the phone last started or stopped the share. */
+export function heardSince(input: FollowInput): SharedWeight | null | undefined {
+  return input.serverAt > input.changedAt ? input.server : undefined;
+}
+
 /**
  * The kept shares as the server sees them: only the person's groups now; a share of an earlier
- * season ended; a share the server holds and this phone does not, taken up for the running season.
+ * season, or one the server says it no longer holds, ended; a share the server holds and this phone
+ * does not, taken up for the running season. Nothing at all while a stop is in hand.
  */
-export function followServer(
-  state: WeightState,
-  input: Readonly<{
-    groupIds: readonly string[];
-    groupId: string | null;
-    season: SeasonNow | null;
-    server: SharedWeight | null | undefined;
-  }>,
-): WeightState {
+export function followServer(state: WeightState, input: FollowInput): WeightState {
+  if (input.stopping) return state;
   const kept = withSharesOf(state, input.groupIds);
-  const { groupId, season, server } = input;
+  const { groupId, season } = input;
   if (groupId === null || season === null) return kept;
+  const server = heardSince(input);
   const share = shareOf(kept, groupId);
-  if (share !== null && share.season < season.startsOn) return withoutShare(kept, groupId);
-  if (share === null && server != null && season.state === 'running' && kept.mode !== 'off') {
+  if (share !== null) {
+    const ended = server === null || share.season < season.startsOn;
+    return ended ? withoutShare(kept, groupId) : kept;
+  }
+  if (server != null && season.state === 'running' && kept.mode !== 'off') {
     return withShare(kept, groupId, { season: season.startsOn, sent: null, counts: server.counts });
   }
   return kept;
