@@ -58,11 +58,6 @@ export function addOffer(groups: readonly MyGroup[]): AddOffer {
   return canAddGroup(groups) ? { kind: 'offer' } : { kind: 'full', line: GROUPS_COPY.atMost };
 }
 
-/** The words that say which group a choice is about: only with several groups. */
-export function groupNamed(several: boolean, name: string | undefined): string | null {
-  return several && name !== undefined ? GROUPS_COPY.forGroup(name) : null;
-}
-
 /** Back from start or join: the Group place for a person already in a group, else the choice. */
 export function backFromAdding(
   groups: readonly MyGroup[],

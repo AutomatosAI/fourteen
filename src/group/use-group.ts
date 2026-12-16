@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { groupOfKey, matchesFamily, queryKeys, type KeyFamilyName } from '../api/query-keys';
 import { useApiClient } from '../app-state/session';
-import { useGroupClient, usePickGroup } from './use-on-screen';
+import type { Me } from '../onboarding/me';
 import { useRefreshPerson } from '../onboarding/use-me';
 import {
   addSeason,
@@ -25,8 +25,10 @@ import {
   type GroupChange,
   type NewGroup,
 } from './api';
+import { withNewGroup, type MyGroup } from './on-screen';
 import type { Group, Invite } from './schemas';
 import type { SeasonDates } from './season';
+import { useGroupClient, usePickGroup } from './use-on-screen';
 import { readSeasonsAgain } from './season-refresh';
 
 export function useGroup() {
@@ -50,12 +52,15 @@ function useKeepGroup(): (group: Group) => void {
   return (group) => queryClient.setQueryData(queryKeys.group(group.id), group);
 }
 
-/** A group the person is now in: kept, and on screen. */
-function useKeepNewGroup(): (group: Group) => void {
+/** A group the person is now in: kept, listed on the person until they are read again, on screen. */
+function useKeepNewGroup(role: MyGroup['role']): (group: Group) => void {
+  const queryClient = useQueryClient();
   const keep = useKeepGroup();
   const pick = usePickGroup();
   return (group) => {
     keep(group);
+    const listed: MyGroup = { id: group.id, name: group.name, role, mark: null };
+    queryClient.setQueryData<Me>(queryKeys.me(), (me) => (me ? withNewGroup(me, listed) : me));
     pick(group.id);
   };
 }
@@ -63,7 +68,7 @@ function useKeepNewGroup(): (group: Group) => void {
 /** Starts the group. The person is read again by the caller once the invite is ready (step 3). */
 export function useStartGroup() {
   const client = useApiClient();
-  const keep = useKeepNewGroup();
+  const keep = useKeepNewGroup('owner');
   return useMutation({
     mutationFn: (group: NewGroup) => startGroup(client, group),
     onSuccess: keep,
@@ -72,7 +77,7 @@ export function useStartGroup() {
 
 export function useJoinGroup() {
   const client = useApiClient();
-  const keep = useKeepNewGroup();
+  const keep = useKeepNewGroup('member');
   const refresh = useRefreshPerson();
   return useMutation({
     mutationFn: (code: string) => joinGroup(client, code),
@@ -151,8 +156,9 @@ function useKeepInvite(groupId: string): (invite: Invite | null) => void {
     );
 }
 
-export function useNewInvite() {
-  const { client, groupId } = useGroupClient();
+/** A new invite, for the group on screen or the one named (a group just started). */
+export function useNewInvite(named?: string) {
+  const { client, groupId } = useGroupClient(named);
   const keepInvite = useKeepInvite(groupId);
   return useMutation({ mutationFn: () => newInvite(client), onSuccess: keepInvite });
 }

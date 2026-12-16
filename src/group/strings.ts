@@ -289,7 +289,6 @@ export const GROUPS_COPY = Object.freeze({
   /** In place of start and join at five groups. */
   atMost: 'You’re in five groups, the most there can be. Leave one to start or join another.',
   /** Which group a choice is about, with several. */
-  forGroup: (name: string) => `For ${name}`,
   goesTo: (name: string) => `Goes to ${name}`,
   change: 'Change',
   changeLabel: (name: string) => `Goes to ${name}. Change the group`,

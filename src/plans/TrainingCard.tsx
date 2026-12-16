@@ -4,12 +4,11 @@
 // beside a friend's. Changing your mind ("I'm not now") tells nobody. Every change reads Today
 // again, so the card shows what the server holds. Works before and between seasons.
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { isApiError } from '../api/errors';
-import { queryKeys } from '../api/query-keys';
 import { useApiClient } from '../app-state/session';
 import { useOneAtATime } from '../lib/one-at-a-time';
 import { useWhoSees } from '../sharing/use-who-sees';
@@ -22,6 +21,7 @@ import {
   type Today,
 } from '../today/schemas';
 import { CHECK_IN_COPY } from '../today/strings';
+import { useRefreshDays } from '../today/use-today';
 import { WhoSees } from '../today/WhoSees';
 import { Button, Card, Pill, SegmentedControl, Text, useToast } from '../ui';
 import { removePlan, setPlan, type NewPlan } from './api';
@@ -36,13 +36,14 @@ const PARTS = (['morning', 'midday', 'evening'] as const).map((value) => ({
 
 function usePlanChange(date: string) {
   const client = useApiClient();
-  const queryClient = useQueryClient();
+  // a plan is the person's, kept in every group (PRD-003 US-301): every group's Today goes stale
+  const refresh = useRefreshDays();
   const toast = useToast();
   const once = useOneAtATime();
   const change = useMutation({
     mutationFn: (plan: NewPlan | null) =>
       plan === null ? removePlan(client, date) : setPlan(client, date, plan),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.today() }),
+    onSettled: refresh,
   });
   const run = (plan: NewPlan | null, after?: () => void) =>
     once((settled) =>

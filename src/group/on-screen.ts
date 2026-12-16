@@ -55,6 +55,19 @@ export function canAddGroup(groups: readonly MyGroup[]): boolean {
   return groups.length < GROUPS_MOST;
 }
 
+/**
+ * The person as last read, with a group just started or joined added at the end, so it can come on
+ * screen before GET /v1/me is read again (never a flash of the group before). Only for a person
+ * already listed in a group by a server that lists groups: a first group, or an older server, waits
+ * for the read, which moves the onboarding gate.
+ */
+export function withNewGroup(me: Me, group: MyGroup): Me {
+  const listed = me.groups;
+  if (listed === undefined || listed.length === 0) return me;
+  if (listed.some((one) => one.id === group.id)) return me;
+  return { ...me, groups: [...listed, { ...group }] };
+}
+
 /** The group to show once the person has left `leftId`: the next in the list, else the one before. */
 export function nextAfterLeaving(groups: readonly MyGroup[], leftId: string): MyGroup | null {
   const at = groups.findIndex((group) => group.id === leftId);

@@ -7,9 +7,12 @@ import { describe, expect, it } from 'vitest';
 
 import { MeSchema } from '../../onboarding/me';
 import { ME_READY } from '../../onboarding/__tests__/fake-server';
+import { PHONE_CHOICES } from '../../session/leave';
 import {
   GROUPS_MOST,
+  MARKS_STORAGE_KEY,
   MarksSchema,
+  ON_SCREEN_STORAGE_KEY,
   PickedSchema,
   canAddGroup,
   groupsOf,
@@ -23,6 +26,7 @@ import {
   pickedFor,
   scopeOf,
   takesGroup,
+  withNewGroup,
   type MyGroup,
 } from '../on-screen';
 
@@ -131,5 +135,34 @@ describe('the dot', () => {
     expect(marksFor(kept, 'user_2')).toEqual({});
     const many = Object.fromEntries(Array.from({ length: 11 }, (_, at) => [`g-${at}`, 'm']));
     expect(MarksSchema.safeParse({ owner: 'user_1', marks: many }).success).toBe(false);
+  });
+});
+
+describe('a group just started or joined', () => {
+  const NEW = { id: 'g-9', name: 'Saturday swim', role: 'member', mark: null } as const;
+
+  it('is listed at the end at once, for a person already in a group', () => {
+    const next = withNewGroup(several, NEW);
+    expect(groupsOf(next).map((group) => group.id)).toEqual(['g-1', 'g-2', 'g-3', 'g-9']);
+    expect(onScreenOf(groupsOf(next), 'g-9')?.id).toBe('g-9');
+    expect(several.groups).toHaveLength(3);
+  });
+
+  it('is not listed twice', () => {
+    expect(withNewGroup(several, { ...FAMILY })).toBe(several);
+  });
+
+  it('waits for the read for a first group, and on an older server', () => {
+    const none = me({ group: null, groups: [] });
+    expect(withNewGroup(none, NEW)).toBe(none);
+    const older = me({ group: { id: 'g-1', name: 'January, lads', role: 'owner' } });
+    expect(withNewGroup(older, NEW)).toBe(older);
+  });
+});
+
+describe('what the phone keeps about the groups', () => {
+  it('goes with the person: neither entry is a phone choice the one clearing keeps', () => {
+    expect(PHONE_CHOICES).not.toContain(ON_SCREEN_STORAGE_KEY);
+    expect(PHONE_CHOICES).not.toContain(MARKS_STORAGE_KEY);
   });
 });
