@@ -33,6 +33,15 @@ describe('the way-out card’s code', () => {
     expect(codeOf('src/coaches/ThreadScreen.tsx')).toMatch(/coach === 'auto' \? \(?\s*<WayOutCard/);
   });
 
+  it('opens Step back’s own sheet there, the one Settings has, and is told to a screen reader', () => {
+    const code = codeOf('src/way-out/WayOutCard.tsx');
+    expect(code).toContain('<StepBackSheet visible={sheet} onClose={() => close(false)}/>');
+    expect(code).toContain('offered ? setSheet(true) : open(routes.sharing)');
+    expect(codeOf('src/sharing/StepBackRow.tsx')).toContain('<StepBackSheet visible={open}');
+    expect(code.match(/useAnnounce\(/g)).toHaveLength(2);
+    expect(code.match(/accessibilityLiveRegion="polite"/g)).toHaveLength(3);
+  });
+
   it('names the other app only by the name it is given', () => {
     expect(WAY_OUT_COPY.offer('{name}')).toContain('{name} is a quieter app from the same people');
     expect(WAY_OUT_COPY.offer('X')).not.toContain('{name}');

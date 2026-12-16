@@ -201,17 +201,23 @@ describe('no longer in the group', () => {
     const removed: unknown[] = [];
     let forgotten = 0;
     let draftsForgotten = 0;
+    const forgot: string[] = [];
     const steps = chatClearSteps(
       { removeQueries: (filters) => removed.push(filters) },
-      () => {
+      'g-1',
+      (groupId) => {
+        forgot.push(groupId);
         forgotten += 1;
       },
-      () => {
+      (groupId) => {
+        forgot.push(groupId);
         draftsForgotten += 1;
       },
     );
     for (const step of steps) await step();
-    expect(removed).toEqual([{ queryKey: ['chat', 'newest'] }]);
+    // that group's page only (PRD-003 US-301): another group's chat stays
+    expect(removed).toEqual([{ queryKey: ['chat', 'newest', 'g-1'] }]);
+    expect(forgot).toEqual(['g-1', 'g-1']);
     expect(forgotten).toBe(1);
     expect(draftsForgotten).toBe(1);
   });

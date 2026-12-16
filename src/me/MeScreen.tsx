@@ -7,19 +7,21 @@
 // Settings opens from the bar too, so nobody has to scroll to the last row to find it.
 // Each figure says who sees it, by the person's switches (src/sharing/who-sees.ts, US-117). "What
 // the group sees" opens from Settings; "What Auto knows about me" is a later story's screen. After
-// a failed refresh the month stays under the out-of-date line.
+// a failed refresh the month stays under the out-of-date line. With several groups (PRD-003
+// US-301) the month, the tiles and the line are the group on screen's.
 
 import { useRouter } from 'expo-router';
 import Settings from 'lucide-react-native/icons/settings';
 import Target from 'lucide-react-native/icons/target';
 import { StyleSheet, View } from 'react-native';
 
-import { useBoards } from '../boards/api';
+import { useBoards } from '../boards/use-boards';
 import { DrinksTile } from '../drinks/DrinksTile';
 import { HealthMoreCards } from '../health-more/HealthMoreCards';
 import { routes } from '../navigation/routes';
 import { useSharing } from '../sharing/use-sharing';
 import { useWhoSees } from '../sharing/use-who-sees';
+import { useMyGroups } from '../group/use-on-screen';
 import { useMe } from '../onboarding/use-me';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
@@ -33,11 +35,11 @@ import { WhoSees } from '../today/WhoSees';
 import { Card, Header, ListRow, OutOfDateNote, Screen, Text } from '../ui';
 import { WeightChoice } from '../weight-share/WeightChoice';
 import { WeightTile } from '../weight/WeightTile';
-import { useMyDays } from './api';
 import { monthCells, monthOf } from './month';
 import { MonthCard } from './MonthCard';
 import { ME_COPY } from './strings';
 import { meTiles, type Tile } from './tiles';
+import { useMyDays } from './use-my-days';
 
 function TileView({ tile }: { readonly tile: Tile }) {
   const { spacing } = useTokens();
@@ -111,6 +113,7 @@ export function MeScreen() {
   const { spacing } = useTokens();
   const router = useRouter();
   const me = useMe().data;
+  const groupName = useMyGroups().onScreen?.name;
   const today = useToday();
   return (
     <Screen edges={TAB_SCREEN_EDGES} scroll>
@@ -126,9 +129,9 @@ export function MeScreen() {
         ]}
       />
       <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
-        {me?.displayName && me.group ? (
+        {me?.displayName && groupName !== undefined ? (
           <Text variant="eyebrow" tone="muted">
-            {ME_COPY.who(me.displayName, me.group.name)}
+            {ME_COPY.who(me.displayName, groupName)}
           </Text>
         ) : null}
         {today.data === undefined ? (

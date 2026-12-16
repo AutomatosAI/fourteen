@@ -71,6 +71,41 @@ export function percentToSend(
   return sendable(percent) && percent !== share.sent ? percent : null;
 }
 
+/** Each group's season, as its Today has it, by the group's id (PRD-003 US-301). */
+export type Seasons = Readonly<Record<string, SeasonNow>>;
+
+/**
+ * The figures to send now, one for each group the person shares in, each against that group's own
+ * season (a group whose season is not known yet sends nothing). Never kilos: the percent only.
+ */
+export function pendingShares(
+  state: WeightState,
+  seasons: Seasons,
+): readonly (readonly [string, number])[] {
+  return Object.keys(state.shares).flatMap((groupId) => {
+    const percent = percentToSend(state, groupId, seasons[groupId] ?? null);
+    return percent === null ? [] : [[groupId, percent] as const];
+  });
+}
+
+/**
+ * A new season in a group ends the share of the season before (the server drops it then too): for
+ * every group whose season is known, never one with a stop in hand.
+ */
+export function withSeasonsEnded(
+  state: WeightState,
+  seasons: Seasons,
+  stopping: (groupId: string) => boolean = () => false,
+): WeightState {
+  const ended = Object.entries(state.shares)
+    .filter(([groupId, share]) => {
+      const season = seasons[groupId];
+      return season !== undefined && !stopping(groupId) && share.season < season.startsOn;
+    })
+    .map(([groupId]) => groupId);
+  return ended.reduce(withoutShare, state);
+}
+
 /** The share once the server took a percent: what it took and what it counts. */
 export function taken(season: string, percent: number, counts: number): Share {
   return { season, sent: percent, counts };

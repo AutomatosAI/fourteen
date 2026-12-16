@@ -18,12 +18,20 @@ import {
   WEIGHT_STORAGE_KEY,
   WeightStateSchema,
   withMode,
+  withoutShare,
   withTyped,
   type WeightMode,
   type WeightState,
 } from './weight';
 
 export const weightEntry = keptEntry(WEIGHT_STORAGE_KEY, WeightStateSchema, WEIGHT_OFF);
+
+/** A group left (PRD-003 US-301): its share goes from the phone; the weights, the person's, stay. */
+export function forgetGroupShare(groupId: string): void {
+  const kept = weightEntry.get();
+  const next = withoutShare(kept, groupId);
+  if (next !== kept) weightEntry.set(next);
+}
 
 /**
  * "Off" or "Only me" on this phone; switching weight on asks Health for weight when Health is being

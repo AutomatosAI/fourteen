@@ -23,7 +23,8 @@ export type InviteStepProps = {
 
 /** Makes an invite once when the group has none open; the call's state for the screen. */
 function useInviteReady(group: Group) {
-  const make = useNewInvite();
+  // the group just started, named: the one on screen may not be it until the person is read again
+  const make = useNewInvite(group.id);
   const [now] = useState(() => Date.now());
   const missing = group.invite === null || group.invite === undefined;
   const { mutate, isIdle } = make;

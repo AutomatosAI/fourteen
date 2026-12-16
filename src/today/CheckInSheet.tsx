@@ -3,7 +3,9 @@
 // (check-in.ts); if the server still refuses, the sheet says why in words (refusals.ts). Sent
 // once, with source "manual"; the server names the day. A photo may go with it (US-209): picked in
 // the sheet, put on the check-in once the server has it (on the day the server named); if only the
-// photo fails, the check-in stands and a toast says why (Week offers Add a photo again).
+// photo fails, the check-in stands and a toast says why (Week offers Add a photo again). The
+// check-in goes to every group of the person's; the photo to one (PRD-003 US-301): with several, a
+// line names it (the group on screen to start with) and Change picks another.
 
 import ImagePlus from 'lucide-react-native/icons/image-plus';
 import Minus from 'lucide-react-native/icons/minus';
@@ -11,7 +13,8 @@ import Plus from 'lucide-react-native/icons/plus';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useApiClient } from '../app-state/session';
+import { GroupChoice, useGroupChoice } from '../group/GroupChoice';
+import { useGroupClient } from '../group/use-on-screen';
 import { useOneAtATime } from '../lib/one-at-a-time';
 import { useMe } from '../onboarding/use-me';
 import { AddPhotoPanel } from '../photos/AddPhotoSheet';
@@ -81,8 +84,9 @@ function SheetBody({
   const { spacing } = useTokens();
   const toast = useToast();
   const once = useOneAtATime();
-  const client = useApiClient();
   const name = useMe().data?.displayName ?? '';
+  const photoGroup = useGroupChoice();
+  const { client } = useGroupClient(photoGroup.groupId);
   const [draft, setDraft] = useState(() => model.firstDraft(bounds));
   const [photo, setPhoto] = usePhotoDraft();
   const [picking, setPicking] = useState(false);
@@ -174,7 +178,10 @@ function SheetBody({
           onPress={() => setPicking(true)}
         />
       ) : (
-        <PhotoDraftCard draft={photo} onChange={setPhoto} onRemove={() => setPhoto(null)} />
+        <>
+          <PhotoDraftCard draft={photo} onChange={setPhoto} onRemove={() => setPhoto(null)} />
+          <GroupChoice groupId={photoGroup.groupId} onChange={photoGroup.setGroupId} />
+        </>
       )}
       {ready ? null : (
         <Text level={LINE_LEVEL} tone="danger">

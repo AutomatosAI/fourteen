@@ -6,11 +6,12 @@
 // for the chat to come back on screen. Leaving the screen, the app going to the back, the person
 // leaving the group (the chat unmounts) or the session ending (src/session/generation.ts) closes
 // it. Who is answering is kept here, and cleared whenever the stream is not up (a new stream says
-// it again when it opens). Nothing is logged but an error's class.
+// it again when it opens). Nothing is logged but an error's class. The stream is the group on
+// screen's, named with `?group=` like every call about one group (PRD-003 US-301).
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
-import { useApiClient } from '../app-state/session';
+import { useGroupClient } from '../group/use-on-screen';
 import { logger } from '../lib/logger';
 import { liveNow } from '../session/generation';
 import { nextExpiry, NOBODY_ANSWERING, withAnswering, type Answering } from './answering';
@@ -41,7 +42,8 @@ function useStream(
   dispatch: (input: Parameters<typeof nextLive>[1]) => void,
   onEvent: (event: LiveEvent) => void,
 ) {
-  const client = useApiClient();
+  // the group on screen's stream: every call under /v1/groups/current names the group (PRD-003)
+  const { client } = useGroupClient();
   const latest = useRef(onEvent);
   latest.current = onEvent;
   useEffect(() => {

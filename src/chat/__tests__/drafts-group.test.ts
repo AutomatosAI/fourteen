@@ -38,6 +38,14 @@ describe('no longer in the group: its chat draft goes', () => {
     expect(draftOf(COACH)).toBe('legs or arms?');
   });
 
+  it('forgetGroupDrafts with a group forgets only that group’s box (PRD-003 US-301)', () => {
+    keepDraft(G1, 'see you at six');
+    keepDraft(G2, 'five-a-side at eight');
+    forgetGroupDrafts('g1');
+    expect(draftOf(G1)).toBe('');
+    expect(draftOf(G2)).toBe('five-a-side at eight');
+  });
+
   // The same steps leaving, removal and a changed group run (src/leaving/on-phone.ts with
   // useChatClearing's steps), so the words never come back on rejoining.
   it('the chat’s clearing steps, run by the group clearing, forget it', async () => {
@@ -47,7 +55,7 @@ describe('no longer in the group: its chat draft goes', () => {
       queryClient,
       storage: () => memoryStorage(),
       cancelReminder: async () => {},
-      alsoClear: chatClearSteps(queryClient, () => {}, forgetGroupDrafts),
+      alsoClear: chatClearSteps(queryClient, 'g1', () => {}, forgetGroupDrafts),
     });
     expect(failures).toBe(0);
     expect(draftOf(G1)).toBe('');
@@ -55,7 +63,9 @@ describe('no longer in the group: its chat draft goes', () => {
 
   it('useChatClearing hands the chat’s steps forgetGroupDrafts', () => {
     const source = readFileSync(path.resolve(__dirname, '../use-chat.ts'), 'utf8');
-    expect(source).toMatch(/chatClearSteps\(queryClient, forgetSessionPosts, forgetGroupDrafts\)/);
+    expect(source).toMatch(
+      /chatClearSteps\(queryClient, groupId, forgetSessionPosts, forgetGroupDrafts\)/,
+    );
   });
 });
 

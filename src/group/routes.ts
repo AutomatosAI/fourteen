@@ -1,5 +1,6 @@
-// The group's routes on Fourteen's server (docs/api.md, Groups and Invites). In January a person
-// is in one group, so "current" names it. scripts/check-routes.ts holds each under /v1/, absent
+// The group's routes on Fourteen's server (docs/api.md, Groups and Invites). A person may be in up
+// to five groups: "current" is the one the call names with `?group=` (src/group/scoped-client.ts),
+// or their only one. scripts/check-routes.ts holds each under /v1/, absent
 // from Automatos's manifest and present in the server's (server/route-manifest.json).
 
 import type { Route } from '../api/routes';

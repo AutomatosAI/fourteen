@@ -9,6 +9,9 @@ export const PINT_COPY = Object.freeze({
   justAuto: 'Just Auto',
   justAutoNote: 'Private. The group never sees it.',
   tellGroup: 'Tell the group',
+  /** With several groups (PRD-003 US-301): the group it tells, named. */
+  tellNamed: (group: string) => `Tell ${group}`,
+  tellsWhich: (group: string) => `“Tell” goes to ${group}`,
   tellGroupNote: (name: string) =>
     `They’ll see: “${name} is thinking about a pint. Talk them out of it.”`,
   neverMind: 'Never mind',

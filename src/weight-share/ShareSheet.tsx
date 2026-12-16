@@ -64,6 +64,9 @@ function Ask(props: {
       <Text variant="title" level={3} accessibilityRole="header">
         {WEIGHT_SHARE_COPY.sheetTitle}
       </Text>
+      {props.group.groupName === null ? null : (
+        <Text level={LINE_LEVEL}>{WEIGHT_SHARE_COPY.forGroup(props.group.groupName)}</Text>
+      )}
       <Text level={LINE_LEVEL}>{WEIGHT_SHARE_COPY.sheetLead}</Text>
       <Preview group={props.group} />
       <Text level={LINE_LEVEL} tone="muted">

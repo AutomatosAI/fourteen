@@ -35,13 +35,14 @@ export function forgetDrafts(): void {
 const GROUP_PREFIX = draftKey({ kind: 'group', groupId: '' });
 
 /**
- * Forgets the group chat's drafts: the person is no longer in the group (they left, were removed,
- * or their group changed), so its unsent words never come back on rejoining. The coach threads'
- * drafts stay, as the threads do (src/chat/on-phone.ts).
+ * Forgets a group chat's drafts: the person is no longer in that group (they left, or were
+ * removed), so its unsent words never come back on rejoining. Named, only that group's; left out,
+ * every group's. The coach threads' drafts stay, as the threads do (src/chat/on-phone.ts).
  */
-export function forgetGroupDrafts(): void {
+export function forgetGroupDrafts(groupId?: string): void {
+  const one = groupId === undefined ? null : draftKey({ kind: 'group', groupId });
   [...drafts.keys()]
-    .filter((key) => key.startsWith(GROUP_PREFIX))
+    .filter((key) => (one === null ? key.startsWith(GROUP_PREFIX) : key === one))
     .forEach((key) => drafts.delete(key));
 }
 

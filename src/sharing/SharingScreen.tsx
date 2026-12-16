@@ -4,9 +4,12 @@
 // "Tell the group when I check in" sends nothing while Check-ins is off, and says so. While the
 // person has stepped back (US-302) the switches are kept as they are, and every preview and the
 // score board line say what the group really sees: nothing (seenSwitches).
+// Each group has its own switches (PRD-003 US-301): with several, the switcher under the title
+// names the group they are for and changes it (src/group/GroupSwitcher.tsx).
 
 import { View } from 'react-native';
 
+import { GroupSwitcher } from '../group/GroupSwitcher';
 import { routes } from '../navigation/routes';
 import { useMe } from '../onboarding/use-me';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
@@ -92,6 +95,7 @@ export function SharingScreen() {
   return (
     <Screen scroll edges={TAB_SCREEN_EDGES}>
       <Header title={SHARING_COPY.title} backFallback={routes.settings} />
+      <GroupSwitcher />
       <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
         <Text level={LINE_LEVEL} tone="muted">
           {SHARING_COPY.intro}

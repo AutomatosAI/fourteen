@@ -29,14 +29,14 @@ export const SENDERS: readonly Sender[] = frozen([
   {
     call: 'postChatMessage(',
     file: 'src/chat/use-chat.ts',
-    through: 'sessionPosts().post(',
+    through: 'sessionPosts(groupId).post(',
     screen: 'src/chat/posts.ts',
     reason: 'a group post goes through posts.post, which screens it and shows the writer the card',
   },
   {
     call: 'postChatPhoto(',
     file: 'src/chat/use-chat.ts',
-    through: 'sessionPosts().post(',
+    through: 'sessionPosts(groupId).post(',
     screen: 'src/chat/posts.ts',
     reason:
       'a photo’s caption is the post’s words: the photo line goes from posts.post (and its Try ' +

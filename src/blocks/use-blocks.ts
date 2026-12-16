@@ -9,12 +9,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApiClient } from '../api/client';
 import { queryKeys } from '../api/query-keys';
 import { useApiClient } from '../app-state/session';
+import { useGroupClient } from '../group/use-on-screen';
 import { dropMemberData, REFETCHED_ON_BLOCK } from '../leaving/group-data';
 import { block, readBlocks, unblock } from './api';
 
+/** The people blocked who are in the group on screen now (each group's list is its own). */
 export function useBlocks() {
-  const client = useApiClient();
-  return useQuery({ queryKey: queryKeys.blocks(), queryFn: () => readBlocks(client) });
+  const { client, groupId } = useGroupClient();
+  return useQuery({ queryKey: queryKeys.blocks(groupId), queryFn: () => readBlocks(client) });
 }
 
 function useBlockChange(
