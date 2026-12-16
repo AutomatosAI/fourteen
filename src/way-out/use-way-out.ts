@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 import { useAuthSession } from '../auth/AuthRoot';
 import type { ThreadEntry } from '../coaches/thread';
 import type { Passing } from '../coaches/turns';
+import type { Me } from '../onboarding/me';
 import { useMe } from '../onboarding/use-me';
 import { appStorage } from '../storage/mmkv';
 import { useToday } from '../today/use-today';
@@ -21,6 +22,7 @@ import {
   wayOutCard,
   type CardMemory,
   type WayOutCard,
+  type WayOutInput,
 } from './decide';
 import { latestReply, showsSafety } from './latest';
 import { readCardMemory, writeCardMemory } from './memory';
@@ -55,6 +57,12 @@ function useMemory(personId: string | null) {
   return [memory, keep] as const;
 }
 
+/** What the decision reads besides the thread: the offer for this phone and whether in a group. */
+function fromMe(me: Me | undefined): Pick<WayOutInput, 'offer' | 'inGroup'> {
+  if (me === undefined) return { offer: null, inGroup: false };
+  return { offer: offerLinkOf(me.offer, PHONE), inGroup: me.group !== null };
+}
+
 export function useWayOut(source: WayOutSource): WayOutState {
   const personId = useAuthSession().ownerId;
   const me = useMe().data;
@@ -62,10 +70,9 @@ export function useWayOut(source: WayOutSource): WayOutState {
   const [memory, keep] = useMemory(personId);
   const reply = source.streaming ? null : latestReply(source.entries);
   const card = wayOutCard({
+    ...fromMe(me),
     reply,
     presses,
-    offer: offerLinkOf(me?.offer ?? null, PHONE),
-    inGroup: me?.group !== null && me?.group !== undefined,
     safety: showsSafety(source.passing),
     memory,
     now: new Date(),
