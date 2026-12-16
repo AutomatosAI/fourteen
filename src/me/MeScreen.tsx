@@ -15,7 +15,7 @@ import Settings from 'lucide-react-native/icons/settings';
 import Target from 'lucide-react-native/icons/target';
 import { StyleSheet, View } from 'react-native';
 
-import { useBoards } from '../boards/api';
+import { useBoards } from '../boards/use-boards';
 import { DrinksTile } from '../drinks/DrinksTile';
 import { HealthMoreCards } from '../health-more/HealthMoreCards';
 import { routes } from '../navigation/routes';

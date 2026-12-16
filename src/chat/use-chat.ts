@@ -16,7 +16,6 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { queryKeys } from '../api/query-keys';
-import { useApiClient } from '../app-state/session';
 import { useGroupClient } from '../group/use-on-screen';
 import type { ClearStep } from '../leaving/on-phone';
 import { logger } from '../lib/logger';

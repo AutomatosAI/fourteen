@@ -17,7 +17,7 @@ import { DayStates } from '../today/DayStates';
 import { DAY_STATE_COPY } from '../today/strings';
 import { WhoSees } from '../today/WhoSees';
 import { useWhoSees } from '../sharing/use-who-sees';
-import { useBoards } from './api';
+import { useBoards } from './use-boards';
 import {
   boardLine,
   boardNote,
