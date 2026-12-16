@@ -1,7 +1,7 @@
 # Store listing: Google Play and the App Store
 
-The listing text and graphics for both stores, true to what the app does in this build (Wave 1
-and PRD-002, CLAUDE.md). Each field has its limit; a block is pasted as it is. Rules for every field: plain
+The listing text and graphics for both stores, true to what the app does in this build (Wave 1,
+PRD-002 and PRD-003, CLAUDE.md). Each field has its limit; a block is pasted as it is. Rules for every field: plain
 words; "Powered by Automatos AI"; 18 and over; no health claim (nothing about losing weight,
 treating anything or curing drinking); no medical advice; nothing about plans or prices (the app
 sells nothing). Limits marked "check on screen" were not read in the consoles here.
@@ -34,7 +34,9 @@ Get fit with your mates: dry days and sessions, scored weekly. Win the crown.
 
 ### Full description
 
-Limit 4,000. The Android text names Health Connect; the App Store's names Apple Health.
+Limit 4,000 (this text: 3,290 characters). The Android text names Health Connect; the App Store's
+names Apple Health. Physio and Sleep show in the app only once the server has their agents set
+(PRD-003 US-304): until then, say "THREE AI COACHES" and drop their two lines, in both stores.
 
 ```text
 Fourteen is for a group of friends who want to get fit together. Start a group, send your mates the invite, and run a season of training and dry days. Every week is scored, and the top of the table takes the crown.
@@ -45,22 +47,26 @@ YOUR DAY
 - Set your own targets: sessions a week, and whether you are doing dry days.
 - Say when you are training today or tomorrow, so your mates can join you.
 - Follow a workout step by step, and write down the kilos you lifted. They stay on your phone.
-- See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Health Connect. They are shown to you alone and never sent.
+- See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Health Connect and are shown only to you.
 - The group's owner can start a season on any day, with a warm-up first.
+- Two home-screen widgets: your week, and the pint button.
 
 YOUR GROUP
-- A private group of up to 20, by invite code only.
-- A group chat for the banter, with your check-ins and dry days in it.
+- A private group of up to 20, by invite code only. Be in up to five groups: one check-in counts in each.
+- A live group chat for the banter, with your check-ins and dry days in it.
 - Add a photo to the chat or to a check-in: take one, or pick one from your phone.
 - Cheer a friend's session.
 - A weekly challenge for the group.
 - The week's board and the season's, the crown, and most improved.
 - Choose what the group sees: switch your check-ins or dry days off and they stay yours.
+- Step back when you need to: off the boards, still in the chat. Nobody is told.
 
-THREE AI COACHES
+FIVE AI COACHES
 - Auto, your coach, writes Sunday's round-up for the group.
 - Trainer, for sessions, form and working round a sore knee.
 - Chef, for food that fits the week.
+- Physio, for warming up, mobility and easing back after a layoff. Not medical.
+- Sleep, for winding down, and sleep in the first weeks off the drink. Not medical.
 - Ask Trainer for a workout or Chef for a recipe, keep it in your book and share it with the group.
 - Talk to each of them one to one; your group never sees those chats. Every coach message says it was written by AI, and you can report any of them.
 - See what Auto remembers about you, and make it forget.
@@ -70,7 +76,8 @@ THINKING ABOUT A DRINK?
 - See about how many drinks you have not had and about how much money you have kept. It is worked out on your phone and only you see it.
 
 PRIVATE BY DESIGN
-- Your weight, if you switch it on, is kept on your phone only.
+- Your weight in kilos, if you switch it on, is kept on your phone only. If you choose, your group sees only the change since the season began, as a percent.
+- If you choose, Auto, Trainer, Physio and Sleep get your week's averages from Health Connect with your private messages to them. Never your weight, never Chef, never the group.
 - Your photos are kept for 90 days at most, and you can delete one at any time. A photo goes to a coach only when you send it to one.
 - Before anything is kept, the app tells you what goes where, and which AI companies run the coaches.
 - Delete all your data from Settings at any time.
@@ -110,15 +117,17 @@ Get fit with your mates
 
 ### Promotional text
 
-Limit 170. It can change without a new version.
+Limit 170 (this text: 145). It can change without a new version. While Physio and Sleep are not
+set on the server, say "three AI coaches".
 
 ```text
-Run a season of training and dry days with your friends. Scored every week, top of the table takes the crown, and three AI coaches keep you going.
+Run a season of training and dry days with your friends. Scored every week, top of the table takes the crown, and five AI coaches keep you going.
 ```
 
 ### Description
 
-Limit 4,000. The same as Play's, with Apple Health for Health Connect:
+Limit 4,000 (this text: 3,284 characters). The same as Play's, with Apple Health for Health Connect,
+and the same rule for Physio and Sleep:
 
 ```text
 Fourteen is for a group of friends who want to get fit together. Start a group, send your mates the invite, and run a season of training and dry days. Every week is scored, and the top of the table takes the crown.
@@ -129,22 +138,26 @@ YOUR DAY
 - Set your own targets: sessions a week, and whether you are doing dry days.
 - Say when you are training today or tomorrow, so your mates can join you.
 - Follow a workout step by step, and write down the kilos you lifted. They stay on your phone.
-- See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Apple Health. They are shown to you alone and never sent.
+- See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Apple Health and are shown only to you.
 - The group's owner can start a season on any day, with a warm-up first.
+- Two home-screen widgets: your week, and the pint button.
 
 YOUR GROUP
-- A private group of up to 20, by invite code only.
-- A group chat for the banter, with your check-ins and dry days in it.
+- A private group of up to 20, by invite code only. Be in up to five groups: one check-in counts in each.
+- A live group chat for the banter, with your check-ins and dry days in it.
 - Add a photo to the chat or to a check-in: take one, or pick one from your phone.
 - Cheer a friend's session.
 - A weekly challenge for the group.
 - The week's board and the season's, the crown, and most improved.
 - Choose what the group sees: switch your check-ins or dry days off and they stay yours.
+- Step back when you need to: off the boards, still in the chat. Nobody is told.
 
-THREE AI COACHES
+FIVE AI COACHES
 - Auto, your coach, writes Sunday's round-up for the group.
 - Trainer, for sessions, form and working round a sore knee.
 - Chef, for food that fits the week.
+- Physio, for warming up, mobility and easing back after a layoff. Not medical.
+- Sleep, for winding down, and sleep in the first weeks off the drink. Not medical.
 - Ask Trainer for a workout or Chef for a recipe, keep it in your book and share it with the group.
 - Talk to each of them one to one; your group never sees those chats. Every coach message says it was written by AI, and you can report any of them.
 - See what Auto remembers about you, and make it forget.
@@ -154,7 +167,8 @@ THINKING ABOUT A DRINK?
 - See about how many drinks you have not had and about how much money you have kept. It is worked out on your phone and only you see it.
 
 PRIVATE BY DESIGN
-- Your weight, if you switch it on, is kept on your phone only.
+- Your weight in kilos, if you switch it on, is kept on your phone only. If you choose, your group sees only the change since the season began, as a percent.
+- If you choose, Auto, Trainer, Physio and Sleep get your week's averages from Apple Health with your private messages to them. Never your weight, never Chef, never the group.
 - Your photos are kept for 90 days at most, and you can delete one at any time. A photo goes to a coach only when you send it to one.
 - Before anything is kept, the app tells you what goes where, and which AI companies run the coaches.
 - Delete all your data from Settings at any time.

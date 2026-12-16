@@ -33,7 +33,7 @@ export const HEALTH_PRIVACY_COPY = Object.freeze({
       lines: Object.freeze([
         `${APP_NAME} asks for each one on its own, only when you choose to see it: your steps, how far a session went, your hours asleep and your resting heart rate.`,
         'They are shown only to you, on this phone, and never sent to your group.',
-        'If you let coaches see your week, your week’s averages (hours asleep, resting heart rate and steps) go with each message you send Auto, Trainer, Physio or Sleep. They are used for that one reply and not kept, but a reply may mention them.',
+        'If you let coaches see your week, your week’s sessions and minutes, and its averages (hours asleep, resting heart rate and steps), go with each message you send Auto, Trainer, Physio or Sleep. They are used for that one reply and not kept, but a reply may mention them.',
       ]),
     }),
     Object.freeze({

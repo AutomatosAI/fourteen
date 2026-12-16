@@ -60,10 +60,10 @@ So that a reviewer sees the boards, the chat and the round-up with something in 
 | Username                         | `<reviewer address: in Play Console only>`                      |
 | Password                         | `<None: the code is in the instructions: in Play Console only>` |
 
-Any other information:
+Any other information (its limit was not read here; the block is about 1,400 characters: check on screen):
 
 ```text
-Sign-in is by email code only; there is no password. On the first screen tap "Get started", then "Continue". Type the address above and tap "Send code". Type the code <code: in Play Console only> and tap "Continue". "What goes where" lists what leaves the phone and the AI companies; tap "Agree and continue". Type a name. Tap "I have a code" and type <invite code: in Play Console only> to join a review group of made-up people (if the code has expired, tap "Start a group" instead). Set your targets. Health Connect: the app asks next; you may tap "Not now". Photos: in the Group chat tap "Add a photo", then "Take a photo" (the camera asks first) or "Choose one" (the system photo picker, which asks for nothing). A photo can also go on a check-in. It goes to a coach only if the server's photo-to-coach setting is on. More from Health Connect (steps, distance, sleep, resting heart rate) is on Me, each asked for on its own and shown only to you. Fourteen sells nothing and shows no ads. It is for adults, 18 and over.
+Sign-in is by email code only; there is no password. On the first screen tap "Get started", then "Continue". Type the address above and tap "Send code". Type the code <code: in Play Console only> and tap "Continue". "What goes where" lists what leaves the phone and the AI companies; tap "Agree and continue". Type a name. Tap "I have a code" and type <invite code: in Play Console only> to join a review group of made-up people (if the code has expired, tap "Start a group" instead). Set your targets. Health Connect: the app asks next; you may tap "Not now". Photos: in the Group chat tap "Add a photo", then "Take a photo" (the camera asks first) or "Choose one" (the system photo picker, which asks for nothing). A photo can also go on a check-in. It goes to a coach only if the server's photo-to-coach setting is on. More from Health Connect (steps, distance, sleep, resting heart rate) is on Me, each asked for on its own and shown only to you. Two health switches are off until you turn them on, each after its own consent: Weight "Share as percent" (Me, the weight row: the group sees only the percent, on Boards > Weight) and Settings > Health > "Let coaches see my week" (the week's averages go with private messages to Auto, Trainer, Physio and Sleep). Fourteen sells nothing and shows no ads. It is for adults, 18 and over; where Google Play's Age Signals says under 18, the app stops before sign-up.
 ```
 
 ## Apple: App Review Information
@@ -80,20 +80,23 @@ Notes (under App Store Connect's 4,000-character limit):
 ```text
 Sign-in is by email code only; there is no password. The "Password" field holds the code. On the first screen tap "Get started", then "Continue", type the user name, tap "Send code", type the code, tap "Continue".
 
-Consent: "What goes where" says what leaves the phone, what stays on it, and that Auto, Trainer and Chef are AI, run by Automatos AI on models from Anthropic, Google and OpenRouter. Nothing is sent to them before "Agree and continue".
+Age: on iOS 26 and later the app asks Apple's Declared Age Range once, before sign-up; the sheet is Apple's and may be declined. Under 18 stops there. The answer stays on the phone.
+
+Consent: "What goes where" says what leaves the phone, what stays on it, and that the coaches are AI, run by Automatos AI on models from Anthropic, Google and OpenRouter. Nothing is sent to them before "Agree and continue".
 
 Then type a name, tap "I have a code" and type <invite code: in App Store Connect only> to join a review group of made-up people. If it has expired, tap "Start a group".
 
 Where things are:
 - Today: "Dry today?", "Check in by hand", and the pint button "Thinking about a drink?" (Just Auto, or Tell the group).
-- Group: the group chat. Type @ to ask a coach. Group settings is in the chat's header.
-- Boards: the week and the season, and the crown.
-- Coaches: Auto, Trainer and Chef, one to one. "What Auto knows about me" lists what the coaches remember; each can be forgotten.
-- Me: the month. Settings (from Me): notifications, Health, What the group sees, Blocked people, Sign out, About, and Delete all my data (type delete to confirm).
+- Group: the group chat, live. Type @ to ask a coach. Group settings is in the chat's header, with "Start or join another group" (up to five groups; with two or more, tap the group's name at the top to switch).
+- Boards: the week and the season, and the crown. "Weight" shows only while someone shares a percent.
+- Coaches: Auto, Trainer, Chef, Physio and Sleep, one to one (Physio and Sleep are not medical). "What Auto knows about me" lists what the coaches remember; each can be forgotten.
+- Me: the month and the weight row. Settings (from Me): notifications, Health (with "Let coaches see my week"), What the group sees, Step back, Blocked people, Sign out, About, and Delete all my data (type delete to confirm).
+- Home screen: two widgets, "Your week" and "Pint button". They show no dry answer, message or weight.
 
-AI: every coach message carries the caption "Written by AI". Long-press any coach message, in a private chat or in the group, for "Report this"; long-press a friend's message for "Report" and "Block". Reports go to us, not to the group. Messages are screened on the phone before sending and coach replies before showing; a held reply shows "That reply was held back."
+AI: every coach message carries the caption "Written by AI". Long-press any coach message, in a private chat or in the group, for "Report this"; long-press a friend's message for "Report" and "Block". Reports go to us, not to the group. Messages are screened on the phone before sending (crisis words, things that need a doctor now, alcohol withdrawal) and coach replies before showing; a held reply shows "That reply was held back." In the private chat with Auto, a card with fixed words may offer Step back; it is not AI and records nothing.
 
-Apple Health: after Your targets the app explains what it reads (workouts: the type, how long and when; weight only if switched on) before the system's prompt. You may tap "Not now". Weight stays on the phone. On Me, steps, distance, sleep and resting heart rate are each asked for on their own, read on the phone and shown only to the person; none is sent.
+Apple Health: after Your targets the app explains what it reads (workouts: the type, how long and when; weight only if switched on) before the system's prompt. You may tap "Not now". Weight in kilos stays on the phone; with "Share as percent" on, only the change since the season began goes, as a percent, and the group sees it on Boards > Weight. On Me, steps, distance, sleep and resting heart rate are each asked for on their own, read on the phone and shown only to the person. With Settings > Health > "Let coaches see my week" on, the week's averages (sessions, sleep, resting heart rate, steps) go with each private message to Auto, Trainer, Physio or Sleep, for that reply only; never weight, never Chef, never the group. Both switches are off by default and ask for consent first.
 
 Photos: in the Group chat tap "Add a photo", then "Take a photo" (the camera asks first, with its reason) or "Choose one" (the system picker: the app sees only the photo picked and asks for no library access). A photo can also go on a check-in. A photo is a group photo, a check-in's picture, or, only if the server's photo-to-coach setting is on, a picture sent to Chef or with a post that asks a coach. Long-press a friend's photo for "Report"; long-press your own for "Delete photo". Photos are kept 90 days at most. The consent text names photos; a person who agreed before is asked once more before their first photo.
 
@@ -102,21 +105,28 @@ Fourteen is not medical advice and sells nothing. It is for adults, 18 and over,
 
 ## Where each feature is (both stores)
 
-| Feature            | How to reach it                                                                                                                                                | Source                                                                              |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Consent            | After the first sign-in, before anything else; "Agree and continue"                                                                                            | `src/onboarding/gate.ts`; `src/consent/strings.ts`                                  |
-| Start a group      | Start or join > Start a group (three steps: name, season and forfeit, targets), then the invite                                                                | `src/group/strings.ts`; `app/(app)/start/`                                          |
-| Join by code       | Start or join > I have a code (six characters)                                                                                                                 | `src/group/strings.ts`; `app/(app)/join.tsx`                                        |
-| The coaches        | The Coaches place; in the group, @ a coach                                                                                                                     | `src/coaches/strings.ts`; `src/chat/strings.ts`                                     |
-| Report this        | Long-press a coach's message (private thread or group): "Report this"; a friend's message: "Report", "Block {Name}"                                            | `src/coaches/ThreadScreen.tsx`; `src/chat/actions.ts`; `src/reports/`               |
-| The pint button    | Today: "Thinking about a drink?"                                                                                                                               | `src/pint/strings.ts`                                                               |
-| Delete all my data | Me > Settings > Delete all my data (last row), type `delete`                                                                                                   | `src/erase/strings.ts`; `server/src/legal/delete-account.ts`                        |
-| Photos             | The Group chat: "Add a photo" > "Take a photo" or "Choose one"; Today's check-in: "Add to check-in"; Chef's thread only while the server setting is on         | `src/photos/strings.ts`; `src/chat/ChatScreen.tsx`; `src/today/CheckInPhotoRow.tsx` |
-| More from Health   | Me: "From Health Connect" or "From Apple Health", each of steps, distance, sleep and resting heart rate with its own "Show ..." button, then the system prompt | `src/health-more/strings.ts`; `src/health-more/HealthMoreCards.tsx`                 |
-| The Health ask     | After Your targets the first time; later from Today's card or Settings > Health                                                                                | `app/(app)/health.tsx`; `src/health/strings.ts`                                     |
-| Notifications ask  | Today: "Ask me each evening?" or "Hear from your group?", then the system prompt                                                                               | `src/reminders/strings.ts`                                                          |
-| The AI notice      | "Written by AI · {time}" under every coach message; the Coaches place: "Three AI coaches, one to one."                                                         | `src/coaches/strings.ts`; TEMPLATE.md rule 9.1                                      |
-| The safety gate    | Before a message is sent and before a coach reply is shown                                                                                                     | `docs/safety.md`                                                                    |
+| Feature                               | How to reach it                                                                                                                                                                    | Source                                                                              |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Consent                               | After the first sign-in, before anything else; "Agree and continue"                                                                                                                | `src/onboarding/gate.ts`; `src/consent/strings.ts`                                  |
+| Start a group                         | Start or join > Start a group (three steps: name, season and forfeit, targets), then the invite                                                                                    | `src/group/strings.ts`; `app/(app)/start/`                                          |
+| Join by code                          | Start or join > I have a code (six characters)                                                                                                                                     | `src/group/strings.ts`; `app/(app)/join.tsx`                                        |
+| The coaches                           | The Coaches place; in the group, @ a coach                                                                                                                                         | `src/coaches/strings.ts`; `src/chat/strings.ts`                                     |
+| Report this                           | Long-press a coach's message (private thread or group): "Report this"; a friend's message: "Report", "Block {Name}"                                                                | `src/coaches/ThreadScreen.tsx`; `src/chat/actions.ts`; `src/reports/`               |
+| The pint button                       | Today: "Thinking about a drink?"                                                                                                                                                   | `src/pint/strings.ts`                                                               |
+| Delete all my data                    | Me > Settings > Delete all my data (last row), type `delete`                                                                                                                       | `src/erase/strings.ts`; `server/src/legal/delete-account.ts`                        |
+| Photos                                | The Group chat: "Add a photo" > "Take a photo" or "Choose one"; Today's check-in: "Add to check-in"; Chef's thread only while the server setting is on                             | `src/photos/strings.ts`; `src/chat/ChatScreen.tsx`; `src/today/CheckInPhotoRow.tsx` |
+| More from Health                      | Me: "From Health Connect" or "From Apple Health", each of steps, distance, sleep and resting heart rate with its own "Show ..." button, then the system prompt                     | `src/health-more/strings.ts`; `src/health-more/HealthMoreCards.tsx`                 |
+| The Health ask                        | After Your targets the first time; later from Today's card or Settings > Health                                                                                                    | `app/(app)/health.tsx`; `src/health/strings.ts`                                     |
+| Notifications ask                     | Today: "Ask me each evening?" or "Hear from your group?", then the system prompt                                                                                                   | `src/reminders/strings.ts`                                                          |
+| The AI notice                         | "Written by AI · {time}" under every coach message; the Coaches place: "Five AI coaches, one to one." (as many as the server has: three until Physio's and Sleep's agents are set) | `src/coaches/strings.ts`; TEMPLATE.md rule 9.1                                      |
+| The safety gate                       | Before a message is sent (crisis, urgent, withdrawal) and before a coach reply is shown                                                                                            | `docs/safety.md`                                                                    |
+| More than one group                   | Group settings: "Start or join another group"; with two or more, the group's name at the top of Today, Group and Boards switches                                                   | `docs/api.md` Which group a route means; PRD-003 US-301                             |
+| Step back                             | Me > Settings > Step back (one switch for each group); Boards then says "You've stepped back" with "Come back"                                                                     | `src/sharing/strings.ts` `STEP_BACK_COPY`; `src/sharing/StepBackRow.tsx`            |
+| Share as percent and the Weight board | Me or Your targets: the weight row, "Share as percent"; the consent lines first, then the row as the group will see it; Boards > Weight while someone shares                       | `src/weight-share/strings.ts`; `src/boards/strings.ts`                              |
+| Let coaches see my week               | Me > Settings > Health; the consent lines first, then the real figures; a private thread then shows "Sees your week"                                                               | `src/coach-week/strings.ts`; `src/health/HealthSection.tsx`                         |
+| The way-out card                      | Under Auto's reply in the private thread only, from fixed phrase lists: Step back, Leave the group, Not now                                                                        | `src/way-out/`                                                                      |
+| The age signal                        | Once, before sign-up (again at the next open after an under-18 answer); iOS 26 and later (Apple's sheet), Android from Google Play                                                 | `src/age/strings.ts`; PRD-003 US-309                                                |
+| Widgets                               | The phone's widget gallery: "Your week" (small, medium) and "Pint button" (small)                                                                                                  | `src/widgets/strings.ts`                                                            |
 
 ## Android differences for Play's reviewer
 
@@ -135,13 +145,21 @@ Fourteen is not medical advice and sells nothing. It is for adults, 18 and over,
 - **Guideline 1.2 (user-generated content).** Apple asks an app with user content for a way to
   filter objectionable material, to report it, to block abusive users, and for published contact
   information. Fourteen has Report, Block, the owner's Remove a person, the Terms' group rules, and
-  private groups of at most 20 joined by invite. Its safety gate screens for crisis and withdrawal
-  words, not abuse, and a group post that trips it is still sent (`docs/safety.md`). Recommended:
+  private groups of at most 20 joined by invite. Its safety gate screens for crisis words, things
+  that need a doctor now and withdrawal, not abuse, and a group post that trips it is still sent
+  (`docs/safety.md`). Recommended:
   submit as is, with the Notes above; if Apple asks for a filter, add one to the group's send path.
   A support address is still owed (TEMPLATE.md), and Apple wants one.
 - **Guideline 5.1.2(i) (personal data to a third-party AI).** The consent step names the AI
   companies before anything is sent (`src/consent/wording.ts`), and the release check refuses a
-  production build while `src/consent/ai-companies.json` is empty.
+  production build while `src/consent/ai-companies.json` is empty. The week's averages from Apple
+  Health go to the coaches' model company only after the person turns on "Let coaches see my week",
+  sees the figures and agrees to the `2027-03` lines.
+- **Guideline 5.1.3(i) (health data).** It bars using or disclosing health data to third parties
+  "for advertising, marketing, or other use-based data mining purposes other than improving health
+  management … and then only with permission" (App Review Guidelines, read 16 December 2026). The
+  week's averages go to an AI company for one reply to the person, with permission, and for nothing
+  else; nothing is sold or used for ads.
 
 ## The rest of Play's App content
 

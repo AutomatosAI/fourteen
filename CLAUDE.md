@@ -23,7 +23,13 @@ safety gate (US-121, `docs/safety.md`). Slice D: push (US-116, C-21: the token s
 person's permission, the one ask shared with the daily question, a tap opening the chat at its
 item), what the group sees (C-16, US-117), mute and the notification settings (C-18), leaving a
 group and removing a person (US-119, US-120), report and block (C-10, US-120: Report this on every
-coach message, rule 9.2) and delete all my data (US-119). Later waves only on the owner's word.
+coach message, rule 9.2) and delete all my data (US-119).
+
+PRD-002 added every day: workouts and recipes, the player, the challenge, cheers, plans, drinks not
+had, photos, and steps, sleep and heart rate. PRD-003 is the full app: up to five groups a person
+(`?group=` on every route about one), Step back, the weight percent, Physio and Sleep, the week a
+coach may see, the way-out card, the chat live, the widgets and the store's age signal. Anything past
+it (real trainers first) only on the owner's word.
 
 ## The rule
 
@@ -133,6 +139,8 @@ src/me/               Me: the month and the tiles
 src/targets/          Your targets (sessions a week, the dry days switch, the weight row)
 src/health/           Apple Health and Health Connect behind one port (native.ts, native.android.ts), the ask, workouts sent as check-ins
 src/weight/           weight, private: kept in the encrypted store only, the percent worked out on the phone
+src/weight-share/     Share as percent (US-303): the percent alone is sent, with its own consent; never kilos, never a coach
+src/coach-week/       Let coaches see my week (US-305): the week's averages with a private turn, with its own consent; never weight
 src/reminders/        the daily dry question, a local notification (expo-notifications), its time in Settings
 src/push/             push: the token sent with permission, a tap opening the chat, mute and the settings
 src/sharing/          what the group sees: the sharing switches, the preview and the "Who sees this" lines

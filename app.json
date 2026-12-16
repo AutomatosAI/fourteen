@@ -25,7 +25,7 @@
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSHealthShareUsageDescription": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show only you on this phone. Your weight never leaves this phone.",
+        "NSHealthShareUsageDescription": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show you on this phone. Your weight in kilos never leaves this phone. Your week's averages go to the coaches you message only if you switch that on.",
         "NSCameraUsageDescription": "Fourteen uses the camera when you choose to take a photo for your group or for Chef.",
         "NSHealthUpdateUsageDescription": "Fourteen does not write to Apple Health; a bundled library references it, so Apple requires this notice; the app never asks for access.",
         "NSMicrophoneUsageDescription": "Fourteen does not use the microphone; a bundled library references it, so Apple requires this notice; the app never asks for access.",
