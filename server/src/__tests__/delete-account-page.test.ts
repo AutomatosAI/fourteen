@@ -123,6 +123,7 @@ describe('the words', () => {
     for (const count of days(words)) expect(days(wordsOf(PRIVACY))).toContain(count);
     expect(words).toContain('For about an hour, a scrambled form of your sign-in id');
     expect(words).toContain('Backups can hold deleted data for a few months');
-    expect(words).toContain('Your weight never left your phone');
+    expect(words).toContain('Your weight in kilos never left your phone');
+    expect(words).toContain('Your weight percent, if you shared one with a group.');
   });
 });

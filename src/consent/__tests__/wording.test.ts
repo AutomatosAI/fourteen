@@ -41,12 +41,13 @@ import {
  * '2027-02' added the three photo lines (US-209) and nothing else; recorded again once, before its
  * release, when its coaches' line came to name a photo sent with a group post as well as Chef's.
  * '2027-03' added the health lines (PRD-003 section 8: the weight percent, the week's averages,
- * Physio and Sleep) and nothing else.
+ * Physio and Sleep) and says "in kilos" of the weight that stays on the phone; recorded again once,
+ * before its release, for those two words.
  */
 const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
   '2027-01': 'f8cada4015b55a19af7e2231cf670954a310d2485dceb635a7dc519b35771839',
   '2027-02': 'd589370cdcf35ef9fa6a85c1c1a970ea2ac1a9735b65a154edc594320c712fa8',
-  '2027-03': '4d7ce6ce5b882ad02d66c78d9f2be9b76681c3d37103ec2ad86f05187aaabc56',
+  '2027-03': '25720f6060fc1c7e36b734454220a2ffdde777a31184d2e67bcfaabe6dcc49e3',
 });
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -81,6 +82,13 @@ describe('the wording and its version', () => {
     for (const line of [...added, ...wordingText(AI_COMPANIES, PHOTO_LINES).split('\n')]) {
       expect(full).toContain(line);
     }
+  });
+
+  it('says "in kilos" of the weight that stays, since a percent can be shared; older wordings keep theirs', () => {
+    const stays = (added: typeof PHOTO_LINES) => consentSections([], added).at(-1)?.lines;
+    expect(stays(ALL_ADDED)).toEqual(['Your raw workouts from Health', 'Your weight in kilos']);
+    expect(stays(PHOTO_LINES)).toEqual(['Your raw workouts from Health', 'Your weight']);
+    expect(stays(NOTHING_ADDED)).toEqual(['Your raw workouts from Health', 'Your weight']);
   });
 
   it('one who agreed before photos is asked for the photo lines and the health lines', () => {

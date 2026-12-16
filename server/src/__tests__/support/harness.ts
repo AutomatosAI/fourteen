@@ -11,6 +11,7 @@ import { createAutomatos, type StreamLimits, type Timers } from '../../automatos
 import { runRoundUps } from '../../chat/round-up.js';
 import { runJobs } from '../../jobs.js';
 import { createLater } from '../../later.js';
+import { createHub, createLiveStore, type HubTuning } from '../../live/index.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createWeightStore } from '../../weight/store.js';
 import { createPostgresBlobs } from '../../photos/blobs.js';
@@ -60,7 +61,9 @@ export const FIVE_AGENTS: AgentIds = Object.freeze({
   sleep: '9f4a3e7c-5b6d-4a0f-9c2e-1b0a9f8e7d65',
 });
 
-export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning' | 'androidCertFingerprints' | 'offer' | 'coaches'>> &
+export type HarnessOptions = Partial<
+  Pick<AppDeps, 'trustRealIp' | 'tuning' | 'androidCertFingerprints' | 'offer' | 'coaches' | 'commit'>
+> &
   Readonly<{
     store?: Store;
     authorizedParties?: readonly string[];
@@ -72,6 +75,8 @@ export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning' | 'a
     coachPhotos?: boolean;
     /** A person's reports an hour (REPORTS_PER_HOUR); 10 unless set. */
     reportsPerHour?: number;
+    /** The live chat's hub tuning; its wakes are 1 ms apart unless set. */
+    liveTuning?: Partial<HubTuning>;
     /** Changes the deps the app is made with: a test puts a step between two of a route's calls. */
     around?: (deps: AppDeps) => AppDeps;
   }>;
@@ -103,6 +108,11 @@ export type Harness = Readonly<{
 
 /** The Android app's certificates the test sets; none unless it does. */
 const certificatesOf = (options: HarnessOptions): readonly string[] => options.androidCertFingerprints ?? [];
+/** What the host tells the server: behind Railway's edge, and the commit it runs. */
+const hostOf = (options: HarnessOptions): Pick<AppDeps, 'trustRealIp' | 'commit'> => ({
+  trustRealIp: options.trustRealIp ?? false,
+  ...(options.commit === undefined ? {} : { commit: options.commit }),
+});
 
 /** The coaches' agents and the offer the test sets: the three coaches and no offer unless it does. */
 const settingsOf = (options: HarnessOptions): Pick<AppDeps, 'coaches' | 'offer'> => ({
@@ -124,6 +134,8 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
   const webhook: FakeWebhook = { posted: [], failing: false };
   const log = createLogger((line) => logs.push(line), () => clock.now);
   let ids = 0;
+  const liveStore = createLiveStore(db);
+  const liveHub = createHub({ store: liveStore, log, now: () => clock.now.getTime(), tuning: { coalesceMs: 1, ...options.liveTuning } });
   const deps: AppDeps = {
     store,
     consents: createConsentStore(db),
@@ -172,10 +184,11 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     weights: createWeightStore(db),
     erasing: createEraseStore(db),
     later: createLater(log),
+    live: { store: liveStore, hub: liveHub },
     inviteLinkBase: INVITE_BASE,
     androidCertFingerprints: certificatesOf(options),
     log,
-    trustRealIp: options.trustRealIp ?? false,
+    ...hostOf(options),
     now: () => clock.now,
     newRequestId: () => `req-${++ids}`,
     ...(options.tuning === undefined ? {} : { tuning: options.tuning }),

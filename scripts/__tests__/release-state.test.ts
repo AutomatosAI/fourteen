@@ -16,12 +16,15 @@ import { readRepoFile, repoRoot } from '../../src/release/__tests__/support/tree
 import { EAS_CLI } from '../release/eas.mjs';
 import { readEnvList } from '../release/project.mjs';
 import { parseArgs } from '../release/state.mjs';
+import { NO_PLAY, PLAY_CHECKS } from '../release/state-server.mjs';
 import { FAKE_OWNER, FAKE_PROJECT, PLANTED, fakeApp, scratchFolder } from './release-fixtures';
 import { GOOD_ASC, GOOD_EAS, LINE, stateRunner } from './release-state-harness';
 
 const scratch = scratchFolder('release-state-');
 afterAll(scratch.cleanup);
 const state = stateRunner(scratch.dir);
+const NO_SERVER =
+  'no server address (none given): pass --server https://<server>, or set EXPO_PUBLIC_SERVER_URL';
 
 describe('state.mjs: a release in order', () => {
   it('says ok on every check, one plain line each, and exits 0', async () => {
@@ -36,6 +39,8 @@ describe('state.mjs: a release in order', () => {
       'workflow-run: ok: latest run run-1 succeeded (2026-11-16)',
       'build-quota: ok: iOS builds 9 of 15 used this cycle, 6 left (the cycle ends 2026-12-01)',
       'cicd-minutes: ok: CI/CD minutes 20 of 60 used (workflows 20) (the cycle ends 2026-12-01)',
+      `server-commit: not checked: ${NO_SERVER}`,
+      ...PLAY_CHECKS.map((check) => `${check}: not checked: ${NO_PLAY}`),
     ]);
     result.lines.forEach((each) => expect(each).toMatch(LINE));
     expect(result.printed).not.toContain(PLANTED);
@@ -215,7 +220,7 @@ describe('state.mjs: without credentials it says so, and never passes a check', 
     ['eas runs past its time', { timesOut: true }, 'eas timed out (whoami took over 120 s)'],
   ])('says not checked for every EAS line when %s', async (_, eas, why) => {
     const result = await state(GOOD_ASC, eas);
-    const easLines = result.lines.slice(3);
+    const easLines = result.lines.slice(3, 8);
     expect(easLines).toEqual(
       ['eas-env:preview', 'eas-env:production', 'workflow-run', 'build-quota', 'cicd-minutes'].map(
         (check) => `${check}: not checked: ${why}`,
@@ -234,7 +239,7 @@ describe('state.mjs: without credentials it says so, and never passes a check', 
 
   it('as GitHub CI sees it (no key, no Expo sign-in): every line not checked, exit 0', async () => {
     const result = await state(undefined, { whoami: 1 }, { env: {} });
-    expect(result.lines).toHaveLength(8);
+    expect(result.lines).toHaveLength(13);
     result.lines.forEach((each) => expect(each).toMatch(/: not checked: /));
     expect(result.code).toBe(0);
   });

@@ -25,6 +25,8 @@ export const CHAT_COPY = Object.freeze({
   emptyNote: 'Say hello, or @ a coach.',
   missing: 'Some messages couldn’t be read just now. They’ll show when they can.',
   stopped: 'The room was busy, so not every coach answered. Try again in a moment.',
+  /** US-307: a coach writing in the group, seen by everyone: "Chef is answering…". */
+  answering: (names: string, many: boolean) => `${names} ${many ? 'are' : 'is'} answering…`,
   mentionTitle: 'Mention someone',
   /** A quoted message by someone the reader blocked: no text, no name. */
   hiddenQuote: 'Hidden message',

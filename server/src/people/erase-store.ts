@@ -1,7 +1,8 @@
 // What delete all keeps while it runs, and its last step (docs/api.md, "Delete all my data"). Every
 // row read is checked with zod; every statement is parameterised.
 //
-// The marks are on the person's row: erasing_at (begun: every route but DELETE /v1/me refuses them),
+// The marks are on the person's row: erasing_at (begun: every route but DELETE /v1/me refuses them;
+// set by DELETE /v1/me, or by the erase command for a request by email, src/erase-cli.ts),
 // automatos_erased_at and clerk_deleted_at (those steps done), and erase_claimed_at (a run holding
 // the erase, so two never run it at once; a claim older than ERASE_CLAIM_MS is taken over).
 //
@@ -40,9 +41,24 @@ export type EraseState = Readonly<{
 /** Where a Clerk user stands: their data deleted (a token of theirs is refused), being deleted, or neither. */
 export type Standing = 'erased' | 'erasing' | 'none';
 
+/** A Clerk user's account as the erase command sees it (src/erase-cli.ts): never a name or email. */
+export type Account =
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'erased'; refusedUntil: Date }>
+  | Readonly<{ kind: 'kept'; personId: PersonId }>
+  | Readonly<{ kind: 'erasing'; personId: PersonId; since: Date; automatosErased: boolean; clerkDeleted: boolean }>;
+
 export interface EraseStore {
   /** Where the Clerk user stands at `at`: one query. */
   standingOf(clerkUserId: ClerkUserId, at: Date): Promise<Standing>;
+  /** Where the Clerk user's account stands at `at`, for the erase command. */
+  accountOf(clerkUserId: ClerkUserId, at: Date): Promise<Account>;
+  /**
+   * The mark DELETE /v1/me sets (erasing_at), set for the person with this Clerk user id, without
+   * claiming the run: the job finishes it (people/erase.ts). The person's id when it was set now;
+   * null when there is no such person or the mark was already set.
+   */
+  markByClerk(clerkUserId: ClerkUserId, at: Date): Promise<PersonId | null>;
   /** Keeps the hash of a Clerk account deleted with no person here (DELETE /v1/me's Clerk-only case). */
   markErased(clerkUserId: ClerkUserId, at: Date): Promise<void>;
   /** Deletes the hashes kept past their time: the count. */
@@ -76,6 +92,13 @@ const LineRow = z.object({ id: z.string(), type: z.string(), data: z.unknown() }
 const PersonRow = z.object({ id: z.string().refine(isPersonId) });
 const StandingRow = z.object({ erased: z.boolean(), erasing: z.boolean() });
 const ClerkRow = z.object({ clerk_user_id: z.string() });
+const AccountRow = z.object({
+  id: z.string().refine(isPersonId),
+  erasing_at: z.date().nullable(),
+  automatos_erased_at: z.date().nullable(),
+  clerk_deleted_at: z.date().nullable(),
+});
+const KeptRow = z.object({ kept_until: z.date() });
 const HeldRow = z.object({ until: z.date().nullable() });
 
 const KEEP_HASH = `INSERT INTO erased_accounts (clerk_hash, kept_until) VALUES ($1, $2)
@@ -180,6 +203,22 @@ async function standingOf(db: Db, clerkUserId: ClerkUserId, at: Date): Promise<S
   return row.erasing ? 'erasing' : 'none';
 }
 
+async function accountOf(db: Db, clerkUserId: ClerkUserId, at: Date): Promise<Account> {
+  const found = await db.query('SELECT id, erasing_at, automatos_erased_at, clerk_deleted_at FROM people WHERE clerk_user_id = $1', [
+    clerkUserId,
+  ]);
+  const [row] = found.rows;
+  if (row !== undefined) {
+    const person = AccountRow.parse(row);
+    if (person.erasing_at === null) return { kind: 'kept', personId: person.id };
+    const done = { automatosErased: person.automatos_erased_at !== null, clerkDeleted: person.clerk_deleted_at !== null };
+    return { kind: 'erasing', personId: person.id, since: person.erasing_at, ...done };
+  }
+  const kept = await db.query('SELECT kept_until FROM erased_accounts WHERE clerk_hash = $1 AND kept_until > $2', [clerkHashOf(clerkUserId), at]);
+  const [hash] = kept.rows;
+  return hash === undefined ? { kind: 'none' } : { kind: 'erased', refusedUntil: KeptRow.parse(hash).kept_until };
+}
+
 async function leaseHeldUntil(db: Db, personId: PersonId, at: Date): Promise<Date | null> {
   const result = await db.query(
     `SELECT max(expires_at) AS until FROM (
@@ -191,6 +230,23 @@ async function leaseHeldUntil(db: Db, personId: PersonId, at: Date): Promise<Dat
   return HeldRow.parse(result.rows[0]).until;
 }
 
+/** The person's current membership's id, or null when they are in no group. */
+async function currentMemberOf(db: Db, personId: PersonId): Promise<string | null> {
+  const result = await db.query('SELECT id FROM members WHERE person_id = $1 AND left_at IS NULL', [personId]);
+  const [row] = result.rows;
+  return row === undefined ? null : z.object({ id: z.string() }).parse(row).id;
+}
+
+/** Sets the delete-all mark on the person with this Clerk user id, when none is set: their id, else null. */
+async function markByClerk(db: Db, clerkUserId: ClerkUserId, at: Date): Promise<PersonId | null> {
+  const result = await db.query(
+    'UPDATE people SET erasing_at = $2 WHERE clerk_user_id = $1 AND erasing_at IS NULL RETURNING id',
+    [clerkUserId, at],
+  );
+  const [row] = result.rows;
+  return row === undefined ? null : PersonRow.parse(row).id;
+}
+
 export function createEraseStore(db: Db): EraseStore {
   const run = async (text: string, params: readonly unknown[]): Promise<void> => {
     await db.query(text, params);
@@ -198,6 +254,8 @@ export function createEraseStore(db: Db): EraseStore {
   const stale = (at: Date): Date => new Date(at.getTime() - ERASE_CLAIM_MS);
   return Object.freeze({
     standingOf: (clerkUserId: ClerkUserId, at: Date) => standingOf(db, clerkUserId, at),
+    accountOf: (clerkUserId: ClerkUserId, at: Date) => accountOf(db, clerkUserId, at),
+    markByClerk: (clerkUserId: ClerkUserId, at: Date) => markByClerk(db, clerkUserId, at),
     markErased: (clerkUserId: ClerkUserId, at: Date) => run(KEEP_HASH, [clerkHashOf(clerkUserId), keptUntil(at)]),
     forgetErased: async (at: Date): Promise<number> => {
       const result = await db.query('DELETE FROM erased_accounts WHERE kept_until <= $1 RETURNING 1', [at]);
@@ -233,11 +291,7 @@ export function createEraseStore(db: Db): EraseStore {
       return result.rows.map((row) => PersonRow.parse(row).id);
     },
     leaseHeldUntil: (personId: PersonId, at: Date) => leaseHeldUntil(db, personId, at),
-    currentMemberOf: async (personId: PersonId): Promise<string | null> => {
-      const result = await db.query('SELECT id FROM members WHERE person_id = $1 AND left_at IS NULL', [personId]);
-      const [row] = result.rows;
-      return row === undefined ? null : z.object({ id: z.string() }).parse(row).id;
-    },
+    currentMemberOf: (personId: PersonId) => currentMemberOf(db, personId),
     removePerson: (personId: PersonId, at: Date) => removePerson(db, personId, at),
   });
 }
