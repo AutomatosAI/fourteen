@@ -39,6 +39,8 @@ export type GroupView = Readonly<{
     endsOn: string;
     targets: Targets;
     forfeit: string | null;
+    /** True for the warm-up the server runs until a season to come (groups/warm-up.ts). */
+    warmUp: boolean;
   }>;
   /** The season to come while the current one is running, with its own targets and forfeit; null otherwise. */
   nextSeason: Readonly<{ id: string; startsOn: string; endsOn: string; targets: Targets; forfeit: string | null }> | null;
@@ -89,6 +91,7 @@ export function groupViewOf(state: GroupState, viewer: PersonId, linkBase: strin
       endsOn: state.season.endsOn,
       targets,
       forfeit: state.season.forfeit,
+      warmUp: state.season.warmUp,
     },
     nextSeason: nextSeasonOf(state),
     members: state.members.map((member) => ({

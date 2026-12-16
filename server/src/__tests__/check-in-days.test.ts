@@ -57,7 +57,7 @@ async function agrees(h: Harness, who: Someone, expected: readonly string[]): Pr
 
 describe('checkInDays in GET /v1/today', () => {
   const MOMENTS: ReadonlyArray<readonly [string, string, readonly string[]]> = [
-    ['before the season', '2026-12-31T10:00:00Z', []],
+    ["the last day of the warm-up before it", '2026-12-31T10:00:00Z', ['2026-12-30', '2026-12-31']],
     ["the season's first day", '2027-01-01T09:00:00Z', ['2027-01-01']],
     ['the second day, just before noon', '2027-01-02T11:59:00Z', ['2027-01-01', '2027-01-02']],
     ['the second day at noon', '2027-01-02T12:00:00Z', ['2027-01-02']],

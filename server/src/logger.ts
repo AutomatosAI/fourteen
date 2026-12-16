@@ -32,6 +32,7 @@ export type LogEvent =
   | 'season.added'
   | 'season.moved'
   | 'season.begun'
+  | 'season.warm_up'
   | 'group.joined'
   | 'invite.created'
   | 'invite.cancelled'

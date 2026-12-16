@@ -27,6 +27,8 @@ export type Season = Readonly<{
   addedAt: Date | null;
   /** The owner who added it; null for the first, and once that person has deleted their data. */
   addedBy: string | null;
+  /** The server's own warm-up before a season to come (groups/warm-up.ts). */
+  warmUp: boolean;
 }>;
 
 export type GroupSeasons = Readonly<{
@@ -46,6 +48,7 @@ const SeasonRow = z.object({
   forfeit: z.string().nullable(),
   added_at: z.date().nullable(),
   added_by: z.string().nullable(),
+  warm_up: z.boolean(),
   current: z.boolean(),
 });
 const ZoneRow = z.object({ time_zone: z.string() });
@@ -67,6 +70,7 @@ function seasonOf(row: z.infer<typeof SeasonRow>): Season {
     forfeit: row.forfeit,
     addedAt: row.added_at,
     addedBy: row.added_by,
+    warmUp: row.warm_up,
   };
 }
 
@@ -74,7 +78,7 @@ function seasonOf(row: z.infer<typeof SeasonRow>): Season {
 export async function seasonsOf(q: Queryable, groupId: string, today: string): Promise<GroupSeasons> {
   const result = await q.query(
     `SELECT id, starts_on::text AS starts_on, ends_on::text AS ends_on, sessions_target, dry_days_target, forfeit,
-            added_at, added_by, (id = season_on($1, $2::date)) AS current
+            added_at, added_by, warm_up, (id = season_on($1, $2::date)) AS current
        FROM seasons WHERE group_id = $1 ORDER BY starts_on`,
     [groupId, today],
   );

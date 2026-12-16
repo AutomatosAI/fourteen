@@ -1,7 +1,7 @@
 // Today's challenge card (PRD-002 US-206): this week's challenge, what it takes, the person's own
 // progress (or the group's for "Everyone trains") with who sees it, and who has done it. The owner
 // may swap it while nobody has done it (`canSwap`, the server's). Nothing is drawn without one:
-// before the season, or in a week of fewer than five days.
+// before 08:00 on a week's first day, or once the season has ended.
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';

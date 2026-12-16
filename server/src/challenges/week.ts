@@ -1,6 +1,6 @@
 // The week's challenge as the server runs it (PRD-002 US-206): set at 08:00 on the group's clock on
-// the week's first day in the season (Monday, or the day a season starts midweek) when the week has
-// five days or more, and kept by that day (the key the season's crown and round-up use); its
+// the week's first day in the season (Monday, or the day a season starts midweek), however short
+// the week, and kept by that day (the key the season's crown and round-up use); its
 // `challenge_done` lines put right from who has done it now, after a check-in is written or taken
 // back and by the minute's jobs; and the owner's one swap a week. The season is read only through
 // the group's state and the scoring's helpers.
@@ -18,7 +18,7 @@ import { dayStateOf, localNowOf, type LocalNow } from '../scoring/calendar.js';
 import type { PersonRecord } from '../scoring/person.js';
 import { currentWeekOf, seasonStateOf, weeksOf, type Week } from '../scoring/weeks.js';
 import type { ChallengeKind } from './kinds.js';
-import { pickKind, swapKind, takesChallenge } from './pick.js';
+import { pickKind, swapKind } from './pick.js';
 import { isSettledForGroup, weekDoneOf } from './score.js';
 import type { Challenge } from './store.js';
 
@@ -27,11 +27,10 @@ export type WeekDeps = Pick<AppDeps, 'chat' | 'days' | 'groups' | 'push' | 'log'
 /** The minute of the week's first day a challenge is set at. */
 export const CHALLENGE_SET_FROM = 8 * 60;
 
-/** The season's week with a challenge now: the season running, five days or more in the week. */
+/** The season's week with a challenge now: the current one, while the season runs. */
 export function challengeWeekOf(state: GroupState, local: LocalNow): Week | null {
   if (seasonStateOf(state.season, local.date) !== 'running') return null;
-  const week = currentWeekOf(state.season, local);
-  return week !== null && takesChallenge(week) ? week : null;
+  return currentWeekOf(state.season, local);
 }
 
 /** Whether the week's challenge is due: 08:00 on its first day in the season, or later. */

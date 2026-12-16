@@ -16,14 +16,13 @@ import {
 } from '../api';
 import { isInviteGone, refusalWords } from '../refusals';
 import { GroupSchema, InviteSchema } from '../schemas';
-import { JANUARY_2027 } from '../season';
 import { GROUP_REFUSALS } from '../strings';
-import { groupBody, INVITE } from './fixtures';
+import { groupBody, INVITE, JANUARY_2027 } from './fixtures';
 
 const GROUP = { status: 200, body: { group: groupBody() } };
 
 describe('starting a group', () => {
-  it('sends the name, the zone, the January season, proposed targets and the forfeit', async () => {
+  it('sends the name, the zone, the season, proposed targets and the forfeit', async () => {
     const server = fakeServer({ 'POST /v1/groups': { status: 201, body: { group: groupBody() } } });
     const group = await startGroup(server.client, {
       name: 'January, lads',

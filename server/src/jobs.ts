@@ -2,12 +2,12 @@
 // argument so a test runs them at any instant. Each is safe on two servers at once, by a claim in
 // the database: the round-up's line (chat/round-up.ts), a receipt's claim and the day's trained_today
 // row (push/jobs.ts), an erase's claim (people/erase.ts), an owed room call's claim
-// (groups/room-work.ts), a season's line (groups/season-lines.ts: the line's unique index), the
-// week's challenge row (challenges/week.ts); deleting old reports, old plans (plans/store.ts),
-// drafts' receipts past a day (drafts/receipts.ts), photos past their time (photos/jobs.ts) or the
-// hashes of erased accounts past theirs (people/erased.ts), or shared percents past theirs
-// (weight/store.ts), twice deletes nothing more. One job's
-// failure never stops the others.
+// (groups/room-work.ts), a warm-up for a group that waits (groups/warm-up.ts: the group's row lock),
+// a season's line (groups/season-lines.ts: the line's unique index), the week's challenge row
+// (challenges/week.ts); deleting old reports, old plans (plans/store.ts), drafts' receipts past a
+// day (drafts/receipts.ts), photos past their time (photos/jobs.ts) or the hashes of erased
+// accounts past theirs (people/erased.ts), or shared percents past theirs (weight/store.ts), twice
+// deletes nothing more. One job's failure never stops the others.
 
 import { runChallenges } from './challenges/week.js';
 import { expirePhotos } from './photos/jobs.js';
@@ -16,6 +16,7 @@ import type { AppDeps } from './deps.js';
 import { errorKindOf } from './logger.js';
 import { payOwedRooms } from './groups/room-work.js';
 import { writeSeasonLines } from './groups/season-lines.js';
+import { startWarmUps } from './groups/warm-up.js';
 import { finishErases } from './people/erase.js';
 import { PLANS_KEPT_DAYS } from './plans/store.js';
 import { pushTrainedToday, readReceipts } from './push/jobs.js';
@@ -46,6 +47,7 @@ export async function expireWeightShares(deps: Pick<AppDeps, 'weights' | 'log'>,
 
 export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
   const jobs: readonly (readonly [string, () => Promise<void>])[] = [
+    ['warm-ups', () => startWarmUps(deps, now)],
     ['season-lines', () => writeSeasonLines(deps, now)],
     ['round-up', () => runRoundUps(deps, now)],
     ['trained-today', () => pushTrainedToday(deps, now)],

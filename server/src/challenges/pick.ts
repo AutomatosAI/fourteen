@@ -1,20 +1,18 @@
 // Which challenge a group gets for a week, and which one a swap gives (PRD-002 US-206). Pure and
 // deterministic: the pick is worked out from the group's id and the week's first day in the season alone, so two
 // servers setting the same week pick the same one (and the database keeps the first: the row is the
-// claim). Never the same one twice running: last week's kind is left out. A week that has no
-// Saturday or no Sunday in the season never gets weekend_double.
+// claim). Never the same one twice running: last week's kind is left out. Every week of a season has
+// one, however few of its days are in the season; a short week gets a kind there is time for
+// (a day to spare, score.ts daysFor), and one with no Saturday or no Sunday never weekend_double.
 
 import { createHash } from 'node:crypto';
 
-import { CHALLENGE_KINDS, type ChallengeKind } from './kinds.js';
-import { CHALLENGE_DAYS_MIN, daysIn, weekdayOf, type Span } from './score.js';
+import { CHALLENGE_KINDS, GROUP_KIND, type ChallengeKind } from './kinds.js';
+import { daysFor, daysIn, weekdayOf, type Span } from './score.js';
 
 const SATURDAY = 5;
 const SUNDAY = 6;
 const DAYS_PER_WEEK = 7;
-
-/** Whether a week of the season has a challenge: five days or more of it in the season. */
-export const takesChallenge = (span: Span): boolean => daysIn(span) >= CHALLENGE_DAYS_MIN;
 
 function hasWeekend(span: Span): boolean {
   const days = Array.from({ length: daysIn(span) }, (_, index) => index);
@@ -24,7 +22,7 @@ function hasWeekend(span: Span): boolean {
 
 /** The kinds a week can have, in the list's order. */
 export function eligibleKinds(span: Span): ChallengeKind[] {
-  return CHALLENGE_KINDS.filter((kind) => kind !== 'weekend_double' || hasWeekend(span));
+  return CHALLENGE_KINDS.filter((kind) => (kind === 'weekend_double' ? hasWeekend(span) : daysIn(span) >= daysFor(kind)));
 }
 
 function seedOf(groupId: string, weekStartsOn: string): number {
@@ -35,7 +33,7 @@ function seedOf(groupId: string, weekStartsOn: string): number {
 export function pickKind(groupId: string, weekStartsOn: string, span: Span, previous: ChallengeKind | null): ChallengeKind {
   const candidates = eligibleKinds(span).filter((kind) => kind !== previous);
   const pool = candidates.length > 0 ? candidates : eligibleKinds(span);
-  return pool[seedOf(groupId, weekStartsOn) % pool.length] ?? 'four_days';
+  return pool[seedOf(groupId, weekStartsOn) % pool.length] ?? GROUP_KIND;
 }
 
 /** The swap: the next kind on the list after the current one that the week can have, that is not

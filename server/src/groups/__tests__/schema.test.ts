@@ -90,7 +90,7 @@ describe('groups and seasons', () => {
         'INSERT INTO seasons (id, group_id, starts_on, ends_on, sessions_target, forfeit) VALUES ($1, $2, $3, $4, $5, $6)',
         [randomUUID(), g, starts, ends, sessions, forfeit],
       );
-    expect(await errorOf(season('2027-01-01', '2027-01-01'))).toMatchObject({ code: '23514' });
+    expect(await errorOf(season('2027-01-01', '2026-12-31'))).toMatchObject({ code: '23514' });
     expect(await errorOf(season('2027-01-01', '2027-04-03'))).toMatchObject({ code: '23514' });
     expect(await errorOf(season('2027-01-01', '2027-01-31', 0))).toMatchObject({ code: '23514' });
     expect(await errorOf(season('2027-01-01', '2027-01-31', 1841))).toMatchObject({ code: '23514' });

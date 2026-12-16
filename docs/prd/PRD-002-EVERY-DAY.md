@@ -2,7 +2,7 @@
 
 | Field    | Value                                                                                                                                                                                                                   |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status   | Written 15 December 2026, after the first run on a phone. Gerard: the app "seems light", "let's build all now", and it needs "loads of testing" before January                                                          |
+| Status   | Written 15 December 2026, after the first run on a phone. Gerard: the app "seems light", "let's build all now", and it needs "loads of testing"                                                                         |
 | Extends  | [PRD-001](PRD-001-FOURTEEN.md). Its decisions (D1 to D13) and rules (R1 to R11) stand; where this page brings a later wave forward, it says so                                                                          |
 | Contract | Each story's routes are below. The build moves them into [docs/api.md](../api.md), which is the page the app and the server are held to                                                                                 |
 | Delivery | Part A (seasons, appearance) and part B (the book, challenges, cheers and plans, what you've kept) reach the phone as over-the-air updates. Part C (photos, more from Health) needs one native build and waits for both |
@@ -43,18 +43,18 @@ Two things made the first run feel empty.
 
 ### US-201: A season that starts any day
 
-**Starting a group** (step 2 of 3). The person picks when it starts: **Today**, **Next Monday** or **1 January** (offered while it is ahead), and how long it runs: **2 weeks**, **4 weeks**, **The month** (offered for a start on the 1st) or **8 weeks**. It opens on "Today, 4 weeks". The screen shows the dates it makes. There is no date picker: none is in the build.
+**Starting a group** (step 2 of 3). The person picks when it starts: **Today** or **Next Monday**, and how long it runs: **2 weeks**, **4 weeks**, **The month** (offered for a start on the 1st) or **8 weeks**. It opens on "Today, 4 weeks". The screen shows the dates it makes. There is no date picker: none is in the build.
 
 **A group may have one season running and one to come.** They never overlap. When one ends, the next takes over on its own first day, with its own boards, crowns, targets and forfeit at nothing.
 
 **The current season** on a group's day D is the one holding D; if none does, the earliest one still to come; if there is none, the last one that ended. Every route that speaks of "the season" means that one. `members`, the chat and the invite are the group's and do not change with it.
 
-**A warm-up.** While the current season is still to come with none running before it (before the group's first season, and again in the gap once an earlier warm-up has ended), the owner sees, on Today's "The season starts…" card and in Group settings, "Start a warm-up now". It makes a season from today to the day before the coming one starts (at most 92 days; not offered when fewer than two days are left), with the same forfeit text left out and the targets proposed. Members see it start: a `season` event line.
+**A warm-up: no group waits for a date.** While a season is still to come and none is running, a warm-up runs by itself, from today to the day before that season (at most 92 days, then another), the targets proposed and no forfeit. Nothing in the app is off until a date, and nobody presses anything. It gives way when the owner moves the season to come, keeping what was done in it. Everyone starts at nothing when the season begins, and the chat says so. (Changed 16 December 2026: the first version had the owner press "Start a warm-up now", and everything was off until they did.)
 
 **The next season.** While a season runs with none to come, or once it has ended, the owner can add the next one in Group settings, with the same choices. While a season has not started, the owner can change its dates.
 
 - [ ] A group can be started today, and its dry question, check-ins, week and boards work the same day
-- [ ] A group whose season starts on 1 January can run a warm-up until 31 December, and January then starts at nothing with no one doing anything
+- [ ] A group whose season starts later runs from the day it is made: a warm-up to the day before the season, which then starts at nothing, with no one doing anything
 - [ ] The scores, crown, boards, round-up, 18:00 push and Me's month read the current season only
 - [ ] A day's answer or check-in is taken only for a day of the current season (the last day of a season answered the morning after still counts while no other season has begun; once one has, that day is closed)
 - [ ] Only the owner can add, change or start one
@@ -66,7 +66,7 @@ Two things made the first run feel empty.
 - `PUT /v1/groups/current/seasons/{id}/dates` `{ "startsOn", "endsOn" }` → `200 { "group" }`, only for a season that has not started: `409 season_started`. The same refusals as above. `404 season_not_found`.
 - `PATCH /v1/groups/current`'s `targets` and `forfeit` change the current season, or the one its optional `"seasonId"` names (`404 season_not_found`; `409 season_ended` for one ended and no longer current). Group settings shows the next season's targets and forfeit to everyone, "From 1 January", and the owner edits them.
 - `GET /v1/invites/{code}` gains `"nextSeason": { "startsOn", "endsOn", "forfeit" } | null`; Join shows it.
-- Event line `season` `{ "startsOn", "endsOn" }`, written when a season's first day begins (a job, once a season), and at once for one that starts today. Not written for the season a group is started with.
+- Event line `season` `{ "startsOn", "endsOn" }`, written when a season's first day begins (a job, once a season), and at once for one that starts today. Written for the season a group is started with only when a warm-up ran before it, and never for a warm-up.
 
 ### US-202: Appearance
 
@@ -182,7 +182,7 @@ Each Monday at 08:00 on the group's clock the group gets one challenge for the w
 | `out_the_door`    | Two sessions out of a run, a walk or a cycle                   |
 | `everyone_trains` | Everyone in the group trains at least once (done by the group) |
 
-A week of the season with fewer than five days has none. The first week's is set when the season starts if five days or more are left in it. The owner can swap it for the next on the list once a week, until someone has done it. Dry days are never a challenge: a slip is nobody's business.
+Every week of the season has one, and a short week gets one there is time for; the first week's is set when the season starts. The owner can swap it for the next on the list once a week, until someone has done it. Dry days are never a challenge: a slip is nobody's business.
 
 Today shows it with the person's own progress and who has done it. Me counts the ones done this season. The chat gets a line when it is set and one for each person who does it.
 

@@ -43,8 +43,6 @@ const DAYS_PER_WEEK = 7;
 const THURSDAY_AFTER_MONDAY = 3;
 const SATURDAY = 5;
 const SUNDAY = 6;
-/** A week of the season with fewer days than this has no challenge. */
-export const CHALLENGE_DAYS_MIN = 5;
 
 /** 0 for Monday to 6 for Sunday. */
 export function weekdayOf(date: string): number {
@@ -99,6 +97,13 @@ function countOf(kind: PersonKind, sessions: readonly ChallengeSession[]): numbe
     case 'out_the_door':
       return sessions.filter((session) => OUT_THE_DOOR.has(session.type)).length;
   }
+}
+
+/** The fewest days a week needs for the kind: one session a day counts, so as many days as it takes
+ * sessions and one to spare; a single session needs only its day. */
+export function daysFor(kind: ChallengeKind): number {
+  const sessions = kind === 'everyone_trains' ? 1 : TARGETS[kind];
+  return sessions === 1 ? 1 : sessions + 1;
 }
 
 /** A person's progress on a challenge of their own: done counted up to the target. */

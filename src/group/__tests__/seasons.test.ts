@@ -31,26 +31,14 @@ function groupWith(season: Record<string, unknown>, extra: Record<string, unknow
 }
 
 describe('the start and length choices', () => {
-  it('offers today, next Monday and 1 January while it is ahead and within 92 days', () => {
-    expect(startChoices('2026-12-15', '2026-12-15')).toEqual([
+  it('offers the first day free and the Monday after it, and no date further off', () => {
+    expect(startChoices('2026-12-15')).toEqual([
       { kind: 'first', date: '2026-12-15' },
       { kind: 'monday', date: '2026-12-21' },
-      { kind: 'newYear', date: '2027-01-01' },
     ]);
-    expect(startChoices('2026-10-01', '2026-10-01').map((choice) => choice.kind)).toContain(
-      'newYear',
-    );
-    expect(startChoices('2026-09-30', '2026-09-30').map((choice) => choice.kind)).not.toContain(
-      'newYear',
-    );
-    expect(startChoices('2027-01-01', '2027-01-01').map((choice) => choice.kind)).toEqual([
-      'first',
-      'monday',
-    ]);
-    expect(startChoices('2026-12-27', '2026-12-28')).toEqual([
+    expect(startChoices('2026-12-28')).toEqual([
       { kind: 'first', date: '2026-12-28' },
       { kind: 'monday', date: '2027-01-04' },
-      { kind: 'newYear', date: '2027-01-01' },
     ]);
     expect(mondayAfter('2027-01-04')).toBe('2027-01-11');
   });
@@ -77,17 +65,17 @@ describe('the start and length choices', () => {
   });
 
   it('opens on today and 4 weeks, and a pick no longer offered goes back to it', () => {
-    const starts = startChoices('2026-12-15', '2026-12-15');
+    const starts = startChoices('2026-12-15');
     expect(pickedDates(FIRST_PICK, starts)).toEqual({
       startsOn: '2026-12-15',
       endsOn: '2027-01-11',
     });
-    expect(pickedDates({ start: 'newYear', length: 'month' }, starts)).toEqual({
+    expect(pickedDates({ start: 'first', length: 'month' }, startChoices('2027-01-01'))).toEqual({
       startsOn: '2027-01-01',
       endsOn: '2027-01-31',
     });
     expect(pickWithin({ start: 'first', length: 'month' }, starts)).toEqual(FIRST_PICK);
-    expect(pickWithin({ start: 'newYear', length: 'eightWeeks' }, starts.slice(0, 2))).toEqual({
+    expect(pickWithin({ start: 'monday', length: 'eightWeeks' }, starts.slice(0, 1))).toEqual({
       start: 'first',
       length: 'eightWeeks',
     });
@@ -150,6 +138,15 @@ describe("the owner's season actions", () => {
         firstFree: '2027-02-01',
       },
     });
+  });
+
+  it('lets the next season start from today while the server’s own warm-up runs before it', () => {
+    const next = { id: 's-jan', startsOn: '2027-01-01', endsOn: '2027-01-31' };
+    const warmUp = { id: 's-w', startsOn: '2026-12-15', endsOn: '2026-12-31', state: 'running' };
+    const group = groupWith({ ...warmUp, warmUp: true }, { nextSeason: next });
+    expect(seasonActionsOf(group, '2026-12-16').change?.firstFree).toBe('2026-12-16');
+    const added = groupWith(warmUp, { nextSeason: next });
+    expect(seasonActionsOf(added, '2026-12-16').change?.firstFree).toBe('2027-01-01');
   });
 
   it('offers a member nothing, nor an owner on a server that does not send the season’s id', () => {

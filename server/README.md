@@ -46,7 +46,7 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite, the caller's targets copied in |
 | `GET /v1/groups/current` | gated | The caller's group (`?group=`) as they see it |
 | `PATCH /v1/groups/current` | gated | The owner changes the name, a season's targets and forfeit (the current one, or the one `seasonId` names), or the banter level |
-| `POST /v1/groups/current/seasons` | gated | The owner adds a season: a warm-up, or the next one. The same dates sent again by the same owner answer 200 with nothing written |
+| `POST /v1/groups/current/seasons` | gated | The owner adds the next season. A warm-up runs by itself until a season to come (`src/groups/warm-up.ts`). The same dates sent again by the same owner answer 200 with nothing written |
 | `PUT /v1/groups/current/seasons/{id}/dates` | gated | The owner moves a season that has not started |
 | `POST /v1/groups/current/invite` | gated | The owner makes a new invite; the open one stops |
 | `DELETE /v1/groups/current/invite` | gated | The owner cancels the open invite |
@@ -657,10 +657,14 @@ set to null (the season stays the group's).
 One timer in `src/main.ts` runs `src/jobs.ts` every minute; each job is safe on two replicas at
 once by a claim in the database, and one's failure never stops the others:
 
-- **Season lines** (`src/groups/season-lines.ts`): a season the owner added gets its `season` line
-  once its first day has begun on the group's clock. The line's unique index is the claim, so two
-  servers write one; the route writes it at once for a season that starts today. Never for the
-  season a group started with.
+- **Warm-ups** (`src/groups/warm-up.ts`): a group with a season to come and none running gets a
+  warm-up until it, so nothing in the app waits for a date. The group's row lock comes before the
+  look, so two servers add one. Starting a group and adding or moving a season do it at once.
+- **Season lines** (`src/groups/season-lines.ts`): a season the owner added, or the one a group was
+  started with when a warm-up ran before it, gets its `season` line once its first day has begun on
+  the group's clock. The line's unique index is the claim, so two servers write one; the route
+  writes it at once for a season that starts today. Never for a warm-up, nor for a season that began
+  the day the group was made.
 - **The round-up and crowns** (`src/chat/round-up.ts`), as before, for every season of a group
   begun and ended no more than two days ago (a season's last week still gets its crown when the
   next one has begun); a posted round-up is pushed.
@@ -685,7 +689,7 @@ once by a claim in the database, and one's failure never stops the others:
   logged as an error (`room.owed_overdue`) once a day; none is dropped.
 - **Erased accounts**: the hashes in `erased_accounts` past their time are deleted.
 - **The week's challenge** (`src/challenges/week.ts`): from 08:00 on a week's first day in the
-  season (a week of five days or more), the week's row and its `challenge_set` line, then the
+  season, however short the week, the week's row and its `challenge_set` line, then the
   `challenge_set` push; the `challenges` row is the claim. Then each group's `challenge_done` lines
   for the weeks whose check-ins can still change are put right.
 - **Old plans**: plans for days more than 7 days ago (UTC) become tombstones, their cheers deleted.
