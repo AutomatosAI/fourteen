@@ -3,7 +3,8 @@
 // board, and the person's own row pinned at the foot while it is off screen on a long board. Once
 // the season has ended and its last week is final, the place is the season's end (C-20). People
 // who do not share a board's figure sit under its ranked rows with "Not sharing" (US-117). After a
-// failed refresh it keeps what the phone holds under the out-of-date line.
+// failed refresh it keeps what the phone holds under the out-of-date line. While the person has
+// stepped back (US-302), "You've stepped back" with "Come back" sits over the boards.
 
 import { useRef, useState } from 'react';
 import { FlatList, View, type ViewToken } from 'react-native';
@@ -15,6 +16,7 @@ import { Header, OutOfDateNote, Screen, SegmentedControl, Text } from '../ui';
 import { DayStates } from '../today/DayStates';
 import { DAY_STATE_COPY } from '../today/strings';
 import { WhoSees } from '../today/WhoSees';
+import { SteppedBackCard } from '../sharing/SteppedBackCard';
 import { useWhoSees } from '../sharing/use-who-sees';
 import { useBoards } from './api';
 import {
@@ -55,6 +57,7 @@ function BoardHead(props: {
   return (
     <View style={{ gap: spacing.space3, paddingBottom: spacing.space2 }}>
       {props.outOfDate ? <OutOfDateNote words={BOARDS_COPY.outOfDate} /> : null}
+      <SteppedBackCard />
       <SegmentedControl
         options={PERIODS}
         value={choice.period}

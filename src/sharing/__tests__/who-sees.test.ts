@@ -33,6 +33,8 @@ const TABLE: readonly Readonly<{
   row: string;
   figures: readonly Figure[];
   seen: (s: Switches) => string;
+  /** Who can see it at most, when that is not decided by the two switches alone. */
+  most?: 'group';
 }>[] = [
   {
     row: 'GET /v1/today dry.today, dry.yesterday, dry.streak, week.days[].dry: Only you',
@@ -107,6 +109,12 @@ const TABLE: readonly Readonly<{
     seen: whileDryDays,
   },
   { row: 'GET /v1/boards everything: the group', figures: ['boards'], seen: always('group') },
+  {
+    row: 'GET /v1/boards weight: the group while the person shares a percent (checked below)',
+    figures: ['boards.weight'],
+    seen: always('you'),
+    most: 'group',
+  },
 ];
 
 describe('who sees each figure about the person', () => {
@@ -128,7 +136,7 @@ describe('who sees each figure about the person', () => {
     for (const figure of FIGURES) {
       const fixed = TABLE.find((row) => row.figures.includes(figure));
       const yours = fixed?.seen({ checkIns: false, dryDays: false }) === 'you';
-      const ever = fixed?.seen({ checkIns: true, dryDays: true });
+      const ever = fixed?.most ?? fixed?.seen({ checkIns: true, dryDays: true });
       expect(whoSees(figure, undefined)).toBe(yours && ever === 'you' ? 'you' : 'group');
     }
   });
@@ -137,9 +145,30 @@ describe('who sees each figure about the person', () => {
     const api = readFileSync(path.resolve(__dirname, '../../../docs/api.md'), 'utf8');
     const table = api.slice(api.indexOf('**Who sees each figure about the caller.**'));
     const rows = table.split('\n').filter((line) => line.startsWith('| `GET'));
-    expect(rows.length).toBe(17);
+    expect(rows.length).toBe(18);
+    expect(rows.some((line) => line.includes('`weight`'))).toBe(true);
     for (const route of ['/v1/today', '/v1/me/days', '/v1/me`', '/v1/boards', '/v1/book']) {
       expect(rows.some((line) => line.includes(route))).toBe(true);
+    }
+  });
+});
+
+describe('while the person shares a percent or has stepped back (US-302, US-303)', () => {
+  it('labels the weight board the group’s only while a percent is shared and they have not stepped back', () => {
+    const on = { ...sharing(true, true), weight: { counts: -1.6 } };
+    expect(whoSees('boards.weight', on)).toBe('group');
+    expect(whoSees('boards.weight', { ...on, weight: null })).toBe('you');
+    expect(whoSees('boards.weight', { ...on, steppedBack: true })).toBe('you');
+    expect(whoSees('boards.weight', undefined)).toBe('group');
+  });
+
+  it('labels every figure as with both switches off while stepped back, whatever the switches', () => {
+    for (const figure of FIGURES.filter((each) => each !== 'boards.weight')) {
+      const fixed = TABLE.find((row) => row.figures.includes(figure));
+      for (const switches of SETTINGS) {
+        const back = { ...sharing(switches.checkIns, switches.dryDays), steppedBack: true };
+        expect(whoSees(figure, back)).toBe(fixed?.seen({ checkIns: false, dryDays: false }));
+      }
     }
   });
 });
