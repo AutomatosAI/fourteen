@@ -22,7 +22,9 @@ describe('a private turn', () => {
 });
 
 describe('the coaches by name', () => {
-  it('reads only the three coaches from a route', () => {
+  it('reads only the five coaches from a route', () => {
+    expect(coachOf('physio')).toBe('physio');
+    expect(coachOf('sleep')).toBe('sleep');
     expect(coachOf('trainer')).toBe('trainer');
     expect(coachOf('agent-9')).toBeNull();
     expect(coachParam({ coach: 'auto' })).toBe('auto');
