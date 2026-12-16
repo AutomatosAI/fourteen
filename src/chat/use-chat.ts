@@ -6,7 +6,10 @@
 // the end of the last, backing off after failed reads (poll.ts). Every page goes through the one
 // merge (merge.ts). The person's posts in flight live in one store for the session (posts.ts),
 // made again after a leave so nothing reaches the next person. A post's photo (US-209) is uploaded
-// and posted through the same store (posts.ts), so its Try again never posts it twice.
+// and posted through the same store (posts.ts), so its Try again never posts it twice. The chat is
+// the group on screen's (src/group/use-on-screen.ts): its newest page is kept under that group's
+// key, every call names the group, and each group has its own posts in flight, so a change of
+// group never shows another group's timeline (the screen is drawn afresh for each group).
 
 import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
@@ -14,6 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { queryKeys } from '../api/query-keys';
 import { useApiClient } from '../app-state/session';
+import { useGroupClient } from '../group/use-on-screen';
 import type { ClearStep } from '../leaving/on-phone';
 import { logger } from '../lib/logger';
 import { currentGeneration, liveNow, type Live } from '../session/generation';
@@ -36,43 +40,46 @@ import {
 } from './posts';
 import type { Mention, Page } from './schemas';
 
-let made: Readonly<{ generation: number; posts: Posts }> | null = null;
+let made: Readonly<{ generation: number; posts: ReadonlyMap<string, Posts> }> | null = null;
 let counter = 0;
 
-/** This session's posts; a leave (a new generation) starts afresh. */
-export function sessionPosts(): Posts {
+/** This session's posts in a group's chat; a leave (a new generation) starts afresh. */
+export function sessionPosts(groupId: string): Posts {
   const generation = currentGeneration();
-  if (made === null || made.generation !== generation) {
-    made = {
-      generation,
-      posts: createPosts({ newId: () => `post-${generation}-${(counter += 1)}` }),
-    };
-  }
-  return made.posts;
+  const held = made !== null && made.generation === generation ? made.posts : new Map();
+  const found = held.get(groupId);
+  if (found !== undefined) return found;
+  const posts = createPosts({ newId: () => `post-${generation}-${(counter += 1)}` });
+  made = { generation, posts: new Map([...held, [groupId, posts]]) };
+  return posts;
 }
 
-/** The person is no longer in the group: this session's posts in flight go (on-phone.ts). */
-export function forgetSessionPosts(): void {
-  made = null;
+/** The person is no longer in a group: its posts in flight go (on-phone.ts); every group's unnamed. */
+export function forgetSessionPosts(groupId?: string): void {
+  if (made === null || groupId === undefined) {
+    made = null;
+    return;
+  }
+  made = { ...made, posts: new Map([...made.posts].filter(([id]) => id !== groupId)) };
 }
 
 /**
- * The chat's "clear this" steps for leaving the group (src/leaving/on-phone.ts): its pages and
+ * The chat's "clear this" steps for leaving a group (src/leaving/on-phone.ts): its pages and
  * posts, its unsent words, and the pictures read back.
  */
-export function useChatClearing(): readonly ClearStep[] {
+export function useChatClearing(): (groupId: string) => readonly ClearStep[] {
   const queryClient = useQueryClient();
-  return useMemo(
-    () => [
-      ...chatClearSteps(queryClient, forgetSessionPosts, forgetGroupDrafts),
+  return useCallback(
+    (groupId: string) => [
+      ...chatClearSteps(queryClient, groupId, forgetSessionPosts, forgetGroupDrafts),
       forgetSessionPhotos,
     ],
     [queryClient],
   );
 }
 
-function usePostsState(): PostsState {
-  const posts = sessionPosts();
+function usePostsState(groupId: string): PostsState {
+  const posts = sessionPosts(groupId);
   return useSyncExternalStore(posts.subscribe, posts.state, posts.state);
 }
 
@@ -150,7 +157,7 @@ export type Chat = Readonly<{
 
 /** How a post's photo goes: uploaded, then as the server's photo line (US-209). */
 function usePhotoPorts(): PhotoPorts {
-  const client = useApiClient();
+  const { client } = useGroupClient();
   return useMemo(
     () => ({
       upload: (photo, key) => uploadPhoto(client, photo, key),
@@ -162,8 +169,8 @@ function usePhotoPorts(): PhotoPorts {
 }
 
 function useNewestPage() {
-  const client = useApiClient();
-  return useQuery({ queryKey: queryKeys.chat(), queryFn: () => readChat(client) });
+  const { client, groupId } = useGroupClient();
+  return useQuery({ queryKey: queryKeys.chat(groupId), queryFn: () => readChat(client) });
 }
 
 function useOlder(timeline: Timeline, read: ReadPage, apply: (page: Page) => void) {
@@ -186,7 +193,7 @@ function useOlder(timeline: Timeline, read: ReadPage, apply: (page: Page) => voi
 }
 
 export function useChat(): Chat {
-  const client = useApiClient();
+  const { client, groupId } = useGroupClient();
   const query = useNewestPage();
   const [timeline, setTimeline] = useState<Timeline>(EMPTY_TIMELINE);
   const [missing, setMissing] = useState(false);
@@ -222,16 +229,16 @@ export function useChat(): Chat {
   const photos = usePhotoPorts();
   const post = useCallback(
     (text: string, mentions: readonly Mention[], photo?: PostPhoto) =>
-      sessionPosts().post({ text, mentions, send, live: liveNow(), photo, photos }),
-    [send, photos],
+      sessionPosts(groupId).post({ text, mentions, send, live: liveNow(), photo, photos }),
+    [groupId, send, photos],
   );
   const retry = useCallback(
     (localId: string) => {
       const live: Live = liveNow();
-      void sessionPosts().retry(localId, send, live, photos);
+      void sessionPosts(groupId).retry(localId, send, live, photos);
     },
-    [send, photos],
+    [groupId, send, photos],
   );
-  const posts = usePostsState();
+  const posts = usePostsState(groupId);
   return { query, timeline, posts, missing, older, post, retry, onScreen, readNow, readNewest };
 }

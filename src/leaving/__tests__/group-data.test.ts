@@ -14,7 +14,6 @@ import { PageSchema } from '../../chat/schemas';
 import { TodaySchema } from '../../today/schemas';
 import { todayBody } from '../../today/__tests__/fixtures';
 import { dropGroupData, dropMemberData, GROUP_DATA } from '../group-data';
-import { groupChanged } from '../no-longer-in';
 
 const SAM = { memberId: 'm-sam', displayName: 'Sam', you: true };
 const BOB = { memberId: 'm-bob', displayName: 'Bob', you: false };
@@ -122,13 +121,8 @@ describe('leaving, a removal or a change of group', () => {
     for (const name of groupish) expect(GROUP_DATA[name].leave, name).not.toBe('keep');
   });
 
-  it('knows a change of group from a first read or a rename', () => {
-    const lads = { id: 'g-1', name: 'Lads' };
-    expect(groupChanged(lads, { id: 'g-2', name: 'Lads' })).toBe(true);
-    expect(groupChanged(lads, { ...lads, name: 'Renamed' })).toBe(false);
-    expect(groupChanged(null, lads)).toBe(false);
-    expect(groupChanged(lads, null)).toBe(false);
-  });
+  // PRD-003 US-301: a change of group is now a group lost (no-longer-in.ts watchGroups, pinned in
+  // wiring.test.ts); one group's data goes by its id (below).
 });
 
 describe('a block', () => {

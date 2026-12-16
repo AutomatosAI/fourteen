@@ -21,7 +21,12 @@ function parsed(text: string): unknown {
 }
 
 /** The entry, read through the schema; the fallback when it is missing, unreadable or wrong. */
-export function readKept<T>(store: KeptStore, key: string, schema: z.ZodType<T>, fallback: T): T {
+export function readKept<T>(
+  store: KeptStore,
+  key: string,
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  fallback: T,
+): T {
   try {
     const text = store.getItem(key);
     if (text === null) return fallback;

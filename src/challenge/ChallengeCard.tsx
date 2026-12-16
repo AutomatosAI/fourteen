@@ -8,7 +8,7 @@ import { View } from 'react-native';
 
 import { queryKeys } from '../api/query-keys';
 import { isApiError, userMessage } from '../api/errors';
-import { useApiClient } from '../app-state/session';
+import { useGroupClient } from '../group/use-on-screen';
 import { longDate } from '../lib/calendar';
 import { useOneAtATime } from '../lib/one-at-a-time';
 import { useWhoSees } from '../sharing/use-who-sees';
@@ -27,11 +27,11 @@ function refusalWords(error: unknown): string {
 }
 
 function useSwap() {
-  const client = useApiClient();
+  const { client, groupId } = useGroupClient();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => swapChallenge(client),
-    onSuccess: (today) => queryClient.setQueryData(queryKeys.today(), today),
+    onSuccess: (today) => queryClient.setQueryData(queryKeys.today(groupId), today),
   });
 }
 

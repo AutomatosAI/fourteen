@@ -7,7 +7,10 @@
 // private coach threads, both the person's. A store another feature owns (the group chat, say)
 // is cleared through a "clear this" step the caller passes. Every step is tried, each failure
 // logged by its class only, and none stops the others: the person has left on the server whatever
-// the phone manages. Pure over its ports; use-leaving.ts wires the app's.
+// the phone manages. With several groups (PRD-003 US-301) the group is named: only its answers, its
+// kept mark and its chat go, and the dry answers waiting and the daily question stay while the
+// person is still in another group (they are the person's, for every group). Pure over its ports;
+// use-leaving.ts wires the app's.
 
 import { queryKeys } from '../api/query-keys';
 import { dropGroupData, REMOVED_ON_LEAVE, type GroupCache } from './group-data';
@@ -24,6 +27,10 @@ export type GroupClearDeps = Readonly<{
   cancelReminder: () => Promise<void>;
   /** The other features' stores of the group (the chat): each cleared in turn. */
   alsoClear?: readonly ClearStep[];
+  /** The group the person is no longer in; every group's data when left out. */
+  groupId?: string;
+  /** Still in another group: what is the person's for every group stays (default false). */
+  othersLeft?: boolean;
 }>;
 
 /**
@@ -46,10 +53,15 @@ async function tried(what: string, step: ClearStep): Promise<boolean> {
 
 /** Clears the group from the phone; answers how many steps failed (0 when all went). */
 export async function clearGroupFromPhone(deps: GroupClearDeps): Promise<number> {
+  const lastGroup: readonly (readonly [string, ClearStep])[] = deps.othersLeft
+    ? []
+    : [
+        ['the waiting dry answers', () => deps.storage().removeItem(OUTBOX_STORAGE_KEY)],
+        ['the daily question', deps.cancelReminder],
+      ];
   const steps: readonly (readonly [string, ClearStep])[] = [
-    ['the cached answers', () => dropGroupData(deps.queryClient)],
-    ['the waiting dry answers', () => deps.storage().removeItem(OUTBOX_STORAGE_KEY)],
-    ['the daily question', deps.cancelReminder],
+    ['the cached answers', () => dropGroupData(deps.queryClient, deps.groupId)],
+    ...lastGroup,
     ...(deps.alsoClear ?? []).map((step) => ['a feature’s store', step] as const),
     ['the person', () => deps.queryClient.invalidateQueries({ queryKey: queryKeys.me() })],
   ];

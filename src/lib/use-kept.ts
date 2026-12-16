@@ -26,7 +26,11 @@ function storedText(key: string): string | null {
 }
 
 /** An entry by its key; every set tells each screen that reads it. */
-export function keptEntry<T>(key: string, schema: z.ZodType<T>, fallback: T): KeptEntry<T> {
+export function keptEntry<T>(
+  key: string,
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  fallback: T,
+): KeptEntry<T> {
   let seen: Readonly<{ text: string | null; value: T }> | null = null;
   const listeners = new Set<() => void>();
   const get = () => {
