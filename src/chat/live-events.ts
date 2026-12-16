@@ -16,8 +16,7 @@ import { parseSSEFrames } from '../core/web/hooks/use-board-event-stream';
 const EVENT_SEPARATOR = '\n\n';
 
 export type LiveEvent =
-  | Readonly<{ kind: 'changed' }>
-  | Readonly<{ kind: 'answering'; coach: Coach; on: boolean }>;
+  Readonly<{ kind: 'changed' }> | Readonly<{ kind: 'answering'; coach: Coach; on: boolean }>;
 
 const AnsweringSchema = z.object({ coach: CoachSchema, on: z.boolean() });
 

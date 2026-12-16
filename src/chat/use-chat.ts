@@ -197,6 +197,43 @@ function useOlder(timeline: Timeline, read: ReadPage, apply: (page: Page) => voi
   return { more: timeline.before !== null, loading, load };
 }
 
+/** The person's posts: sent through the client, a photo uploaded first, and Try again. */
+function useSending() {
+  const client = useApiClient();
+  const send = useCallback(
+    (post: Parameters<typeof postChatMessage>[1]) => postChatMessage(client, post),
+    [client],
+  );
+  const photos = usePhotoPorts();
+  const post = useCallback(
+    (text: string, mentions: readonly Mention[], photo?: PostPhoto) =>
+      sessionPosts().post({ text, mentions, send, live: liveNow(), photo, photos }),
+    [send, photos],
+  );
+  const retry = useCallback(
+    (localId: string) => {
+      const live: Live = liveNow();
+      void sessionPosts().retry(localId, send, live, photos);
+    },
+    [send, photos],
+  );
+  return { post, retry };
+}
+
+/**
+ * What is new, while the chat is on screen: the live stream (use-live.ts), and the poll, once a
+ * minute while the stream is up and every 5 seconds while it is not; `readNow` polls at once.
+ */
+function useNews(timeline: Timeline, read: ReadPage, apply: ApplyPoll) {
+  const onScreen = useOnScreen();
+  const [nudge, setNudge] = useState(0);
+  const readNow = useCallback(() => setNudge((count) => count + 1), []);
+  const live = useLive(onScreen, readNow);
+  const every = live.up ? LIVE_POLL_MS : POLL_MS;
+  usePoll({ on: onScreen, every, nudge }, timeline, read, apply);
+  return { onScreen, readNow, live };
+}
+
 export function useChat(): Chat {
   const client = useApiClient();
   const query = useNewestPage();
@@ -216,12 +253,7 @@ export function useChat(): Chat {
   const applyOlder = useCallback((page: Page) => {
     setTimeline((current) => withOlder(current, page));
   }, []);
-  const onScreen = useOnScreen();
-  const [nudge, setNudge] = useState(0);
-  const readNow = useCallback(() => setNudge((count) => count + 1), []);
-  const live = useLive(onScreen, readNow);
-  const every = live.up ? LIVE_POLL_MS : POLL_MS;
-  usePoll({ on: onScreen, every, nudge }, timeline, read, applyPoll);
+  const { onScreen, readNow, live } = useNews(timeline, read, applyPoll);
   const older = useOlder(timeline, read, applyOlder);
   const { refetch } = query;
   const readNewest = useCallback(async () => {
@@ -229,36 +261,9 @@ export function useChat(): Chat {
     const data = answer.data;
     if (data !== undefined) setTimeline((current) => fromNewest(data, current));
   }, [refetch]);
-  const send = useCallback(
-    (post: Parameters<typeof postChatMessage>[1]) => postChatMessage(client, post),
-    [client],
-  );
-  const photos = usePhotoPorts();
-  const post = useCallback(
-    (text: string, mentions: readonly Mention[], photo?: PostPhoto) =>
-      sessionPosts().post({ text, mentions, send, live: liveNow(), photo, photos }),
-    [send, photos],
-  );
-  const retry = useCallback(
-    (localId: string) => {
-      const live: Live = liveNow();
-      void sessionPosts().retry(localId, send, live, photos);
-    },
-    [send, photos],
-  );
+  const { post, retry } = useSending();
   const posts = usePostsState();
   const answering = answeringShown(live.answering, live.now, askedHere(posts));
-  return {
-    query,
-    timeline,
-    posts,
-    missing,
-    older,
-    post,
-    retry,
-    onScreen,
-    answering,
-    readNow,
-    readNewest,
-  };
+  const reads = { query, timeline, missing, older, onScreen, readNow, readNewest };
+  return { ...reads, posts, post, retry, answering };
 }

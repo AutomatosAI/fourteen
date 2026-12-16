@@ -6,8 +6,11 @@
 // the reply arriving, so the line would say it twice. Pure.
 
 import type { Coach } from '../coaches/coaches';
+import { COACH_NAME } from '../coaches/strings';
+import { listInWords } from '../lib/words';
 import type { LiveEvent } from './live-events';
 import type { PostsState } from './posts';
+import { CHAT_COPY } from './strings';
 
 export const ANSWERING_MOST_MS = 3 * 60_000;
 
@@ -50,6 +53,15 @@ export function answeringShown(
 
 /** When the next coach shown now stops showing by time alone (ms since the epoch); null for none. */
 export function nextExpiry(state: Answering, now: number): number | null {
-  const ends = [...state.values()].map((since) => since + ANSWERING_MOST_MS).filter((end) => end > now);
+  const ends = [...state.values()]
+    .map((since) => since + ANSWERING_MOST_MS)
+    .filter((end) => end > now);
   return ends.length === 0 ? null : Math.min(...ends);
+}
+
+/** The line's words for these coaches ("Chef is answering…"); null for none. */
+export function answeringWords(coaches: readonly Coach[]): string | null {
+  if (coaches.length === 0) return null;
+  const names = listInWords(coaches.map((coach) => COACH_NAME[coach]));
+  return CHAT_COPY.answering(names, coaches.length > 1);
 }

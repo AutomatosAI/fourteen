@@ -56,7 +56,10 @@ function useStream(
       .then(() => current() && dispatch({ type: 'ended' }))
       .catch((error: unknown) => {
         if (!current()) return;
-        logger.warn('[chat] the live stream failed', error instanceof Error ? error.name : 'unknown');
+        logger.warn(
+          '[chat] the live stream failed',
+          error instanceof Error ? error.name : 'unknown',
+        );
         dispatch({ type: 'failed', retry: liveRetryable(error) });
       });
     return () => controller.abort();

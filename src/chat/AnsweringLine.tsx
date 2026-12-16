@@ -4,18 +4,10 @@
 // (useAnnounce), and TalkBack hears its live region. Words, not colour alone.
 
 import type { Coach } from '../coaches/coaches';
-import { COACH_NAME } from '../coaches/strings';
-import { listInWords } from '../lib/words';
 import { Text, useAnnounce } from '../ui';
-import { CHAT_COPY } from './strings';
+import { answeringWords } from './answering';
 
 const LINE_LEVEL = 5;
-
-/** The line's words for these coaches; null for none. */
-export function answeringWords(coaches: readonly Coach[]): string | null {
-  if (coaches.length === 0) return null;
-  return CHAT_COPY.answering(listInWords(coaches.map((coach) => COACH_NAME[coach])), coaches.length > 1);
-}
 
 export function AnsweringLine({ coaches }: { readonly coaches: readonly Coach[] }) {
   const words = answeringWords(coaches);

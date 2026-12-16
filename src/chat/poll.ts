@@ -23,7 +23,11 @@ export type PollResult = 'ok' | 'failed';
  * How long to wait before the next poll, from the last wait and how the last poll went. `every`
  * is the wait while reads go: POLL_MS, or LIVE_POLL_MS while the live stream is up.
  */
-export function nextPollWait(lastWait: number, result: PollResult, every: number = POLL_MS): number {
+export function nextPollWait(
+  lastWait: number,
+  result: PollResult,
+  every: number = POLL_MS,
+): number {
   if (result === 'ok') return every;
   return Math.min(Math.max(lastWait, every) * 2, Math.max(POLL_MOST_MS, every));
 }

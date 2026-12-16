@@ -39,27 +39,40 @@ export function isStreaming(state: LiveState): boolean {
   return state.status === 'opening' || state.status === 'open';
 }
 
+/** The stream ended or failed: wait (more each failure in a row), or stop for good. */
+function afterStream(
+  state: LiveState,
+  input: Extract<LiveInput, { type: 'ended' | 'failed' }>,
+): LiveState {
+  if (!isStreaming(state)) return state;
+  if (input.type === 'ended') return { ...state, status: 'waiting', failures: 0 };
+  return input.retry
+    ? { ...state, status: 'waiting', failures: state.failures + 1 }
+    : { ...state, status: 'refused' };
+}
+
+/** The state opens a new stream: from closed when shown, from waiting when the wait is over. */
+function opening(state: LiveState, from: LiveStatus): LiveState {
+  if (state.status !== from) return state;
+  return {
+    status: 'opening',
+    failures: from === 'closed' ? 0 : state.failures,
+    opens: state.opens + 1,
+  };
+}
+
 export function nextLive(state: LiveState, input: LiveInput): LiveState {
   switch (input.type) {
     case 'show':
-      return state.status === 'closed'
-        ? { status: 'opening', failures: 0, opens: state.opens + 1 }
-        : state;
+      return opening(state, 'closed');
     case 'hide':
       return { ...LIVE_CLOSED, opens: state.opens };
     case 'opened':
       return state.status === 'opening' ? { ...state, status: 'open', failures: 0 } : state;
-    case 'ended':
-      return isStreaming(state) ? { ...state, status: 'waiting', failures: 0 } : state;
-    case 'failed':
-      if (!isStreaming(state)) return state;
-      return input.retry
-        ? { ...state, status: 'waiting', failures: state.failures + 1 }
-        : { ...state, status: 'refused' };
+    case 'waited':
+      return opening(state, 'waiting');
     default:
-      return state.status === 'waiting'
-        ? { ...state, status: 'opening', opens: state.opens + 1 }
-        : state;
+      return afterStream(state, input);
   }
 }
 
