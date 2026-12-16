@@ -24,6 +24,13 @@ Node 22, TypeScript (ES modules), Express 5, Postgres through `pg`, `node-pg-mig
 Every `/v1` route takes `Authorization: Bearer <Clerk session token>`. `docs/api.md` has the
 bodies and the answers.
 
+A person may be in up to 5 groups (docs/api.md, "More than one group"). Every route about one group
+takes `?group={groupId}` (`src/routes/which-group.ts`): a value of the wrong shape is 400
+`invalid_request`, a group the caller is not in now 404 `no_group`; with none named, a `GET` answers
+for the group joined first and any other method of a person in several is 400 `group_needed`. The
+check-ins, dry answers, targets and plans are kept in every group of the person's that takes them,
+in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
+
 | Route | Consent gate | What it does |
 | --- | --- | --- |
 | `GET /healthz` | (no sign-in) | 200 `{status: "ok"}` while the process is up. Touches nothing else |
@@ -33,61 +40,61 @@ bodies and the answers.
 | `GET /delete-account` | (no sign-in) | How to delete an account, in the app or by email, and what is deleted and kept: the page the store listing links to. The words are `src/legal/delete-account.ts`, true to delete all (below); the in-app labels are held equal to the app's strings files by its test |
 | `GET /.well-known/assetlinks.json` | (no sign-in) | Android App Links: the app `com.automatos.fourteen` may open this host's links, signed with a certificate in `ANDROID_CERT_SHA256` (none listed when unset). `application/json`, no redirect |
 | `GET /.well-known/apple-app-site-association` | (no sign-in) | iOS universal links: the app `KGVA9933BG.com.automatos.fourteen` opens `/j/*`. `application/json`, no redirect. The ids are `src/routes/app-links.ts`'s, held equal to `app.json` and `eas.json` |
-| `GET /v1/me` | open | The person (made on their first call): id, display name, consent, group, targets |
+| `GET /v1/me` | open | The person (made on their first call): id, display name, consent, `groups` (joined first first, each with its `mark`), `group` (the first), targets |
 | `POST /v1/consent` | open | Records the agreement here, then in Automatos (below) |
-| `PUT /v1/me/name` | gated | The name the group sees |
-| `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite |
-| `GET /v1/groups/current` | gated | The caller's group as they see it |
+| `PUT /v1/me/name` | gated | The name the group sees: refused when another member of any of the person's groups holds it |
+| `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite, the caller's targets copied in |
+| `GET /v1/groups/current` | gated | The caller's group (`?group=`) as they see it |
 | `PATCH /v1/groups/current` | gated | The owner changes the name, a season's targets and forfeit (the current one, or the one `seasonId` names), or the banter level |
 | `POST /v1/groups/current/seasons` | gated | The owner adds a season: a warm-up, or the next one. The same dates sent again by the same owner answer 200 with nothing written |
 | `PUT /v1/groups/current/seasons/{id}/dates` | gated | The owner moves a season that has not started |
 | `POST /v1/groups/current/invite` | gated | The owner makes a new invite; the open one stops |
 | `DELETE /v1/groups/current/invite` | gated | The owner cancels the open invite |
 | `GET /v1/invites/{code}` | gated | What "Join" shows: the group's name, the members' names, the forfeit, whether it is full |
-| `POST /v1/invites/{code}/join` | gated | Joins the code's group |
-| `PUT /v1/me/targets` | gated | The person's sessions a week and whether they do dry days, from this week on |
-| `PUT /v1/dry-days/{date}` | gated | The person's dry answer for an open day |
-| `POST /v1/check-ins` | gated | A session (20 minutes or more): one a person a day; health takes the place of manual |
-| `DELETE /v1/check-ins/{date}` | gated | Takes back the check-in of an open day |
-| `GET /v1/today` | gated | Everything the Today place shows |
-| `GET /v1/me/days` | gated | The person's own days, from a date to a date |
-| `GET /v1/boards` | gated | Every board, the crowns, and the season's end |
+| `POST /v1/invites/{code}/join` | gated | Joins the code's group, the joiner's targets copied in |
+| `PUT /v1/me/targets` | gated | The person's sessions a week and whether they do dry days, from this week on, in every group |
+| `PUT /v1/dry-days/{date}` | gated | The person's dry answer for an open day, in every group where it is open |
+| `POST /v1/check-ins` | gated | A session (20 minutes or more): one a person a day in each group, on its clock; health takes the place of manual |
+| `DELETE /v1/check-ins/{date}` | gated | Takes back the check-in of an open day, the same session in every group where its day is open |
+| `GET /v1/today` | gated | Everything the Today place shows (`?group=`), with the person's own open days and plans from all their groups |
+| `GET /v1/me/days` | gated | The person's own days in a group, from a date to a date |
+| `GET /v1/boards` | gated | Every board, the crowns, and the season's end, of a group |
 | `POST /v1/coaches/{coach}/turns` | gated | A private turn with `auto`, `trainer` or `chef`: the stream of the reply |
 | `GET /v1/memories` | gated | What Auto knows about the person (their memories in Automatos) |
 | `DELETE /v1/memories/{id}` | gated | Forgets one |
 | `DELETE /v1/memories` | gated | Forgets every one, one by one, until none is left |
 | `GET /v1/groups/current/chat` | gated | The timeline: the room's messages and the event lines; `?before=` and `?after=` (the poll) |
 | `POST /v1/groups/current/chat/messages` | gated | A post in the room; with a coach mentioned, the stream of the coaches' turns |
-| `POST /v1/pint` | gated | The pint button: the press kept, a line in the group if asked, Auto's reply as a stream |
-| `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up |
+| `POST /v1/pint` | gated | The pint button: the press kept in the group named, a line there if asked, Auto's reply as a stream; the limits are the person's |
+| `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up, from a press in any group |
 | `GET /v1/me/sharing` | gated | The person's switches on what the group sees: check-ins, dry days, a push when they check in |
 | `PUT /v1/me/sharing` | gated | Sets the three |
-| `GET /v1/me/notifications` | gated | Friends' check-ins, quiet hours (the group's clock) and the mute of their group |
+| `GET /v1/me/notifications` | gated | Friends' check-ins, quiet hours (the group's clock) and the mute of the group named |
 | `PUT /v1/me/notifications` | gated | Sets the three |
 | `PUT /v1/me/push-token` | open | Registers the phone's Expo push token for the person (at most 5; the token moves to its last registrant) |
 | `DELETE /v1/me/push-token` | open | Forgets a token (sign-out) |
-| `POST /v1/groups/current/leave` | gated | The caller leaves the group |
+| `POST /v1/groups/current/leave` | gated | The caller leaves the group named; their other groups are untouched |
 | `DELETE /v1/groups/current/members/{memberId}` | gated | The owner removes a member, who cannot join that group again |
-| `DELETE /v1/me` | open | Delete all: Automatos, Clerk, then the server's own record (below) |
-| `GET /v1/blocks` | gated | The people the caller blocked who are in their group |
-| `PUT /v1/blocks/{memberId}` | gated | Blocks the person who holds that membership |
+| `DELETE /v1/me` | open | Delete all: Automatos, Clerk, every membership ended as leaving ends it, then the server's own record (below) |
+| `GET /v1/blocks` | gated | The people the caller blocked who are in any of their groups, each once |
+| `PUT /v1/blocks/{memberId}` | gated | Blocks the person who holds that membership (in any of the caller's groups); it holds in every group |
 | `DELETE /v1/blocks/{memberId}` | gated | Unblocks them |
 | `POST /v1/reports` | gated | Reports a group chat item or a book item (kept here) or a coach's private reply (passed on to Automatos) |
 | `POST /v1/workouts/drafts` | gated | Trainer drafts a workout: a coach turn in a conversation of its own, read with the book's schema (below) |
 | `POST /v1/recipes/drafts` | gated | Chef drafts a recipe, the same way |
-| `GET /v1/book` | gated | The person's own workouts and recipes, and their group's book |
+| `GET /v1/book` | gated | The person's own workouts and recipes (each with `sharedIn`), and the named group's book |
 | `POST /v1/book` | gated | Keeps a workout or a recipe (at most 100 a person) |
 | `DELETE /v1/book/{id}` | gated | Deletes one of the person's own, and its line when shared |
-| `PUT /v1/book/{id}/share` | gated | Shares the person's own item with their group, with a `book` line |
+| `PUT /v1/book/{id}/share` | gated | Shares the person's own item into the group named, with a `book` line there |
 | `DELETE /v1/book/{id}/share` | gated | Takes an item out of the group's book: the one who added it, or the owner |
 | `POST /v1/book/{id}/copy` | gated | Saves a copy of one in the group's book as the person's own |
 | `POST /v1/groups/current/challenge/swap` | gated | The owner swaps the week's challenge, once a week, while nobody has done it |
 | `PUT /v1/groups/current/chat/events/{id}/cheer` | gated | Cheers a line about a friend |
 | `DELETE /v1/groups/current/chat/events/{id}/cheer` | gated | Takes the cheer back |
-| `PUT /v1/plans/{date}` | gated | The person is in for a session today or tomorrow |
-| `DELETE /v1/plans/{date}` | gated | Takes the plan back |
+| `PUT /v1/plans/{date}` | gated | The person is in for a session today or tomorrow, in every group where the date is one of those |
+| `DELETE /v1/plans/{date}` | gated | Takes the plan back in every group |
 | `POST /v1/photos` | gated, photos | Takes a JPEG (raw bytes, `Idempotency-Key`), strips its metadata and keeps it (`src/photos/upload.ts`) |
-| `GET /v1/photos/{id}` | gated | The picture, to its person or a member of its group who may see it (`src/photos/access.ts`) |
+| `GET /v1/photos/{id}` | gated | The picture, to its person or a member of its own group who may see it (`src/photos/access.ts`) |
 | `DELETE /v1/photos/{id}` | gated | Its person deletes it, wherever it is |
 | `POST /v1/groups/current/chat/photos` | gated, photos | A photo line in the group's chat |
 | `PUT /v1/check-ins/{date}/photo` | gated, photos | The picture on the person's check-in for an open day |
@@ -182,8 +189,8 @@ counted as Postgres prints jsonb (a space after each colon and comma), so an ite
 in words and never the database's refusal; and it looks for the R9 words with format characters
 (`\p{Cf}`) taken out and compatibility forms folded (NFKC).
 
-**The book** (`src/book/`): `book_items`, a person's own; sharing sets the membership it is shared
-under and writes the `book` line in one transaction under the group's lines lock, then the member's
+**The book** (`src/book/`): `book_items`, a person's own; sharing into a group adds a row to
+`book_shares` (the membership it is shared under, and when) and writes the `book` line in one transaction under the group's lines lock, then the member's
 row. Taking an item out, deleting it, leaving, removal and delete all take the line back (its title
 emptied, its cheers deleted); copies are the copier's own rows and stay. A delete locks the lines of
 every group the item's line is or could be in (where it is shared, where its line is, the person's
@@ -222,14 +229,21 @@ the presses marked `answered`, read holding the turn lease); a press is never re
 turns-a-day limit and does not count towards it; the group line at most once a member in 30
 minutes.
 
-**People and groups.** One group a person; 20 people a group. A join locks the group's row,
+**People and groups.** Up to 5 groups a person (`members_person_cap`, a trigger taking the
+person's row lock, so the fifth and sixth joined at once leave one 409 `too_many_groups`), one
+current membership a person and group (`members_one_current_membership`); 20 people a group. A join locks the group's row,
 counts its members and inserts only below 20, so two joins racing for the last place get one 200
 and one 409 `group_full`; the database refuses the same cases on its own (below). Other members are
 named by a `memberId` made for the membership: a person's product id is in no answer but their own.
 A write of a membership's rows or lines (targets, a dry answer, a check-in, a pint press) and a
 leave exclude each other on the member's row, in one lock order (the group, its lines, the member:
 `src/groups/current-member.ts`); a write that finds the membership ended is 404 `no_group` and
-leaves nothing on it.
+leaves nothing on it. A write kept in several groups takes them in group id order, each group's
+lines then its member's row, in one transaction, passing over a membership that has ended. A
+rename locks every group of the person's (group id order), then the person's row, and a join locks
+the person's row before it reads the name, so no group ever holds one name twice. Delete all ends
+every membership one by one (each group gets a new owner, or goes), and its last step takes the
+person's row lock and refuses while any membership is still current.
 A display name is 1 to 40 letters of any alphabet, digits, space, `.`, `'`, `’` and `-`, with at
 most three combining marks in a row. A group's name is 1 to 40 characters of any text but control
 characters, line or paragraph breaks and bidirectional overrides, with one character that is not
@@ -281,11 +295,13 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `check_in_not_found` | 404 | A picture for a day with no check-in |
 | `picture_refused` | 422 | Automatos would not take a picture sent to a coach (its 413 or 422); one plain sentence |
 | `owner_only` | 403 | A group change by a member who is not its owner |
-| `no_group` | 404 | A group route for a person in none |
+| `no_group` | 404 | A group route for a person in none, or naming a group the caller is not in |
 | `invite_not_found` | 404 | A code that never existed, has expired, was cancelled or was replaced |
 | `consent_version_stale` | 409 | `POST /v1/consent` with a wording that is not the current one |
 | `name_required` | 409 | Starting or joining a group with no display name |
-| `already_in_group` | 409 | Starting or joining a group while in one |
+| `already_in_group` | 409 | Joining a group the person is in now |
+| `too_many_groups` | 409 | Starting or joining a group while in 5 (also when the database refuses it: `members_person_cap`) |
+| `group_needed` | 400 | A write (not a `GET`) to a route about one group, by a person in several, with no `?group=` |
 | `group_full` | 409 | Joining a group of 20 |
 | `session_not_finished` | 409 | A check-in whose `startedAt` plus `minutes` is more than 5 minutes after the server's clock (`CHECK_IN_CLOCK_SKEW_MS`); nothing is kept |
 | `not_in_season` | 409 | A day outside the current season (and not the last day of the one before, below), or before the person joined the group |
@@ -568,11 +584,14 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `reports` | A report: the reporter, the group, the target (`message`, `event` or `private_reply`) and its id, the author (person or coach), the words as they stood, the reason, the note, Automatos's answer, the time | An unknown target or reason; a note over 500 characters; a second report of one item by one person |
 | `chat_events` (PRD-002) | The `book`, `plan`, `challenge_set` and `challenge_done` lines (`migrations/1797292800000_fourteen-every-day-lines.sql`); `season` is also a known type, for the seasons work | A challenge line with no week; a plan with no day; a member line of these types with no member, but a challenge's |
 | `pushes`, `push_days`, `reports` (PRD-002) | The `challenge_set`, `cheer` and `plan` kinds; the `plan` once-a-day claim; the `book` report target | |
-| `book_items` | A person's workouts and recipes (`migrations/1797292800001_fourteen-book.sql`): `kind`, `content` (the checked JSON), `written_by` (a coach only when a draft receipt proves it), `created_at`, and the membership it is shared under, with when (null: not shared) | Content over 16 KB; an unknown kind or writer; a share with no time; a second `book` line for one item |
+| `book_items` | A person's workouts and recipes (`migrations/1797292800001_fourteen-book.sql`): `kind`, `content` (the checked JSON), `written_by` (a coach only when a draft receipt proves it), `created_at`; until the several-groups migration, the membership it is shared under, with when (null: not shared) | Content over 16 KB; an unknown kind or writer; a share with no time; a second `book` line for one item |
 | `challenges` | One a group a week (`migrations/1797292800002_fourteen-challenges.sql`): `week_monday` (the week's first day in its season, the key the crown and round-up use), `kind`, `swapped`, `set_at`. No person | An unknown kind; a second `challenge_set` line a week, or a second `challenge_done` a member a week |
 | `draft_receipts` | The server's witness of a coach's draft (`migrations/1797292800001_fourteen-book.sql`): person, coach, kind, a SHA-256 of the content, when. No word. Deleted after a day | An unknown coach or kind; a hash that is not 64 hex characters |
 | `cheers` | One a member a line (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member, when | A second cheer of one line by one member; a second `plan` line a member a day |
 | `cheers_pushed` | That a member's cheer of a line was pushed, once ever (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member. Goes with the line and the membership | A second mark of one line by one member |
+| `members` (several groups) | `members_one_current_group` gone: one current membership a person and group (`members_one_current_membership`), and `members_person_cap`, a trigger that locks the person's row and counts their current memberships (`migrations/1797465600000_fourteen-several-groups.sql`, as are the rest below) | A second current membership in one group; a sixth current group |
+| `book_shares` | An item shared into a group: the item, the membership that shared it, when; the shares that `book_items.shared_member_id` and `shared_at` held are carried over and those columns go. Goes with its item and with its membership | A second share of one item by one membership |
+| `chat_events` (several groups) | One `book` line an item and group (`chat_events_one_book_line`) | A second `book` line for one item in one group |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
 `reports`, which keeps its words with the reporter and the author set to null, and `seasons.added_by`,
