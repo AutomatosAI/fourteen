@@ -4,7 +4,10 @@
 // logged or answered back to anyone but its sender.
 //
 // An update locks the member's row while the membership is current (groups/current-member.ts), so a
-// leave in flight either deletes the row it wrote or refuses it (404 no_group). A row goes when the
+// leave in flight either deletes the row it wrote or refuses it (404 no_group). Only a start (the
+// person's own tap) writes a new row; an update without one is one UPDATE of a row of the season
+// that is there, under the lock a stop (`remove`) takes too, so an update on its way when the person
+// stops can never bring the row back: it finds none and writes nothing. A row goes when the
 // member stops sharing, leaves or deletes everything (groups/leaving.ts deletes it with the
 // membership's rows), when the group's next season begins, and 30 days after its season ends
 // (`expire`, a job).
@@ -12,7 +15,7 @@
 import { z } from 'zod';
 
 import { lockCurrent } from '../groups/current-member.js';
-import type { Db } from '../people/db.js';
+import type { Db, Queryable } from '../people/db.js';
 import { nextShare, type Sent, type Share } from './counts.js';
 
 /** A share is kept this many days after its season ends. */
@@ -24,10 +27,11 @@ export type Shared = Readonly<{ memberId: string; counts: number }>;
 export interface WeightStore {
   /** The member's share in the season, or null. */
   shareOf(memberId: string, seasonId: string): Promise<Share | null>;
-  /** Brings the member's share up to date with what they sent: the share after it. Throws
-   * MembershipEnded when the membership has ended. */
-  update(memberId: string, sent: Sent, at: Date): Promise<Share>;
-  /** Stops the member sharing: their figures go. */
+  /** Brings the member's share up to date with what they sent: the share after it. With `start`, it
+   * turns sharing on when it is off; without, null when no share of the sent season is on, and
+   * nothing is written. Throws MembershipEnded when the membership has ended. */
+  update(memberId: string, sent: Sent, at: Date, start: boolean): Promise<Share | null>;
+  /** Stops the member sharing, under the member's lock: their figures go. */
   remove(memberId: string): Promise<void>;
   /** The current members of the group who share in the season. */
   sharedIn(groupId: string, seasonId: string): Promise<Shared[]>;
@@ -50,18 +54,42 @@ function shareOfRow(row: unknown): Share {
 
 const SHARE_COLUMNS = 'season_id, week::text AS week, counts, base';
 
-async function update(db: Db, memberId: string, sent: Sent, at: Date): Promise<Share> {
+/** A start: the share written whether or not one was on (a new season's starts from 0). */
+async function started(tx: Queryable, memberId: string, share: Share, at: Date): Promise<Share> {
+  await tx.query(
+    `INSERT INTO weight_shares (member_id, season_id, week, counts, base, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (member_id) DO UPDATE SET season_id = EXCLUDED.season_id, week = EXCLUDED.week, counts = EXCLUDED.counts,
+       base = EXCLUDED.base, updated_at = EXCLUDED.updated_at`,
+    [memberId, share.seasonId, share.week, share.counts, share.base, at],
+  );
+  return share;
+}
+
+/** An update: written only over the row of the same season that is there; null when there is none. */
+async function updated(tx: Queryable, memberId: string, share: Share, at: Date): Promise<Share | null> {
+  const result = await tx.query(
+    `UPDATE weight_shares SET week = $3, counts = $4, base = $5, updated_at = $6
+      WHERE member_id = $1 AND season_id = $2 RETURNING member_id`,
+    [memberId, share.seasonId, share.week, share.counts, share.base, at],
+  );
+  return result.rows.length === 0 ? null : share;
+}
+
+async function update(db: Db, memberId: string, sent: Sent, at: Date, start: boolean): Promise<Share | null> {
   return db.transaction(async (tx) => {
     await lockCurrent(tx, memberId);
     const found = await tx.query(`SELECT ${SHARE_COLUMNS} FROM weight_shares WHERE member_id = $1`, [memberId]);
-    const share = nextShare(found.rows[0] === undefined ? null : shareOfRow(found.rows[0]), sent);
-    await tx.query(
-      `INSERT INTO weight_shares (member_id, season_id, week, counts, base, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (member_id) DO UPDATE SET season_id = EXCLUDED.season_id, week = EXCLUDED.week, counts = EXCLUDED.counts,
-         base = EXCLUDED.base, updated_at = EXCLUDED.updated_at`,
-      [memberId, share.seasonId, share.week, share.counts, share.base, at],
-    );
-    return share;
+    const previous = found.rows[0] === undefined ? null : shareOfRow(found.rows[0]);
+    if (start) return started(tx, memberId, nextShare(previous, sent), at);
+    return previous === null || previous.seasonId !== sent.seasonId ? null : updated(tx, memberId, nextShare(previous, sent), at);
+  });
+}
+
+/** A stop: the member's row locked (as an update locks it), then the share deleted. */
+async function remove(db: Db, memberId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.query('SELECT 1 FROM members WHERE id = $1 FOR UPDATE', [memberId]);
+    await tx.query('DELETE FROM weight_shares WHERE member_id = $1', [memberId]);
   });
 }
 
@@ -85,10 +113,8 @@ export function createWeightStore(db: Db): WeightStore {
       ]);
       return found.rows[0] === undefined ? null : shareOfRow(found.rows[0]);
     },
-    update: (memberId: string, sent: Sent, at: Date) => update(db, memberId, sent, at),
-    remove: async (memberId: string): Promise<void> => {
-      await db.query('DELETE FROM weight_shares WHERE member_id = $1', [memberId]);
-    },
+    update: (memberId: string, sent: Sent, at: Date, start: boolean) => update(db, memberId, sent, at, start),
+    remove: (memberId: string): Promise<void> => remove(db, memberId),
     sharedIn: async (groupId: string, seasonId: string): Promise<Shared[]> => {
       const result = await db.query(
         `SELECT w.member_id, w.counts FROM weight_shares w JOIN members m ON m.id = w.member_id

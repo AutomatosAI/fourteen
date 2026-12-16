@@ -1,7 +1,8 @@
 // Share as percent (docs/api.md, "Share as percent"): PUT and DELETE /v1/me/weight-share, the figure
-// that counts across the season's weeks, the weight board in GET /v1/boards, what is kept (never the
-// percent sent), when the figures go, and that a percent reaches nothing else: no log line, no line
-// on the timeline, no push, nothing sent to Automatos.
+// that counts across the season's weeks, that only a start turns sharing on (an update on its way
+// when the person stops never brings it back), the weight board in GET /v1/boards, what is kept
+// (never the percent sent), when the figures go, and that a percent reaches nothing else: no log
+// line, no line on the timeline, no push, nothing sent to Automatos.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -21,7 +22,13 @@ afterAll(() => db.close());
 
 type WeightBoard = { people: Array<{ memberId: string; displayName: string; counts: number; rank: number }> } | null;
 
+/** The person's own tap on the switch: turns sharing on, or brings it up to date. */
 function share(h: Harness, who: Someone, percent: unknown) {
+  return h.request({ method: 'PUT', url: '/v1/me/weight-share', headers: who.headers, payload: { percent, start: true } });
+}
+
+/** The phone bringing a share up to date: never turns it on. */
+function update(h: Harness, who: Someone, percent: number) {
   return h.request({ method: 'PUT', url: '/v1/me/weight-share', headers: who.headers, payload: { percent } });
 }
 
@@ -34,7 +41,7 @@ const weightBoardOf = (h: Harness, who: Someone): Promise<WeightBoard> =>
 
 const sharingOf = (h: Harness, who: Someone) => getJson<{ weight: { counts: number } | null }>(h, who, '/v1/me/sharing');
 
-async function rowsKept(): Promise<unknown[]> {
+async function rowsKept(): Promise<readonly unknown[]> {
   return (await db.query('SELECT season_id, week::text AS week, counts, base FROM weight_shares ORDER BY counts')).rows;
 }
 
@@ -61,13 +68,13 @@ describe('PUT /v1/me/weight-share', () => {
     expect(await sharingOf(h, sam)).toMatchObject({ weight: null });
     expect((await share(h, sam, -0.6)).json()).toEqual({ percent: -0.6, counts: -0.6 });
     setClock(h, '2027-01-12T08:00:00Z');
-    expect((await share(h, sam, -2.4)).json()).toEqual({ percent: -2.4, counts: -1.6 });
+    expect((await update(h, sam, -2.4)).json()).toEqual({ percent: -2.4, counts: -1.6 });
     expect(await rowsKept()).toEqual([expect.objectContaining({ week: '2027-01-11', counts: -16, base: -6 })]);
     expect(JSON.stringify(await rowsKept())).not.toContain('-24');
     expect(await columnsKept()).toEqual(['base', 'counts', 'member_id', 'season_id', 'updated_at', 'week']);
     expect(await sharingOf(h, sam)).toMatchObject({ weight: { counts: -1.6 } });
     setClock(h, '2027-01-26T08:00:00Z');
-    expect((await share(h, sam, -2.4)).json()).toEqual({ percent: -2.4, counts: -2.4 });
+    expect((await update(h, sam, -2.4)).json()).toEqual({ percent: -2.4, counts: -2.4 });
     expect((await share(h, sam, -1.9)).json()).toEqual({ percent: -1.9, counts: -1.9 });
   });
 
@@ -76,7 +83,7 @@ describe('PUT /v1/me/weight-share', () => {
     setClock(h, '2027-01-12T08:00:00Z');
     const { sam } = await seasonGroup(h);
     for (const percent of [-2.45, 30.1, -31, '-2', null]) expect(errorOf(await share(h, sam, percent)).code).toBe('invalid_request');
-    for (const payload of [{}, { percent: -1, kilos: 80 }]) {
+    for (const payload of [{}, { percent: -1, kilos: 80 }, { percent: -1, start: false }, { percent: -1, start: 'yes' }, { percent: -1, start: null }]) {
       const answer = await h.request({ method: 'PUT', url: '/v1/me/weight-share', headers: sam.headers, payload });
       expect(errorOf(answer).code).toBe('invalid_request');
     }
@@ -88,6 +95,84 @@ describe('PUT /v1/me/weight-share', () => {
     setClock(h, '2027-02-01T12:00:00Z');
     expect(errorOf(await share(h, sam, -1)).code).toBe('not_in_season');
     expect(await rowsKept()).toEqual([]);
+  });
+});
+
+describe('an update without a start', () => {
+  it('brings up to date only a share that is on: 409 not_sharing before any start and after a stop, keeping nothing', async () => {
+    const h = await harness(db, { tuning: { writeBurst: 20 } });
+    setClock(h, '2027-01-05T08:00:00Z');
+    const { sam } = await seasonGroup(h);
+    const refused = await update(h, sam, -1);
+    expect(refused.statusCode).toBe(409);
+    expect(errorOf(refused).code).toBe('not_sharing');
+    expect(await rowsKept()).toEqual([]);
+    await share(h, sam, -1);
+    expect((await update(h, sam, -0.5)).json()).toEqual({ percent: -0.5, counts: -0.5 });
+    await stop(h, sam);
+    expect(errorOf(await update(h, sam, -0.5)).code).toBe('not_sharing');
+    expect(await rowsKept()).toEqual([]);
+    expect(await sharingOf(h, sam)).toMatchObject({ weight: null });
+  });
+
+  it('never brings a share back when a stop and an update arrive at once, in either order', async () => {
+    const h = await harness(db, { tuning: { writeBurst: 40 } });
+    setClock(h, '2027-01-05T08:00:00Z');
+    const { sam } = await seasonGroup(h);
+    for (const stopFirst of [true, false]) {
+      await share(h, sam, -1);
+      const [first, second] = stopFirst ? [stop(h, sam), update(h, sam, -0.8)] : [update(h, sam, -0.8), stop(h, sam)];
+      const answers = await Promise.all([first, second]);
+      expect(answers.map((answer) => answer.statusCode).every((code) => [200, 204, 409].includes(code))).toBe(true);
+      expect(await rowsKept()).toEqual([]);
+    }
+  });
+
+  it('writes nothing when a stop lands after its checks and before its write', async () => {
+    const held = { stopBetween: false };
+    const h = await harness(db, {
+      tuning: { writeBurst: 20 },
+      around: (deps) => ({
+        ...deps,
+        weights: {
+          ...deps.weights,
+          update: async (memberId, sent, at, start) => {
+            if (held.stopBetween) await deps.weights.remove(memberId);
+            return deps.weights.update(memberId, sent, at, start);
+          },
+        },
+      }),
+    });
+    setClock(h, '2027-01-05T08:00:00Z');
+    const { sam } = await seasonGroup(h);
+    await share(h, sam, -1);
+    held.stopBetween = true;
+    expect(errorOf(await update(h, sam, -0.4)).code).toBe('not_sharing');
+    expect(await rowsKept()).toEqual([]);
+  });
+
+  it("refuses a share left from the group's older season: only a start shares in the new one, from 0", async () => {
+    const h = await harness(db, { tuning: { writeBurst: 20 } });
+    setClock(h, '2027-01-25T08:00:00Z');
+    const { sam } = await seasonGroup(h);
+    const next = { startsOn: '2027-02-01', endsOn: '2027-02-28', targets: { sessions: null, dryDays: null }, forfeit: null };
+    expect((await h.request({ method: 'POST', url: '/v1/groups/current/seasons', headers: sam.headers, payload: next })).statusCode).toBe(201);
+    await share(h, sam, -0.9);
+    setClock(h, '2027-02-02T08:00:00Z');
+    expect(errorOf(await update(h, sam, -3)).code).toBe('not_sharing');
+    expect(await rowsKept()).toEqual([expect.objectContaining({ counts: -9 })]);
+    expect(await sharingOf(h, sam)).toMatchObject({ weight: null });
+    expect((await share(h, sam, -3)).json()).toEqual({ percent: -3, counts: -1 });
+  });
+
+  it('works the same for a person who stepped back', async () => {
+    const h = await harness(db, { tuning: { writeBurst: 20 } });
+    setClock(h, '2027-01-05T08:00:00Z');
+    const { sam } = await seasonGroup(h);
+    await putSharing(h, sam, { checkIns: true, dryDays: true, tellOnCheckIn: true, steppedBack: true });
+    expect(errorOf(await update(h, sam, -1)).code).toBe('not_sharing');
+    expect((await share(h, sam, -1)).statusCode).toBe(200);
+    expect((await update(h, sam, -0.2)).json()).toEqual({ percent: -0.2, counts: -0.2 });
   });
 });
 

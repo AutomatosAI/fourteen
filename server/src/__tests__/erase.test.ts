@@ -103,7 +103,7 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   const bobMember = await memberIdOf(h, bob);
   for (const [who, name] of [[sam, 'sam'], [bob, 'bob'], [ana, 'ana']] as const) expect((await putToken(h, who, tokenFor(name))).statusCode).toBe(204);
   await setTargets(h, ana, { sessionsAWeek: 3, dry: true });
-  expect((await h.request({ method: 'PUT', url: '/v1/me/weight-share', headers: ana.headers, payload: { percent: -1.2 } })).statusCode).toBe(200);
+  expect((await h.request({ method: 'PUT', url: '/v1/me/weight-share', headers: ana.headers, payload: { percent: -1.2, start: true } })).statusCode).toBe(200);
   setClock(h, '2027-01-04T20:00:00Z');
   await answerDry(h, ana, '2027-01-04');
   for (const who of [sam, ana]) await checkIn(h, who, { startedAt: '2027-01-04T18:00:00Z', minutes: 30, type: 'yoga', source: 'manual' });

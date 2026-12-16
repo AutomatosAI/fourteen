@@ -46,6 +46,7 @@ export const ERROR_CODES = [
   'picture_refused',
   // health figures: the shared percent and the week's averages (src/consent/health.ts)
   'health_consent_required',
+  'not_sharing',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -67,6 +68,7 @@ export const MESSAGES = {
   consentRequired: 'Agree to how Fourteen uses your data before you carry on.',
   consentStale: 'The wording has changed. Read it again, then agree.',
   healthConsentRequired: 'Agree to the new lines on your health figures before you share one.',
+  notSharing: "You're not sharing this now. Turn it on to share it.",
   automatosUnavailable: 'Your agreement is saved here but could not be passed on yet. Try again in a moment.',
   ownerOnly: "Only the group's owner can do that.",
   noGroup: "You're not in a group yet.",
