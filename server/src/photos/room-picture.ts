@@ -8,7 +8,7 @@
 // (POST /v1/groups/current/chat/photos) and no coach sees it; a post naming a photo anyway is 400.
 
 import type { Picture } from '../automatos/index.js';
-import { PHOTOS_CONSENT_VERSION } from '../consent/store.js';
+import { agreedSince, PHOTOS_CONSENT_VERSION } from '../consent/store.js';
 import type { AppDeps } from '../deps.js';
 import { invalidRequest } from '../http/failure.js';
 import type { PersonId } from '../people/ids.js';
@@ -35,7 +35,7 @@ export type RoomPicture = Readonly<{
 }>;
 
 async function ownPicture(deps: Deps, ask: RoomPictureAsk, photoId: string): Promise<RoomPicture> {
-  if (!(await deps.consents.recordedVersions(ask.personId)).includes(PHOTOS_CONSENT_VERSION))
+  if (!agreedSince(await deps.consents.recordedVersions(ask.personId), PHOTOS_CONSENT_VERSION))
     throw photosConsentRequired();
   const at = deps.now();
   const photo = await deps.photos.store.claimForMessage({ ...ask, at, photoId, alt: ask.alt });

@@ -2,15 +2,16 @@
 
 import { z } from 'zod';
 
+import { COACHES, type Coach } from '../coaches/coaches';
+
 export const REPORT_REASONS = ['harmful', 'offensive', 'inaccurate', 'privacy', 'other'] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
 /** A note is optional and at most this long (characters). */
 export const NOTE_MOST = 500;
 
-/** The coaches a private reply can come from (the contract names them by these ids). */
-export const COACHES = ['auto', 'trainer', 'chef'] as const;
-export type Coach = (typeof COACHES)[number];
+/** The coaches a private reply can come from: the five fixed names (src/coaches/coaches.ts). */
+export { COACHES, type Coach };
 
 /**
  * What is reported: an item in the group chat, a coach's private reply, or a workout or recipe in

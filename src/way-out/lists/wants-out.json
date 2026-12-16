@@ -1,0 +1,28 @@
+{
+  "about": "The person tells Auto they want out of the group (PRD-003 US-306): first person, about the group. Matched on whole words after src/safety/normalise.ts. Only ever shows the card that says they can step back; nothing about it is sent or logged.",
+  "phrases": [
+    "i want to leave the group",
+    "i want to leave this group",
+    "i wanna leave the group",
+    "i want out of the group",
+    "i want out of this group",
+    "i want to quit the group",
+    "i want to quit this group",
+    "im leaving the group",
+    "im going to leave the group",
+    "im gonna leave the group",
+    "i think ill leave the group",
+    "i think i should leave the group",
+    "i dont want to be in the group",
+    "i dont want to be in this group",
+    "i need to leave the group",
+    "how do i leave the group",
+    "how do i leave this group",
+    "get me out of this group",
+    "get me out of the group",
+    "this group isnt for me",
+    "the group isnt for me",
+    "im done with this group",
+    "im done with the group"
+  ]
+}

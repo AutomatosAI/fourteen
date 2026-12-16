@@ -10,6 +10,7 @@
 // - Never a public or guessable address: every read is signed in, and an id is a random UUID.
 
 import type { AppDeps } from '../deps.js';
+import { sharingOf } from '../groups/sharing.js';
 import type { PersonId } from '../people/ids.js';
 import type { Photo } from './store.js';
 
@@ -39,5 +40,5 @@ async function memberMayRead(
   if (photo.use !== 'check_in') return true;
   const state = await deps.groups.stateOf(photo.groupId, deps.now());
   const owner = state.members.find((member) => member.memberId === photo.memberId);
-  return owner !== undefined && owner.sharing.checkIns;
+  return owner !== undefined && sharingOf(owner).checkIns;
 }

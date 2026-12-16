@@ -2,18 +2,19 @@
 // and "What the group sees"). Every read of the group's facts for Automatos goes through here: the
 // context of a turn a member starts in the room, and the Sunday round-up.
 //
-// - A member is named only while they are a current member who has agreed to the current wording.
+// - A member is named only while they are a current member who has agreed to a wording the gate takes.
 // - Their check-in, plan and challenge-done lines only while they share check-ins (a book line names
 //   no title: chat/words.ts).
 // - The week's table (and a crown's holders) only those on the score board: sharing both check-ins
 //   and dry days.
 
 import type { AppDeps } from '../deps.js';
+import { onScoreBoardOf, sharingOf } from '../groups/sharing.js';
 import type { GroupState } from '../groups/store.js';
 import type { EventLine } from './events-store.js';
 
 export type Audience = Readonly<{
-  /** Current members who have agreed to the current wording. */
+  /** Current members who have agreed to a wording the gate takes. */
   agreed: ReadonlySet<string>;
   /** Of those, the ones who share check-ins. */
   checkIns: ReadonlySet<string>;
@@ -29,8 +30,8 @@ export async function audienceOf(deps: Pick<AppDeps, 'chat'>, state: GroupState)
     new Set(agreed.filter(pick).map((member) => member.memberId));
   return {
     agreed: ids(() => true),
-    checkIns: ids((member) => member.sharing.checkIns),
-    scored: ids((member) => member.sharing.checkIns && member.sharing.dryDays),
+    checkIns: ids((member) => sharingOf(member).checkIns),
+    scored: ids(onScoreBoardOf),
   };
 }
 

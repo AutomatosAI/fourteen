@@ -28,12 +28,13 @@ import { refusalOf } from './refusal.js';
 import { marksOf, membershipsOf, type Membership, type Role } from './several.js';
 import type { CreateGroup, PatchGroup } from './schemas.js';
 import { addSeasonIn, moveSeasonIn, patchTargetOf, type NewSeason, type SeasonChange, type SeasonDates } from './season-changes.js';
-import { setMuted, setSharing } from './switches.js';
+import type { Sharing } from './sharing.js';
+import { setMuted, setSharing, type SharingChange } from './switches.js';
 
 export type { Membership, Role } from './several.js';
 
-/** A member's switches on what the group sees, and their mute of the group (docs/api.md). */
-export type Sharing = Readonly<{ checkIns: boolean; dryDays: boolean; tellOnCheckIn: boolean }>;
+/** A member's switches on what the group sees (docs/api.md): groups/sharing.ts reads them. */
+export type { Sharing } from './sharing.js';
 
 export type Member = Readonly<{
   memberId: string;
@@ -41,7 +42,11 @@ export type Member = Readonly<{
   displayName: string;
   role: Role;
   joinedAt: Date;
-  sharing: Sharing;
+  /** Their switches as they set them: only their own GET and PUT /v1/me/sharing read these. What
+   * anyone else sees of them is `sharingOf(member)` (groups/sharing.ts), which also reads Step back. */
+  switches: Sharing;
+  /** They stepped back in this group (docs/api.md, "Step back"). */
+  steppedBack: boolean;
   muted: boolean;
   /** Their delete all has begun: the room in Automatos never holds them again (chat/room-sync.ts). */
   erasing: boolean;
@@ -79,7 +84,8 @@ export interface GroupStore {
   update(groupId: string, patch: PatchGroup, at: Date): Promise<void>;
   /** Ends a membership (groups/leaving.ts). */
   leave(leaving: Leaving): Promise<Left>;
-  setSharing(memberId: string, sharing: Sharing): Promise<void>;
+  /** The member's switches, and Step back when the change names it (left out: as it was). */
+  setSharing(memberId: string, change: SharingChange, at: Date): Promise<void>;
   setMuted(memberId: string, muted: boolean): Promise<void>;
   /** The owner adds a season (groups/season-changes.ts). Throws a SeasonRefusal. */
   addSeason(groupId: string, ownerId: PersonId, season: NewSeason, at: Date): Promise<SeasonChange>;
@@ -106,6 +112,7 @@ const MemberRow = z.object({
   shares_check_ins: z.boolean(),
   shares_dry_days: z.boolean(),
   tell_on_check_in: z.boolean(),
+  stepped_back: z.boolean(),
   muted: z.boolean(),
   erasing: z.boolean(),
 });
@@ -114,6 +121,7 @@ const InviteRow = z.object({ code: z.string(), expires_at: z.date() });
 /** A member as memberOf reads it; takes `m` as the members table's alias and `p` as people's. */
 export const MEMBER_COLUMNS =
   'm.id, m.person_id, p.display_name, m.role, m.joined_at, m.shares_check_ins, m.shares_dry_days, m.tell_on_check_in, m.muted, ' +
+  '(m.stepped_back_at IS NOT NULL) AS stepped_back, ' +
   '(p.erasing_at IS NOT NULL) AS erasing';
 
 export class GroupNotFound extends Error {
@@ -136,7 +144,8 @@ function memberOf(row: Row): Member {
     displayName: parsed.display_name,
     role: parsed.role,
     joinedAt: parsed.joined_at,
-    sharing: { checkIns: parsed.shares_check_ins, dryDays: parsed.shares_dry_days, tellOnCheckIn: parsed.tell_on_check_in },
+    switches: { checkIns: parsed.shares_check_ins, dryDays: parsed.shares_dry_days, tellOnCheckIn: parsed.tell_on_check_in },
+    steppedBack: parsed.stepped_back,
     muted: parsed.muted,
     erasing: parsed.erasing,
   };
@@ -269,7 +278,7 @@ export function createGroupStore(db: Db): GroupStore {
     },
     update: (groupId: string, patch: PatchGroup, at: Date) => update(db, groupId, patch, at),
     leave: (leaving: Leaving) => leave(db, leaving),
-    setSharing: (memberId: string, sharing: Sharing) => setSharing(db, memberId, sharing),
+    setSharing: (memberId: string, change: SharingChange, at: Date) => setSharing(db, memberId, change, at),
     setMuted: (memberId: string, muted: boolean) => setMuted(db, memberId, muted),
     addSeason: (groupId: string, ownerId: PersonId, season: NewSeason, at: Date) =>
       db.transaction((tx) => addSeasonIn(tx, groupId, ownerId, season, at)),

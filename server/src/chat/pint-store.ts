@@ -1,7 +1,7 @@
 // The pint button's presses (pint_presses): every press is kept, on the membership of the group it
 // was pressed in, with the day it fell on in that group's zone and whom the person chose to tell.
-// Nothing else is built on them yet, beyond the next morning's follow-up (GET /v1/today) and the caps
-// on Auto's answers (routes/pint.ts). The caps, the follow-up and its acknowledging are the person's,
+// Nothing else is built on them, beyond the next morning's follow-up and the count of the last seven
+// days' presses (GET /v1/today) and the caps on Auto's answers (routes/pint.ts). The caps, the follow-up and its acknowledging are the person's,
 // across their groups (docs/api.md, "More than one group"): every read counts the presses of all
 // the person's current memberships. A press is kept only while its membership has not ended
 // (groups/current-member.ts), and only below the most a person's presses are kept in a window: the
@@ -44,6 +44,8 @@ export interface PintStore {
   followUpOf(personId: PersonId, day: string): Promise<Date | null>;
   /** Acknowledges every press of the person's before `today`, in every group. */
   acknowledge(personId: PersonId, today: string, at: Date): Promise<void>;
+  /** The person's presses after `since`, across every membership of theirs (US-306's count). */
+  pressesOfPersonSince(personId: PersonId, since: Date): Promise<number>;
 }
 
 const CountRow = z.object({ count: z.number().int() });
@@ -96,6 +98,14 @@ export function createPintStore(db: Db): PintStore {
       );
       const [row] = result.rows;
       return row === undefined ? null : PressedRow.parse(row).pressed_at;
+    },
+    pressesOfPersonSince: async (personId: PersonId, since: Date): Promise<number> => {
+      const result = await db.query(
+        `SELECT count(*)::int AS count FROM pint_presses p JOIN members m ON m.id = p.member_id
+          WHERE m.person_id = $1 AND p.pressed_at > $2`,
+        [personId, since],
+      );
+      return CountRow.parse(result.rows[0]).count;
     },
     acknowledge: async (personId: PersonId, today: string, at: Date): Promise<void> => {
       await db.query(

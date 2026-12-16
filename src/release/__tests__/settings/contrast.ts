@@ -83,6 +83,8 @@ export const ROLE_TEXT_ON: RolePairs = frozen([
   ['coachAuto', ['agent', 'card']],
   ['coachTrainer', ['agent', 'card']],
   ['coachChef', ['agent', 'card']],
+  ['coachPhysio', ['agent', 'card']],
+  ['coachSleep', ['agent', 'card']],
   // the week card's words, and the ghost button's ink on it
   ['foreground', ['weekCard', ...YOUR_ROW]],
   ['mutedForeground', ['weekCard', ...YOUR_ROW]],

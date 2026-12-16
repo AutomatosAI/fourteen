@@ -203,4 +203,26 @@ describe('a push about one act', () => {
     expect(pushedTo(h, tokenFor('cat'))).toHaveLength(1);
     expect(h.expo.sent.find((message) => message.to === tokenFor('sam'))?.data).toMatchObject({ groupId: world.madrid.id });
   });
+
+  it('takes the next shared group when the doer stepped back in the first, or the friend did', async () => {
+    const h = await harness(db, TUNING);
+    setClock(h, '2027-01-12T10:00:00Z');
+    const world = await twoGroups(h);
+    await joined(h, world.sam, (await call(h, world.cat, 'POST', '/v1/groups/current/invite')).json<{ code: string }>().code);
+    await putToken(h, world.sam, tokenFor('sam'));
+    await putToken(h, world.ana, tokenFor('ana'));
+    const ALL_ON = { checkIns: true, dryDays: true, tellOnCheckIn: true };
+    expect((await call(h, world.ana, 'PUT', inGroup('/v1/me/sharing', world.lisbon), { ...ALL_ON, steppedBack: true })).statusCode).toBe(200);
+    expect((await call(h, world.ana, 'POST', '/v1/check-ins', { startedAt: '2027-01-12T07:00:00Z', minutes: 30, type: 'run', source: 'manual' })).statusCode).toBe(201);
+    await h.idle();
+    const samGot = h.expo.sent.filter((message) => message.to === tokenFor('sam'));
+    expect(samGot.map((message) => message.data)).toEqual([expect.objectContaining({ kind: 'check_in', groupId: world.madrid.id })]);
+    expect((await call(h, world.sam, 'PUT', inGroup('/v1/me/sharing', world.lisbon), { ...ALL_ON, steppedBack: true })).statusCode).toBe(200);
+    expect((await call(h, world.ana, 'PUT', inGroup('/v1/me/sharing', world.lisbon), { ...ALL_ON, steppedBack: false })).statusCode).toBe(200);
+    setClock(h, '2027-01-13T10:00:00Z');
+    expect((await call(h, world.ana, 'POST', '/v1/check-ins', { startedAt: '2027-01-13T07:00:00Z', minutes: 30, type: 'run', source: 'manual' })).statusCode).toBe(201);
+    await h.idle();
+    const later = h.expo.sent.filter((message) => message.to === tokenFor('sam')).slice(1);
+    expect(later.map((message) => message.data)).toEqual([expect.objectContaining({ kind: 'check_in', groupId: world.madrid.id })]);
+  });
 });

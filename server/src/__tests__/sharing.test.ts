@@ -52,11 +52,15 @@ describe('GET and PUT /v1/me/sharing', () => {
       checkIns: true,
       dryDays: true,
       tellOnCheckIn: true,
+      steppedBack: false,
+      weight: null,
     });
     const off = { checkIns: false, dryDays: true, tellOnCheckIn: false };
-    expect((await putSharing(h, sam, off)).json()).toEqual(off);
-    expect((await h.request({ method: 'GET', url: '/v1/me/sharing', headers: sam.headers })).json()).toEqual(off);
-    for (const payload of [{ checkIns: false }, { ...off, weight: 80 }, { ...off, dryDays: 'no' }]) {
+    const answered = { ...off, steppedBack: false, weight: null };
+    expect((await putSharing(h, sam, off)).json()).toEqual(answered);
+    expect((await h.request({ method: 'GET', url: '/v1/me/sharing', headers: sam.headers })).json()).toEqual(answered);
+    const payloads = [{ checkIns: false }, { ...off, weight: 80 }, { ...off, weight: { counts: -1 } }, { ...off, dryDays: 'no' }, { ...off, steppedBack: 'yes' }];
+    for (const payload of payloads) {
       expect(errorOf(await putSharing(h, sam, payload)).code).toBe('invalid_request');
     }
     const ana = await consented(h, 'Ana');

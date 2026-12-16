@@ -9,7 +9,8 @@
 // finished reply of Trainer's offers "Make it a workout", and one of Chef's "Make it a recipe"
 // (PRD-002): the ask screen opens with the reply's screened words and asks at once (src/book). The
 // box is ThreadComposer.tsx: in Chef's thread, Add a photo while the server lets Chef read one
-// (US-209); the picture goes with the words, and the thread keeps its id and shows it.
+// (US-209); the picture goes with the words, and the thread keeps its id and shows it. In Auto's
+// thread only, the way-out card may show under Auto's latest reply (src/way-out, PRD-003 US-306).
 
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -38,6 +39,7 @@ import { ASK_COPY } from '../book/strings';
 import type { SendResult } from './turns';
 import { useCoachThread } from './use-thread';
 import { PINT_COPY } from '../pint/strings';
+import { WayOutCard } from '../way-out/WayOutCard';
 import { ReportSheet } from '../reports/ReportSheet';
 import type { ReportTarget } from '../reports/schemas';
 import { REPORT_COPY } from '../reports/strings';
@@ -213,6 +215,13 @@ export function ThreadScreen({ coach }: { readonly coach: Coach }) {
             onReport={setReporting}
           />
         ))}
+        {coach === 'auto' ? (
+          <WayOutCard
+            entries={thread.entries}
+            passing={thread.turn.passing}
+            streaming={thread.turn.reply !== null}
+          />
+        ) : null}
       </ScrollView>
       <ReportSheet
         visible={reporting !== null}

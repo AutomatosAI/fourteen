@@ -135,6 +135,14 @@ export function deletePintFollowUp(deps: Deps) {
   };
 }
 
+/** The count `GET /v1/today`'s `pint.lastSevenDays` carries: this long back from now. */
+export const PINT_COUNTED_DAYS = 7;
+
+/** The person's presses in the last seven days, across their groups: only they see it (US-306). */
+export async function pintLastSevenDaysOf(deps: Pick<AppDeps, 'chat' | 'now'>, personId: PersonId): Promise<number> {
+  return deps.chat.pints.pressesOfPersonSince(personId, new Date(deps.now().getTime() - PINT_COUNTED_DAYS * DAY_MS));
+}
+
 /** The follow-up Today carries: the person's latest press yesterday, in any of their groups (each
  * press's day in its group's zone), not acknowledged. */
 export async function pintFollowUpOf(

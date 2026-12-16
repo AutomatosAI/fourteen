@@ -1,6 +1,7 @@
-// Coaches (C-14; US-113): the line, a row for each coach with its AI chip and its one line, opening
-// the private thread, and "What Auto knows about me" with its count, read from the same answer the
-// memories screen shows (use-memories.ts). A count not yet read, or that did not load, is not drawn.
+// Coaches (C-14; US-113): the line, a row for each coach the server has (PRD-003 US-304: Physio
+// and Sleep only once their agents are set) with its AI chip and its one line, opening the private
+// thread, and "What Auto knows about me" with its count, read from the same answer the memories
+// screen shows (use-memories.ts). A count not yet read, or that did not load, is not drawn.
 // Under the coaches, Workouts and Recipes (PRD-002 US-204, US-205): the person's own, the group's
 // and the ones that come with the app (src/book).
 
@@ -17,9 +18,10 @@ import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
 import { Card, Chip, Header, ListRow, Screen, Text } from '../ui';
-import { COACH_INK } from './Bubbles';
-import { COACHES, threadPath, type Coach } from './coaches';
+import { threadPath, type Coach } from './coaches';
+import { COACH_INK } from './inks';
 import { COACH_LINE, COACH_NAME, COACHES_COPY } from './strings';
+import { useCoachRoster } from './use-roster';
 
 const CHEVRON_SIZE = 18;
 
@@ -51,15 +53,16 @@ export function CoachesScreen() {
   const router = useRouter();
   const { spacing } = useTokens();
   const memories = useMemories();
+  const roster = useCoachRoster();
   const count = memories.data?.length;
   return (
     <Screen edges={TAB_SCREEN_EDGES} scroll>
       <Header title={PLACE_COPY.coaches.label} root />
       <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
         <Text level={4} tone="muted">
-          {COACHES_COPY.lead}
+          {COACHES_COPY.lead(roster.length)}
         </Text>
-        {COACHES.map((coach) => (
+        {roster.map((coach) => (
           <CoachRow key={coach} coach={coach} />
         ))}
         <Card padding="space2">

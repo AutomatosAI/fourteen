@@ -1,6 +1,10 @@
 // A private turn with a coach (signed in, behind the consent gate). docs/api.md, "Coaches".
 //
-// POST /v1/coaches/{coach}/turns   { text, photoId? } → the stream of the coach's reply.
+// POST /v1/coaches/{coach}/turns   { text, photoId?, week? } → the stream of the coach's reply.
+//
+// week: the last seven days from the phone (chat/week.ts), for Auto, Trainer, Physio and Sleep only
+// (Chef: 400), with the wording that names it (403 health_consent_required, consent/health.ts). Its
+// one sentence goes as the turn's app context, for that reply only; no figure is logged or kept.
 //
 // photoId: a food photo for Chef, the person's own upload, sent with this one turn
 // (photos/coach-picture.ts). Only to Chef and only while COACH_PHOTOS is on (400 otherwise); 403
@@ -22,10 +26,12 @@ import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
 import { invalidRequest } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
-import { coachSchema, type Coach } from '../chat/coaches.js';
+import { knownCoachOf, type Coach } from '../chat/coaches.js';
 import { openPrivateTurn, streamPrivateTurn, type TurnAsk } from '../chat/private-turn.js';
 import { turnBody } from '../chat/schemas.js';
-import { PHOTOS_CONSENT_VERSION } from '../consent/store.js';
+import { WEEK_COACHES, weekSchema, weekSentenceOf, type Week } from '../chat/week.js';
+import { refuseWithoutHealthConsent } from '../consent/health.js';
+import { agreedSince, PHOTOS_CONSENT_VERSION } from '../consent/store.js';
 import type { Picture } from '../automatos/index.js';
 import { coachPhotosOn, pictureFailureOf, pictureFor } from '../photos/coach-picture.js';
 import { photoNotFound, photosConsentRequired } from '../photos/failures.js';
@@ -37,7 +43,16 @@ import { failureOfAutomatos, leaseOrRefuse, refuseOverLimit } from '../chat/turn
 
 type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log' | 'now' | 'tuning' | 'photos' | 'consents'>;
 
-const TurnBody = z.strictObject({ ...turnBody.shape, photoId: z.uuid().optional() });
+const TurnBody = z.strictObject({ ...turnBody.shape, photoId: z.uuid().optional(), week: weekSchema.optional() });
+
+/** The week's sentence for the turn's app context, or undefined with no week. Not for Chef (400);
+ * 403 health_consent_required without the wording that names it. No figure is logged or kept. */
+async function weekContextOf(deps: Deps, coach: Coach, person: Person, week: Week | undefined): Promise<string | undefined> {
+  if (week === undefined) return undefined;
+  if (!WEEK_COACHES.has(coach)) throw invalidRequest();
+  await refuseWithoutHealthConsent(deps, person.id);
+  return weekSentenceOf(week);
+}
 
 const sendable = (photo: Photo | null, person: Person): photo is Photo =>
   photo !== null && photo.personId === person.id && (photo.use === null || photo.use === 'coach');
@@ -46,7 +61,7 @@ const sendable = (photo: Photo | null, person: Person): photo is Photo =>
 async function photoOf(deps: Deps, coach: Coach, person: Person, photoId: string | undefined): Promise<Photo | undefined> {
   if (photoId === undefined) return undefined;
   if (coach !== 'chef' || !coachPhotosOn(deps)) throw invalidRequest();
-  if (!(await deps.consents.recordedVersions(person.id)).includes(PHOTOS_CONSENT_VERSION)) throw photosConsentRequired();
+  if (!agreedSince(await deps.consents.recordedVersions(person.id), PHOTOS_CONSENT_VERSION)) throw photosConsentRequired();
   const photo = await deps.photos.store.byId(photoId);
   if (!sendable(photo, person)) throw photoNotFound();
   return photo;
@@ -69,17 +84,19 @@ async function markedFor(deps: Deps, person: Person, before: Photo, at: Date): P
   }
 }
 
-function coachOf(req: Request): Coach {
-  const parsed = coachSchema.safeParse(req.params.coach);
-  if (!parsed.success) throw invalidRequest();
-  return parsed.data;
+/** The path's coach: one the server has (chat/coaches.ts), or 400 as an unknown name. */
+function coachOf(deps: Deps, req: Request): Coach {
+  const coach = knownCoachOf(deps.coaches, req.params.coach);
+  if (coach === null) throw invalidRequest();
+  return coach;
 }
 
 export function postCoachTurn(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
-    const coach = coachOf(req);
-    const { text, photoId } = bodyOf(TurnBody, req);
+    const coach = coachOf(deps, req);
+    const { text, photoId, week } = bodyOf(TurnBody, req);
     const person = personOf(res);
+    const appContext = await weekContextOf(deps, coach, person, week);
     const photo = await photoOf(deps, coach, person, photoId);
     const at = deps.now();
     const token = await leaseOrRefuse(deps, person.id, 'turn', at);
@@ -89,7 +106,7 @@ export function postCoachTurn(deps: Deps) {
       const marked = photo === undefined ? undefined : await markedFor(deps, person, photo, at);
       let frames;
       try {
-        frames = await openPrivateTurn(deps, ask, text, marked?.picture);
+        frames = await openPrivateTurn(deps, ask, text, { picture: marked?.picture, appContext });
       } catch (error) {
         await marked?.release();
         throw (marked === undefined ? null : pictureFailureOf(error)) ?? failureOfAutomatos(error);

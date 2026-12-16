@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { PLAN_PARTS } from '../chat/event-data.js';
 import { dateSchema } from '../days/schemas.js';
 import type { AppDeps } from '../deps.js';
+import { sharingOf } from '../groups/sharing.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
 import { dayClosed, invalidRequest } from '../http/failure.js';
@@ -74,7 +75,7 @@ async function pushFirst(deps: Deps, date: string, takers: readonly Planning[], 
   const events = [];
   for (const [index, planning] of takers.entries()) {
     const one = written[index];
-    if (one === null || one === undefined || !one.created || !planning.tomorrow || !planning.me.sharing.checkIns) continue;
+    if (one === null || one === undefined || !one.created || !planning.tomorrow || !sharingOf(planning.me).checkIns) continue;
     if (!(await deps.push.store.claimDay(planning.groupId, date, 'plan'))) continue;
     events.push({ kind: 'plan' as const, groupId: planning.groupId, by: planning.me.personId, itemId: one.lineId });
   }

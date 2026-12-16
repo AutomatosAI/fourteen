@@ -9,6 +9,7 @@
 //   many have trained, when at least one has.
 
 import type { AppDeps } from '../deps.js';
+import { sharingOf } from '../groups/sharing.js';
 import type { GroupState } from '../groups/store.js';
 import { errorKindOf } from '../logger.js';
 import { groupInputOf } from '../routes/today.js';
@@ -50,7 +51,7 @@ async function trainedTodayIn(deps: PushJobDeps, state: GroupState, now: Date): 
   if (local.minutes < TRAINED_TODAY_FROM || local.minutes >= TRAINED_TODAY_UNTIL) return;
   if (local.date < startsOn || local.date > endsOn) return;
   const input = await groupInputOf(deps, state, now);
-  const sharers = state.members.filter((member) => member.sharing.checkIns);
+  const sharers = state.members.filter((member) => sharingOf(member).checkIns);
   const trainedIds = new Set(input.people.filter((person) => person.checkIns.has(local.date)).map((person) => person.memberId));
   const trained = sharers.filter((member) => trainedIds.has(member.memberId));
   const rest = sharers.filter((member) => !trainedIds.has(member.memberId));

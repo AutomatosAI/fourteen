@@ -1,6 +1,7 @@
 // The settings check at start: a missing or wrong setting is named with a fixed reason, never its
 // value; empty or only spaces counts as missing; Automatos's address, key and retention and the
-// invite link's base and the three coaches' agents are required; CHAT_TURNS_PER_DAY is optional.
+// invite link's base and the three coaches' agents are required; CHAT_TURNS_PER_DAY, Physio's and
+// Sleep's agents and the offer's three are optional.
 
 import { describe, expect, it } from 'vitest';
 
@@ -42,6 +43,15 @@ const AGENT_IDS = {
   auto: '5b0c9a3e-1f2d-4c6b-9e8a-7d6c5b4a3f21',
   trainer: AGENTS.AUTOMATOS_AGENT_TRAINER_ID,
   chef: AGENTS.AUTOMATOS_AGENT_CHEF_ID,
+  physio: null,
+  sleep: null,
+};
+const PHYSIO_ID = '8e3f2d6b-4a5c-4f9e-8b1d-0a9f8e7d6c54';
+const SLEEP_ID = '9F4A3E7C-5B6D-4A0F-9C2E-1B0A9F8E7D65';
+const OFFER = {
+  OFFER_APP_NAME: ' Quiet Days ',
+  OFFER_APP_IOS_URL: 'https://apps.apple.com/app/id1234567890',
+  OFFER_APP_ANDROID_URL: 'https://play.google.com/store/apps/details?id=test.quiet',
 };
 
 function problemsOf(env: Record<string, string | undefined>): readonly string[] {
@@ -66,6 +76,7 @@ describe('loadSettings', () => {
         reports: { webhookUrl: null, perHour: DEFAULT_REPORTS_PER_HOUR, retentionDays: DEFAULT_REPORT_RETENTION_DAYS },
         coachPhotos: false,
         androidCertFingerprints: [],
+        offer: null,
       },
     });
   });
@@ -84,6 +95,9 @@ describe('loadSettings', () => {
       REPORT_RETENTION_DAYS: '30',
       COACH_PHOTOS: 'on',
       ANDROID_CERT_SHA256: ` ${PRINT_A.toLowerCase()} , ,${PRINT_B.replaceAll(':', '')}`,
+      AUTOMATOS_AGENT_PHYSIO_ID: PHYSIO_ID,
+      AUTOMATOS_AGENT_SLEEP_ID: SLEEP_ID,
+      ...OFFER,
     });
     expect(loaded.ok && loaded.value).toEqual({
       databaseUrl: DATABASE_URL,
@@ -94,7 +108,7 @@ describe('loadSettings', () => {
         apiUrl: 'https://api.automatos.test',
         serverKey: TEST_SERVER_KEY,
         retentionDays: 400,
-        agents: AGENT_IDS,
+        agents: { ...AGENT_IDS, physio: PHYSIO_ID, sleep: SLEEP_ID.toLowerCase() },
       },
       inviteLinkBase: 'https://fourteen.test',
       port: 3000,
@@ -103,6 +117,7 @@ describe('loadSettings', () => {
       reports: { webhookUrl: 'https://hooks.example.test/reports?key=MARK', perHour: 3, retentionDays: 30 },
       coachPhotos: true,
       androidCertFingerprints: [PRINT_A, PRINT_B],
+      offer: { name: 'Quiet Days', iosUrl: OFFER.OFFER_APP_IOS_URL, androidUrl: OFFER.OFFER_APP_ANDROID_URL },
     });
   });
 
@@ -141,6 +156,15 @@ describe('loadSettings', () => {
     ['AUTOMATOS_AGENT_AUTO_ID', '42'],
     ['AUTOMATOS_AGENT_TRAINER_ID', 'MARK-VALUE'],
     ['AUTOMATOS_AGENT_CHEF_ID', '5b0c9a3e-1f2d-4c6b-9e8a-MARKVALUE'],
+    ['AUTOMATOS_AGENT_PHYSIO_ID', 'MARK-VALUE'],
+    ['AUTOMATOS_AGENT_SLEEP_ID', '9f4a3e7c-5b6d-MARK'],
+    ['OFFER_APP_NAME', 'MARK '.repeat(9)],
+    ['OFFER_APP_NAME', 'MARK\nVALUE'],
+    ['OFFER_APP_IOS_URL', 'http://apps.apple.com/MARK-VALUE'],
+    ['OFFER_APP_IOS_URL', 'https://apps.apple.com.MARK.test/app'],
+    ['OFFER_APP_IOS_URL', 'https://play.google.com/MARK-VALUE'],
+    ['OFFER_APP_ANDROID_URL', 'https://MARK.play.google.com/store'],
+    ['OFFER_APP_ANDROID_URL', 'https://user:MARK@play.google.com/store'],
     ['CHAT_TURNS_PER_DAY', '0'],
     ['CHAT_TURNS_PER_DAY', '10001'],
     ['CHAT_TURNS_PER_DAY', 'MARK'],
@@ -168,6 +192,29 @@ describe('loadSettings', () => {
     expect(problems[0]?.startsWith(`${name} `)).toBe(true);
     expect(problems.join(' ')).not.toContain('MARK');
     expect(problems.join(' ')).not.toContain('pw@');
+  });
+});
+
+describe('the optional coaches and the offer', () => {
+  it('leaves Physio and Sleep unset when their settings are missing, empty or only spaces', () => {
+    for (const value of [undefined, '', '   ']) {
+      const loaded = loadSettings({ ...BASE, AUTOMATOS_AGENT_PHYSIO_ID: value, AUTOMATOS_AGENT_SLEEP_ID: PHYSIO_ID });
+      expect(loaded.ok && loaded.value.automatos.agents).toEqual({ ...AGENT_IDS, physio: null, sleep: PHYSIO_ID });
+    }
+  });
+
+  it('answers the offer only with its name and at least one address, an address not set as null', () => {
+    const offerWith = (env: Record<string, string>) => {
+      const loaded = loadSettings({ ...BASE, ...env });
+      return loaded.ok ? loaded.value.offer : 'refused';
+    };
+    expect(offerWith({ OFFER_APP_NAME: 'Quiet Days' })).toBeNull();
+    expect(offerWith({ OFFER_APP_IOS_URL: OFFER.OFFER_APP_IOS_URL, OFFER_APP_ANDROID_URL: OFFER.OFFER_APP_ANDROID_URL })).toBeNull();
+    expect(offerWith({ OFFER_APP_NAME: 'Quiet Days', OFFER_APP_ANDROID_URL: OFFER.OFFER_APP_ANDROID_URL })).toEqual({
+      name: 'Quiet Days',
+      iosUrl: null,
+      androidUrl: OFFER.OFFER_APP_ANDROID_URL,
+    });
   });
 });
 
