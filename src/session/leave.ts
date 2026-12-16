@@ -7,6 +7,7 @@
 // person's keychain items), every entry of the encrypted store but the phone's own choices
 // (PHONE_CHOICES: Light / Dark / System, and the look), then every keychain item that is the person's again
 // (src/storage/secure-registry.ts clearUserKeys: whatever Clerk's sign-out wrote back). The
+// home-screen widgets' note goes with the person's data (clearWidgets, src/widgets). The
 // encrypted store's key and the install marker's file stay; the store's key goes too when the store
 // was not emptied (an entry that would not delete, which still fails the leaving, or a launch whose
 // store fell back to memory and never opened the file): without it the next launch cannot read what
@@ -76,6 +77,11 @@ export type ClearUserDataDeps = {
   readonly pushStays?: () => void;
   /** Files the person's work left in the phone's cache (a photo's preview): deleted; never throws. */
   readonly deleteFiles?: () => void;
+  /**
+   * The home-screen widgets' note (src/widgets/store.ts) taken away and the widgets drawn again, so
+   * they say "Open Fourteen"; never throws. On iPhone it sits outside the encrypted store.
+   */
+  readonly clearWidgets?: () => void;
 };
 
 export type Leave = {
@@ -133,6 +139,7 @@ async function clearPersonData(deps: ClearUserDataDeps): Promise<void> {
   advanceGeneration(); // work started before this point writes, sends and schedules nothing more
   takeInvite(); // an invite kept from a link is offered to the person who opened it, no one else
   deps.deleteFiles?.();
+  deps.clearWidgets?.(); // a home screen shows nothing of the person once they have left
   forgetDrafts(); // words typed and not sent are the person's: the next person never sees them
   await cancelScheduled(deps);
   const storeLeft = await shredUnlessEmptied(deps, clearStore(deps.storage));

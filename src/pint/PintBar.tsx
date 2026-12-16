@@ -1,16 +1,18 @@
 // The pint button on Today (C-08, C-09; US-115): "Thinking about a drink?" with who sees it ("Only
 // you", asked of src/sharing like every other label, never written here), held at the foot of
 // Today above the tab bar, so it is in reach without scrolling on the smallest phone. It opens the
-// pint sheet.
+// pint sheet, and so does the Pint button widget's link (link.ts), once.
 
 import Beer from 'lucide-react-native/icons/beer';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useWhoSees } from '../sharing/use-who-sees';
 import { useRoles, useTokens } from '../styles/theme';
 import { WhoSees } from '../today/WhoSees';
 import { Text } from '../ui';
+import { opensPintSheet, PINT_SHEET_DONE } from './link';
 import { PintSheet } from './PintSheet';
 import { PINT_COPY } from './strings';
 
@@ -21,6 +23,13 @@ export function PintBar() {
   const { dry } = useRoles();
   const [open, setOpen] = useState(false);
   const seen = useWhoSees();
+  const router = useRouter();
+  const asked = opensPintSheet(useLocalSearchParams());
+  useEffect(() => {
+    if (!asked) return;
+    setOpen(true);
+    router.setParams(PINT_SHEET_DONE);
+  }, [asked, router]);
   return (
     <View
       style={{

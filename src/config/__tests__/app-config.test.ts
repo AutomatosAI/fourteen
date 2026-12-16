@@ -127,7 +127,9 @@ describe('app.json plugins: every native module wired in the first build (US-002
   // The template's camera, picker, speech, call, video, crash-report and language modules left
   // with their features; what is wired is what Fourteen's code and fonts use. Wave 1's native
   // batch adds Apple Health, Health Connect and the local notification; photos (US-209) add
-  // expo-image-picker (docs/native-modules.md).
+  // expo-image-picker; the home-screen widgets (PRD-003 US-308) add @bacons/apple-targets (the
+  // iPhone's widget extension, targets/widget) and react-native-android-widget
+  // (docs/native-modules.md).
   // In order: the Health privacy plugin comes before react-native-health-connect because a manifest
   // mod listed earlier runs later, and it must see the library's rationale filter to move it.
   it('wires every module that ships a config plugin, and nothing else', () => {
@@ -143,6 +145,8 @@ describe('app.json plugins: every native module wired in the first build (US-002
       'react-native-health-connect',
       'expo-notifications',
       'expo-image-picker',
+      '@bacons/apple-targets',
+      'react-native-android-widget',
       './plugins/with-gradle-memory',
     ]);
   });
@@ -341,12 +345,16 @@ describe('the evaluated native config (expo config --type introspect)', () => {
     expect(ios.infoPlist).not.toHaveProperty('UIBackgroundModes');
   });
 
-  // HealthKit (read, no background delivery) and expo-notifications' push environment; a server
-  // address alone adds no associated domain (ios-associated-domains.test.ts).
-  it('the entitlements are exactly HealthKit and the push environment', () => {
+  // HealthKit (read, no background delivery), expo-notifications' push environment, and PRD-003's
+  // two: the App Group the app shares with its widget (US-308) and the Declared Age Range the
+  // store's age signal needs (US-309). A server address alone adds no associated domain
+  // (ios-associated-domains.test.ts).
+  it('the entitlements are exactly HealthKit, the push environment, the App Group and Age Range', () => {
     expect(ios.entitlements).toEqual({
       'aps-environment': 'development',
       'com.apple.developer.healthkit': true,
+      'com.apple.security.application-groups': [`group.${APP_IDENTITY.bundleId}`],
+      'com.apple.developer.declared-age-range': true,
     });
   });
 

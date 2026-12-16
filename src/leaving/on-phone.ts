@@ -2,7 +2,7 @@
 // the group goes, and what is the person's own stays. Gone: the group's answers the cache holds
 // (the group, Today, the boards, the person's days, the person's switches and blocks, the group's
 // part of the book: group-data.ts; and the person, read again so the gate moves to start or join), the dry answers still waiting to be sent
-// for it (src/today/outbox.ts), and the daily dry question, cancelled until the next group (Today
+// for it (src/today/outbox.ts), the home-screen widgets' note (src/widgets), and the daily dry question, cancelled until the next group (Today
 // schedules it again once there is one, src/reminders). Kept: the weight (src/weight) and the
 // private coach threads, both the person's. A store another feature owns (the group chat, say)
 // is cleared through a "clear this" step the caller passes. Every step is tried, each failure
@@ -24,6 +24,8 @@ export type GroupClearDeps = Readonly<{
   cancelReminder: () => Promise<void>;
   /** The other features' stores of the group (the chat): each cleared in turn. */
   alsoClear?: readonly ClearStep[];
+  /** The home-screen widgets' note (src/widgets): the group's week, taken off the home screen. */
+  clearWidget?: ClearStep;
 }>;
 
 /**
@@ -50,6 +52,7 @@ export async function clearGroupFromPhone(deps: GroupClearDeps): Promise<number>
     ['the cached answers', () => dropGroupData(deps.queryClient)],
     ['the waiting dry answers', () => deps.storage().removeItem(OUTBOX_STORAGE_KEY)],
     ['the daily question', deps.cancelReminder],
+    ...(deps.clearWidget ? [['the home-screen widgets', deps.clearWidget] as const] : []),
     ...(deps.alsoClear ?? []).map((step) => ['a feature’s store', step] as const),
     ['the person', () => deps.queryClient.invalidateQueries({ queryKey: queryKeys.me() })],
   ];

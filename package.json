@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "UNLICENSED",
   "private": true,
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "expo": {
     "autolinking": {
       "android": {

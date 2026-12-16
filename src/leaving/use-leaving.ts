@@ -10,6 +10,7 @@ import { queryKeys } from '../api/query-keys';
 import { useApiClient } from '../app-state/session';
 import { cancelReminder } from '../reminders/native';
 import { appStorage } from '../storage/mmkv';
+import { appWidgets } from '../widgets/shelf';
 import { leaveGroup, removeMember } from './api';
 import { clearGroupFromPhone, type ClearStep } from './on-phone';
 import { markLeftHere } from './use-no-longer-in';
@@ -33,6 +34,7 @@ export function useLeaveGroup(options: LeaveOptions = {}) {
         storage: appStorage,
         cancelReminder,
         alsoClear: options.alsoClear,
+        clearWidget: appWidgets.clear,
       });
     },
   });

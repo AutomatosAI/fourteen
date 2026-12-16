@@ -19,6 +19,7 @@ import type { Me } from '../onboarding/me';
 import { cancelReminder } from '../reminders/native';
 import { currentGeneration } from '../session/generation';
 import { appStorage } from '../storage/mmkv';
+import { appWidgets } from '../widgets/shelf';
 import {
   LAST_GROUP_STORAGE_KEY,
   LastGroupSchema,
@@ -79,6 +80,7 @@ export function useWatchGroup(me: Me | undefined): void {
       storage: appStorage,
       cancelReminder,
       alsoClear: chatClearing,
+      clearWidget: appWidgets.clear,
     }).then((failed) => {
       if (failed > 0)
         logger.warn('[leaving] a group the person is no longer in was not all cleared');
