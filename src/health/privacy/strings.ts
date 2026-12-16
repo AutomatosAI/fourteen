@@ -1,9 +1,10 @@
 // User-facing copy for Your health data (the screen Health Connect's "privacy policy" link opens,
 // plugins/with-health-privacy.js). It says what the app does with Health Connect and no more: what
-// is read and why (src/health/native.android.ts, src/health/sync.ts), that weight never leaves the
-// phone (src/weight/), that steps, distance, hours asleep and resting heart rate are each asked for
-// on their own, shown only to the person and never sent (src/health-more/), and that nothing is
-// written. The privacy policy carries the rest
+// is read and why (src/health/native.android.ts, src/health/sync.ts), that weight in kilos never
+// leaves the phone and only a percent goes, if the person shares one (src/weight/, src/weight-share/),
+// that steps, distance, hours asleep and resting heart rate are each asked for on their own, shown
+// only to the person and sent only as the week's averages to the coaches the person lets see their
+// week (src/health-more/, src/coach-week/), and that nothing is written. The privacy policy carries the rest
 // (server/src/legal/words.ts, "What stays on your phone").
 
 import { APP_NAME } from '../../brand/strings';
@@ -23,14 +24,16 @@ export const HEALTH_PRIVACY_COPY = Object.freeze({
       heading: 'Weight',
       lines: Object.freeze([
         'Read only if you switch weight on in your targets.',
-        'It stays on this phone. It is never sent to us or shown to your group.',
+        'Your weight in kilos stays on this phone. It is never sent to us or shown to your group.',
+        'If you choose Share as percent, only the change since the season began, as a percent, is sent to us, and your group sees it on the weight board.',
       ]),
     }),
     Object.freeze({
       heading: 'Steps, distance, sleep and resting heart rate',
       lines: Object.freeze([
         `${APP_NAME} asks for each one on its own, only when you choose to see it: your steps, how far a session went, your hours asleep and your resting heart rate.`,
-        'They are shown only to you, on this phone. They are never sent to us, your group or the coaches.',
+        'They are shown only to you, on this phone, and never sent to your group.',
+        'If you let coaches see your week, your week’s averages (hours asleep, resting heart rate and steps) go with each message you send Auto, Trainer, Physio or Sleep. They are used for that one reply and not kept, but a reply may mention them.',
       ]),
     }),
     Object.freeze({

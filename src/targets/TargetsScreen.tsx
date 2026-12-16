@@ -3,7 +3,8 @@
 // is shared, else "Only you"). The onboarding gate's step once the person has a group and no
 // targets (no Back: it is a step), and Me's row later (with Back). Done saves; the gate then moves
 // on (to the Health ask when the ask policy offers it, else Today), or Back returns to Me. The
-// Weight row (US-109) is kept on this phone only: it takes effect at once and is never sent.
+// Weight row (US-109) is the phone's own: it takes effect at once, and kilos are never sent (only a
+// percent, if the person chooses Share as percent: src/weight-share/).
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';

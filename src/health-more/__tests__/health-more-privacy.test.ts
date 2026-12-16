@@ -1,7 +1,8 @@
 // More from Health is read on the phone and shown only to the person (US-210), as weight is
 // (src/weight/__tests__/weight-privacy.test.ts): nothing under src/health-more reaches the API, the
-// query cache, the session's client or the network, so nothing of it can be sent or told to a
-// coach; no query key names a kind; no log line carries a figure; and leaving the session (sign-out,
+// query cache, the session's client or the network, so nothing here sends any of it (the one way a
+// figure leaves is the week's averages, sent by src/coach-week only once the person lets coaches
+// see their week, PRD-003 US-305: src/coach-week/__tests__); no query key names a kind; no log line carries a figure; and leaving the session (sign-out,
 // an ended session, delete all) clears what the phone remembers of it with the rest of the store.
 
 import { readdirSync, readFileSync } from 'node:fs';
