@@ -171,7 +171,7 @@ erase_status=$?
 set -e
 printf '%s\n' "$erase_out" >>"$OUT/erase.log"
 [ "$erase_status" != "0" ] || fail "erase start without --yes exited 0"
-grep -qF "usage:" <<<"$erase_out" || fail "erase start without --yes did not print its usage"
+grep -qF "nothing changed: add --yes" <<<"$erase_out" || fail "erase start without --yes did not say it changed nothing"
 
 echo "5. SIGTERM stops it with exit code 0"
 stop first
