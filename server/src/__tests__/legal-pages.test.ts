@@ -61,7 +61,10 @@ describe('the words', () => {
     );
     expect(words).toContain('Your photos: up to 90 days, kept privately.');
     expect(words).toContain('such as where and when it was taken, before we keep it');
-    expect(words).toContain('Your weight. It is never sent to us.');
+    expect(words).toContain('Your weight in kilos. It is never sent to us.');
+    expect(words).toContain('A weight percent you share: until you stop sharing it, leave the group');
+    expect(words).toContain('at most until 30 days after the season ends');
+    expect(words).toContain('never sends it to us');
     expect(words).toContain(
       'Your steps, the distance of a session, your hours asleep and your resting heart rate',
     );
@@ -78,6 +81,10 @@ describe('the words', () => {
       'the recent group chat, the names the group sees, the latest check-ins',
     );
     expect(words).toContain('goes to Automatos AI and Anthropic with that one message');
+    expect(words).toContain(
+      'go to Automatos AI and Anthropic with each private message to Auto, Trainer, Physio or Sleep, for that one reply. We do not keep them.',
+    );
+    expect(words).toContain('Your weight never goes, and Chef and your group never get any of it.');
     expect(words).toContain(
       'Any other photo you post to your group, and any you add to a check-in, is never sent to a coach.',
     );
@@ -96,6 +103,6 @@ describe('the words', () => {
     expect(words).toContain(
       'This is for cutting out social drinking. If you drink heavily most days, talk to a doctor before you stop: stopping suddenly can be dangerous.',
     );
-    expect(words).toContain('Auto, Trainer and Chef are AI, not people.');
+    expect(words).toContain('Auto, Trainer, Chef, Physio and Sleep are AI, not people.');
   });
 });

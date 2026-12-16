@@ -14,6 +14,8 @@ import {
   NOTHING_ADDED,
   PHOTO_LINES,
   PHOTOS_VERSION,
+  STAYS_BEFORE_HEALTH,
+  STAYS_SINCE_HEALTH,
   type AddedLines,
   type ConsentSection,
 } from './strings';
@@ -72,6 +74,12 @@ export function coachesLine(companies: readonly string[]): string {
   return `${CONSENT_COPY.coachesRunBy}${models}. ${CONSENT_COPY.coachesRead}`;
 }
 
+/** What stays on the phone, in the words of the version that added `added`. */
+const staysLines = (added: AddedLines): readonly string[] =>
+  HEALTH_LINES.groupSees.every((line) => added.groupSees.includes(line))
+    ? STAYS_SINCE_HEALTH
+    : STAYS_BEFORE_HEALTH;
+
 const withLines = (section: ConsentSection, added: readonly string[]): ConsentSection =>
   added.length === 0 ? section : Object.freeze({ ...section, lines: [...section.lines, ...added] });
 
@@ -91,7 +99,7 @@ export function consentSections(
     withLines(CONSENT_COPY.groupSees, added.groupSees),
     withLines(CONSENT_COPY.serversKeep, added.serversKeep),
     withLines(coaches, added.coachesRead),
-    CONSENT_COPY.staysOnPhone,
+    Object.freeze({ heading: CONSENT_COPY.staysHeading, lines: staysLines(added) }),
   ]);
 }
 
