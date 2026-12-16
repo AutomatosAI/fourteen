@@ -24,7 +24,7 @@ struct WeekWidgetView: View {
       if let lines = WeekLines.of(entry.note, at: entry.date) {
         week(lines)
       } else {
-        open
+        openApp
       }
     }
     .dynamicTypeSize(...largestText)
@@ -32,7 +32,7 @@ struct WeekWidgetView: View {
     .widgetURL(Generated.weekLink)
   }
 
-  private var open: some View {
+  private var openApp: some View {
     VStack(alignment: .leading, spacing: 4) {
       Text(Copy.weekName).font(.caption.weight(.semibold)).foregroundStyle(paint.muted)
       Spacer(minLength: 0)
