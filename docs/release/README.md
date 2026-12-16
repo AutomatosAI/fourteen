@@ -152,18 +152,20 @@ per check, `<check>: ok: …`, `<check>: FAIL: …` or `<check>: not checked: <w
 any line says FAIL.
 
 ```bash
-node scripts/release/state.mjs
+node scripts/release/state.mjs --server https://<server>
 ```
 
-| Check                | What it reads                                                                                                   | FAIL when                                                                                                                                                                                                                                                                                                                         |
-| -------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `testflight-group`   | App Store Connect: the app's TestFlight groups                                                                  | No internal group with automatic distribution, or no `ascAppId` in `eas.json`                                                                                                                                                                                                                                                     |
-| `testflight-testers` | That group's testers                                                                                            | It has none                                                                                                                                                                                                                                                                                                                       |
-| `testflight-build`   | The app's newest build, then its TestFlight state for internal testers (`buildBetaDetail`)                      | There is none, it expired or failed processing, or its state keeps testers from it (waiting for export compliance, among others)                                                                                                                                                                                                  |
-| `eas-env:<name>`     | `eas env:list` for that environment, both scopes, names only                                                    | A name [eas-env.json](eas-env.json) lists is missing                                                                                                                                                                                                                                                                              |
-| `workflow-run`       | The latest runs of `.eas/workflows/testflight.yml` (`eas workflow:runs`, then `workflow:view` for a failed one) | It failed to start, failed, or waits for an approval, or there is none. A cancelled run is said as "cancelled (by a newer run or by hand)", never as a merge that shipped nothing, and the run before it that was not cancelled gives the verdict. A failed run whose jobs cannot be read says it is not known whether it started |
-| `build-quota`        | `eas account:usage <owner> --json`: iOS builds this cycle                                                       | None is left                                                                                                                                                                                                                                                                                                                      |
-| `cicd-minutes`       | The same answer's CI/CD minutes, when it has them                                                               | They are spent                                                                                                                                                                                                                                                                                                                    |
+| Check                                                         | What it reads                                                                                                           | FAIL when                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `testflight-group`                                            | App Store Connect: the app's TestFlight groups                                                                          | No internal group with automatic distribution, or no `ascAppId` in `eas.json`                                                                                                                                                                                                                                                     |
+| `testflight-testers`                                          | That group's testers                                                                                                    | It has none                                                                                                                                                                                                                                                                                                                       |
+| `testflight-build`                                            | The app's newest build, then its TestFlight state for internal testers (`buildBetaDetail`)                              | There is none, it expired or failed processing, or its state keeps testers from it (waiting for export compliance, among others)                                                                                                                                                                                                  |
+| `eas-env:<name>`                                              | `eas env:list` for that environment, both scopes, names only                                                            | A name [eas-env.json](eas-env.json) lists is missing                                                                                                                                                                                                                                                                              |
+| `workflow-run`                                                | The latest runs of `.eas/workflows/testflight.yml` (`eas workflow:runs`, then `workflow:view` for a failed one)         | It failed to start, failed, or waits for an approval, or there is none. A cancelled run is said as "cancelled (by a newer run or by hand)", never as a merge that shipped nothing, and the run before it that was not cancelled gives the verdict. A failed run whose jobs cannot be read says it is not known whether it started |
+| `build-quota`                                                 | `eas account:usage <owner> --json`: iOS builds this cycle                                                               | None is left                                                                                                                                                                                                                                                                                                                      |
+| `cicd-minutes`                                                | The same answer's CI/CD minutes, when it has them                                                                       | They are spent                                                                                                                                                                                                                                                                                                                    |
+| `server-commit`                                               | The server's `GET /healthz` `commit` (the host's `RAILWAY_GIT_COMMIT_SHA`), then `git ls-remote origin refs/heads/main` | The server runs another commit than `main`'s head. Not checked with no address (`--server`, else `EXPO_PUBLIC_SERVER_URL`, https only), when the server cannot be asked or names no commit, or when git cannot name `main`                                                                                                        |
+| `play-app`, `play-internal`, `play-closed`, `play-production` | Nothing yet                                                                                                             | Never: each says not checked while there is no Google Play account to ask ([android.md](android.md), (c))                                                                                                                                                                                                                         |
 
 - **The group takes every build.** A build is not added to a group with automatic distribution one
   by one: the group has access to all of them, and eas-cli's own build steps skip assigning a build
@@ -194,8 +196,68 @@ node scripts/release/state.mjs
   a merge shipped.
 - **A server's deployed commit.** A hosting service can keep rebuilding an old commit while `main`
   moves on. An app whose product runs a server of its own adds a check that the deployed commit is
-  `main`'s head. Fourteen runs one (`server/`), and its state check has no such line yet: it is owed with the
-  server's first deploy (TEMPLATE.md, "Owed before a device build").
+  `main`'s head. Fourteen runs one (`server/`): `server-commit` (`scripts/release/state-server.mjs`)
+  reads `/healthz`, which says the commit the host built (`RAILWAY_GIT_COMMIT_SHA`, or `null` where
+  the host does not set it), and compares it with `main` on the remote. It sends nothing but a
+  plain `GET`, follows no redirect and prints only the two short commits. A server from before
+  `/healthz` named its commit says not checked, never ok.
+- **Google Play.** Fourteen has no Play account yet, so its four lines say not checked and why.
+  They become real checks with the account ([android.md](android.md), (c)).
 - **What a copy changes.** Nothing in the scripts: they read the app's `app.json`, `eas.json` and
   [eas-env.json](eas-env.json) from their own folder. A copy lists its own names in `eas-env.json`,
   and passes `--profile`, `--workflow` or `--group` where its names differ from these.
+
+## Delete everything, proved for real
+
+Run once before any store release, on the test phone with the newest build, against the production
+server, by one person with a second phone (or a second person) as "the friend". It proves on the
+real services what the server's tests prove on fakes: that Delete all my data does what
+[docs/api.md](../api.md) ("Delete all my data") and the server's `/delete-account` page promise.
+Each step says what it must show; any other result stops the release until it is understood.
+
+**Set up** (a throwaway account, never a real person's):
+
+1. Sign up on the test phone with a throwaway email address you can read. Agree, give a name.
+   Must show: Today.
+2. Start group A and invite the friend (the friend joins on their phone). Start or join a second
+   group, B, also with the friend. Must show: both groups on both phones.
+3. In group A: check in a workout with a photo on it, and post a photo in the chat. Post a message
+   in the chat that mentions a coach. Must show: the photo on the check-in line and in the chat on
+   the friend's phone, and the coach's reply.
+4. Save a recipe to your book and share it with group A. Must show: the friend sees it in the
+   group's book.
+5. Turn on sharing your weight as a percent and log a weight. Must show: the friend sees your
+   percent, never kilos.
+6. Talk to all five coaches in their private threads (Auto, Trainer, Chef, Physio, Sleep), one
+   message each, and check that What Auto knows lists at least one memory. Must show: a reply from
+   each.
+7. Write down the account's Clerk user id (the Clerk dashboard, "Users", the throwaway address):
+   step 9 needs it.
+
+**Delete:**
+
+8. Me, Settings, Delete all my data, and confirm. Must show: "Deleting your data", then the phone
+   back at Welcome, signed out.
+
+**Check:**
+
+9. On the server's service shell (as [delete-requests.md](delete-requests.md), step 2):
+   `npm run erase -- status USER_ID`. Must show `erase status: deleted: …` within the first hour, or
+   `erase status: none: …` after it. Never `not deleting` or `deleting` once the phone said done.
+10. The friend opens group A's chat and waits a minute (the live chat, or the poll, brings it).
+    Must show: each message you wrote says "This message was removed."; every line of yours is
+    gone (check-ins and their pictures, the photo line, the joined line, and no `left` line either:
+    delete all takes that too); your shared recipe is gone from the group's book (a copy the friend
+    saved stays); your percent is gone; you are off the boards. Group B shows the same. What the
+    friend and the coaches wrote stays.
+11. In the Clerk dashboard, search for the throwaway address. Must show: no user.
+12. The server's log for the hour: `erase.step` lines (`begun`, `automatos`, `clerk`) and
+    `erase.done` for the person's id, no `erase.failed` left unanswered, and no line holding the
+    name, the email address or a word of a message.
+13. On the test phone, enter the throwaway address on the sign-in screen. Must show: a new
+    sign-up, not a sign-in (Clerk deleted the account): the consent step asks again, and the new
+    account has nothing from before: no group, no book, no memories in What Auto knows, empty
+    coach threads. Delete this new account the same way when done.
+
+Write the date, the build, the server's commit (`server-commit` from the state check) and the result
+in the release's notes. A failed step is a bug to fix before the release, never a step to skip.
