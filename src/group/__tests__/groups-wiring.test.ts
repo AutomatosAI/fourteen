@@ -119,3 +119,34 @@ describe('Step back and the way-out card', () => {
     expect(source('way-out/use-way-out.ts')).toContain('groupsOf(me).length > 0');
   });
 });
+
+describe('the home-screen widgets with several groups', () => {
+  const note = source('widgets/use-widget-note.ts');
+
+  it('write the group on screen’s note: its boards under its own key, its name', () => {
+    expect(note).toContain('queryKeys.boards(id ?? NO_GROUP_KEY)');
+    expect(note).toContain('useMyGroups().onScreen');
+    expect(note).not.toContain('me?.group?.name');
+    expect(source('today/TodayScreen.tsx')).toContain('useWidgetNote(today, query.dataUpdatedAt)');
+  });
+
+  it('write it again when another group comes on screen', () => {
+    expect(note).toMatch(/\[today, readAt, boards, id, groupName, look, live\]/);
+  });
+
+  it('come off the home screen when the group left is the note’s, from both ways out', () => {
+    expect(note).toMatch(/if \(writtenFor !== null && writtenFor !== groupId\) return;/);
+    expect(source('leaving/use-leaving.ts')).toContain(
+      'clearWidget: () => clearWidgetFor(groupId)',
+    );
+    expect(source('leaving/use-no-longer-in.ts')).toContain(
+      'clearWidget: () => clearWidgetFor(group.id)',
+    );
+  });
+
+  it('open the pint sheet on Today for the group on screen (fourteen://pint)', () => {
+    expect(source('today/TodayScreen.tsx')).toContain('<PintBar />');
+    expect(source('group/GroupChoice.tsx')).toContain('picked ?? onScreen?.id');
+    expect(source('pint/PintSheet.tsx')).toContain('usePressPint(told.groupId)');
+  });
+});

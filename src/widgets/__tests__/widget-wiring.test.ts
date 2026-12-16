@@ -108,7 +108,9 @@ describe('what may import what', () => {
 
   it('every place that clears the person or the group clears the widgets too', () => {
     expect(read('src/session/use-leave.ts')).toContain('clearWidgets: appWidgets.clear');
-    expect(read('src/leaving/use-leaving.ts')).toContain('clearWidget: appWidgets.clear');
-    expect(read('src/leaving/use-no-longer-in.ts')).toContain('clearWidget: appWidgets.clear');
+    // with several groups (PRD-003 US-301) a group left clears the note when it is that group's
+    expect(read('src/leaving/use-leaving.ts')).toContain('clearWidget: () => clearWidgetFor(');
+    expect(read('src/leaving/use-no-longer-in.ts')).toContain('clearWidget: () => clearWidgetFor(');
+    expect(read('src/widgets/use-widget-note.ts')).toContain('appWidgets.clear();');
   });
 });
