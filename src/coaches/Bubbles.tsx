@@ -17,6 +17,7 @@ import type { TextRole } from '../styles/tokens';
 import { Text } from '../ui';
 import { avatarRole } from '../ui/avatar-fill';
 import type { Coach } from './coaches';
+import { COACH_INK } from './inks';
 import type { ReplyState } from './reply';
 import { THREAD_COPY } from './strings';
 
@@ -156,13 +157,6 @@ export function FriendBubble({ name, text, time, quote, media }: FriendBubblePro
     </View>
   );
 }
-
-/** Each coach's colour, for its name (and its disc, where one is drawn). */
-export const COACH_INK: Readonly<Record<Coach, TextRole>> = Object.freeze({
-  auto: 'coachAuto',
-  trainer: 'coachTrainer',
-  chef: 'coachChef',
-});
 
 export type CoachBubbleProps = {
   readonly name: string;

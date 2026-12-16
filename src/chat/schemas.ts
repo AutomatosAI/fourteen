@@ -7,12 +7,17 @@
 // exists past this file, in memory or in the persisted cache. A photo (US-209) is named, never
 // sent: its id, its words and its size (PhotoRefSchema); a field a server before photos leaves out
 // reads as no photo.
+// A coach this build does not know (one the server added after it, PRD-003 US-304) is harmless:
+// its message reads as a coach's with no name (`coach: null`, drawn as "A coach") and its words are
+// screened as any coach's; a mention of it is dropped and the others kept. A message with no
+// author (an erased writer, or an agent that is none of the coaches) is screened too, so no words
+// but a member's pass this file unscreened.
 
 import { z } from 'zod';
 
 import { screenedLine } from '../book/screen-content';
 import { CheersSchema } from '../cheers/schemas';
-import { CoachSchema } from '../coaches/coaches';
+import { COACHES, CoachSchema, coachOf } from '../coaches/coaches';
 import { MemberRefSchema, type MemberRef } from '../group/member-ref';
 import { CAPTION_MOST, PhotoRefSchema } from '../photos/schemas';
 import { screenReply } from '../safety/screen';
@@ -37,10 +42,13 @@ const MaybePhoto = PhotoRefSchema.nullable().optional().catch(null);
 
 export { MemberRefSchema, type MemberRef };
 
+/** A coach's name as sent: one this build knows, else null (never failing the message). */
+const CoachName = z.string().max(ID_MOST).transform(coachOf);
+
 const AuthorSchema = z
   .discriminatedUnion('type', [
     MemberRefSchema.extend({ type: z.literal('member') }),
-    z.object({ type: z.literal('coach'), coach: CoachSchema, ai: z.literal(true) }),
+    z.object({ type: z.literal('coach'), coach: CoachName, ai: z.literal(true) }),
   ])
   .nullable()
   .catch(null);
@@ -51,6 +59,18 @@ export const MentionSchema = z.discriminatedUnion('type', [
 ]);
 export type Mention = z.infer<typeof MentionSchema>;
 
+/** A message's mentions: each one this build can read, the rest (a coach it does not know) dropped. */
+const MentionsSchema = z
+  .array(z.unknown())
+  .max(PEOPLE_MOST + COACHES.length)
+  .transform((values) =>
+    values.flatMap((value) => {
+      const read = MentionSchema.safeParse(value);
+      return read.success ? [read.data] : [];
+    }),
+  )
+  .catch([]);
+
 const RawMessageSchema = z.object({
   kind: z.literal('message'),
   id: Id,
@@ -58,10 +78,7 @@ const RawMessageSchema = z.object({
   text: z.string().max(TEXT_MOST).nullable(),
   removed: z.boolean(),
   failed: z.boolean(),
-  mentions: z
-    .array(MentionSchema)
-    .max(PEOPLE_MOST + 3)
-    .catch([]),
+  mentions: MentionsSchema,
   replyTo: Id.nullable().optional().catch(null),
   /** The quoted message is by someone the reader blocked: the quote shows as hidden (Block). */
   replyHidden: z.boolean().optional().catch(false),
@@ -72,9 +89,12 @@ const RawMessageSchema = z.object({
   createdAt: Stamp,
 });
 
-/** A message as the app holds it: a coach's words screened, or held back with none kept. */
+/**
+ * A message as the app holds it: a coach's words (and any with no author) screened, or held back
+ * with none kept.
+ */
 export const MessageSchema = RawMessageSchema.transform((message) => {
-  if (message.author?.type !== 'coach' || message.text === null) {
+  if (message.author?.type === 'member' || message.text === null) {
     return { ...message, held: false };
   }
   const screened = screenReply(message.text, true);

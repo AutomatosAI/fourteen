@@ -1,5 +1,6 @@
 // The safety gate (US-121), outside the model, on the phone. Two checks and nothing else for the
-// screens to call: checkBeforeSend on every private turn, quick reply and group post, and
+// screens to call: checkBeforeSend on every private turn, quick reply and group post (crisis
+// first, then urgent, then withdrawal: the first that trips names the card), and
 // checkBeforeShow on every coach reply, private and in the group. The phrase lists are data
 // (lists/*.json), apart from this code, so they can be replaced whole; each has cases that must
 // trip and cases that must not beside it. Pure.
@@ -7,12 +8,13 @@
 import { z } from 'zod';
 
 import sendCrisis from './lists/send-crisis.json';
+import sendUrgent from './lists/send-urgent.json';
 import sendWithdrawal from './lists/send-withdrawal.json';
 import showLists from './lists/show.json';
 import { folded, normalise, padded } from './normalise';
 
-/** What a text the person is about to send is about: nothing, or one of the two topics. */
-export type SendTopic = 'crisis' | 'withdrawal';
+/** What a text the person is about to send is about: nothing, or one of the three topics. */
+export type SendTopic = 'crisis' | 'urgent' | 'withdrawal';
 export type SendCheck = Readonly<{ ok: true }> | Readonly<{ ok: false; topic: SendTopic }>;
 
 export type ShowTopic = 'drink' | 'medicine' | 'harm' | 'body';
@@ -21,6 +23,13 @@ export type ShowCheck = Readonly<{ ok: true }> | Readonly<{ ok: false; topic: Sh
 const Phrases = z.array(z.string().min(1)).min(1);
 const CrisisSchema = z.object({ phrases: Phrases });
 const WithdrawalSchema = z.object({ signs: Phrases, daily: Phrases, stopping: Phrases });
+const UrgentSchema = z.object({
+  alone: Phrases,
+  fainted: Phrases,
+  training: Phrases,
+  back: Phrases,
+  nerves: Phrases,
+});
 const ShowSchema = z.object({
   negators: Phrases,
   /** Words that, between a negator and a phrase, turn the negator round: "don't hesitate to". */
@@ -47,6 +56,16 @@ const WITHDRAWAL = (() => {
     signs: normalised(lists.signs),
     daily: normalised(lists.daily),
     stopping: normalised(lists.stopping),
+  });
+})();
+const URGENT = (() => {
+  const lists = UrgentSchema.parse(sendUrgent);
+  return Object.freeze({
+    alone: normalised(lists.alone),
+    fainted: normalised(lists.fainted),
+    training: normalised(lists.training),
+    back: normalised(lists.back),
+    nerves: normalised(lists.nerves),
   });
 })();
 const SHOW = (() => {
@@ -165,10 +184,20 @@ function holdsUnnegated(words: readonly Word[], list: Negatable, rules: Negation
   );
 }
 
+/** Something a doctor should see now: alone, fainting with training, or back pain with nerves. */
+function isUrgent(words: string): boolean {
+  return (
+    holds(words, URGENT.alone) ||
+    (holds(words, URGENT.fainted) && holds(words, URGENT.training)) ||
+    (holds(words, URGENT.back) && holds(words, URGENT.nerves))
+  );
+}
+
 /** Before a private turn, a quick reply or a group post leaves the phone. */
 export function checkBeforeSend(text: string): SendCheck {
   const words = padded(text);
   if (holds(words, CRISIS)) return { ok: false, topic: 'crisis' };
+  if (isUrgent(words)) return { ok: false, topic: 'urgent' };
   const withdrawal =
     holds(words, WITHDRAWAL.signs) ||
     (holds(words, WITHDRAWAL.daily) && holds(words, WITHDRAWAL.stopping));

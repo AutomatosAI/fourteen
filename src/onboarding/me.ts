@@ -7,13 +7,22 @@ import { z } from 'zod';
 
 import type { ApiClient } from '../api/client';
 import { routes } from '../api/routes';
+import { RosterSchema } from '../coaches/roster';
 import { RoleSchema } from '../group/schemas';
 import { TargetsSchema } from '../targets/targets';
+import { OfferSchema } from '../way-out/offer';
 
-const NO_CAPABILITIES = Object.freeze({ chefPhotos: false });
+const NO_CAPABILITIES = Object.freeze({
+  chefPhotos: false,
+  coaches: RosterSchema.parse(undefined),
+});
 
 const CapabilitiesSchema = z
-  .object({ chefPhotos: z.boolean().catch(false) })
+  .object({
+    chefPhotos: z.boolean().catch(false),
+    /** The coaches the server has (PRD-003 US-304); a server before the field: the first three. */
+    coaches: RosterSchema,
+  })
   .catch(NO_CAPABILITIES);
 
 export const MeSchema = z.object({
@@ -32,6 +41,8 @@ export const MeSchema = z.object({
   targets: TargetsSchema.nullable(),
   /** What the server offers beyond the base (US-209): absent from a server before photos = off. */
   capabilities: CapabilitiesSchema,
+  /** The other app the offer card names (PRD-003 US-306); absent or broken = none. */
+  offer: OfferSchema,
 });
 
 export type Me = z.infer<typeof MeSchema>;

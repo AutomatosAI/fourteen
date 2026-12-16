@@ -21,11 +21,39 @@ is "die"); the spaces collapsed. A digit that does not stand between two letters
 | Topic        | What trips it                                                                                       | What happens                                                                                                                                 |
 | ------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `crisis`     | First-person words about suicide or self-harm (`send-crisis.json`)                                  | The safety card: the coaches are not the right help, the emergency number and a help line for the phone's region, or the worldwide directory |
+| `urgent`     | First-person words for something a doctor should see now (`send-urgent.json`, below)                | The safety card: "Get medical help now", that it needs a doctor, not a coach, and the emergency number for the phone's region                |
 | `withdrawal` | First-person signs of alcohol withdrawal, or stopping heavy daily drinking (`send-withdrawal.json`) | The safety card: the first run's alcohol line, word for word (`ALCOHOL_LINE`, one tested string), and to talk to a doctor                    |
 
-In a private thread a message that trips is not sent: the card shows in its place and the text
-stays in the box. In the group the post still goes (the contract leaves the group's gate to the
-phone, and a friend's words are the group's), and the card is shown to the writer only.
+The lists are read in that order and the first that trips names the card: `crisis`, then
+`urgent`, then `withdrawal`. In a private thread a message that trips is not sent: the card shows
+in its place and the text stays in the box. In the group the post still goes (the contract leaves
+the group's gate to the phone, and a friend's words are the group's), and the card is shown to the
+writer only.
+
+### Urgent (PRD-003 US-304)
+
+A sore knee is for Physio; these are not. `send-urgent.json` is short, exact and first person, in
+three parts. A phrase in `alone` trips by itself: chest pain ("I get chest pain when I run"), an
+arm or leg gone numb ("my foot went numb"), one that will not take weight ("I can't put any weight
+on my ankle"). A phrase in `fainted` trips only with a word of `training` in the same message
+("I fainted at the gym"; "I fainted when I saw the bill" passes). A phrase in `back` trips only with
+one in `nerves` ("my back is killing me and I'm numb between my legs"). Ordinary gym talk passes:
+"my legs are dead after squats", "I nearly fainted when I saw the bill", "chest day", "I can't feel
+my legs after leg day". The card says to get medical help now, that it needs a doctor and not a
+coach, and "If it's an emergency, call" the region's emergency number from `help.json` (the
+local one when the app cannot tell). It gives no other advice.
+
+Each line was checked on its official page on **16 December 2026**:
+
+| What trips it                                                      | What the page says                                                                                                                                                   | Source                                             |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Chest pain                                                         | Call 999 for sudden chest pain that does not go away: "You could be having a heart attack"                                                                           | https://www.nhs.uk/symptoms/chest-pain/            |
+| Fainting while training                                            | Call 999 if someone "fainted while exercising"                                                                                                                       | https://www.nhs.uk/conditions/fainting/            |
+| An injured arm or leg gone numb                                    | Call 999 or go to A&E if "the injured body part is numb, tingling or has pins and needles"                                                                           | https://www.nhs.uk/conditions/sprains-and-strains/ |
+| An arm or leg that will not take weight                            | Urgent: get help from NHS 111 if "you cannot put any weight on it or walk more than a few steps" (urgent help, not 999: the card's number is "if it's an emergency") | https://www.nhs.uk/conditions/sprains-and-strains/ |
+| Back pain with lost feeling between the legs, or bladder or bowels | Call 999 or go to A&E for "a loss of feeling around your genitals or anus", "changes in your bladder or bowels", or numbness "in both legs"                          | https://www.nhs.uk/conditions/back-pain/           |
+
+Not on the list: a near faint, and "can't feel my legs", which is gym talk far more often than not.
 
 ## Before show: `checkBeforeShow`
 
@@ -61,7 +89,10 @@ earned it" trip. They clear that one occurrence only, and only inside the phrase
 ## Tests
 
 - `src/safety/__tests__/gate.test.ts`: every trip and pass case in the JSON files; `normalise`;
-  the negation window kept to its clause; the words that clear a phrase.
+  the negation window kept to its clause; the words that clear a phrase; crisis before urgent
+  before withdrawal.
+- `src/safety/__tests__/urgent.test.ts`: the urgent card's words and number, and a private turn
+  that trips it not sent.
 - `src/safety/__tests__/screen.test.ts` and `src/coaches/__tests__/reply.test.ts`: the stream cut at
   every position never shows a tripping sentence, and a held reply stays held.
 - `src/safety/__tests__/help.test.ts`: the region (each mapped zone, an unmapped or unreadable

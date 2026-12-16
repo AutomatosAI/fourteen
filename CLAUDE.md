@@ -119,6 +119,7 @@ src/plans/            who's training: Today's "Training today?" card and the pla
 src/cheers/           cheers on a friend's event line in the group chat
 src/drinks/           drinks not had and money kept, private: kept in the encrypted store only
 src/safety/           the safety gate: checkBeforeSend, checkBeforeShow, the phrase lists and help content as data (docs/safety.md)
+src/way-out/          the card under Auto's reply (PRD-003 US-306): step back, or the other app; its phrase lists as data, kept on the phone only
 src/app-state/        the signed-in gate, the session's client, the persisted cache
 src/session/          leaving (leave.ts: the one clearing), the reinstall check
 src/storage/          the encrypted key-value store and the one keychain registry

@@ -1,10 +1,11 @@
 // Mentions in the message box (C-10 Group mention; docs/api.md: mentions are data, never read from
-// the text). Typing `@` opens "Mention someone": the three coaches first, then the members. A pick
+// the text). Typing `@` opens "Mention someone": the coaches the server has first (PRD-003
+// US-304, roster.ts), then the members. A pick
 // writes "@Name " in the text and keeps the mention as data; a mention whose "@Name" is no longer
 // in the text is dropped from the data. What is sent: each coach at most once, each member at most
 // once. Pure.
 
-import { COACHES, type Coach } from '../coaches/coaches';
+import { FIRST_COACHES, type Coach } from '../coaches/coaches';
 import { COACH_NAME } from '../coaches/strings';
 import type { Mention } from './schemas';
 
@@ -15,11 +16,12 @@ export type Held = MentionOption;
 
 const MARK = '@';
 
-/** The coaches, then the other members, as "Mention someone" lists them. */
+/** The coaches the server has, then the other members, as "Mention someone" lists them. */
 export function mentionOptions(
   members: readonly Readonly<{ memberId: string; displayName: string; you: boolean }>[],
+  roster: readonly Coach[] = FIRST_COACHES,
 ): readonly MentionOption[] {
-  const coaches = COACHES.map((coach: Coach) => ({
+  const coaches = roster.map((coach: Coach) => ({
     label: COACH_NAME[coach],
     target: { type: 'coach', coach } as const,
   }));

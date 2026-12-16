@@ -31,6 +31,8 @@ export type MeaningRoleName =
   | 'coachAuto'
   | 'coachTrainer'
   | 'coachChef'
+  | 'coachPhysio'
+  | 'coachSleep'
   /** The week card's fill on Today. */
   | 'weekCard'
   /** Your own row on a board: a fill behind it (clear in Classic). */
@@ -97,6 +99,8 @@ function classicMeanings(source: FourteenSource): Record<MeaningRoleName, string
     coachAuto: source.foreground,
     coachTrainer: source.foreground,
     coachChef: source.foreground,
+    coachPhysio: source.foreground,
+    coachSleep: source.foreground,
     weekCard: source.card,
     yourRow: CLEAR,
     mine: source.secondary,
@@ -118,6 +122,8 @@ function paletteMeanings(palette: LookPalette): Record<MeaningRoleName, string> 
     coachAuto: palette.auto,
     coachTrainer: palette.trainer,
     coachChef: palette.chef,
+    coachPhysio: palette.physio,
+    coachSleep: palette.sleep,
     weekCard: palette.hero,
     yourRow: palette.you,
     mine: palette.mine,
@@ -161,6 +167,8 @@ export const TEXT_ROLES = Object.freeze([
   'coachAuto',
   'coachTrainer',
   'coachChef',
+  'coachPhysio',
+  'coachSleep',
   'mineForeground',
   'mineQuiet',
   'dryForeground',
