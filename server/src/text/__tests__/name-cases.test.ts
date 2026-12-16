@@ -31,6 +31,9 @@ const NameCases = z.strictObject({
   oneNameInAGroup: Pairs,
   /** Two names a group holds as two. */
   twoNamesInAGroup: Pairs,
+  /** Names no one may take as a new name, as a coach's (Auto, Trainer, Chef, Physio, Sleep) compared
+   * as names in a group are; and names near them that are free. */
+  coachNames: z.strictObject({ taken: z.array(z.string()).min(1), free: z.array(z.string()).min(1) }),
 });
 
 const cases = NameCases.parse(JSON.parse(readFileSync(CASES_URL, 'utf8')));
@@ -151,5 +154,31 @@ describe('a group holds each name once (name_taken), compared as Automatos compa
     const second = await consented(h, 'SAM');
     expect((await h.request({ method: 'PUT', url: '/v1/me/name', headers: sam.headers, payload: { displayName: 'Samuel' } })).statusCode).toBe(200);
     await joined(h, second, inviteCodeIn(group));
+  });
+});
+
+describe("no new name may be a coach's (name_taken), whether the server has that coach or not", () => {
+  it('refuses every taken case on PUT /v1/me/name, and takes every free one', async () => {
+    const h = await harness(db, { tuning: { personBurst: ROUTE_CALLS } });
+    const sam = await consented(h, 'Sam');
+    const putName = (displayName: string) => h.request({ method: 'PUT', url: '/v1/me/name', headers: sam.headers, payload: { displayName } });
+    for (const typed of cases.coachNames.taken) {
+      const answer = await putName(typed);
+      expect(answer.statusCode, typed).toBe(409);
+      expect(errorOf(answer).code).toBe('name_taken');
+    }
+    for (const typed of cases.coachNames.free) expect((await putName(typed)).statusCode, typed).toBe(200);
+    const kept = await db.query('SELECT display_name FROM people WHERE id = $1', [sam.id]);
+    expect(kept.rows).toEqual([{ display_name: cases.coachNames.free.at(-1) }]);
+  });
+
+  it('keeps a name held before the rule, and lets its holder send it again in another case', async () => {
+    const h = await harness(db);
+    const sam = await consented(h, 'Sam');
+    await db.query("UPDATE people SET display_name = 'Physio' WHERE id = $1", [sam.id]);
+    const again = await h.request({ method: 'PUT', url: '/v1/me/name', headers: sam.headers, payload: { displayName: 'PHYSIO' } });
+    expect(again.json()).toEqual({ displayName: 'PHYSIO' });
+    const other = await h.request({ method: 'PUT', url: '/v1/me/name', headers: sam.headers, payload: { displayName: 'Sleep' } });
+    expect(errorOf(other).code).toBe('name_taken');
   });
 });
