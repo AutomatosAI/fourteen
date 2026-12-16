@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
 
-import { CURRENT_CONSENT_VERSION } from '../consent/store.js';
+import { GATE_CONSENT_VERSIONS } from '../consent/store.js';
 import type { Db } from '../people/db.js';
 import { isPersonId, type PersonId } from '../people/ids.js';
 import type { PushKind } from './words.js';
@@ -31,7 +31,7 @@ export type Listener = Readonly<{
   memberId: string;
   muted: boolean;
   settings: PersonSettings;
-  /** Agreed to the current wording, on the server and in Automatos. */
+  /** Agreed to a wording the gate takes (GATE_CONSENT_VERSIONS), on the server and in Automatos. */
   agreed: boolean;
   erasing: boolean;
   /** Blocked the person a push is about. */
@@ -121,7 +121,7 @@ async function tokensOf(db: Db, personIds: readonly PersonId[]): Promise<Readonl
 async function listenersIn(db: Db, groupId: string, about: PersonId | null): Promise<Listener[]> {
   const result = await db.query(
     `SELECT m.person_id, m.id AS member_id, m.muted, p.friends_check_ins, p.quiet_on, p.quiet_from, p.quiet_to,
-            EXISTS (SELECT 1 FROM consents c WHERE c.person_id = m.person_id AND c.version = $2
+            EXISTS (SELECT 1 FROM consents c WHERE c.person_id = m.person_id AND c.version = ANY($2::text[])
                       AND c.automatos_recorded_at IS NOT NULL) AS agreed,
             (p.erasing_at IS NOT NULL) AS erasing,
             EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = m.person_id AND b.blocked_id = $3) AS blocks_about,
@@ -129,7 +129,7 @@ async function listenersIn(db: Db, groupId: string, about: PersonId | null): Pro
        FROM members m JOIN people p ON p.id = m.person_id
       WHERE m.group_id = $1 AND m.left_at IS NULL
       ORDER BY m.joined_at, m.id`,
-    [groupId, CURRENT_CONSENT_VERSION, about],
+    [groupId, [...GATE_CONSENT_VERSIONS], about],
   );
   return result.rows.map((row) => {
     const parsed = ListenerRow.parse(row);

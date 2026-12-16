@@ -3,11 +3,13 @@
 // the server's clock and the group's zone: no number in an answer is worked out anywhere else.
 //
 // GET /v1/today       everything the Today place shows, with the pint button's follow-up, the
-//                     week's challenge, the challenges done this season and who is in today and
+//                     count of the last seven days' presses (only the person's), the week's
+//                     challenge, the challenges done this season and who is in today and
 //                     tomorrow (challenges/view.ts, plans/view.ts), and the picture on the person's
 //                     check-in of today (photos/).
 // GET /v1/me/days     the person's own days, from a date to a date (at most 92 days).
-// GET /v1/boards      every board, the crowns, and the season's end.
+// GET /v1/boards      every board, the crowns, the season's end, and the weight board (weight/board.ts:
+//                     the shared percents' figures that count, never a score).
 //
 // Other members appear by memberId and display name only: never a person's id.
 
@@ -21,10 +23,12 @@ import { daysQuery } from '../days/schemas.js';
 import { personOf } from '../http/consent-gate.js';
 import { invalidRequest, noGroup } from '../http/failure.js';
 import { seasonBefore } from '../groups/current-season.js';
+import { sharingOf } from '../groups/sharing.js';
 import type { GroupState, Season } from '../groups/store.js';
 import type { Person } from '../people/store.js';
 import { boardsOf, daysOf, localDateOf, localNowOf, todayOf, type GroupInput } from '../scoring/index.js';
-import { pintFollowUpOf } from './pint.js';
+import { weightBoardOf } from '../weight/board.js';
+import { pintFollowUpOf, pintLastSevenDaysOf } from './pint.js';
 import { membershipOrRefuse } from './groups.js';
 import { contextOrRefuse } from './days.js';
 
@@ -54,12 +58,10 @@ export async function groupInputOf(
 ): Promise<GroupInput> {
   const people = await deps.days.recordsOf(
     state.id,
-    state.members.map(({ memberId, displayName, joinedAt, sharing }) => ({
-      memberId,
-      displayName,
-      joinedAt,
-      shares: { checkIns: sharing.checkIns, dryDays: sharing.dryDays },
-    })),
+    state.members.map((member) => {
+      const { checkIns, dryDays } = sharingOf(member);
+      return { memberId: member.memberId, displayName: member.displayName, joinedAt: member.joinedAt, shares: { checkIns, dryDays } };
+    }),
   );
   const { startsOn, endsOn, forfeit, sessionsTarget, dryDaysTarget } = season;
   const before = seasonBefore(state.seasons, season);
@@ -76,7 +78,7 @@ export async function groupInputOf(
 export async function todayAnswerOf(deps: TodayDeps, person: Person): Promise<Readonly<Record<string, unknown>>> {
   const { input, memberId, state } = await scoringOf(deps, person);
   const today = localDateOf(input.now, input.zone);
-  const pint = await pintFollowUpOf(deps, memberId, today);
+  const pint = { ...(await pintFollowUpOf(deps, memberId, today)), lastSevenDays: await pintLastSevenDaysOf(deps, person.id) };
   const viewer = { personId: person.id, memberId, view: await viewFor(deps, state, person.id) };
   return {
     ...todayOf(input, memberId),
@@ -94,10 +96,11 @@ export function getToday(deps: TodayDeps) {
   };
 }
 
-export function getBoards(deps: Deps) {
+export function getBoards(deps: Deps & Pick<AppDeps, 'weights'>) {
   return async (_req: Request, res: Response): Promise<void> => {
-    const { input, memberId } = await scoringOf(deps, personOf(res));
-    res.status(200).json(boardsOf(input, memberId));
+    const { input, memberId, state } = await scoringOf(deps, personOf(res));
+    const weight = weightBoardOf(await deps.weights.sharedIn(state.id, state.season.id), state.members);
+    res.status(200).json({ ...boardsOf(input, memberId), weight });
   };
 }
 

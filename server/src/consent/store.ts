@@ -10,11 +10,16 @@ import { isPersonId, type PersonId } from '../people/ids.js';
 import type { Person } from '../people/store.js';
 
 /** The wording of what leaves the phone that a person agrees to now. */
-export const CURRENT_CONSENT_VERSION = '2027-02';
+export const CURRENT_CONSENT_VERSION = '2027-03';
 
 /** The wording that first named photos (PRD-002 US-209): "2027-01" with three lines added. The
  * photo routes need it (photos/consent.ts). */
 export const PHOTOS_CONSENT_VERSION = '2027-02';
+
+/** The wording that first named the two health figures that can leave the phone (PRD-003 section 8):
+ * the weight percent the group sees, and the week's averages a coach can be sent. "2027-02" with
+ * lines added. Share as percent and a turn with the week need it (consent/health.ts). */
+export const HEALTH_CONSENT_VERSION = '2027-03';
 
 /**
  * Every wording the gate takes, oldest first. A wording that only ADDS to the one before (2027-02
@@ -22,14 +27,21 @@ export const PHOTOS_CONSENT_VERSION = '2027-02';
  * they are asked only for what is new, when they first add a photo. A wording that changes or takes
  * away from what a person agreed to starts a new list here, and everyone is asked again.
  */
-export const GATE_CONSENT_VERSIONS: readonly string[] = Object.freeze(['2027-01', '2027-02']);
+export const GATE_CONSENT_VERSIONS: readonly string[] = Object.freeze(['2027-01', '2027-02', '2027-03']);
+
+/** Whether `recorded` holds a wording the gate takes that is `first` or later: one that only adds to
+ * `first` names everything it named (YYYY-MM sorts as text). */
+export function agreedSince(recorded: readonly string[], first: string): boolean {
+  return recorded.some((version) => GATE_CONSENT_VERSIONS.includes(version) && version >= first);
+}
 
 export type ConsentRecord = Readonly<{ version: string; agreedAt: Date; automatosRecordedAt: Date | null }>;
 
 export type GatedPerson = Readonly<{ person: Person; agreed: boolean }>;
 
 export interface ConsentStore {
-  /** The person's most recent consent on the server, or null when they have agreed to none. */
+  /** The person's latest wording on the server (a later agreement to an older one changes nothing),
+   * or null when they have agreed to none. */
   latestFor(personId: PersonId): Promise<ConsentRecord | null>;
   /** Records that the person agreed to `version` at `at`; a second time keeps the first time. */
   agree(personId: PersonId, version: string, at: Date): Promise<ConsentRecord>;
@@ -62,7 +74,7 @@ const COLUMNS = 'version, agreed_at, automatos_recorded_at';
 
 async function latestFor(db: Db, personId: PersonId): Promise<ConsentRecord | null> {
   const result = await db.query(
-    `SELECT ${COLUMNS} FROM consents WHERE person_id = $1 ORDER BY agreed_at DESC, version DESC LIMIT 1`,
+    `SELECT ${COLUMNS} FROM consents WHERE person_id = $1 ORDER BY version DESC LIMIT 1`,
     [personId],
   );
   const [row] = result.rows;

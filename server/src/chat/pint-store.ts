@@ -1,6 +1,7 @@
 // The pint button's presses (pint_presses): every press is kept, with the day it fell on in the
-// group's zone and whom the person chose to tell. Nothing else is built on them yet, beyond the
-// next morning's follow-up (GET /v1/today) and the caps on Auto's answers (routes/pint.ts). A press
+// group's zone and whom the person chose to tell. Nothing else is built on them, beyond the next
+// morning's follow-up and the count of the last seven days' presses (GET /v1/today) and the caps on
+// Auto's answers (routes/pint.ts). A press
 // is kept only while the membership has not ended (groups/current-member.ts), and only below the
 // most a member's presses are kept in a window: the count is read under the lock on the member's
 // row, so two presses at once never both pass it. `answered` marks the presses Auto answered.
@@ -11,6 +12,7 @@ import { z } from 'zod';
 
 import { lockCurrent } from '../groups/current-member.js';
 import type { Db } from '../people/db.js';
+import type { PersonId } from '../people/ids.js';
 
 export const PINT_TELLS = ['auto', 'group'] as const;
 export type PintTell = (typeof PINT_TELLS)[number];
@@ -35,6 +37,8 @@ export interface PintStore {
   followUpOf(memberId: string, day: string): Promise<Date | null>;
   /** Acknowledges every press before `today`. */
   acknowledge(memberId: string, today: string, at: Date): Promise<void>;
+  /** The person's presses after `since`, across every membership of theirs (US-306's count). */
+  pressesOfPersonSince(personId: PersonId, since: Date): Promise<number>;
 }
 
 const CountRow = z.object({ count: z.number().int() });
@@ -82,6 +86,14 @@ export function createPintStore(db: Db): PintStore {
       );
       const [row] = result.rows;
       return row === undefined ? null : PressedRow.parse(row).pressed_at;
+    },
+    pressesOfPersonSince: async (personId: PersonId, since: Date): Promise<number> => {
+      const result = await db.query(
+        `SELECT count(*)::int AS count FROM pint_presses p JOIN members m ON m.id = p.member_id
+          WHERE m.person_id = $1 AND p.pressed_at > $2`,
+        [personId, since],
+      );
+      return CountRow.parse(result.rows[0]).count;
     },
     acknowledge: async (memberId: string, today: string, at: Date): Promise<void> => {
       await db.query(

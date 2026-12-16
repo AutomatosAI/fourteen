@@ -57,5 +57,7 @@
   { "method": "DELETE", "path": "/v1/photos/{id}" },
   { "method": "POST", "path": "/v1/groups/current/chat/photos" },
   { "method": "PUT", "path": "/v1/check-ins/{date}/photo" },
-  { "method": "DELETE", "path": "/v1/check-ins/{date}/photo" }
+  { "method": "DELETE", "path": "/v1/check-ins/{date}/photo" },
+  { "method": "PUT", "path": "/v1/me/weight-share" },
+  { "method": "DELETE", "path": "/v1/me/weight-share" }
 ]

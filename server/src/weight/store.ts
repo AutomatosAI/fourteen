@@ -1,0 +1,105 @@
+// The shared percents (weight_shares; docs/api.md, "Share as percent"): one a membership, keyed by
+// the membership and its season, in tenths. Every row read is checked with zod; every statement is
+// parameterised. The percent sent is used to work out `counts` (weight/counts.ts) and is never kept,
+// logged or answered back to anyone but its sender.
+//
+// An update locks the member's row while the membership is current (groups/current-member.ts), so a
+// leave in flight either deletes the row it wrote or refuses it (404 no_group). A row goes when the
+// member stops sharing, leaves or deletes everything (groups/leaving.ts deletes it with the
+// membership's rows), when the group's next season begins, and 30 days after its season ends
+// (`expire`, a job).
+
+import { z } from 'zod';
+
+import { lockCurrent } from '../groups/current-member.js';
+import type { Db } from '../people/db.js';
+import { nextShare, type Sent, type Share } from './counts.js';
+
+/** A share is kept this many days after its season ends. */
+export const KEPT_AFTER_SEASON_DAYS = 30;
+
+/** A share as a board reads it: the membership and the figure that counts, in tenths. */
+export type Shared = Readonly<{ memberId: string; counts: number }>;
+
+export interface WeightStore {
+  /** The member's share in the season, or null. */
+  shareOf(memberId: string, seasonId: string): Promise<Share | null>;
+  /** Brings the member's share up to date with what they sent: the share after it. Throws
+   * MembershipEnded when the membership has ended. */
+  update(memberId: string, sent: Sent, at: Date): Promise<Share>;
+  /** Stops the member sharing: their figures go. */
+  remove(memberId: string): Promise<void>;
+  /** The current members of the group who share in the season. */
+  sharedIn(groupId: string, seasonId: string): Promise<Shared[]>;
+  /** Deletes the shares of a season the group has moved on from, or that ended 30 days ago: the count. */
+  expire(at: Date): Promise<number>;
+}
+
+const ShareRow = z.object({
+  season_id: z.string(),
+  week: z.string(),
+  counts: z.number().int(),
+  base: z.number().int(),
+});
+const SharedRow = z.object({ member_id: z.string(), counts: z.number().int() });
+
+function shareOfRow(row: unknown): Share {
+  const parsed = ShareRow.parse(row);
+  return { seasonId: parsed.season_id, week: parsed.week, counts: parsed.counts, base: parsed.base };
+}
+
+const SHARE_COLUMNS = 'season_id, week::text AS week, counts, base';
+
+async function update(db: Db, memberId: string, sent: Sent, at: Date): Promise<Share> {
+  return db.transaction(async (tx) => {
+    await lockCurrent(tx, memberId);
+    const found = await tx.query(`SELECT ${SHARE_COLUMNS} FROM weight_shares WHERE member_id = $1`, [memberId]);
+    const share = nextShare(found.rows[0] === undefined ? null : shareOfRow(found.rows[0]), sent);
+    await tx.query(
+      `INSERT INTO weight_shares (member_id, season_id, week, counts, base, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (member_id) DO UPDATE SET season_id = EXCLUDED.season_id, week = EXCLUDED.week, counts = EXCLUDED.counts,
+         base = EXCLUDED.base, updated_at = EXCLUDED.updated_at`,
+      [memberId, share.seasonId, share.week, share.counts, share.base, at],
+    );
+    return share;
+  });
+}
+
+/** A share goes once a later season of its group has begun on the group's clock, or 30 days after
+ * its own season's last day. */
+const EXPIRED = `
+  DELETE FROM weight_shares w USING seasons s, groups g
+   WHERE s.id = w.season_id AND g.id = s.group_id
+     AND (s.ends_on + $2::int < ($1::timestamptz AT TIME ZONE g.time_zone)::date
+          OR EXISTS (SELECT 1 FROM seasons later
+                      WHERE later.group_id = s.group_id AND later.starts_on > s.ends_on
+                        AND later.starts_on <= ($1::timestamptz AT TIME ZONE g.time_zone)::date))
+  RETURNING w.member_id`;
+
+export function createWeightStore(db: Db): WeightStore {
+  return Object.freeze({
+    shareOf: async (memberId: string, seasonId: string): Promise<Share | null> => {
+      const found = await db.query(`SELECT ${SHARE_COLUMNS} FROM weight_shares WHERE member_id = $1 AND season_id = $2`, [
+        memberId,
+        seasonId,
+      ]);
+      return found.rows[0] === undefined ? null : shareOfRow(found.rows[0]);
+    },
+    update: (memberId: string, sent: Sent, at: Date) => update(db, memberId, sent, at),
+    remove: async (memberId: string): Promise<void> => {
+      await db.query('DELETE FROM weight_shares WHERE member_id = $1', [memberId]);
+    },
+    sharedIn: async (groupId: string, seasonId: string): Promise<Shared[]> => {
+      const result = await db.query(
+        `SELECT w.member_id, w.counts FROM weight_shares w JOIN members m ON m.id = w.member_id
+          WHERE m.group_id = $1 AND m.left_at IS NULL AND w.season_id = $2`,
+        [groupId, seasonId],
+      );
+      return result.rows.map((row) => {
+        const parsed = SharedRow.parse(row);
+        return { memberId: parsed.member_id, counts: parsed.counts };
+      });
+    },
+    expire: async (at: Date): Promise<number> => (await db.query(EXPIRED, [at, KEPT_AFTER_SEASON_DAYS])).rows.length,
+  });
+}

@@ -26,7 +26,7 @@ import { requestIdOf } from '../http/request-id.js';
 import { errorKindOf } from '../logger.js';
 import { weekTableOf } from '../scoring/week-table.js';
 import { audienceOf, inTableFor, linesForAutomatos } from '../chat/audience.js';
-import { agentOf, coachOfAgent, type Coach } from '../chat/coaches.js';
+import { agentOf, coachOfAgent, hasCoach, type Coach } from '../chat/coaches.js';
 import { CONTEXT_EVENT_LINES, roomContextOf } from '../chat/facts.js';
 import { messageItemOf, type MessageItem } from '../chat/items.js';
 import { logAutomatosFailure } from '../chat/private-turn.js';
@@ -190,6 +190,7 @@ function coachesIn(body: PostBody): Coach[] {
 export function postChatMessage(deps: ChatDeps) {
   return async (req: Request, res: Response): Promise<void> => {
     const body = bodyOf(postBody, req);
+    if (!coachesIn(body).every((coach) => hasCoach(deps.coaches, coach))) throw invalidRequest();
     const person = personOf(res);
     const group = await inGroupOrRefuse(deps, person);
     const mentions = coreMentionsOf(deps, group, body.mentions ?? []);

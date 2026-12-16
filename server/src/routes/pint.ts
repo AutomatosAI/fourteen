@@ -31,6 +31,7 @@ import { takeLease } from '../chat/turn-guard.js';
 import { PINT_TURN_MESSAGE } from '../chat/words.js';
 import { addDays } from '../scoring/calendar.js';
 import { pushLater } from '../push/send.js';
+import type { PersonId } from '../people/ids.js';
 import { contextOrRefuse } from './days.js';
 
 type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'tuning' | 'later'>;
@@ -128,6 +129,14 @@ export function deletePintFollowUp(deps: Deps) {
 }
 
 /** The follow-up Today carries: yesterday's latest press in the group's zone, not acknowledged. */
+/** The count `GET /v1/today`'s `pint.lastSevenDays` carries: this long back from now. */
+export const PINT_COUNTED_DAYS = 7;
+
+/** The person's presses in the last seven days, across their groups: only they see it (US-306). */
+export async function pintLastSevenDaysOf(deps: Pick<AppDeps, 'chat' | 'now'>, personId: PersonId): Promise<number> {
+  return deps.chat.pints.pressesOfPersonSince(personId, new Date(deps.now().getTime() - PINT_COUNTED_DAYS * DAY_MS));
+}
+
 export async function pintFollowUpOf(
   deps: Pick<AppDeps, 'chat'>,
   memberId: string,

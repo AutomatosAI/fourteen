@@ -2,7 +2,7 @@
 // transaction, with the group's row locked as a join locks it, so a join and a leave never cross.
 //
 // The membership is marked left. Its photos (and their pictures; the person's photos sent to Chef
-// too), targets, dry answers, check-ins and pint presses are deleted; its check-in, pint, joined and
+// too), targets, dry answers, check-ins, pint presses and shared percent are deleted; its check-in, pint, joined and
 // photo lines are taken back (a new seq, so a poll lists them in `gone`), with its plan, book and
 // challenge-done lines; its items leave the group's book and its cheers go
 // (groups/leaving-every-day.ts).
@@ -45,7 +45,7 @@ const CountRow = z.object({ people: z.number().int() });
 const RemoverRow = z.object({ group_id: z.string(), role: z.string(), left_at: z.date().nullable() });
 
 /** Every table that hangs off a membership and goes when it ends. */
-const MEMBER_ROWS = ['photos', 'member_targets', 'dry_days', 'check_ins', 'pint_presses'] as const;
+const MEMBER_ROWS = ['photos', 'member_targets', 'dry_days', 'check_ins', 'pint_presses', 'weight_shares'] as const;
 
 async function lockedMember(tx: Queryable, memberId: string): Promise<z.infer<typeof MemberRow> | null> {
   const first = await tx.query('SELECT group_id FROM members WHERE id = $1', [memberId]);

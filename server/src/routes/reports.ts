@@ -18,12 +18,12 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 
 import { AutomatosError, isBusy } from '../automatos/index.js';
-import { coachSchema } from '../chat/coaches.js';
+import { coachSchema, hasCoach } from '../chat/coaches.js';
 import { logAutomatosFailure } from '../chat/private-turn.js';
 import type { AppDeps } from '../deps.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
-import { automatosBusy, itemNotFound, reportLimitReached, reportUnavailable } from '../http/failure.js';
+import { automatosBusy, invalidRequest, itemNotFound, reportLimitReached, reportUnavailable } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import { errorKindOf } from '../logger.js';
 import type { PersonId } from '../people/ids.js';
@@ -126,6 +126,8 @@ function tellContact(deps: Deps, notice: ReportNotice): void {
 export function postReport(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const body = bodyOf(ReportBody, req);
+    // a coach the server does not have is an unknown name (chat/coaches.ts)
+    if ('coach' in body && !hasCoach(deps.coaches, body.coach)) throw invalidRequest();
     const person = personOf(res);
     const at = deps.now();
     await refuseOverLimit(deps, person.id, at);
