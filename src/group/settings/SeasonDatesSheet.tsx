@@ -36,7 +36,7 @@ function useSave(editing: DatesEditing) {
 
 function DatesBody({ editing, today, onClose }: BodyProps) {
   const { spacing } = useTokens();
-  const starts = startChoices(today, editing.firstFree);
+  const starts = startChoices(editing.firstFree);
   const [pick, setPick] = useState<SeasonPick>(FIRST_PICK);
   const { save, busy, error } = useSave(editing);
   const problem = error === null ? null : refusalWords(error);

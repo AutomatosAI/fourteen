@@ -35,7 +35,6 @@ export type SeasonPickerProps = {
 
 /** A start's words: its own name from today; its date when the first free day is later. */
 export function startLabel(choice: StartChoice, today: string, first: string): string {
-  if (choice.kind === 'newYear') return SEASON_PICK_COPY.starts.newYear;
   return first === today ? SEASON_PICK_COPY.starts[choice.kind] : shortDate(choice.date);
 }
 

@@ -155,7 +155,7 @@ describe('POST /v1/check-ins', () => {
     const late = await checkIn(h, sam, { ...CHECK_IN, startedAt: '2027-01-17T05:00:00Z' });
     expect(late.json()).toMatchObject({ checkIn: { date: '2027-01-16' } });
     expect(await codeOf(checkIn(h, sam, { ...CHECK_IN, startedAt: '2027-01-15T18:00:00Z' }))).toBe('day_closed');
-    expect(await codeOf(checkIn(h, sam, { ...CHECK_IN, startedAt: '2026-12-31T18:00:00Z' }))).toBe('not_in_season');
+    expect(await codeOf(checkIn(h, sam, { ...CHECK_IN, startedAt: '2026-12-12T18:00:00Z' }))).toBe('not_in_season');
   });
 
   it('takes only a finished session: ending now or up to 5 minutes ahead, never later, and keeps nothing it refuses', async () => {

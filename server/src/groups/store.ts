@@ -30,6 +30,7 @@ import type { CreateGroup, PatchGroup } from './schemas.js';
 import { addSeasonIn, moveSeasonIn, patchTargetOf, type NewSeason, type SeasonChange, type SeasonDates } from './season-changes.js';
 import type { Sharing } from './sharing.js';
 import { setMuted, setSharing, type SharingChange } from './switches.js';
+import { fillGapIn, waitingGroups } from './warm-up.js';
 
 export type { Membership, Role } from './several.js';
 
@@ -91,9 +92,13 @@ export interface GroupStore {
   addSeason(groupId: string, ownerId: PersonId, season: NewSeason, at: Date): Promise<SeasonChange>;
   /** The owner moves a season that has not started. Throws a SeasonRefusal. */
   moveSeason(groupId: string, ownerId: PersonId, move: Readonly<{ seasonId: string; dates: SeasonDates }>, at: Date): Promise<SeasonChange>;
-  /** Groups with a season the owner added on around `at` (a day either side, in UTC dates) and no
-   * `season` line for it yet: the candidates for the season-line job. */
+  /** Groups with a season the owner added, or one after a warm-up, on around `at` (a day either side,
+   * in UTC dates) and no `season` line for it yet: the candidates for the season-line job. */
   seasonLineCandidates(at: Date): Promise<string[]>;
+  /** The groups that wait for a season with none running (groups/warm-up.ts). */
+  waitingGroups(at: Date): Promise<string[]>;
+  /** Starts the warm-up of a group that waits; true when one was added. */
+  fillGap(groupId: string, at: Date): Promise<boolean>;
 }
 
 const role = z.enum(['owner', 'member']);
@@ -215,6 +220,7 @@ async function createIn(tx: Queryable, ownerId: PersonId, group: CreateGroup, at
       group.forfeit,
     ],
   );
+  await fillGapIn(tx, groupId, at);
   await replaceInvite(tx, groupId, at);
   return groupId;
 }
@@ -255,7 +261,10 @@ const IdRow = z.object({ group_id: z.string() });
 async function seasonLineCandidates(db: Db, at: Date): Promise<string[]> {
   const result = await db.query(
     `SELECT DISTINCT s.group_id FROM seasons s
-      WHERE s.added_at IS NOT NULL AND s.starts_on <= $1::date AND s.ends_on >= $2::date
+      WHERE NOT s.warm_up
+        AND (s.added_at IS NOT NULL
+          OR EXISTS (SELECT 1 FROM seasons w WHERE w.group_id = s.group_id AND w.warm_up AND w.starts_on < s.starts_on))
+        AND s.starts_on <= $1::date AND s.ends_on >= $2::date
         AND NOT EXISTS (SELECT 1 FROM chat_events e WHERE e.group_id = s.group_id AND e.type = 'season' AND e.day = s.starts_on)
       ORDER BY s.group_id`,
     [utcDateOf(at, 1), utcDateOf(at, -1)],
@@ -281,9 +290,19 @@ export function createGroupStore(db: Db): GroupStore {
     setSharing: (memberId: string, change: SharingChange, at: Date) => setSharing(db, memberId, change, at),
     setMuted: (memberId: string, muted: boolean) => setMuted(db, memberId, muted),
     addSeason: (groupId: string, ownerId: PersonId, season: NewSeason, at: Date) =>
-      db.transaction((tx) => addSeasonIn(tx, groupId, ownerId, season, at)),
+      db.transaction(async (tx) => {
+        const change = await addSeasonIn(tx, groupId, ownerId, season, at);
+        await fillGapIn(tx, groupId, at);
+        return change;
+      }),
     moveSeason: (groupId: string, ownerId: PersonId, move: Readonly<{ seasonId: string; dates: SeasonDates }>, at: Date) =>
-      db.transaction((tx) => moveSeasonIn(tx, groupId, ownerId, move, at)),
+      db.transaction(async (tx) => {
+        const change = await moveSeasonIn(tx, groupId, ownerId, move, at);
+        await fillGapIn(tx, groupId, at);
+        return change;
+      }),
     seasonLineCandidates: (at: Date) => seasonLineCandidates(db, at),
+    waitingGroups: (at: Date) => waitingGroups(db, at),
+    fillGap: (groupId: string, at: Date) => db.transaction((tx) => fillGapIn(tx, groupId, at)),
   });
 }

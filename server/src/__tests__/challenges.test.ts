@@ -1,5 +1,5 @@
 // The week's challenge through the routes and the jobs (docs/api.md, "The week's challenge"): set at
-// 08:00 on the week's first day (once, on two servers), none in a week of fewer than five days, the
+// 08:00 on the week's first day (once, on two servers), in a short week too, the
 // push, Today's `challenge` and `challengesDone`, the `challenge_done` lines put right after a
 // check-in and taken back with it, sharing and blocks, and the owner's one swap a week, which a
 // member who keeps check-ins private never holds back. The minute's sync writes only when a line
@@ -29,7 +29,7 @@ type ChallengeView = Readonly<{ kind: string; endsOn: string; you: Progress | nu
 type Today = Readonly<{ challenge: ChallengeView | null; challengesDone: number }>;
 type Three = Readonly<{ sam: Someone; bob: Someone; ana: Someone; groupId: string }>;
 
-/** The second week of January 2027 (Monday 4 to Sunday 10): the first, 1 to 3, is too short. */
+/** The second week of January 2027 (Monday 4 to Sunday 10): the first, 1 to 3, is short. */
 const MONDAY = '2027-01-04';
 const TUNING = { tuning: { writeBurst: 200 } };
 
@@ -81,11 +81,13 @@ describe('setting the week’s challenge', () => {
     expect((await today(h, sam)).challenge?.canSwap).toBe(true);
   });
 
-  it('sets none in a week of fewer than five days', async () => {
+  it('sets one in a week of three days, of a kind there is time for', async () => {
     const h = await harness(db, TUNING);
-    await three(h, '2027-01-01T12:00:00Z');
+    const { sam } = await three(h, '2027-01-01T12:00:00Z');
     await h.jobs();
-    expect((await db.query('SELECT 1 FROM challenges')).rows).toHaveLength(0);
+    const { challenge } = await today(h, sam);
+    expect(challenge?.endsOn).toBe('2027-01-03');
+    expect(['four_days', 'mix_it_up']).not.toContain(challenge?.kind);
   });
 
   it('never sets last week’s again', async () => {

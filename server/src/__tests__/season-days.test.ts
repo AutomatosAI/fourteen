@@ -20,13 +20,8 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-const NO_CHOICES = Object.freeze({ targets: { sessions: null, dryDays: null }, forfeit: null });
-
-async function warmUp(h: Harness, owner: Someone, endsOn = '2026-12-31'): Promise<void> {
-  const payload = { startsOn: '2026-12-13', endsOn, ...NO_CHOICES };
-  const answer = await h.request({ method: 'POST', url: '/v1/groups/current/seasons', headers: owner.headers, payload });
-  expect(answer.statusCode).toBe(201);
-}
+/** The warm-up the group runs until January, made to end sooner: the days after it are in no season. */
+const endWarmUpOn = (endsOn: string) => db.query('UPDATE seasons SET ends_on = $1 WHERE warm_up', [endsOn]);
 
 const trains = (h: Harness, who: Someone, day: string) => checkIn(h, who, { ...CHECK_IN, startedAt: `${day}T07:00:00Z` });
 
@@ -59,7 +54,6 @@ describe('a warm-up, then January', () => {
     const h = await harness(db, { tuning: { personBurst: 100 } });
     const { sam } = await seasonGroup(h);
     const ana = await joinsNow(h, sam, 'Ana');
-    await warmUp(h, sam);
     for (const day of ['2026-12-29', '2026-12-30', '2026-12-31']) {
       setClock(h, `${day}T20:00:00Z`);
       await answerDry(h, ana, day);
@@ -90,7 +84,6 @@ describe('a warm-up, then January', () => {
   it("closes the warm-up's last day once January has begun, and keeps the day before the warm-up shut", async () => {
     const h = await harness(db);
     const { sam } = await seasonGroup(h);
-    await warmUp(h, sam);
     expect(errorOf(await answerDry(h, sam, '2026-12-12')).code).toBe('not_in_season');
     setClock(h, '2027-01-01T09:00:00Z');
     expect(errorOf(await answerDry(h, sam, '2026-12-31')).code).toBe('day_closed');
@@ -102,7 +95,6 @@ describe('a warm-up, then January', () => {
     const h = await harness(db, { tuning: { personBurst: 100 } });
     const { sam } = await seasonGroup(h);
     const ana = await joinsNow(h, sam, 'Ana');
-    await warmUp(h, sam);
     setClock(h, '2026-12-29T20:00:00Z');
     await trains(h, sam, '2026-12-29');
     setClock(h, '2026-12-31T19:30:00Z');
@@ -133,7 +125,7 @@ describe('the day a season ends', () => {
   it('is answered the morning after while the next season has not begun', async () => {
     const h = await harness(db);
     const { sam } = await seasonGroup(h);
-    await warmUp(h, sam, '2026-12-26');
+    await endWarmUpOn('2026-12-26');
     setClock(h, '2026-12-27T10:00:00Z');
     expect((await answerDry(h, sam, '2026-12-26')).statusCode).toBe(200);
     expect((await trains(h, sam, '2026-12-26')).statusCode).toBe(201);
@@ -147,12 +139,11 @@ describe('the day a season ends', () => {
 });
 
 describe('the 18:00 push', () => {
-  it('goes on a warm-up day, and not on a day between two seasons', async () => {
+  it('goes on a warm-up day, and only where a friend has trained', async () => {
     const h = await harness(db);
     const { sam } = await seasonGroup(h);
     const bob = await joinsNow(h, sam, 'Bob');
     for (const [who, name] of [[sam, 'sam'], [bob, 'bob']] as const) expect((await putToken(h, who, tokenFor(name))).statusCode).toBe(204);
-    await warmUp(h, sam, '2026-12-26');
     setClock(h, '2026-12-20T17:00:00Z');
     await trains(h, sam, '2026-12-20');
     // The week's challenge, due since the morning, is set and told by these jobs, not by 18:00's.
@@ -163,11 +154,25 @@ describe('the 18:00 push', () => {
     await h.jobs();
     await h.idle();
     expect(pushedTo(h, tokenFor('bob'))).toHaveLength(before + 1);
-    setClock(h, '2026-12-27T17:00:00Z');
-    expect(errorOf(await trains(h, sam, '2026-12-27')).code).toBe('not_in_season');
-    setClock(h, '2026-12-27T18:00:00Z');
+    setClock(h, '2026-12-22T17:00:00Z');
     await h.jobs();
     await h.idle();
-    expect(pushedTo(h, tokenFor('bob'))).toHaveLength(before + 1);
+    const quiet = pushedTo(h, tokenFor('bob')).length;
+    setClock(h, '2026-12-22T18:00:00Z');
+    await h.jobs();
+    await h.idle();
+    expect(pushedTo(h, tokenFor('bob'))).toHaveLength(quiet);
+  });
+});
+
+describe('a day between two seasons', () => {
+  it('is in no season until the jobs run, and then in a warm-up that takes a check-in', async () => {
+    const h = await harness(db);
+    const { sam } = await seasonGroup(h);
+    await endWarmUpOn('2026-12-26');
+    setClock(h, '2026-12-27T10:00:00Z');
+    expect(errorOf(await trains(h, sam, '2026-12-27')).code).toBe('not_in_season');
+    await h.jobs();
+    expect((await trains(h, sam, '2026-12-27')).statusCode).toBe(201);
   });
 });

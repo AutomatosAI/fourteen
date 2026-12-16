@@ -1,7 +1,7 @@
 // The next season's own targets and forfeit while a warm-up runs (PATCH /v1/groups/current with
 // `seasonId`, the group's `nextSeason`, the invite preview), an add sent again after its answer was
-// lost, a first day the group's clock has passed, and a second warm-up in the gap before the
-// season to come (PRD-002 US-201; docs/api.md, "A season that starts any day").
+// lost, and a first day the group's clock has passed (PRD-002 US-201; docs/api.md, "A season that
+// starts any day").
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -46,7 +46,6 @@ describe("the next season's targets and forfeit", () => {
     const h = await harness(db);
     const { sam } = await seasonGroup(h);
     const ana = await joinsNow(h, sam, 'Ana');
-    await addSeason(h, sam, WARM_UP);
     const january = (await groupOf(h, sam)).nextSeason?.id ?? '';
     const answer = await patch(h, sam, { seasonId: january, targets: { sessions: 40 }, forfeit: 'Loser cooks.' });
     expect(answer.statusCode).toBe(200);
@@ -90,7 +89,7 @@ describe("the next season's targets and forfeit", () => {
 describe('an add sent again', () => {
   it('is answered 200 with the group as it stands, with one season and one line', async () => {
     const h = await harness(db);
-    const { sam } = await seasonGroup(h);
+    const { sam } = await seasonGroup(h, 'Europe/Lisbon', { startsOn: '2026-11-01', endsOn: '2026-11-30' });
     expect((await addSeason(h, sam, WARM_UP)).statusCode).toBe(201);
     const again = await addSeason(h, sam, WARM_UP);
     expect(again.statusCode).toBe(200);
@@ -114,25 +113,9 @@ describe('a first day the group has passed', () => {
   it('is refused 409 season_date_passed, on the group’s clock and not UTC', async () => {
     const h = await harness(db);
     setClock(h, '2026-12-13T20:00:00Z');
-    const { sam } = await seasonGroup(h, 'Asia/Tokyo');
+    const { sam } = await seasonGroup(h, 'Asia/Tokyo', { startsOn: '2026-11-01', endsOn: '2026-11-30' });
     const refused = await addSeason(h, sam, { startsOn: '2026-12-13', endsOn: '2026-12-31' });
     expect([refused.statusCode, errorOf(refused).code]).toEqual([409, 'season_date_passed']);
     expect((await addSeason(h, sam, { startsOn: '2026-12-14', endsOn: '2026-12-31' })).statusCode).toBe(201);
-  });
-});
-
-describe('a second warm-up', () => {
-  it('can start in the gap between an ended warm-up and the season to come', async () => {
-    const h = await harness(db);
-    const { sam } = await seasonGroup(h);
-    expect((await addSeason(h, sam, { startsOn: '2026-12-13', endsOn: '2026-12-20' })).statusCode).toBe(201);
-    setClock(h, '2026-12-22T10:00:00Z');
-    expect((await groupOf(h, sam)).season).toMatchObject({ startsOn: '2027-01-01', state: 'before' });
-    const second = await addSeason(h, sam, { startsOn: '2026-12-22', endsOn: '2026-12-31' });
-    expect(second.statusCode).toBe(201);
-    expect(second.json<{ group: GroupView }>().group).toMatchObject({
-      season: { startsOn: '2026-12-22', state: 'running' },
-      nextSeason: { startsOn: '2027-01-01' },
-    });
   });
 });

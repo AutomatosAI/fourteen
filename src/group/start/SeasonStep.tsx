@@ -1,5 +1,5 @@
-// Start a group, step 2 of 3 (C-05; PRD-002 US-201): when the season starts (Today, Next Monday,
-// or 1 January while it is ahead) and how long it runs (2 weeks, 4 weeks, the month for a start on
+// Start a group, step 2 of 3 (C-05; PRD-002 US-201): when the season starts (Today or Next
+// Monday) and how long it runs (2 weeks, 4 weeks, the month for a start on
 // the 1st, 8 weeks), opening on "Today, 4 weeks", with the dates it makes; the two targets the
 // server will propose for a group of one, shown and not changed here ("You can change them in Group
 // settings"); and the forfeit line. Next starts the group (POST /v1/groups).

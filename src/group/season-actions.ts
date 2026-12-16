@@ -1,17 +1,15 @@
 // What the owner can do with the group's seasons (PRD-002 US-201), from GET /v1/groups/current and
 // the group's date. Pure. Members get none of these: only the owner adds, changes or starts one.
 //
-// - Start a warm-up now: while the current season is still to come with none running before it
-//   (season `before`, no next one): before the group's first season, and again in the gap once an
-//   earlier warm-up has ended. From today to the day before it (season-choices.ts warmUpFor); not
-//   offered when fewer than two days are left.
+// - Next season: while a season runs with none to come (from the day after it ends), or once it has
+//   ended (from today).
+// - Change the dates: of the season that has not started, from the first day free: today while the
+//   server's own warm-up runs (it gives way), else the day after the running season ends.
+// - Start a warm-up now: only while the current season is `before`. The server runs a warm-up by
+//   itself until a season to come, so this shows only with a server that has not done so yet.
 //
 // Also here, for Group settings: the next season's own targets and forfeit (every member reads
 // them), and which dates sheet is open, worked out again from the actions as they stand.
-// - Next season: while a season runs with none to come (from the day after it ends), or once it has
-//   ended (from today).
-// - Change the dates: of the season that has not started (the current one while it is `before`, or
-//   the next one), from the first day free.
 
 import { addDays } from '../lib/calendar';
 import type { Group, SeasonTerms } from './schemas';
@@ -50,7 +48,7 @@ function changeOf(group: Group, today: string): DatesChange | null {
     return {
       seasonId: nextSeason.id,
       dates: { startsOn: nextSeason.startsOn, endsOn: nextSeason.endsOn },
-      firstFree: later(today, addDays(season.endsOn, 1)),
+      firstFree: season.warmUp ? today : later(today, addDays(season.endsOn, 1)),
     };
   }
   return null;

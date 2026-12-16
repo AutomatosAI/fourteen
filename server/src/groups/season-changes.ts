@@ -17,9 +17,11 @@
 // an id that is not one of the group's seasons.
 //
 // An add is safe to send again: dates equal to a season the same owner added are that season (the
-// first answer was lost), answered as it stands with nothing written. A warm-up in the gap between
-// an ended warm-up and the season still to come is a warm-up like the first: it starts today and
-// ends before the one to come.
+// first answer was lost), answered as it stands with nothing written.
+//
+// The server's own warm-up (groups/warm-up.ts) runs whenever a group would wait for a season, and is
+// never in the owner's way: the rules above pass over it, and a move of the season to come takes the
+// days it wants from it.
 //
 // PATCH /v1/groups/current changes one season's targets and forfeit (patchTargetOf): the current
 // one unless the owner names another by `seasonId`; one of the group's own, or 404
@@ -32,6 +34,7 @@ import { z } from 'zod';
 import type { Queryable } from '../people/db.js';
 import type { PersonId } from '../people/ids.js';
 import { groupTodayOf, seasonsOf, type GroupSeasons, type Season } from './current-season.js';
+import { giveWayIn, runUpToIn } from './warm-up.js';
 
 export type SeasonDates = Readonly<{ startsOn: string; endsOn: string }>;
 
@@ -95,6 +98,9 @@ async function lockedSeasons(tx: Queryable, groupId: string, ownerId: PersonId, 
   return seasonsOf(tx, groupId, today);
 }
 
+/** The seasons the owner picked: all but the server's own warm-ups. */
+const pickedOf = (seasons: GroupSeasons): Season[] => seasons.all.filter((one) => !one.warmUp);
+
 function refuseUnlessFits(others: readonly SeasonDates[], dates: SeasonDates, today: string): void {
   const refusal = seasonRefusalOf(others, dates, today);
   if (refusal !== null) throw new SeasonRefusal(refusal);
@@ -119,7 +125,7 @@ export async function addSeasonIn(tx: Queryable, groupId: string, ownerId: Perso
   const seasons = await lockedSeasons(tx, groupId, ownerId, at);
   const again = sameAdd(seasons, ownerId, draft);
   if (again !== undefined) return { season: again, today: seasons.today, again: true };
-  refuseUnlessFits(seasons.all, draft, seasons.today);
+  refuseUnlessFits(pickedOf(seasons), draft, seasons.today);
   const season: Season = {
     id: randomUUID(),
     startsOn: draft.startsOn,
@@ -129,6 +135,7 @@ export async function addSeasonIn(tx: Queryable, groupId: string, ownerId: Perso
     forfeit: draft.forfeit,
     addedAt: at,
     addedBy: ownerId,
+    warmUp: false,
   };
   try {
     await tx.query(
@@ -155,12 +162,15 @@ export async function moveSeasonIn(
   if (season === undefined) throw new SeasonRefusal('season_not_found');
   if (season.startsOn <= seasons.today) throw new SeasonRefusal('season_started');
   refuseUnlessFits(
-    seasons.all.filter((one) => one.id !== season.id),
+    pickedOf(seasons).filter((one) => one.id !== season.id),
     move.dates,
     seasons.today,
   );
+  const warmUp = seasons.current.warmUp ? seasons.current : null;
   try {
+    if (warmUp !== null) await giveWayIn(tx, warmUp, move.dates.startsOn);
     await tx.query('UPDATE seasons SET starts_on = $2, ends_on = $3 WHERE id = $1', [season.id, move.dates.startsOn, move.dates.endsOn]);
+    if (warmUp !== null) await runUpToIn(tx, warmUp, move.dates.startsOn);
   } catch (error) {
     throw refusalOfDb(error);
   }

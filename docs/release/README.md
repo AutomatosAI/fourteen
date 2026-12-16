@@ -108,9 +108,11 @@ EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli credentials:configure-build -p ios -e test
 EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build -p ios --profile testflight
 ```
 
-- **PRD-003's capabilities, ticked by hand before the first build that carries them.** Builds run
-  with `EXPO_NO_CAPABILITY_SYNC=1`, so eas-cli sets no capability: each is ticked in the Apple
-  developer portal (Certificates, Identifiers & Profiles) first. The app now has two targets, the
+- **PRD-003's capabilities, set before the first build that carries them** (done 16 December 2026).
+  Builds run with `EXPO_NO_CAPABILITY_SYNC=1`, so eas-cli sets no capability. The App Store Connect
+  key can register an App ID and tick App Groups and Associated Domains through Apple's API;
+  creating the App Group, choosing it on an App ID, and ticking Declared Age Range are done by hand
+  in the Apple developer portal (Certificates, Identifiers & Profiles). The app now has two targets, the
   app and its widget extension (`targets/widget`, US-308), and two new entitlements
   (`docs/native-modules.md`, PRD-003's native batch). In this order:
   1. **The App Group.** Identifiers, App Groups, register `group.com.automatos.fourteen`. Without

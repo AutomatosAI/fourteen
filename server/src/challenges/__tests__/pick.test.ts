@@ -1,22 +1,26 @@
-// The week's pick and the swap: deterministic (two servers pick the same), never last week's, a week
-// with fewer than five days has none, and weekend_double only when the week has a Saturday and a
-// Sunday in the season.
+// The week's pick and the swap: deterministic (two servers pick the same), never last week's, a short
+// week gets one there is time for, and weekend_double only when the week has a Saturday and a Sunday
+// in the season.
 
 import { describe, expect, it } from 'vitest';
 
 import { CHALLENGE_KINDS } from '../kinds.js';
-import { eligibleKinds, pickKind, swapKind, takesChallenge } from '../pick.js';
+import { eligibleKinds, pickKind, swapKind } from '../pick.js';
 import type { Span } from '../score.js';
 
 const FULL: Span = { startsOn: '2027-01-11', endsOn: '2027-01-17' };
 const NO_WEEKEND: Span = { startsOn: '2027-01-11', endsOn: '2027-01-15' };
 const GROUP = '7a1f6c0e-5b0e-4d2c-9d7e-0c1b2a3d4e5f';
 
-describe('a week with a challenge', () => {
-  it('has five days or more in the season', () => {
-    expect(takesChallenge({ startsOn: '2027-01-14', endsOn: '2027-01-17' })).toBe(false);
-    expect(takesChallenge({ startsOn: '2027-01-13', endsOn: '2027-01-17' })).toBe(true);
-    expect(takesChallenge(FULL)).toBe(true);
+describe('the kinds a week can have', () => {
+  it('are all of them from five days, and fewer in a shorter week, never none', () => {
+    const from = (startsOn: string) => eligibleKinds({ startsOn, endsOn: '2027-01-17' });
+    expect(from('2027-01-13')).toEqual([...CHALLENGE_KINDS]);
+    expect(from('2027-01-14')).toEqual(CHALLENGE_KINDS.filter((kind) => kind !== 'four_days'));
+    expect(from('2027-01-15')).toEqual(CHALLENGE_KINDS.filter((kind) => kind !== 'four_days' && kind !== 'mix_it_up'));
+    expect(from('2027-01-16')).toEqual(['weekend_double', 'long_one', 'everyone_trains']);
+    expect(from('2027-01-17')).toEqual(['long_one', 'everyone_trains']);
+    expect(pickKind(GROUP, '2027-01-17', { startsOn: '2027-01-17', endsOn: '2027-01-17' }, 'long_one')).toBe('everyone_trains');
   });
 
   it('gets weekend_double only with a Saturday and a Sunday', () => {

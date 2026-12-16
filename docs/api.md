@@ -99,13 +99,13 @@ Starts a group. The caller becomes its owner.
 }
 ```
 
-- `name`: the group's name, not held to a display name's rule (`January, lads` is a good one). 1 to 40 characters of any text (a comma, `!`, `&` or an emoji is fine) except control characters, line or paragraph breaks and the invisible marks that reorder text (bidirectional overrides, as in the forfeit), with at least one character that is neither white space nor an invisible format character (a zero-width space on its own is no name). Spaces at either end are trimmed and the name is kept in NFC, as a display name is. The 40 counts Unicode code points after trimming and NFC (what Postgres's `char_length` counts): an accented letter counts 1 however it was typed, most emoji count 1, and an emoji made of several code points counts each of them (a flag counts 2). Never logged. `timeZone`: an IANA zone, any case; the group keeps its canonical name (`europe/lisbon` becomes `Europe/Lisbon`); an offset such as `+01:00` is not one. `season`: real dates, `endsOn` after `startsOn`, at most 92 days. `forfeit`: up to 120 characters with no line break, or `null`; one that is empty or only spaces is `null`.
+- `name`: the group's name, not held to a display name's rule (`Monday, lads` is a good one). 1 to 40 characters of any text (a comma, `!`, `&` or an emoji is fine) except control characters, line or paragraph breaks and the invisible marks that reorder text (bidirectional overrides, as in the forfeit), with at least one character that is neither white space nor an invisible format character (a zero-width space on its own is no name). Spaces at either end are trimmed and the name is kept in NFC, as a display name is. The 40 counts Unicode code points after trimming and NFC (what Postgres's `char_length` counts): an accented letter counts 1 however it was typed, most emoji count 1, and an emoji made of several code points counts each of them (a flag counts 2). Never logged. `timeZone`: an IANA zone, any case; the group keeps its canonical name (`europe/lisbon` becomes `Europe/Lisbon`); an offset such as `+01:00` is not one. `season`: real dates, `endsOn` after `startsOn`, at most 92 days. `forfeit`: up to 120 characters with no line break, or `null`; one that is empty or only spaces is `null`.
 - A season's days count both ends: 1 to 31 January is 31 days.
-- A target left `null` is "proposed": the server works it out from the number of people and the season's days, and it follows the group as people join. Sessions: people × round(3 × days ÷ 7). Dry days: people × days. A number is the owner's own and stays: a whole number from 1 to 1840 (20 people × 92 days).
+- A target left `null` is "proposed": the server works it out from the number of people and the season's days, and it follows the group as people join. Sessions: people × round(3 × days ÷ 7), at least 1 each. Dry days: people × days. A number is the owner's own and stays: a whole number from 1 to 1840 (20 people × 92 days).
 - The group starts with an open invite, in the answer's `invite`.
 - `201 { "group": <group> }` (the shape `GET /v1/groups/current` answers).
 - `409 name_required` when the person has no display name. `409 too_many_groups` for a person in 5 groups, held by the database when two requests race. `400 invalid_request`.
-- The season may start on any day, today included: a group started today answers the dry question and takes check-ins the same day. An older app sends 1 to 31 January 2027; that is still taken. The season a group is started with gets no `season` event line.
+- The season may start on any day, today included: a group started today answers the dry question and takes check-ins the same day. A group whose season starts later does too: a warm-up runs until that day ([A season that starts any day](#a-season-that-starts-any-day)). The season a group is started with gets a `season` event line only when a warm-up ran before it.
 
 ### `GET /v1/groups/current`
 
@@ -125,7 +125,8 @@ Starts a group. The caller becomes its owner.
         "sessions": { "value": 65, "proposed": true },
         "dryDays": { "value": 155, "proposed": true }
       },
-      "forfeit": "Last place cooks dinner on 1 February."
+      "forfeit": "Last place cooks dinner on 1 February.",
+      "warmUp": false
     },
     "nextSeason": {
       "id": "…",
@@ -146,7 +147,7 @@ Starts a group. The caller becomes its owner.
 }
 ```
 
-`season` is the current season, with its `id` and its `state` on the group's clock: `before`, `running` or `ended`, as in Today. `nextSeason` is the season to come while the current one is running, with its own `targets` and `forfeit` (as `season`'s; every member sees them), else `null` (while the current one is `before` it is itself the one to come). An app older than this field reads the answer as before: nothing it read has changed shape.
+`season` is the current season, with its `id` and its `state` on the group's clock: `before`, `running` or `ended`, as in Today. `warmUp` is `true` for the warm-up the server runs until a season to come. `nextSeason` is the season to come while the current one is running, with its own `targets` and `forfeit` (as `season`'s; every member sees them), else `null` (while the current one is `before` it is itself the one to come). An app older than this field reads the answer as before: nothing it read has changed shape.
 
 `role` is the caller's. `members` are the current members, earliest first (so the owner, who started the group, is first; the owner first again on a tie); `you` marks the caller. `invite` is the open invite, for every member, so any of them can share it; `null` when none is open. Only the owner makes or cancels one (below). `nextOwner` is, for the owner, the `memberId` of the member who would become owner if they left now ([Leaving a group](#leaving-a-group)), `null` when they are the only member, and `null` for everyone else. `404 no_group` when the person is in none.
 
@@ -161,18 +162,19 @@ Only the owner adds a season or changes its dates (`403 owner_only` for anyone e
 - `POST /v1/groups/current/seasons` `{ "startsOn", "endsOn", "targets": { "sessions": null, "dryDays": null }, "forfeit": null }` adds a season, with targets and a forfeit by the rules of `POST /v1/groups`. `201 { "group": <group> }`. It is safe to send again: dates equal to a season the same owner added (its first answer was lost) are answered `200 { "group": <group> }` as it stands, with nothing written and no second `season` line. The season a group was started with is never taken for one sent again.
 - `PUT /v1/groups/current/seasons/{id}/dates` `{ "startsOn", "endsOn" }` moves a season that has not started (its first day is after today on the group's clock). `200 { "group": <group> }`. `409 season_started` for one that has; `404 season_not_found` for an `id` that is not one of the group's seasons.
 
+**No group waits for a date.** While a season is still to come and none is running, a warm-up runs: a season from today on the group's clock to the day before the one to come, at most 92 days, the targets proposed and no forfeit, `warmUp: true` in the group. The server makes it, in the owner's name: at once when a group is started, or a season added or moved, that leaves such a gap, and from a job within a minute when one opens later (a season ends with the next not begun). So check-ins, the dry question, the boards, the challenge and the round-up work from the day a group is made. It may be a single day. It gets no `season` event line; the season after it does. It gives way to the owner: both routes' refusals pass over it, a season moved onto its days takes them from it, and it then runs to the day before that season again, with what was done in it kept.
+
 Refusals, for both:
 
 - `409 season_date_passed` for a first day before today on the group's clock (the app's idea of today was behind: it reads Today again and works the dates out afresh).
 - `409 season_overlaps` when the dates share a day with another of the group's seasons. The database holds this too: two owners' taps at once leave one season, and the other is answered `409 season_overlaps`.
-- `409 season_waiting` when a season is already to come and the new one would not come before it. A season that comes before it is taken only when it starts today (a warm-up): otherwise the group would have two seasons to come.
+- `409 season_waiting` when a season is already to come and the new one would not come before it. A season that comes before it is taken only when it starts today: otherwise the group would have two seasons to come.
 
 What the app offers (PRD-002 US-201):
 
-- **A warm-up.** While the current season is still to come with none running before it, the owner can start one: from today to the day before that season, at most 92 days, not offered when fewer than two days are left; the targets proposed, no forfeit. That holds before the group's first season, and again in the gap once an earlier warm-up has ended: a second warm-up then runs to the day before the season to come.
 - **The next season's targets and forfeit.** While a warm-up (or any season) runs and another is to come, Group settings shows the one to come's own targets and forfeit under "From 1 January"; the owner changes them with `PATCH /v1/groups/current` and its `seasonId`.
 - **The next season.** While a season runs with none to come, from the day after it ends; once it has ended, from today.
-- **Change the dates** of the season that has not started.
+- **Change the dates** of the season that has not started: from today while a warm-up runs, else from the day after the running season ends.
 - After any refusal of an add or a move, the app reads the group and Today again, so a season already made, or a date that has moved on, shows at once.
 
 When a season ends and the next begins, the next has its own weeks, boards, crowns, targets and forfeit, and everyone starts it at nothing. A season the owner added gets a `season` event line on its first day: at once when it starts today, else from a job within a minute of the group's midnight.
@@ -226,7 +228,7 @@ Everything here needs the person to be in a group. Without one: `404 no_group`. 
 
 **A day** is a calendar date in the group's time zone. A day is **open** for a person's answers from its start until noon the next day: today can be answered or changed all day, and yesterday until 12:00. After that the day is closed (`409 day_closed`); a day not yet begun is not open either, and gets the same answer. A day outside the current season, or before the person joined, takes nothing (`409 not_in_season`).
 
-**Between two seasons.** The last day of the season before the current one is still answered the morning after (until noon) while the current one has not begun: the day after a warm-up ends, with January still to come, the warm-up's last day takes an answer. Once the current season has begun, every day of the one before is closed (`409 day_closed`), so on a new season's first day yesterday is `null` in Today. Any other day of an earlier season is `409 day_closed`, and a day in no season `409 not_in_season`. A person who joined before a season counts from its first day.
+**Between two seasons.** The last day of the season before the current one is still answered the morning after (until noon) while the current one has not begun: the day after a season ends, with the next still to come and no warm-up begun yet, its last day takes an answer. Once the current season has begun, every day of the one before is closed (`409 day_closed`), so on a new season's first day yesterday is `null` in Today. Any other day of an earlier season is `409 day_closed`, and a day in no season `409 not_in_season`. A person who joined before a season counts from its first day.
 
 A day is checked in this order: for a check-in, first that the session has finished (`409 session_not_finished`, below); then in the season and on or after the day the person joined (`409 not_in_season`), for a dry day whether the person is doing them that week (`409 not_doing_dry`), then open (`409 day_closed`). A `{date}` in a path is a real date, `YYYY-MM-DD`, or `400 invalid_request`. A body, path date or query that does not match its route is `400` before the group is looked at, so a person in no group sending one gets `400`, not `404`.
 
@@ -412,7 +414,7 @@ Every board in one answer (a group holds 20 at most).
 - `mostImproved` is `{ "up": 5 }` for the person or people it names: the board week as it stands against the week before, among people with days in both, from the second week on.
 - `crowns` lists every final week's crown, oldest first; a week that gave none is not listed.
 - `weight` is the weight board ([Share as percent](#share-as-percent)): the members who share a percent in the current season, lowest `counts` first, ranked as any board; `null` when nobody does.
-- Before the season starts `week` is `null` and every board is empty; `people` are listed with nothing scored.
+- Before the season starts `week` is `null` and every board is empty; `people` are listed with nothing scored. A group is in that state for a minute at most: a warm-up runs until a season to come.
 - When the current season has ended and its last week is final, `end` is `{ "lastPlace": ["memberId"], "forfeit": "…", "sessions": { "done", "target", "met" }, "dryDays": { "done", "target", "met" } }`. `lastPlace` is the lowest season score among the current members; a tie names each, in name order. `met` is `done` at or over `target`. Until then it is `null`, and once another season has begun (so is current) it is `null` again: the season's end is shown while it is the current season.
 
 ### Whose days count
@@ -845,7 +847,7 @@ An item: `{ "id", "content": <workout or recipe>, "by": "trainer" | "chef" | "ap
 
 ## The week's challenge
 
-From the season's second week (or its first, when five days or more of it are in the season), the group gets one challenge a week at 08:00 on the group's clock on the week's first day in the season. A week with fewer than five days has none. The pick is fixed by the group and the week, never the kind of the season's week before (a season's first week has none before it), and `weekend_double` only when the week has a Saturday and a Sunday in the season.
+Every week of a season, its first and last included, the group gets one challenge at 08:00 on the group's clock on the week's first day in the season. A short week gets a kind there is time for: one that takes more than one session needs a day to spare. The pick is fixed by the group and the week, never the kind of the season's week before (a season's first week has none before it), and `weekend_double` only when the week has a Saturday and a Sunday in the season.
 
 | `kind`            | To do it                                                       |
 | ----------------- | -------------------------------------------------------------- |

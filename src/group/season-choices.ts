@@ -6,16 +6,16 @@
 //
 // Starts, from the first day free (today, or the day after the running season ends):
 // - that day ("Today" when it is today);
-// - the Monday after it ("Next Monday" when it is today);
-// - the coming 1 January, while it is ahead and no more than 92 days away (so from 1 October: a
-//   warm-up of at most 92 days can fill the gap), and not already one of the two above.
+// - the Monday after it ("Next Monday" when it is today).
+// No date further off is offered, and the server runs a warm-up until a season that starts later
+// (docs/api.md), so the app is whole from the day the group is made.
 // Lengths: 2 weeks, 4 weeks, the month (only for a start on the 1st: to the month's last day) and
 // 8 weeks. It opens on the first start and 4 weeks.
 
 import { addDays, monthRange, partsOf, weekdayOf } from '../lib/calendar';
 import type { SeasonDates } from './season';
 
-export const START_KINDS = ['first', 'monday', 'newYear'] as const;
+export const START_KINDS = ['first', 'monday'] as const;
 export type StartKind = (typeof START_KINDS)[number];
 export const LENGTHS = ['twoWeeks', 'fourWeeks', 'month', 'eightWeeks'] as const;
 export type Length = (typeof LENGTHS)[number];
@@ -50,22 +50,12 @@ export function mondayAfter(date: string): string {
   return addDays(date, DAYS_A_WEEK - weekdayOf(date));
 }
 
-/** The first 1 January on or after the date. */
-export function newYearFrom(date: string): string {
-  const { year, month, day } = partsOf(date);
-  return month === 1 && day === 1 ? date : `${year + 1}-01-01`;
-}
-
-/** The starts offered from the first day free, on the group's `today`. */
-export function startChoices(today: string, firstFree: string): readonly StartChoice[] {
-  const first: StartChoice = { kind: 'first', date: firstFree };
-  const monday: StartChoice = { kind: 'monday', date: mondayAfter(firstFree) };
-  const newYear = newYearFrom(firstFree);
-  const offerNewYear =
-    newYear !== first.date &&
-    newYear !== monday.date &&
-    daysBetween(today, newYear) <= SEASON_MOST_DAYS;
-  return offerNewYear ? [first, monday, { kind: 'newYear', date: newYear }] : [first, monday];
+/** The starts offered from the first day free. */
+export function startChoices(firstFree: string): readonly StartChoice[] {
+  return [
+    { kind: 'first', date: firstFree },
+    { kind: 'monday', date: mondayAfter(firstFree) },
+  ];
 }
 
 /** The lengths offered for a start: the month only for a start on the 1st. */

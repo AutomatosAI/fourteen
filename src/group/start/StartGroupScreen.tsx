@@ -64,7 +64,7 @@ function useFinish() {
 /** The season's choices from the phone's date (the group's zone is the phone's), and the pick. */
 function useSeasonPick() {
   const today = useMemo(() => localDateOf(new Date()), []);
-  const starts = useMemo(() => startChoices(today, today), [today]);
+  const starts = useMemo(() => startChoices(today), [today]);
   const [pick, setPick] = useState<SeasonPick>(FIRST_PICK);
   const dates = pickedDates(pick, starts) ?? { startsOn: today, endsOn: today };
   return { today, starts, pick, setPick, dates };

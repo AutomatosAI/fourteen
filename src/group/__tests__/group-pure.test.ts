@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { codeProblem, isInviteCode, normaliseCode } from '../invite-code';
-import { JANUARY_2027, proposedTargets, seasonDays, seasonLabel } from '../season';
+import { proposedTargets, seasonDays, seasonLabel } from '../season';
 import { INVITE_COPY } from '../strings';
 import { FALLBACK_ZONE, phoneTimeZone } from '../time-zone';
 
@@ -27,10 +27,12 @@ describe('the invite code', () => {
   });
 });
 
+const JANUARY = { startsOn: '2027-01-01', endsOn: '2027-01-31' };
+
 describe('the season', () => {
   it('January is 31 days, 1 to 31 January', () => {
-    expect(seasonDays(JANUARY_2027)).toBe(31);
-    expect(seasonLabel(JANUARY_2027)).toBe('1 to 31 January');
+    expect(seasonDays(JANUARY)).toBe(31);
+    expect(seasonLabel(JANUARY)).toBe('1 to 31 January');
   });
 
   it('reads across months and years', () => {
@@ -42,7 +44,14 @@ describe('the season', () => {
     );
   });
 
-  it('proposes the numbers the server does: 13 and 31 for one, 65 and 155 for five', () => {
+  it('reads one day as that day', () => {
+    const oneDay = { startsOn: '2026-12-20', endsOn: '2026-12-20' };
+    expect(seasonDays(oneDay)).toBe(1);
+    expect(seasonLabel(oneDay)).toBe('20 December');
+  });
+
+  it('proposes the numbers the server does: 13 and 31 for one, 65 and 155 for five, never none', () => {
+    expect(proposedTargets(2, 1)).toEqual({ sessions: 2, dryDays: 2 });
     expect(proposedTargets(1, 31)).toEqual({ sessions: 13, dryDays: 31 });
     expect(proposedTargets(5, 31)).toEqual({ sessions: 65, dryDays: 155 });
   });

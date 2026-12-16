@@ -40,7 +40,7 @@ export const START_COPY = Object.freeze({
   step: (step: number) => `Step ${step} of 3`,
   nameTitle: 'Name your group',
   nameLabel: 'Group name',
-  namePlaceholder: 'January, lads',
+  namePlaceholder: 'The gym lot',
   nameHelper: 'Your friends see this name.',
   nameNeeded: 'Give the group a name.',
   nameTooLong: 'Up to 40 characters.',
@@ -48,7 +48,7 @@ export const START_COPY = Object.freeze({
   next: 'Next',
   seasonTitle: 'The season',
   forfeitLabel: 'The forfeit',
-  forfeitPlaceholder: 'Last place cooks dinner on 1 February.',
+  forfeitPlaceholder: 'Last place cooks dinner for everyone.',
   forfeitHelper: 'One line. Everyone sees it all season.',
   forfeitTooLong: 'Up to 120 characters.',
   forfeitOneLine: 'Keep the forfeit on one line.',
@@ -164,7 +164,7 @@ export const GROUP_REFUSALS = Object.freeze({
 export const SEASON_PICK_COPY = Object.freeze({
   startLabel: 'When it starts',
   lengthLabel: 'How long it runs',
-  starts: Object.freeze({ first: 'Today', monday: 'Next Monday', newYear: '1 January' }),
+  starts: Object.freeze({ first: 'Today', monday: 'Next Monday' }),
   lengths: Object.freeze({
     twoWeeks: '2 weeks',
     fourWeeks: '4 weeks',

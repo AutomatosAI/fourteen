@@ -16,8 +16,11 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
+/** A season of 31 days that starts on the day the group is made. */
+const FROM_TODAY = { ...GROUP_BODY, season: { startsOn: '2026-12-13', endsOn: '2027-01-12' } };
+
 describe('POST /v1/groups', () => {
-  it('starts a group: the caller its owner, the season with proposed targets, an open invite', async () => {
+  it('starts a group: the caller its owner, the season with proposed targets and a warm-up until it, an open invite', async () => {
     const h = await harness(db);
     const sam = await consented(h, 'Sam');
     const group = await startGroup(h, sam);
@@ -29,13 +32,20 @@ describe('POST /v1/groups', () => {
       banter: 'banter',
       season: {
         id: group.season.id,
+        startsOn: '2026-12-13',
+        endsOn: '2026-12-31',
+        state: 'running',
+        targets: { sessions: { value: 8, proposed: true }, dryDays: { value: 19, proposed: true } },
+        forfeit: null,
+        warmUp: true,
+      },
+      nextSeason: {
+        id: group.nextSeason?.id,
         startsOn: '2027-01-01',
         endsOn: '2027-01-31',
-        state: 'before',
         targets: { sessions: { value: 13, proposed: true }, dryDays: { value: 31, proposed: true } },
         forfeit: 'Last place buys dinner on 1 February.',
       },
-      nextSeason: null,
       members: [{ memberId: group.members[0]?.memberId, displayName: 'Sam', role: 'owner', joinedAt: '2026-12-13T10:00:00.000Z', you: true }],
       invite: {
         code: group.invite?.code,
@@ -53,7 +63,7 @@ describe('POST /v1/groups', () => {
     const h = await harness(db);
     const sam = await consented(h, 'Sam');
     const group = await startGroup(h, sam, {
-      ...GROUP_BODY,
+      ...FROM_TODAY,
       timeZone: 'europe/london',
       targets: { sessions: 40, dryDays: null },
       forfeit: '   ',
@@ -92,7 +102,7 @@ describe('POST /v1/groups', () => {
   it('accepts a season of exactly 92 days', async () => {
     const h = await harness(db);
     const sam = await consented(h, 'Sam');
-    const group = await startGroup(h, sam, { ...GROUP_BODY, season: { startsOn: '2027-01-01', endsOn: '2027-04-02' } });
+    const group = await startGroup(h, sam, { ...GROUP_BODY, season: { startsOn: '2026-12-13', endsOn: '2027-03-14' } });
     expect(group.season.targets.dryDays.value).toBe(92);
   });
 
@@ -129,7 +139,7 @@ describe('GET /v1/groups/current', () => {
   it('shows a member the group with its open invite, and targets that follow the members', async () => {
     const h = await harness(db);
     const sam = await consented(h, 'Sam');
-    const code = inviteCodeIn(await startGroup(h, sam));
+    const code = inviteCodeIn(await startGroup(h, sam, FROM_TODAY));
     const people = await Promise.all(['Ana', 'Bea', 'Cat', 'Dan'].map((name) => consented(h, name)));
     for (const person of people) {
       h.clock.now = new Date(h.clock.now.getTime() + 1000);
@@ -156,7 +166,7 @@ describe('PATCH /v1/groups/current', () => {
   it("changes any subset, and a null target goes back to the proposed one", async () => {
     const h = await harness(db);
     const sam = await consented(h, 'Sam');
-    await startGroup(h, sam);
+    await startGroup(h, sam, FROM_TODAY);
     const patch = (payload: object) => h.request({ method: 'PATCH', url: '/v1/groups/current', headers: sam.headers, payload });
     const first = (await patch({ name: 'Monday Club', targets: { sessions: 50 } })).json<{ group: GroupView }>().group;
     expect(first.name).toBe('Monday Club');

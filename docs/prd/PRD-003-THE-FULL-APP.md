@@ -6,7 +6,7 @@
 | Extends  | [PRD-001](PRD-001-FOURTEEN.md) and [PRD-002](PRD-002-EVERY-DAY.md). Their decisions and rules stand. Where this page changes one, section 8 says so |
 | Contract | Each story's routes are below. The build moves them into [docs/api.md](../api.md), which is the page the app and the server are held to             |
 | Delivery | One branch, one pull request, one merge, then **one iPhone build**. Nothing reaches a phone in between. An Android build only when Gerard asks      |
-| Needs    | No change in Automatos (section 7). Two new agents in the workspace, four clicks in Apple's developer portal before the build (section 9)           |
+| Needs    | No change in Automatos (section 7). Two new agents in the workspace, two clicks in Apple's developer portal before the build (section 9)            |
 
 ## 1. What is still missing
 
@@ -309,14 +309,12 @@ Two things can leave the phone that could not before: the percent and the week's
 
 The build on the phone today keeps working against the new server: nothing it reads is taken away.
 
-**Gerard's clicks, once, before step 7.** In Apple's developer portal, Certificates, Identifiers & Profiles, Identifiers. The build is signed with an App Store Connect key, and Apple does not let a key do these.
+**Apple's side, done 16 December 2026.** The App Store Connect key registers an App ID and ticks App Groups and Associated Domains on it. It cannot create an App Group, choose one for an App ID, or tick Declared Age Range: those were Gerard's, once, in Apple's developer portal.
 
-1. Add an **App Group**: `group.com.automatos.fourteen`.
-2. Add an **App ID**: `com.automatos.fourteen.widget`, with App Groups ticked and that group chosen.
-3. On `com.automatos.fourteen`: tick **App Groups** and choose the group.
-4. On `com.automatos.fourteen`: tick **Declared Age Range**.
+1. With the key: the App ID `com.automatos.fourteen.widget`; App Groups on both App IDs; Associated Domains on `com.automatos.fourteen`, so an invite link opens the app.
+2. By hand: the App Group `group.com.automatos.fourteen`, chosen on both App IDs; Declared Age Range on `com.automatos.fourteen`.
 
-Two more are owed from before, and are best done in the same visit: **Associated Domains** on `com.automatos.fourteen`, so an invite link opens the app, and the push key attached on expo.dev, so pushes arrive.
+Still owed, and optional: the push key attached on expo.dev, so pushes arrive.
 
 **Testing on the phone.** Besides each story's checks: two groups on two clocks; Step back seen from a second account; the weight board with two people sharing; each new coach, private and mentioned; the chat open on two phones; both widgets in each look; and everything again with one group only, which must feel like the app of today.
 
@@ -345,8 +343,5 @@ Each is my call until Gerard says otherwise.
 
 ## 12. Not checked
 
-- `@bacons/apple-targets` 4.0.7 and `react-native-android-widget` 0.26.1 have not been compiled with this app. US-310 settles it.
-- Whether EAS makes the widget's signing profile by itself with the key and no questions asked. If it does not, the build stops at signing, and a profile made by hand in the portal fixes it.
-- The exact name of Declared Age Range in Apple's portal. I read Apple's documentation, not the portal page.
 - Google's rules on Health Connect figures going to an AI service with the person's permission. To be read on Google's own page while writing the declaration. It does not affect the iPhone build.
 - What the new American age laws ask of an app like this. It matters at a store release there, not for TestFlight.

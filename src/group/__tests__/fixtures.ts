@@ -1,5 +1,8 @@
 // A group as the server answers it (docs/api.md GET /v1/groups/current), for the group tests.
 
+/** A season of one whole month. */
+export const JANUARY_2027 = Object.freeze({ startsOn: '2027-01-01', endsOn: '2027-01-31' });
+
 export const INVITE = Object.freeze({
   code: 'K7M2QX',
   link: 'https://fourteen.example.test/j/K7M2QX',

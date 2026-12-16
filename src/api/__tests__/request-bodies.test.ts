@@ -39,7 +39,7 @@ import {
   newInvite,
   startGroup,
 } from '../../group/api';
-import { JANUARY_2027 } from '../../group/season';
+import { JANUARY_2027 } from '../../group/__tests__/fixtures';
 import { saveName } from '../../onboarding/name';
 import { pressPint } from '../../pint/api';
 import { fakeServer } from '../../onboarding/__tests__/fake-server';

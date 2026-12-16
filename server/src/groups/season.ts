@@ -2,7 +2,7 @@
 //
 // Days count both ends: 1 to 31 January is 31 days. A target left null is "proposed", worked out
 // from the group's current members and the season's days (docs/api.md):
-//   sessions: people × round(3 × days ÷ 7)      dry days: people × days
+//   sessions: people × round(3 × days ÷ 7), at least 1 each      dry days: people × days
 // so it follows the group as people join. A number the owner sets is theirs and stays.
 
 /** In January a group holds up to 20 people (PRD-001 R10). The database holds the same number. */
@@ -40,7 +40,7 @@ export function isSeasonLength(startsOn: string, endsOn: string): boolean {
 }
 
 export function proposedSessions(people: number, days: number): number {
-  return people * Math.round((SESSIONS_PER_WEEK * days) / DAYS_PER_WEEK);
+  return people * Math.max(1, Math.round((SESSIONS_PER_WEEK * days) / DAYS_PER_WEEK));
 }
 
 export function proposedDryDays(people: number, days: number): number {

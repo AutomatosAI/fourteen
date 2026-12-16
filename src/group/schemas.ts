@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { isInviteCode } from './invite-code';
 
-/** A group holds up to 20 people in January (R10). */
+/** A group holds up to 20 people (R10). */
 export const GROUP_MOST = 20;
 
 /** "owner" and "member" (docs/api.md names "owner"; the other role is read as a member). */
@@ -57,6 +57,8 @@ export const SeasonSchema = z.object({
   endsOn: DaySchema,
   targets: z.object({ sessions: TargetSchema, dryDays: TargetSchema }),
   forfeit: z.string().nullable(),
+  /** The warm-up the server runs until a season to come; absent (false) from an older server. */
+  warmUp: z.boolean().optional().catch(false),
 });
 export type Season = z.infer<typeof SeasonSchema>;
 

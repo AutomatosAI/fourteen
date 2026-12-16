@@ -197,6 +197,8 @@ describe('a write kept in every group', () => {
     const h = await harness(db, TUNING);
     setClock(h, '2027-01-12T10:00:00Z');
     const { ana, madrid } = await twoGroups(h, { ...MADRID, season: { startsOn: '2027-02-01', endsOn: '2027-02-28' } });
+    // A gap the jobs have not filled yet (groups/warm-up.ts): for that minute the group has no season running.
+    await db.query('DELETE FROM seasons WHERE warm_up');
     await setTargets(h, ana, { sessionsAWeek: 3, dry: true });
     type Today = { season: { state: string }; checkInDays: string[]; dry: { today: { date: string } | null } };
     const today = (await call(h, ana, 'GET', inGroup('/v1/today', madrid))).json<Today>();
