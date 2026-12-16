@@ -78,7 +78,8 @@ describe('the migration of more than one group', () => {
 
     await db.pglite.exec(upSqlOf(content));
     expect(await rows('SELECT item_id, member_id, shared_at FROM book_shares')).toEqual([{ item_id: shared, member_id: inLisbon, shared_at: AT }]);
-    expect(await rows("SELECT column_name FROM information_schema.columns WHERE table_name = 'book_items' AND column_name LIKE 'shared%'")).toEqual([]);
+    // the old columns stay for the server still running while this one starts: its reads still answer
+    expect(await rows('SELECT shared_member_id, shared_at FROM book_items')).toEqual([{ shared_member_id: inLisbon, shared_at: AT }]);
     const inMadrid = await member(madrid, ana, LATER);
     await db.query('INSERT INTO book_shares (item_id, member_id, shared_at) VALUES ($1, $2, $3)', [shared, inMadrid, LATER]);
     await bookLine(madrid, inMadrid, shared);

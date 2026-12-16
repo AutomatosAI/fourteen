@@ -57,7 +57,10 @@ export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'day
       deps.days.contextOf(person.id, deps.now()),
     ]);
     const [membership = null] = memberships;
-    const marks = await deps.groups.marksOf(memberships.map((one) => one.groupId));
+    const marks = await deps.groups.marksOf(
+      person.id,
+      memberships.map((one) => one.groupId),
+    );
     res.status(200).json({
       id: person.id,
       displayName: person.displayName,

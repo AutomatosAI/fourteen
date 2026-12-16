@@ -41,7 +41,7 @@ export const queryKeys = Object.freeze({
   sharing: (groupId?: string) => withGroup(['sharing'], groupId),
   /** GET /v1/me/notifications: friends' check-ins, quiet hours and the mute (src/push). */
   notifications: (groupId?: string) => withGroup(['notifications'], groupId),
-  /** GET /v1/blocks: the people the person blocked who are in their group now (src/blocks). */
+  /** GET /v1/blocks: the people the person blocked who are in any of their groups now (src/blocks). */
   blocks: (groupId?: string) => withGroup(['blocks'], groupId),
   /** GET /v1/book: the person's own workouts and recipes and the group's book (src/book). */
   book: (groupId?: string) => withGroup(['book'], groupId),
@@ -104,8 +104,8 @@ const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];
 
 /**
  * The families about one group: each key ends with the group's id. The person, their memories and
- * an invite's preview are not about one group. The blocks are named by members of a group, so the
- * list a group's screen shows is that group's.
+ * an invite's preview are not about one group. The blocks are the person's across their groups; they
+ * are read again for each group's screen, so a group just joined shows whom it shares.
  */
 export const GROUP_SCOPED_FAMILIES: readonly KeyFamilyName[] = Object.freeze([
   'group',

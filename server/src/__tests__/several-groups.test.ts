@@ -67,6 +67,32 @@ describe('which group a route means', () => {
     expect(after.groups[1]?.mark).not.toBe(before.groups[1]?.mark);
   });
 
+  it('moves a mark for a friend’s check-in, never for the person’s own, nor for a friend who keeps theirs private or has stepped back', async () => {
+    const h = await harness(db, TUNING);
+    setClock(h, '2027-01-12T10:00:00Z');
+    const { ana, cat } = await twoGroups(h);
+    const marks = async (): Promise<string[]> => (await call(h, ana, 'GET', '/v1/me')).json<Me>().groups.map((group) => group.mark);
+    const run = { startedAt: '2027-01-12T07:00:00Z', minutes: 42, type: 'run', source: 'manual' };
+    const [lisbonAtFirst, madridAtFirst] = await marks();
+    expect((await call(h, ana, 'POST', '/v1/check-ins', run)).statusCode).toBe(201);
+    expect(await marks()).toEqual([lisbonAtFirst, madridAtFirst]);
+    for (const hidden of [{ checkIns: false }, { checkIns: true, steppedBack: true }]) {
+      const sharing = { dryDays: true, tellOnCheckIn: true, steppedBack: false, ...hidden };
+      expect((await call(h, cat, 'PUT', '/v1/me/sharing', sharing)).statusCode).toBe(200);
+      const before = await marks();
+      expect((await call(h, cat, 'POST', '/v1/check-ins', run)).statusCode).toBe(201);
+      expect(await marks()).toEqual(before);
+      expect((await call(h, cat, 'DELETE', '/v1/check-ins/2027-01-12')).statusCode).toBe(204);
+    }
+    const open = { checkIns: true, dryDays: true, tellOnCheckIn: true, steppedBack: false };
+    expect((await call(h, cat, 'PUT', '/v1/me/sharing', open)).statusCode).toBe(200);
+    const [lisbon, madrid] = await marks();
+    expect((await call(h, cat, 'POST', '/v1/check-ins', run)).statusCode).toBe(201);
+    const after = await marks();
+    expect(after[0]).toBe(lisbon);
+    expect(after[1]).not.toBe(madrid);
+  });
+
   it('lets a person join or start up to 5 groups: the fifth and sixth joined at once leave one 409 too_many_groups', async () => {
     const h = await harness(db, TUNING);
     setClock(h, '2027-01-12T10:00:00Z');

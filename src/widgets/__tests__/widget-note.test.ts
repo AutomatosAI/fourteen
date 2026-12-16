@@ -89,6 +89,13 @@ describe('the note, from what the phone holds', () => {
     });
   });
 
+  it('is for the phone’s day, whatever the group’s clock says', () => {
+    const ahead = note({ today: today({ date: '2027-01-18' }) });
+    expect(ahead.day).toBe('2027-01-17');
+    expect(weekWidgetView(ahead, SAME_DAY).kind).toBe('week');
+    expect(weekWidgetView(ahead, NEXT_DAY).kind).toBe('open');
+  });
+
   it('says nothing of the crown until the boards are read, and no week outside one', () => {
     expect(note({ boards: undefined }).crown).toBeNull();
     const none = note({ today: today({ week: null }) });

@@ -29,7 +29,8 @@ const CapabilitiesSchema = z
 export const MeGroupSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  role: RoleSchema,
+  /** A role this build does not know has a member's powers, the least; the group stays listed. */
+  role: RoleSchema.catch('member'),
   mark: z.string().nullable().optional().catch(null),
 });
 
@@ -52,10 +53,12 @@ export const MeSchema = z.object({
   group: z.object({ id: z.string().min(1), name: z.string().min(1), role: RoleSchema }).nullable(),
   /**
    * Every group of the person's, the one joined first first (US-301). Absent from a server before
-   * several groups (and read as absent when it does not parse): the app then reads `group` as the
-   * one group, and names no group on any call (src/group/on-screen.ts).
+   * several groups: the app then reads `group` as the one group, and names no group on any call
+   * (src/group/on-screen.ts). A list that does not parse fails the read, as a broken `group` does,
+   * and is never read as "in no other group": that would clear those groups off the phone
+   * (src/leaving/use-no-longer-in.ts).
    */
-  groups: z.array(MeGroupSchema).optional().catch(undefined),
+  groups: z.array(MeGroupSchema).optional(),
   /** The person's targets in their group; null until set, or while in no group. */
   targets: TargetsSchema.nullable(),
   /** What the server offers beyond the base (US-209): absent from a server before photos = off. */

@@ -7,11 +7,14 @@
 -- sent twice in one transaction into one, so a statement that touches many lines tells once.
 --
 -- chat_events: any line written, changed (a check-in replaced, a line taken back, a tombstone) or
---   deleted (its group, by cascade).
+--   deleted (its group, by cascade), but not a line about the training of a member who does not share
+--   check-ins now, or has stepped back: nobody else's timeline shows it, so nobody is told that
+--   something happened (chat_line_shown; the same lines chat/visible.ts hides, TRAINING_LINES). The
+--   dot beside a group (groups/several.ts marksOf) reads the same function.
 -- cheers: a cheer given or taken back, told to the group of the line it is on (a cheer deleted with
 --   its line finds no line: the line's own delete has told).
 -- photos: a picture a line or a message shows (use chat, check_in or message), added, changed or
---   deleted. A picture for a private coach turn has no group and tells nobody.
+--   deleted; one on a check-in only while that check-in shows to others. A picture for a private coach turn has no group and tells nobody.
 -- group_rooms: changed_seq moved, which the server does on every write it makes into the room (a
 --   post, a coach's reply, the round-up).
 -- members: a membership ended (left or removed), or its check-ins switch or Step back changed (their
@@ -27,10 +30,15 @@ CREATE FUNCTION chat_live_tell(group_id uuid) RETURNS void LANGUAGE sql AS $$
   SELECT pg_notify('fourteen_chat', group_id::text);
 $$;
 
+CREATE FUNCTION chat_line_shown(line_type text, line_member uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT line_member IS NULL OR line_type NOT IN ('check_in', 'plan', 'challenge_done')
+      OR EXISTS (SELECT 1 FROM members m WHERE m.id = line_member AND m.shares_check_ins AND m.stepped_back_at IS NULL);
+$$;
+
 CREATE FUNCTION chat_events_live() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF TG_OP <> 'INSERT' THEN PERFORM chat_live_tell(OLD.group_id); END IF;
-  IF TG_OP <> 'DELETE' THEN PERFORM chat_live_tell(NEW.group_id); END IF;
+  IF TG_OP <> 'INSERT' AND chat_line_shown(OLD.type, OLD.member_id) THEN PERFORM chat_live_tell(OLD.group_id); END IF;
+  IF TG_OP <> 'DELETE' AND chat_line_shown(NEW.type, NEW.member_id) THEN PERFORM chat_live_tell(NEW.group_id); END IF;
   RETURN NULL;
 END
 $$;
@@ -52,10 +60,12 @@ CREATE TRIGGER cheers_live AFTER INSERT OR UPDATE OR DELETE ON cheers
 
 CREATE FUNCTION photos_live() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF TG_OP <> 'INSERT' AND OLD.group_id IS NOT NULL AND OLD.use IN ('chat', 'check_in', 'message') THEN
+  IF TG_OP <> 'INSERT' AND OLD.group_id IS NOT NULL AND OLD.use IN ('chat', 'check_in', 'message')
+     AND (OLD.use <> 'check_in' OR chat_line_shown('check_in', OLD.member_id)) THEN
     PERFORM chat_live_tell(OLD.group_id);
   END IF;
-  IF TG_OP <> 'DELETE' AND NEW.group_id IS NOT NULL AND NEW.use IN ('chat', 'check_in', 'message') THEN
+  IF TG_OP <> 'DELETE' AND NEW.group_id IS NOT NULL AND NEW.use IN ('chat', 'check_in', 'message')
+     AND (NEW.use <> 'check_in' OR chat_line_shown('check_in', NEW.member_id)) THEN
     PERFORM chat_live_tell(NEW.group_id);
   END IF;
   RETURN NULL;
@@ -113,4 +123,5 @@ DROP TRIGGER cheers_live ON cheers;
 DROP FUNCTION cheers_live();
 DROP TRIGGER chat_events_live ON chat_events;
 DROP FUNCTION chat_events_live();
+DROP FUNCTION chat_line_shown(text, uuid);
 DROP FUNCTION chat_live_tell(uuid);

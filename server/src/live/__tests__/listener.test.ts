@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createLogger } from '../../logger.js';
 import type { Notice } from '../channel.js';
-import { pgListener, RECONNECT_FIRST_MS, RECONNECT_MOST_MS, waitBefore, type ListenClient } from '../listener.js';
+import { pgListener, PING_MS, RECONNECT_FIRST_MS, RECONNECT_MOST_MS, waitBefore, type ListenClient } from '../listener.js';
 
 const G1 = '11111111-1111-4111-8111-111111111111';
 
@@ -96,6 +96,25 @@ describe('the live listener', () => {
     expect(made[2]?.queries).toHaveLength(2);
     expect(back).toBe(1);
     await listener.stop();
+  });
+
+  it('asks the connection every 30 s whether it is alive: no answer is a lost connection', async () => {
+    const { made, newClient } = fakeClients(() => false);
+    const listener = pgListener({ log: createLogger(() => undefined), newClient });
+    let back = 0;
+    listener.start({ notice: () => undefined, back: () => (back += 1) });
+    await vi.advanceTimersByTimeAsync(PING_MS);
+    expect(made[0]?.queries.at(-1)).toBe('SELECT 1');
+    expect(made).toHaveLength(1);
+    const [first] = made;
+    if (first === undefined) throw new Error('No client was made.');
+    Object.assign(first, { query: () => Promise.reject(new Error('Query read timeout')) });
+    await vi.advanceTimersByTimeAsync(PING_MS + RECONNECT_FIRST_MS);
+    expect(first.ended).toBe(true);
+    expect(made).toHaveLength(2);
+    expect(back).toBe(1);
+    await listener.stop();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('stops: no wait is left, and no client is made after', async () => {

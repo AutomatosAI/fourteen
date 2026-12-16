@@ -83,6 +83,20 @@ describe('the live triggers', () => {
     expect(new Set(await since(listened))).toEqual(new Set(only));
   });
 
+  it('say nothing when a member who keeps check-ins private, or has stepped back, trains or plans', async () => {
+    const { h, bob, heard: listened } = await two();
+    const run = { startedAt: '2027-01-12T07:00:00Z', minutes: 42, type: 'run', source: 'manual' } as const;
+    for (const hidden of [{ checkIns: false }, { checkIns: true, steppedBack: true }]) {
+      expect((await putSharing(h, bob, { dryDays: true, tellOnCheckIn: true, steppedBack: false, ...hidden })).statusCode).toBe(200);
+      await since(listened);
+      expect((await checkIn(h, bob, run)).statusCode).toBe(201);
+      expect((await h.request({ method: 'PUT', url: '/v1/plans/2027-01-12', headers: bob.headers, payload: { part: 'evening', type: 'run' } })).statusCode).toBe(204);
+      expect((await h.request({ method: 'DELETE', url: '/v1/check-ins/2027-01-12', headers: bob.headers })).statusCode).toBe(204);
+      expect((await h.request({ method: 'DELETE', url: '/v1/plans/2027-01-12', headers: bob.headers })).statusCode).toBe(204);
+      expect(await since(listened)).toEqual([]);
+    }
+  });
+
   it('tell the group when a delete all begins, and never another group', async () => {
     const { h, bob, groupId, heard: listened } = await two();
     const other = await harnessGroupOf(h);

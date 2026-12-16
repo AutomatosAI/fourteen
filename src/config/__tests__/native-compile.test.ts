@@ -32,7 +32,7 @@ describe('Native compile (US-310)', () => {
     expect(workflow.on).toEqual({ workflow_dispatch: null, pull_request: { types: ['labeled'] } });
     for (const job of Object.values(workflow.jobs)) {
       expect(job.if).toBe(
-        "github.event_name == 'workflow_dispatch' || github.event.label.name == 'native-compile'",
+        "github.event_name == 'workflow_dispatch' || (github.event.label.name == 'native-compile' && github.event.pull_request.head.repo.full_name == github.repository)",
       );
     }
     expect(workflow.permissions).toEqual({ contents: 'read' });

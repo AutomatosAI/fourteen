@@ -10,6 +10,9 @@
 --   (the membership that shared it, and when), in place of book_items.shared_member_id and
 --   shared_at. The rows there are carried over. A share goes with its item, and with its
 --   membership's row; leaving a group takes the membership's shares out of that group's book.
+--   The two old columns stay, read and written by nothing here: while this version is deployed the
+--   one before it still answers for a moment, and its book and its leaving read them. A later
+--   migration drops them, once no server that reads them can be running.
 -- chat_events: one `book` line for each item AND group (chat_events_one_book_line), so an item
 --   shared into two groups has a line in each.
 --
@@ -50,9 +53,6 @@ CREATE INDEX book_shares_by_member ON book_shares (member_id);
 INSERT INTO book_shares (item_id, member_id, shared_at)
   SELECT id, shared_member_id, shared_at FROM book_items WHERE shared_member_id IS NOT NULL;
 
-DROP INDEX book_items_by_member;
-ALTER TABLE book_items DROP CONSTRAINT book_items_shared, DROP COLUMN shared_member_id, DROP COLUMN shared_at;
-
 DROP INDEX chat_events_one_book_line;
 CREATE UNIQUE INDEX chat_events_one_book_line ON chat_events ((data ->> 'itemId'), group_id) WHERE type = 'book';
 
@@ -64,14 +64,10 @@ DELETE FROM chat_events e
    AND EXISTS (SELECT 1 FROM chat_events o WHERE o.type = 'book' AND o.data ->> 'itemId' = e.data ->> 'itemId' AND o.seq > e.seq);
 CREATE UNIQUE INDEX chat_events_one_book_line ON chat_events ((data ->> 'itemId')) WHERE type = 'book';
 
-ALTER TABLE book_items
-  ADD COLUMN shared_member_id uuid REFERENCES members (id) ON DELETE SET NULL,
-  ADD COLUMN shared_at timestamptz,
-  ADD CONSTRAINT book_items_shared CHECK (shared_member_id IS NULL OR shared_at IS NOT NULL);
+UPDATE book_items SET shared_member_id = NULL, shared_at = NULL WHERE shared_at IS NOT NULL;
 UPDATE book_items b SET shared_member_id = s.member_id, shared_at = s.shared_at
   FROM (SELECT DISTINCT ON (item_id) item_id, member_id, shared_at FROM book_shares ORDER BY item_id, shared_at DESC, member_id) s
  WHERE s.item_id = b.id;
-CREATE INDEX book_items_by_member ON book_items (shared_member_id) WHERE shared_member_id IS NOT NULL;
 DROP TABLE book_shares;
 
 DROP TRIGGER members_person_cap ON members;

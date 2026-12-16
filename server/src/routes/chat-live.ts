@@ -33,14 +33,20 @@ function sinkOf(res: Response): Sink {
 export function getChatLive(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const person = personOf(res);
+    // the phone may go while the group is being read: then no stream is opened for it
+    const phone: { gone: boolean; close: () => void } = { gone: false, close: () => undefined };
+    res.once('close', () => {
+      phone.gone = true;
+      phone.close();
+    });
     const membership = await membershipFor(deps, person.id, groupAskOf(req));
     if (deps.live === undefined) throw notReady();
+    if (phone.gone) return;
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
-    const close = deps.live.hub.open({ personId: person.id, groupId: membership.groupId }, sinkOf(res));
-    res.once('close', close);
+    phone.close = deps.live.hub.open({ personId: person.id, groupId: membership.groupId }, sinkOf(res));
   };
 }

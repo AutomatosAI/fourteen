@@ -40,7 +40,7 @@ export function noteFrom(input: NoteInput): WidgetNote {
   const week = today.week;
   return {
     v: WIDGET_NOTE_VERSION,
-    day: today.date,
+    day: localDateOf(new Date(input.readAt)),
     asOf: new Date(input.readAt).toISOString(),
     look: input.look,
     group: cut(input.groupName ?? APP_NAME),

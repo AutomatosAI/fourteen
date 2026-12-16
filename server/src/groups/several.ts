@@ -2,11 +2,13 @@
 // first first, and each group's mark for GET /v1/me. Every row read is checked with zod; every
 // statement is parameterised.
 //
-// A mark is opaque: a hash of the group's id, the highest seq of its event lines (a line written,
-// changed, cheered or taken back takes a new seq: chat/events-store.ts) and its room's changed
-// counter (it moves on every write the server makes into the room: chat/rooms-store.ts). So it
-// changes whenever the group's timeline does, costs two index reads, and says nothing of how much
-// happened, in that group or any other.
+// A mark is opaque: a hash of the group's id, the id of its newest event line that another member's
+// doing put there and the caller may see, and its room's changed counter (it moves on every write
+// the server makes into the room: chat/rooms-store.ts). So it changes when something new shows to
+// the caller, and not for what they did themselves in all their groups at once (a check-in), nor
+// for a member whose training the group does not see: a dot then would tell the others when someone
+// who keeps it private, or has stepped back, trained (chat_line_shown, migrations'
+// fourteen-live, which the live stream's triggers read too). It says nothing of how much happened.
 
 import { createHash } from 'node:crypto';
 
@@ -33,7 +35,7 @@ const MembershipRow = z.object({
   member_id: z.string(),
   joined_at: z.date(),
 });
-const MarkRow = z.object({ group_id: z.string(), seq: z.string(), changed: z.string() });
+const MarkRow = z.object({ group_id: z.string(), line: z.string(), changed: z.string() });
 
 export async function membershipsOf(db: Db, personId: PersonId): Promise<Membership[]> {
   const result = await db.query(
@@ -49,24 +51,27 @@ export async function membershipsOf(db: Db, personId: PersonId): Promise<Members
   });
 }
 
-function markOf(groupId: string, seq: string, changed: string): string {
-  return createHash('sha256').update(`${groupId}:${seq}:${changed}`).digest('base64url').slice(0, 22);
+function markOf(groupId: string, line: string, changed: string): string {
+  return createHash('sha256').update(`${groupId}:${line}:${changed}`).digest('base64url').slice(0, 22);
 }
 
-/** Each group's mark, by its id. */
-export async function marksOf(db: Db, groupIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+/** Each group's mark for the person, by the group's id. */
+export async function marksOf(db: Db, personId: PersonId, groupIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
   if (groupIds.length === 0) return new Map();
   const result = await db.query(
     `SELECT g.id AS group_id,
-            coalesce((SELECT max(e.seq) FROM chat_events e WHERE e.group_id = g.id), 0)::text AS seq,
+            coalesce((SELECT e.id::text FROM chat_events e
+                       WHERE e.group_id = g.id AND e.removed_at IS NULL AND chat_line_shown(e.type, e.member_id)
+                         AND NOT EXISTS (SELECT 1 FROM members own WHERE own.id = e.member_id AND own.person_id = $2)
+                       ORDER BY e.created_at DESC, e.id DESC LIMIT 1), '') AS line,
             coalesce((SELECT r.changed_seq FROM group_rooms r WHERE r.group_id = g.id), 0)::text AS changed
        FROM groups g WHERE g.id = ANY($1::uuid[])`,
-    [[...groupIds]],
+    [[...groupIds], personId],
   );
   return new Map(
     result.rows.map((row) => {
       const parsed = MarkRow.parse(row);
-      return [parsed.group_id, markOf(parsed.group_id, parsed.seq, parsed.changed)] as const;
+      return [parsed.group_id, markOf(parsed.group_id, parsed.line, parsed.changed)] as const;
     }),
   );
 }

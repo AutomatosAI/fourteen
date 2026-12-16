@@ -74,7 +74,7 @@ export interface GroupStore {
   /** Every current group of the person's, the one joined first first (groups/several.ts). */
   membershipsOf(personId: PersonId): Promise<Membership[]>;
   /** Each group's mark for GET /v1/me, by its id: opaque, and changed whenever its timeline is. */
-  marksOf(groupIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  marksOf(personId: PersonId, groupIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** The group as it stands at `at` (its open invite is one that has not expired by then). */
   stateOf(groupId: string, at: Date): Promise<GroupState>;
   /** Starts a group with the person as its owner, and its first invite; the group's id. */
@@ -267,7 +267,7 @@ export function createGroupStore(db: Db): GroupStore {
   return Object.freeze({
     membershipOf: (personId: PersonId) => membershipOf(db, personId),
     membershipsOf: (personId: PersonId) => membershipsOf(db, personId),
-    marksOf: (groupIds: readonly string[]) => marksOf(db, groupIds),
+    marksOf: (personId: PersonId, groupIds: readonly string[]) => marksOf(db, personId, groupIds),
     stateOf: (groupId: string, at: Date) => stateOf(db, groupId, at),
     create: async (ownerId: PersonId, group: CreateGroup, at: Date): Promise<string> => {
       try {

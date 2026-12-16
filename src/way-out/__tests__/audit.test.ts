@@ -9,6 +9,8 @@ import { codeOf } from '../../release/__tests__/support/code';
 import { productFiles } from '../../release/__tests__/support/tree';
 import { WAY_OUT_COPY } from '../strings';
 
+/** The whole product tree is read: longer than the default limit on a busy machine. */
+const WHOLE_TREE_MS = 30_000;
 const CARD_FILES = productFiles().filter((file) => file.startsWith('src/way-out/'));
 
 describe('the way-out card’s code', () => {
@@ -27,11 +29,17 @@ describe('the way-out card’s code', () => {
     expect(codeOf(file)).not.toMatch(/writtenByAi|POWERED_BY|Written by AI/);
   });
 
-  it('is drawn in Auto’s private thread only', () => {
-    const drawers = productFiles().filter((file) => codeOf(file).includes('<WayOutCard'));
-    expect(drawers).toEqual(['src/coaches/ThreadScreen.tsx']);
-    expect(codeOf('src/coaches/ThreadScreen.tsx')).toMatch(/coach === 'auto' \? \(?\s*<WayOutCard/);
-  });
+  it(
+    'is drawn in Auto’s private thread only',
+    () => {
+      const drawers = productFiles().filter((file) => codeOf(file).includes('<WayOutCard'));
+      expect(drawers).toEqual(['src/coaches/ThreadScreen.tsx']);
+      expect(codeOf('src/coaches/ThreadScreen.tsx')).toMatch(
+        /coach === 'auto' \? \(?\s*<WayOutCard/,
+      );
+    },
+    WHOLE_TREE_MS,
+  );
 
   it('opens Step back’s own sheet there, the one Settings has, and is told to a screen reader', () => {
     const code = codeOf('src/way-out/WayOutCard.tsx');

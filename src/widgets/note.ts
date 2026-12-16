@@ -27,7 +27,8 @@ const BarSchema = z.object({ done: CountSchema, target: CountSchema }).strict();
 export const WidgetNoteSchema = z
   .object({
     v: z.literal(WIDGET_NOTE_VERSION),
-    /** The group's date Today was read for: on a later day the widget says "Open Fourteen". */
+    /** The phone's own date when the app read Today: on a later day the widget says "Open Fourteen"
+     * (the phone's, not the group's: a group on another clock is not stale early, nor fresh late). */
     day: z.string().regex(DAY),
     /** When the app read Today ("as of 18:04"). */
     asOf: z.string().datetime({ offset: true }),

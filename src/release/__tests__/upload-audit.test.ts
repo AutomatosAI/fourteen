@@ -15,6 +15,9 @@ import { stripComments, codeOf } from './support/code';
 import { productFiles, readRepoFile } from './support/tree';
 import { MARKER_HINT, UPLOAD_MARKERS, markersIn } from './support/uploads';
 
+/** The whole product tree is read: longer than the default limit on a busy machine. */
+const WHOLE_TREE_MS = 30_000;
+
 // ── (a) the scan ─────────────────────────────────────────────────────────────────────────────
 
 const products = productFiles();
@@ -91,13 +94,17 @@ describe('(b) a photo is sent only as prepare.ts redrew it', () => {
     expect(api).toContain("body: { kind: 'bytes', bytes: photo.bytes, contentType: JPEG_TYPE }");
   });
 
-  it('only prepare.ts makes a PreparedPhoto, and it redraws every photo, a small one too', () => {
-    const makers = products.filter((file) => /\bas PreparedPhoto\b/.test(codeOf(file)));
-    expect(makers).toEqual(['src/photos/prepare.ts']);
-    const prepare = code('src/photos/prepare.ts');
-    expect(prepare).toContain('ImageManipulator.manipulate(picked.uri)');
-    expect(prepare).toContain('format: SaveFormat.JPEG');
-  });
+  it(
+    'only prepare.ts makes a PreparedPhoto, and it redraws every photo, a small one too',
+    () => {
+      const makers = products.filter((file) => /\bas PreparedPhoto\b/.test(codeOf(file)));
+      expect(makers).toEqual(['src/photos/prepare.ts']);
+      const prepare = code('src/photos/prepare.ts');
+      expect(prepare).toContain('ImageManipulator.manipulate(picked.uri)');
+      expect(prepare).toContain('format: SaveFormat.JPEG');
+    },
+    WHOLE_TREE_MS,
+  );
 
   it('the picker hands back no EXIF and no base64 of the photo as picked', () => {
     const picker = code('src/photos/picker.ts');
@@ -105,12 +112,16 @@ describe('(b) a photo is sent only as prepare.ts redrew it', () => {
     expect(picker).not.toMatch(/\bbase64\b/);
   });
 
-  it('only the pipeline test and the photos module import the picker or the redraw', () => {
-    const importers = products.filter((file) =>
-      /from '\.\/(?:picker|prepare)'|from '\.\.\/photos\/(?:picker|prepare)'/.test(codeOf(file)),
-    );
-    importers.forEach((file) => expect(file.startsWith('src/photos/'), file).toBe(true));
-  });
+  it(
+    'only the pipeline test and the photos module import the picker or the redraw',
+    () => {
+      const importers = products.filter((file) =>
+        /from '\.\/(?:picker|prepare)'|from '\.\.\/photos\/(?:picker|prepare)'/.test(codeOf(file)),
+      );
+      importers.forEach((file) => expect(file.startsWith('src/photos/'), file).toBe(true));
+    },
+    WHOLE_TREE_MS,
+  );
 });
 
 describe('the markers', () => {

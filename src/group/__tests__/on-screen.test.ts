@@ -54,10 +54,18 @@ describe('the person’s groups', () => {
     expect(scopeOf(older, null)).toEqual({ id: 'g-1', send: false });
   });
 
-  it('reads a `groups` that does not parse as absent, and a missing mark as none', () => {
-    const broken = me({ group: { id: 'g-1', name: 'x', role: 'owner' }, groups: 'yes' });
-    expect(broken.groups).toBeUndefined();
-    expect(groupsOf(broken)).toHaveLength(1);
+  it('never reads a broken `groups` as being in fewer: the read fails, and an unknown role is a member', () => {
+    const group = { id: 'g-1', name: 'x', role: 'owner' };
+    expect(() => me({ group, groups: 'yes' })).toThrow();
+    expect(() => me({ group, groups: [group, { id: 'g-2' }] })).toThrow();
+    const newer = me({ group, groups: [group, { id: 'g-2', name: 'y', role: 'captain' }] });
+    expect(groupsOf(newer).map(({ id, role }) => [id, role])).toEqual([
+      ['g-1', 'owner'],
+      ['g-2', 'member'],
+    ]);
+  });
+
+  it('reads a missing mark as none', () => {
     const noMark = me({ groups: [{ id: 'g-1', name: 'x', role: 'owner' }] });
     expect(groupsOf(noMark)[0]?.mark).toBeNull();
   });

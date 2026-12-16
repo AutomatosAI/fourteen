@@ -37,7 +37,8 @@ export type View = Readonly<{
 
 /** PRD-002's lines about a member: none shows between two people when one blocked the other. */
 const EVERY_DAY_LINES: ReadonlySet<string> = new Set(['book', 'plan', 'challenge_done']);
-/** Lines about a member's training: none shows to others while the member does not share check-ins. */
+/** Lines about a member's training: none shows to others while the member does not share check-ins
+ * (the database's chat_line_shown names the same three: migrations' fourteen-live). */
 const TRAINING_LINES: ReadonlySet<string> = new Set(['check_in', 'plan', 'challenge_done']);
 
 export const SEES_ALL: View = Object.freeze({

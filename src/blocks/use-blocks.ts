@@ -13,7 +13,7 @@ import { useGroupClient } from '../group/use-on-screen';
 import { dropMemberData, REFETCHED_ON_BLOCK } from '../leaving/group-data';
 import { block, readBlocks, unblock } from './api';
 
-/** The people blocked who are in the group on screen now (each group's list is its own). */
+/** The people blocked who are in any of the person's groups now, read again for each group's screen. */
 export function useBlocks() {
   const { client, groupId } = useGroupClient();
   return useQuery({ queryKey: queryKeys.blocks(groupId), queryFn: () => readBlocks(client) });

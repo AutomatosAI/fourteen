@@ -7,7 +7,8 @@ name: Native compile
 # It starts only by hand, in one of two ways: Actions > Native compile > Run workflow, or the label
 # `native-compile` put on a pull request (take it off and put it on again for another run). The label
 # is how a branch is compiled before it is merged: GitHub offers "Run workflow" only for a workflow
-# that is on main already. A push to a pull request never starts it.
+# that is on main already. A push to a pull request never starts it, and nor does a label on one from
+# a fork: a stranger's code is not run here.
 #
 # The iOS job uses Xcode 26.0.1, the nearest GitHub has to the cloud builder's SDK 54 image (Xcode
 # 26.0): expo-age-range imports DeclaredAgeRange, which only the iOS 26 SDK has. ios/ and android/
@@ -31,7 +32,10 @@ env:
 jobs:
   ios:
     name: iOS compile (simulator, unsigned)
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'native-compile'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'native-compile' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: macos-15
     timeout-minutes: 90
     steps:
@@ -64,7 +68,10 @@ jobs:
 
   android:
     name: Android compile (release, debug key)
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'native-compile'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'native-compile' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
