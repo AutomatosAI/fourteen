@@ -108,6 +108,31 @@ EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli credentials:configure-build -p ios -e test
 EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build -p ios --profile testflight
 ```
 
+- **PRD-003's capabilities, ticked by hand before the first build that carries them.** Builds run
+  with `EXPO_NO_CAPABILITY_SYNC=1`, so eas-cli sets no capability: each is ticked in the Apple
+  developer portal (Certificates, Identifiers & Profiles) first. The app now has two targets, the
+  app and its widget extension (`targets/widget`, US-308), and two new entitlements
+  (`docs/native-modules.md`, PRD-003's native batch). In this order:
+  1. **The App Group.** Identifiers, App Groups, register `group.com.automatos.fourteen`. Without
+     it neither identifier can be given the group, and signing fails for both targets.
+  2. **App Groups on `com.automatos.fourteen`**, with that group assigned. Without it the app's
+     profile lacks `com.apple.security.application-groups` and the app fails to sign.
+  3. **Declared Age Range on `com.automatos.fourteen`** (US-309). Without it the app's profile
+     lacks `com.apple.developer.declared-age-range` and the app fails to sign.
+  4. **A new App ID, `com.automatos.fourteen.widget`** (an explicit App ID, the widget extension),
+     with App Groups ticked and the same group assigned. Without it eas-cli cannot make the
+     extension's provisioning profile and the build stops at signing.
+
+  Then make the profiles again, so each carries the new entitlements (a profile made before a
+  capability was ticked does not have it): `credentials:configure-build` for the profile, with
+  `EXPO_NO_CAPABILITY_SYNC=1` as above, answering for both targets (eas-cli reads the extension
+  from `extra.eas.build.experimental.ios.appExtensions`, which `@bacons/apple-targets` writes).
+  Before paying for the build, run `.github/workflows/native-compile.yml` by hand: put the label
+  `native-compile` on the pull request, or Actions, Native compile, Run workflow, the branch (GitHub
+  offers that button once the file is on `main`). It compiles both phones unsigned, so a signing
+  failure is then the only kind left. `@bacons/apple-targets` warns that `ios.appleTeamId` is not set; EAS
+  sets the team when it signs, so the warning is expected.
+
 - **The push key is attached on expo.dev.** In eas-cli 27.10.0, `eas credentials`, Push
   Notifications, "Set up" and "Use an existing push key" both answer "Only user authentication is
   supported" and ask for the Apple ID: an App Store Connect API key cannot attach one. Attach the

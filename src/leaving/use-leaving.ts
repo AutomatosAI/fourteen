@@ -21,6 +21,7 @@ import {
 import { cancelReminder } from '../reminders/native';
 import { appStorage } from '../storage/mmkv';
 import { forgetGroupShare } from '../weight/use-weight';
+import { clearWidgetFor } from '../widgets/use-widget-note';
 import { leaveGroup, removeMember } from './api';
 import { clearGroupFromPhone, type ClearStep } from './on-phone';
 import { markLeftHere } from './use-no-longer-in';
@@ -54,6 +55,7 @@ export function useLeaveGroup(options: LeaveOptions = {}) {
         groupId,
         othersLeft: next !== null,
         forgetShare: forgetGroupShare,
+        clearWidget: () => clearWidgetFor(groupId),
       });
     },
   });

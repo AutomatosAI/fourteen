@@ -159,3 +159,23 @@ export const NEVER_DECLARED: readonly string[] = dataTypes([
   'CoarseLocation',
   'CrashData',
 ]);
+
+/**
+ * ITMS-91053: accessed-API reasons the app's own code needs, beside the union of every
+ * PrivacyInfo.xcprivacy under node_modules (app-privacy.test.ts). Each names the file and why.
+ */
+export const OWN_ACCESSED_API_REASONS: readonly Readonly<{
+  reason: string;
+  file: string;
+  why: string;
+}>[] = Object.freeze([
+  {
+    reason: 'NSPrivacyAccessedAPICategoryUserDefaults 1C8F.1',
+    file: 'src/widgets/shelf.ts',
+    why:
+      'The app leaves the widget note in the App Group it shares with its own widget extension ' +
+      '(targets/widget, PRD-003 US-308) through @bacons/apple-targets’ ExtensionStorage, which ' +
+      'writes UserDefaults(suiteName:) and ships no privacy manifest of its own. The extension ' +
+      'declares the same reason in targets/widget/PrivacyInfo.xcprivacy.',
+  },
+]);

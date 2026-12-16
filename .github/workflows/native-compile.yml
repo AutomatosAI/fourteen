@@ -1,0 +1,88 @@
+name: Native compile
+
+# Compiles the whole app natively before a paid cloud build is spent on it (PRD-003 US-310): every
+# native module, config plugin and the iPhone's widget extension, on GitHub's own runners. It signs
+# nothing, uploads nothing, holds no secret and ships nothing: no delivery tool, no artifact.
+#
+# It starts only by hand, in one of two ways: Actions > Native compile > Run workflow, or the label
+# `native-compile` put on a pull request (take it off and put it on again for another run). The label
+# is how a branch is compiled before it is merged: GitHub offers "Run workflow" only for a workflow
+# that is on main already. A push to a pull request never starts it.
+#
+# The iOS job uses Xcode 26.0.1, the nearest GitHub has to the cloud builder's SDK 54 image (Xcode
+# 26.0): expo-age-range imports DeclaredAgeRange, which only the iOS 26 SDK has. ios/ and android/
+# are made on the runner and thrown away.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+# Obvious placeholders, as in ci.yml: the bundle inlines EXPO_PUBLIC_* values, and a real build's
+# come from its build profile's environment.
+env:
+  EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ci-placeholder-not-a-key
+  EXPO_PUBLIC_SERVER_URL: https://server.invalid
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  ios:
+    name: iOS compile (simulator, unsigned)
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'native-compile'
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Select Xcode 26.0.1
+        run: sudo xcode-select -s /Applications/Xcode_26.0.1.app
+
+      - name: Prebuild (iOS)
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Pods
+        working-directory: ios
+        run: pod install
+
+      - name: Compile for the simulator, signing off
+        working-directory: ios
+        run: >-
+          xcodebuild -workspace Fourteen.xcworkspace -scheme Fourteen -configuration Release
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+  android:
+    name: Android compile (release, debug key)
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'native-compile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Prebuild (Android)
+        run: npx expo prebuild --platform android --no-install
+
+      # The prebuilt release build signs with the debug key Gradle makes on the runner, never ours;
+      # one ABI keeps the run short and still compiles every native module.
+      - name: Compile the release build
+        working-directory: android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon

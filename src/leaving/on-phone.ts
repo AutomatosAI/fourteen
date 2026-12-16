@@ -2,9 +2,10 @@
 // the group goes, and what is the person's own stays. Gone: the group's answers the cache holds
 // (the group, Today, the boards, the person's days, the person's switches and blocks, the group's
 // part of the book: group-data.ts; and the person, read again so the gate moves to start or join), the dry answers still waiting to be sent
-// for it (src/today/outbox.ts), and the daily dry question, cancelled until the next group (Today
-// schedules it again once there is one, src/reminders). Kept: the weights (src/weight) and the
-// private coach threads, both the person's; the group's share of the percent goes (forgetShare). A store another feature owns (the group chat, say)
+// for it (src/today/outbox.ts), the home-screen widgets' note (src/widgets) when it is that
+// group's, and the daily dry question, cancelled until the next group (Today schedules it again
+// once there is one, src/reminders). Kept: the weights (src/weight) and the private coach threads,
+// both the person's; the group's share of the percent goes (forgetShare). A store another feature owns (the group chat, say)
 // is cleared through a "clear this" step the caller passes. Every step is tried, each failure
 // logged by its class only, and none stops the others: the person has left on the server whatever
 // the phone manages. With several groups (PRD-003 US-301) the group is named: only its answers, its
@@ -33,6 +34,8 @@ export type GroupClearDeps = Readonly<{
   othersLeft?: boolean;
   /** Forgets what the weight store keeps for the group: its share (src/weight). */
   forgetShare?: (groupId: string) => void;
+  /** The home-screen widgets' note (src/widgets): the group's week, taken off the home screen. */
+  clearWidget?: ClearStep;
 }>;
 
 /**
@@ -70,6 +73,7 @@ export async function clearGroupFromPhone(deps: GroupClearDeps): Promise<number>
     ['the cached answers', () => dropGroupData(deps.queryClient, deps.groupId)],
     ...share,
     ...lastGroup,
+    ...(deps.clearWidget ? [['the home-screen widgets', deps.clearWidget] as const] : []),
     ...(deps.alsoClear ?? []).map((step) => ['a feature’s store', step] as const),
     ['the person', () => deps.queryClient.invalidateQueries({ queryKey: queryKeys.me() })],
   ];

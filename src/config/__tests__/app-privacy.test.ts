@@ -24,6 +24,7 @@ import {
   LINKED_TYPES,
   NEVER_DECLARED,
   NOT_LINKED_TYPES,
+  OWN_ACCESSED_API_REASONS,
   REFERENCED_ONLY_KEYS,
   REQUIRED_KEYS,
   UNREFERENCED_KEYS,
@@ -167,9 +168,35 @@ describe('iOS privacy manifest (US-002f, ITMS-91053)', () => {
     }
   });
 
-  it('declares the union of every PrivacyInfo.xcprivacy under node_modules', () => {
-    const union = [...new Set(manifests.flatMap((manifest) => manifest.reasons))].sort();
-    expect(declaredReasons(privacy)).toEqual(union);
+  // The union of the bundled libraries' manifests, and the reasons the app's own code needs
+  // (settings/app-config.ts OWN_ACCESSED_API_REASONS, each with its file and why).
+  it('declares the union of every PrivacyInfo.xcprivacy under node_modules, and the app’s own', () => {
+    const own = OWN_ACCESSED_API_REASONS.map((entry) => entry.reason);
+    const union = [...new Set([...manifests.flatMap((manifest) => manifest.reasons), ...own])];
+    expect(declaredReasons(privacy)).toEqual(union.sort());
+  });
+
+  it('names a file that exists and a reason no library already gives for each of the app’s own', () => {
+    const libraries = new Set(manifests.flatMap((manifest) => manifest.reasons));
+    for (const { reason, file, why } of OWN_ACCESSED_API_REASONS) {
+      expect(libraries.has(reason), reason).toBe(false);
+      expect(readFileSync(path.join(PROJECT_ROOT, file), 'utf8').length).toBeGreaterThan(0);
+      expect(why.length).toBeGreaterThan(30);
+    }
+  });
+
+  // The widget extension is its own bundle with its own manifest (targets/widget): it reads the
+  // App Group's defaults, so it declares 1C8F.1 and nothing else, and collects nothing.
+  it('gives the widget extension its own manifest: the App Group’s defaults, nothing collected', () => {
+    const xml = readFileSync(
+      path.join(PROJECT_ROOT, 'targets/widget/PrivacyInfo.xcprivacy'),
+      'utf8',
+    );
+    expect(xcprivacyReasons(xml).reasons).toEqual([
+      'NSPrivacyAccessedAPICategoryUserDefaults 1C8F.1',
+    ]);
+    expect(xml).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
+    expect(xml).toMatch(/<key>NSPrivacyCollectedDataTypes<\/key>\s*<array\/>/);
   });
 
   it("survives Expo's build-time merge into PrivacyInfo.xcprivacy, also on a re-run", () => {

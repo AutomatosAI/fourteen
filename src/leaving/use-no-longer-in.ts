@@ -23,6 +23,7 @@ import { forgetGroupShare } from '../weight/use-weight';
 import { groupsOf } from '../group/on-screen';
 import { forgetGroupOnPhone, useGroupOwner } from '../group/use-on-screen';
 import { useToast } from '../ui';
+import { clearWidgetFor } from '../widgets/use-widget-note';
 import {
   LAST_GROUP_STORAGE_KEY,
   LastGroupSchema,
@@ -111,6 +112,7 @@ async function clearLost(
       groupId: group.id,
       othersLeft,
       forgetShare: forgetGroupShare,
+      clearWidget: () => clearWidgetFor(group.id),
     });
     if (failed > 0) logger.warn('[leaving] a group the person is no longer in was not all cleared');
   }
