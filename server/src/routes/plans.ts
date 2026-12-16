@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { PLAN_PARTS } from '../chat/event-data.js';
 import { dateSchema } from '../days/schemas.js';
 import type { AppDeps } from '../deps.js';
+import { sharingOf } from '../groups/sharing.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
 import { dayClosed, invalidRequest } from '../http/failure.js';
@@ -49,7 +50,7 @@ async function planningOrRefuse(deps: Deps, req: Request, res: Response): Promis
 }
 
 async function pushFirst(deps: Deps, planning: Planning, lineId: string): Promise<void> {
-  if (!planning.tomorrow || !planning.me.sharing.checkIns) return;
+  if (!planning.tomorrow || !sharingOf(planning.me).checkIns) return;
   if (!(await deps.push.store.claimDay(planning.state.id, planning.date, 'plan'))) return;
   pushLater(deps, { kind: 'plan', groupId: planning.state.id, by: planning.me.personId, itemId: lineId });
 }

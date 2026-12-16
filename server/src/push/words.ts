@@ -2,7 +2,7 @@
 // display names and facts the group already sees: never a message's text, a score, a count of dry
 // days or any private number. The title is always the group's name.
 
-import type { Coach } from '../chat/coaches.js';
+import { COACH_NAMES as NAMES, type Coach } from '../chat/coaches.js';
 import { CHECK_IN_WORDS } from '../chat/words.js';
 import type { CheckInType } from '../scoring/index.js';
 
@@ -19,8 +19,8 @@ export const PUSH_KINDS = [
 ] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 
-/** A coach as a push names them. */
-export const COACH_NAMES: Readonly<Record<Coach, string>> = { auto: 'Auto', trainer: 'Trainer', chef: 'Chef' };
+/** A coach as a push names them (chat/coaches.ts): "Auto", "Trainer", "Chef", "Physio", "Sleep". */
+export const COACH_NAMES: Readonly<Record<Coach, string>> = NAMES;
 
 export const PUSH_WORDS = {
   mention: (name: string): string => `${name} mentioned you.`,

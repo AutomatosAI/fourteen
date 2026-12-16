@@ -5,7 +5,8 @@
 // (groups/room-work.ts), a season's line (groups/season-lines.ts: the line's unique index), the
 // week's challenge row (challenges/week.ts); deleting old reports, old plans (plans/store.ts),
 // drafts' receipts past a day (drafts/receipts.ts), photos past their time (photos/jobs.ts) or the
-// hashes of erased accounts past theirs (people/erased.ts), twice deletes nothing more. One job's
+// hashes of erased accounts past theirs (people/erased.ts), or shared percents past theirs
+// (weight/store.ts), twice deletes nothing more. One job's
 // failure never stops the others.
 
 import { runChallenges } from './challenges/week.js';
@@ -37,6 +38,12 @@ export async function deleteOldPlans(deps: Pick<AppDeps, 'chat' | 'log'>, now: D
   if (deleted > 0) deps.log.info('plans.deleted', { count: deleted });
 }
 
+/** Deletes the shared percents of a season the group has moved on from, or that ended 30 days ago. */
+export async function expireWeightShares(deps: Pick<AppDeps, 'weights' | 'log'>, now: Date): Promise<void> {
+  const deleted = await deps.weights.expire(now);
+  if (deleted > 0) deps.log.info('weight_shares.expired', { count: deleted });
+}
+
 export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
   const jobs: readonly (readonly [string, () => Promise<void>])[] = [
     ['season-lines', () => writeSeasonLines(deps, now)],
@@ -51,6 +58,7 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['rooms-owed', () => payOwedRooms(deps, now)],
     ['erased-accounts', () => deps.erasing.forgetErased(now).then(() => undefined)],
     ['photos', () => expirePhotos(deps, now)],
+    ['weight-shares', () => expireWeightShares(deps, now)],
   ];
   for (const [call, job] of jobs) {
     try {

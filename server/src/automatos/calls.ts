@@ -9,7 +9,8 @@
 //   GET    /api/memory/end-users/{id}/memories?limit=200   the person's memories
 //   DELETE /api/memory/end-users/{id}/memories/{mid}       forgets one (404: already gone)
 //   DELETE /api/memory/end-users/{id}                      erases the end user (404: none, or already erased)
-//   POST   /api/chat                                       a private turn: a stream (with a picture: Picture)
+//   POST   /api/chat                                       a private turn: a stream (with a picture: Picture;
+//                                                          with appContext: words for that reply only)
 //   POST   /api/product-rooms                              makes a room with its first members
 //   GET    /api/product-rooms/{room}                       the room and its members (404: gone)
 //   DELETE /api/product-rooms/{room}                       deletes the room (404: already gone)
@@ -97,7 +98,17 @@ export async function forgetMemory(options: ClientOptions, personId: PersonId, m
  */
 export type Picture = Readonly<{ mediaType: 'image/jpeg'; data: string }>;
 
-export type PrivateTurn = Readonly<{ agentId: string; personId: PersonId; text: string; chatId: string | null; picture?: Picture }>;
+/** `appContext`: words for that one reply only (a lean agent reads them with the turn; core keeps them
+ * nowhere: not with the message, in the history or in the person's memories). The week's sentence
+ * goes here (chat/week.ts). */
+export type PrivateTurn = Readonly<{
+  agentId: string;
+  personId: PersonId;
+  text: string;
+  chatId: string | null;
+  picture?: Picture;
+  appContext?: string;
+}>;
 
 /** A private turn: the frames of the agent's reply. Throws before the stream for a refusal. */
 export async function privateTurn(options: ClientOptions, turn: PrivateTurn): Promise<AsyncIterable<RelayFrame>> {
@@ -107,6 +118,7 @@ export async function privateTurn(options: ClientOptions, turn: PrivateTurn): Pr
     agentId: turn.agentId,
     endUserId: turn.personId,
     ...(turn.picture === undefined ? {} : { picture: turn.picture }),
+    ...(turn.appContext === undefined ? {} : { appContext: turn.appContext }),
   };
   const opened = await streamCall(options, { method: 'POST', path: '/api/chat', body });
   return opened.frames;
