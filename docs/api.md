@@ -594,7 +594,7 @@ When nothing has been posted in the room since `after`, the server answers from 
 ```
 
 - A coach's message has `"author": { "type": "coach", "coach": "auto", "ai": true }`.
-- `author` is `null` when the writer was erased, or is an agent that is none of the three coaches. In a stream's `turn`, `withdraw` and `turn-end` frames, `coach` is `null` for such an agent.
+- `author` is `null` when the writer was erased, or is an agent that is none of the coaches. In a stream's `turn`, `withdraw` and `turn-end` frames, `coach` is `null` for such an agent.
 - A member's `displayName` is the one the server holds now; a member who has left keeps the last one they had.
 - `removed: true` with `text: null`: the words were erased (their writer was erased, or Automatos's retention took them).
 - `failed: true` with `text: null`: a coach's note that it could not reply. The app shows its own words.
