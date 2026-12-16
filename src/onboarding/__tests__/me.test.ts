@@ -24,6 +24,17 @@ describe('the person, with photos', () => {
     expect(me.capabilities).toEqual({ chefPhotos: false, coaches: ['auto', 'trainer', 'chef'] });
   });
 
+  it('reads consent.health from a new server, and its absence from an older one', () => {
+    const consent = { agreed: true, version: '2027-03', current: '2027-03', photos: true };
+    expect(
+      MeSchema.parse({ ...ME_READY, consent: { ...consent, health: true } }).consent.health,
+    ).toBe(true);
+    expect(MeSchema.parse(ME_READY).consent.health).toBeUndefined();
+    expect(
+      MeSchema.parse({ ...ME_READY, consent: { ...consent, health: 'yes' } }).consent.health,
+    ).toBeUndefined();
+  });
+
   it('reads a broken capabilities field as off, never failing the person', () => {
     expect(MeSchema.parse({ ...ME_READY, capabilities: 'yes' }).capabilities.chefPhotos).toBe(
       false,

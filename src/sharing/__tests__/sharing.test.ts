@@ -2,13 +2,17 @@
 // switches and keeps what the server answers; the previews say what a friend sees, or nothing; the
 // score board line shows while either of the first two is off.
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { fakeServer, refused } from '../../onboarding/__tests__/fake-server';
 import { readSharing, saveSharing } from '../api';
 import { checkInPreview, dryDaysPreview, scoreBoardNote } from '../preview';
-import { SharingSchema } from '../schemas';
-import { SHARING_COPY } from '../strings';
+import { SharingSchema, seenSwitches, sharingBody } from '../schemas';
+import { stepBackOffered, stepBackSummary, withSteppedBack } from '../step-back';
+import { SHARING_COPY, STEP_BACK_COPY } from '../strings';
 
 const ALL_ON = { checkIns: true, dryDays: true, tellOnCheckIn: true };
 
@@ -64,5 +68,68 @@ describe('what a friend sees', () => {
         'While this is off you’re off the score board and can’t hold the crown.',
       );
     }
+  });
+});
+
+describe('Step back and the shared percent in the switches (US-302, US-303)', () => {
+  it('reads steppedBack and weight from a new server, and an older answer without them', () => {
+    const read = SharingSchema.parse({ ...ALL_ON, steppedBack: true, weight: { counts: -1.6 } });
+    expect(read.steppedBack).toBe(true);
+    expect(read.weight).toEqual({ counts: -1.6 });
+    const old = SharingSchema.parse(ALL_ON);
+    expect(old.steppedBack).toBeUndefined();
+    expect(old.weight).toBeUndefined();
+    expect(stepBackOffered(old)).toBe(false);
+    expect(stepBackOffered(read)).toBe(true);
+    expect(stepBackOffered(undefined)).toBe(false);
+  });
+
+  it('never sends the weight back, and sends steppedBack only to a server that named it', async () => {
+    const server = fakeServer({ 'PUT /v1/me/sharing': { status: 200, body: ALL_ON } });
+    await saveSharing(server.client, { ...ALL_ON, steppedBack: true, weight: { counts: -1.6 } });
+    await saveSharing(server.client, { ...ALL_ON, weight: null });
+    expect(server.bodies()).toEqual([{ ...ALL_ON, steppedBack: true }, ALL_ON]);
+    expect(sharingBody({ ...ALL_ON, steppedBack: false })).toEqual({
+      ...ALL_ON,
+      steppedBack: false,
+    });
+  });
+
+  it('turning Step back on or off keeps every other switch as the person left it', () => {
+    const mine = { checkIns: false, dryDays: true, tellOnCheckIn: false, steppedBack: false };
+    expect(withSteppedBack(mine, true)).toEqual({ ...mine, steppedBack: true });
+    expect(withSteppedBack(withSteppedBack(mine, true), false)).toEqual(mine);
+  });
+
+  it('the previews and the score board line tell the truth while stepped back', () => {
+    const back = seenSwitches({ ...ALL_ON, steppedBack: true });
+    expect(back.checkIns).toBe(false);
+    expect(back.dryDays).toBe(false);
+    expect(checkInPreview(back.checkIns, { name: 'Tom', seasonDays: 3 })).toBe(
+      SHARING_COPY.notShared,
+    );
+    expect(seenSwitches({ ...ALL_ON, steppedBack: false })).toEqual({
+      ...ALL_ON,
+      steppedBack: false,
+    });
+  });
+
+  it('the row says what it does, the words from the PRD, and that it is on', () => {
+    expect(stepBackSummary({ ...ALL_ON, steppedBack: false })).toBe(
+      'Off the boards, still in the chat. Nobody is told.',
+    );
+    expect(stepBackSummary({ ...ALL_ON, steppedBack: true })).toBe(STEP_BACK_COPY.rowOn);
+    expect(STEP_BACK_COPY.boardsTitle).toBe('You’ve stepped back');
+    expect(STEP_BACK_COPY.comeBack).toBe('Come back');
+  });
+
+  it('Settings, Boards and What the group sees draw it, and a refused change goes back', () => {
+    const read = (file: string) => readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
+    expect(read('settings/DataRows.tsx')).toContain('<StepBackRow />');
+    expect(read('boards/BoardsScreen.tsx')).toContain('<SteppedBackCard />');
+    expect(read('sharing/SharingScreen.tsx')).toContain('seenSwitches(sharing)');
+    const hook = read('sharing/use-sharing.ts');
+    expect(hook).toContain('queryClient.setQueryData(key, next)');
+    expect(hook).toContain('queryClient.setQueryData(key, context.before)');
   });
 });

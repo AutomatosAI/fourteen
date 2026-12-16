@@ -35,7 +35,9 @@ export async function readWeightFromHealth(input: ReadWeightInput): Promise<void
     if (!(await input.port.canRead('weight')) || !input.live()) return;
     const readings = await input.port.weights(from, new Date(input.nowMs));
     if (!input.live()) return;
-    input.entry.set(withReadings(input.entry.get(), readings, seasonStart));
+    const kept = input.entry.get();
+    const next = withReadings(kept, readings, { startsOn: input.seasonStartsOn, at: seasonStart });
+    if (next !== kept) input.entry.set(next);
   } catch (error) {
     logger.warn('[weight] could not read from Health', classOf(error));
   }

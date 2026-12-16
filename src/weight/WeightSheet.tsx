@@ -12,14 +12,18 @@ import { typeWeight } from './use-weight';
 
 export type WeightSheetProps = {
   readonly which: 'start' | 'latest' | null;
+  /** The first day of the season a starting value belongs to. */
+  readonly seasonStartsOn: string;
   readonly onClose: () => void;
 };
 
 function Body({
   which,
+  seasonStartsOn,
   onClose,
 }: {
   readonly which: 'start' | 'latest';
+  readonly seasonStartsOn: string;
   readonly onClose: () => void;
 }) {
   const { spacing } = useTokens();
@@ -31,7 +35,7 @@ function Body({
     setTried(true);
     const kg = typedKg(typed);
     if (kg === null) return;
-    typeWeight(which, kg);
+    typeWeight(which, kg, seasonStartsOn);
     toast.show(WEIGHT_COPY.saved);
     onClose();
   };
@@ -59,10 +63,12 @@ function Body({
   );
 }
 
-export function WeightSheet({ which, onClose }: WeightSheetProps) {
+export function WeightSheet({ which, seasonStartsOn, onClose }: WeightSheetProps) {
   return (
     <Sheet visible={which !== null} onClose={onClose}>
-      {which === null ? null : <Body which={which} onClose={onClose} />}
+      {which === null ? null : (
+        <Body which={which} seasonStartsOn={seasonStartsOn} onClose={onClose} />
+      )}
     </Sheet>
   );
 }

@@ -35,6 +35,11 @@ export const MeSchema = z.object({
     current: z.string().min(1),
     /** Agreed to the wording with photos ("2027-02", US-209); false from a server before photos. */
     photos: z.boolean().catch(false),
+    /**
+     * Agreed to the wording that names the weight percent and the week's averages ("2027-03",
+     * PRD-003 section 8); undefined from a server before it, which offers neither switch.
+     */
+    health: z.boolean().optional().catch(undefined),
   }),
   group: z.object({ id: z.string().min(1), name: z.string().min(1), role: RoleSchema }).nullable(),
   /** The person's targets in their group; null until set, or while in no group. */

@@ -1,6 +1,7 @@
 // The short ask before a first photo (US-209): for a person who agreed to the wording before
 // photos, only the lines photos add, under their headings (wording.ts addedSections), then Agree
-// (POST /v1/consent "2027-02") or Not now. Agreeing reads the person again, so the gate and every
+// (POST /v1/consent "2027-02", which the server still takes: the health lines of "2027-03" are
+// asked for on their own, before either health switch) or Not now. Agreeing reads the person again, so the gate and every
 // screen see photos agreed.
 
 import { useState } from 'react';
@@ -8,7 +9,7 @@ import { View } from 'react-native';
 
 import { useApiClient } from '../app-state/session';
 import { agree, agreeRefusal } from '../consent/consent';
-import { CONSENT_VERSION } from '../consent/strings';
+import { PHOTO_LINES, PHOTOS_VERSION } from '../consent/strings';
 import { addedSections } from '../consent/wording';
 import { useRefreshPerson } from '../onboarding/use-me';
 import { useTokens } from '../styles/theme';
@@ -23,7 +24,7 @@ function Sections() {
   const { spacing } = useTokens();
   return (
     <>
-      {addedSections().map((section) => (
+      {addedSections(PHOTO_LINES).map((section) => (
         <View key={section.heading} style={{ gap: spacing.space1 }}>
           <Text variant="eyebrow" tone="muted" accessibilityRole="header">
             {section.heading}
@@ -48,7 +49,7 @@ export function PhotoConsentStep({ onAgreed, onClose }: PhotoConsentStepProps) {
   const onAgree = () => {
     setBusy(true);
     setProblem(null);
-    agree(client, CONSENT_VERSION)
+    agree(client, PHOTOS_VERSION)
       .then(refresh)
       .then(onAgreed)
       .catch((error: unknown) => setProblem(agreeRefusal(error).words))

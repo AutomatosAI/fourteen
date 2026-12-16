@@ -1,8 +1,11 @@
-// Weight never leaves the phone and never reaches anything that could carry it off (US-109): no
-// query key names it, the persisted query cache never holds it (the weight is its own encrypted
-// entry, and the server's answers are parsed with schemas that drop a field they do not name), no
-// log line carries it, and nothing under src/weight reaches the API, the query cache or the
-// network. The request bodies themselves are held by src/api/__tests__/request-bodies.test.ts.
+// Kilos never leave the phone and never reach anything that could carry them off (US-109): no
+// query key names a weight, the persisted query cache never holds kilos or the percent the person
+// sent (the weight is its own encrypted entry, and the server's answers are parsed with schemas
+// that drop a field they do not name; the one weight field it may hold is the boards' weight board,
+// the figure that counts, which the whole group sees: US-303), no log line carries a weight or a
+// percent, nothing under src/weight reaches the API, the query cache or the network, and the one
+// body src/weight-share sends is `{ percent }`. The request bodies themselves are held by
+// src/api/__tests__/request-bodies.test.ts.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -30,6 +33,8 @@ const WEIGHT_WORDS = /weight|kilo|\bkgs?\b|percent/i;
 /** Distinctive values: found anywhere in the cache text, they could only have come from weight. */
 const START_KG = 87.3;
 const LATEST_KG = 85.7;
+/** A percent the person sent: the server answers the figure that counts, never this. */
+const SENT_PERCENT = -2.7;
 
 function sourceFiles(dir: string): readonly string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -65,7 +70,13 @@ const withoutWords = (call: string) =>
 function keptWeight() {
   const storage = memoryStorage();
   const on = withMode(WEIGHT_OFF, 'only_me');
-  const typed = withTyped(withTyped(on, 'start', START_KG, 1), 'latest', LATEST_KG, 2);
+  const typed = withTyped(
+    withTyped(on, 'start', START_KG, 1, '2027-01-01'),
+    'latest',
+    LATEST_KG,
+    2,
+    '2027-01-01',
+  );
   writeKept(storage, WEIGHT_STORAGE_KEY, typed);
   return storage;
 }
@@ -89,7 +100,7 @@ describe('weight stays on the phone', () => {
     const storage = keptWeight();
     expect(WEIGHT_STORAGE_KEY).not.toBe(QUERY_CACHE_STORAGE_KEY);
     const queryClient = createQueryClient();
-    const slipped = { weightKg: START_KG, percentChange: -1.8 };
+    const slipped = { weightKg: START_KG, percentChange: -1.8, percent: SENT_PERCENT };
     queryClient.setQueryData(queryKeys.today(), TodaySchema.parse({ ...todayBody(), ...slipped }));
     queryClient.setQueryData(
       queryKeys.boards(),
@@ -102,6 +113,37 @@ describe('weight stays on the phone', () => {
     expect(cache).not.toMatch(WEIGHT_WORDS);
     expect(cache).not.toContain(String(START_KG));
     expect(cache).not.toContain(String(LATEST_KG));
+    expect(cache).not.toContain(String(SENT_PERCENT));
+  });
+
+  it('with a weight board, the cache holds the figures that count and nothing more', async () => {
+    const storage = keptWeight();
+    const queryClient = createQueryClient();
+    const board = { people: [{ memberId: 'm-1', counts: -1.6, rank: 1, percent: SENT_PERCENT }] };
+    queryClient.setQueryData(
+      queryKeys.boards(),
+      BoardsSchema.parse({ ...boardsBody(), weight: board, weightKg: START_KG }),
+    );
+    const persister = createQueryPersister(storage);
+    await persistQueryClientSave({ queryClient, ...persistOptions(persister, 'person-1') });
+    const cache = storage.getItem(QUERY_CACHE_STORAGE_KEY) ?? '';
+    expect(cache.match(new RegExp(WEIGHT_WORDS.source, 'gi'))).toEqual(['weight']);
+    expect(cache).toContain('"counts":-1.6');
+    expect(cache).not.toContain(String(SENT_PERCENT));
+    expect(cache).not.toContain(String(START_KG));
+  });
+
+  it('src/weight-share sends one body, the percent (and start on a tap), and reads no kilos', () => {
+    const files = sourceFiles(join(SRC, 'weight-share'));
+    expect(files.length).toBeGreaterThan(0);
+    const bodies = files.flatMap((file) => readFileSync(file, 'utf8').match(/body: .+/g) ?? []);
+    expect(bodies).toHaveLength(1);
+    // the objects it can send: `{ percent, start: true }` on the person's tap, else `{ percent }`
+    const sent = (bodies[0] ?? '').match(/\{[^}]*\}/g) ?? [];
+    expect(sent).toEqual(['{ percent, start: true }', '{ percent }']);
+    // kilos are read only through `.kg`: nothing there reads one (the percent comes from percent.ts)
+    const kilos = files.filter((file) => /\.kg\b/.test(readFileSync(file, 'utf8')));
+    expect(kilos.map((file) => relative(SRC, file))).toEqual([]);
   });
 
   it('no log line anywhere in the app passes a weight, a reading or a percent', () => {

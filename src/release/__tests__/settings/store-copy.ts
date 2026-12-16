@@ -16,10 +16,17 @@ export type AllowedCopy = Readonly<{
 /** True negatives: the exact text, where it is, the rule it trips and why it keeps the rule. */
 export const ALLOWED: readonly AllowedCopy[] = frozen([
   {
-    file: 'src/weight/strings.ts',
-    text: 'Your weight never leaves this phone.',
+    file: 'src/weight-share/strings.ts',
+    text: 'Your weight in kilos never leaves this phone.',
     rule: 'DATA_CLAIMS',
     reason:
-      'The design frame’s own line (D11; C-07 Weight, US-109), about one value, not the app’s data: the weight is kept in the encrypted store only, and src/weight/__tests__/weight-privacy.test.ts and src/api/__tests__/request-bodies.test.ts prove no request body, query key, persisted cache entry or log line carries it.',
+      'The design frame’s line (D11; C-07 Weight, US-109), narrowed by PRD-003 US-303 to the kilos: one value, not the app’s data. Kilos are kept in the encrypted store only, and only the percent goes, in PUT /v1/me/weight-share alone, if the person shares it; src/weight/__tests__/weight-privacy.test.ts and src/api/__tests__/request-bodies.test.ts prove no request body, query key, persisted cache entry or log line carries kilos.',
+  },
+  {
+    file: 'src/weight-share/strings.ts',
+    text: 'Your weight in kilos never leaves this phone. Your group sees the percent.',
+    rule: 'DATA_CLAIMS',
+    reason:
+      'The design frame’s line (D11; C-07 Weight, US-109), narrowed by PRD-003 US-303 to the kilos: one value, not the app’s data. Kilos are kept in the encrypted store only, and only the percent goes, in PUT /v1/me/weight-share alone, if the person shares it; src/weight/__tests__/weight-privacy.test.ts and src/api/__tests__/request-bodies.test.ts prove no request body, query key, persisted cache entry or log line carries kilos.',
   },
 ]);

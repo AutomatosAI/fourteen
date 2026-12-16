@@ -25,6 +25,8 @@ export type BoardRow = Readonly<{
   crowns: string | null;
   /** "Up 5", on the Week board; null for none. */
   improved: string | null;
+  /** The value as drawn when it is not a count: the weight board's "−1.6%". */
+  shown?: string;
 }>;
 
 export const MEASURE_WORDS: Readonly<Record<Measure, string>> = Object.freeze({
@@ -163,5 +165,5 @@ export function rowLabel(row: BoardRow): string {
     row.crowns,
     row.improved === null ? null : `${BOARDS_COPY.mostImproved}, ${row.improved}`,
   ].filter((note): note is string => note !== null);
-  return BOARDS_COPY.rowLabel(row.rank, row.name, row.value, notes);
+  return BOARDS_COPY.rowLabel(row.rank, row.name, row.shown ?? row.value, notes);
 }

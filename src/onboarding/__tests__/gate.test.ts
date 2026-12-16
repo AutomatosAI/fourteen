@@ -69,13 +69,13 @@ describe('before the person agrees (US-102)', () => {
   it('makes only GET /v1/me and POST /v1/consent until it is true', async () => {
     const server = fakeServer({
       'GET /v1/me': { status: 200, body: ME_NEW },
-      'POST /v1/consent': { status: 200, body: { agreed: true, version: '2027-02' } },
+      'POST /v1/consent': { status: 200, body: { agreed: true, version: '2027-03' } },
     });
     const person = await readMe(server.client);
     expect(stepOf(person)).toBe('consent');
     await agree(server.client);
     expect(server.calls()).toEqual(['GET /v1/me', 'POST /v1/consent']);
-    expect(server.bodies()[1]).toEqual({ version: '2027-02' });
+    expect(server.bodies()[1]).toEqual({ version: '2027-03' });
   });
 
   it('the gate and the consent screen call nothing but those two', () => {
