@@ -103,16 +103,17 @@ describe('POST /v1/groups', () => {
     expect(errorOf(answer).code).toBe('name_required');
   });
 
-  it('refuses a second group 409 already_in_group, even two started at once', async () => {
+  it('starts a second group for a person in one; a sixth is 409 too_many_groups, even the fifth and sixth started at once', async () => {
     const h = await harness(db);
     const sam = await consented(h, 'Sam');
-    const both = await Promise.all([
-      h.request({ method: 'POST', url: '/v1/groups', headers: sam.headers, payload: GROUP_BODY }),
-      h.request({ method: 'POST', url: '/v1/groups', headers: sam.headers, payload: GROUP_BODY }),
-    ]);
+    const start = () => h.request({ method: 'POST', url: '/v1/groups', headers: sam.headers, payload: GROUP_BODY });
+    for (let i = 0; i < 4; i += 1) expect((await start()).statusCode).toBe(201);
+    const both = await Promise.all([start(), start()]);
     expect(both.map((answer) => answer.statusCode).sort()).toEqual([201, 409]);
-    expect(errorOf(both.find((answer) => answer.statusCode === 409) ?? both[0]).code).toBe('already_in_group');
-    expect((await db.query('SELECT id FROM groups')).rows).toHaveLength(1);
+    expect(errorOf(both.find((answer) => answer.statusCode === 409) ?? both[0]).code).toBe('too_many_groups');
+    const counted = await db.query("SELECT count(*)::int AS n FROM members WHERE left_at IS NULL AND role = 'owner'");
+    expect(counted.rows[0]).toEqual({ n: 5 });
+    expect(errorOf(await start()).code).toBe('too_many_groups');
   });
 });
 

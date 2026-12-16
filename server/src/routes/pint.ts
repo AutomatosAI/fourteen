@@ -3,7 +3,11 @@
 // POST   /v1/pint             { tell: "auto" | "group" } → the stream of Auto's reply.
 // DELETE /v1/pint/follow-up   acknowledges the next morning's follow-up.
 //
-// A press is kept before anything else can fail, up to PINT_PRESSES_KEPT_AN_HOUR a member in any
+// A press goes to the group `?group=` names (400 group_needed for a person in several who names
+// none: docs/api.md, "More than one group"). The limits, the follow-up and its acknowledging are the
+// person's, across their groups (chat/pint-store.ts); DELETE /v1/pint/follow-up needs no group named.
+//
+// A press is kept before anything else can fail, up to PINT_PRESSES_KEPT_AN_HOUR a person in any
 // hour; past that it makes no row, no line and no push, and the stream is an `e:` line
 // (limit_reached), then `end`. It is never refused for the turns-a-day limit, and does not count
 // towards it. With "group", a pint line is written in the group's timeline, at most once a member
@@ -31,7 +35,10 @@ import { takeLease } from '../chat/turn-guard.js';
 import { PINT_TURN_MESSAGE } from '../chat/words.js';
 import { addDays } from '../scoring/calendar.js';
 import { pushLater } from '../push/send.js';
+import type { PersonId } from '../people/ids.js';
+import type { Person } from '../people/store.js';
 import { contextOrRefuse } from './days.js';
+import { asRead, groupAskOf } from './which-group.js';
 
 type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'tuning' | 'later'>;
 
@@ -52,13 +59,13 @@ function refuseInStream(out: StreamOut, code: 'limit_reached' | 'turn_in_progres
   out.end(NO_REPLY);
 }
 
-type Pressed = Readonly<{ memberId: string; pressId: string }>;
+type Pressed = Readonly<{ personId: PersonId; pressId: string }>;
 
-/** Holding the turn lease: whether Auto may answer one more of the member's presses today; the
- * press marked answered when it may. */
+/** Holding the turn lease: whether Auto may answer one more of the person's presses today (in any of
+ * their groups); the press marked answered when it may. */
 async function answerAllowed(deps: Deps, pressed: Pressed): Promise<boolean> {
   const since = new Date(deps.now().getTime() - DAY_MS);
-  if ((await deps.chat.pints.answeredSince(pressed.memberId, since)) >= PINT_ANSWERS_A_DAY) return false;
+  if ((await deps.chat.pints.answeredSince(pressed.personId, since)) >= PINT_ANSWERS_A_DAY) return false;
   await deps.chat.pints.markAnswered(pressed.pressId);
   return true;
 }
@@ -93,10 +100,11 @@ async function answerWithAuto(deps: Deps, ask: TurnAsk, pressed: Pressed, out: S
 export function postPint(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const { tell } = bodyOf(pintBody, req);
+    const groupAsk = groupAskOf(req);
     const person = personOf(res);
-    const context = await contextOrRefuse(deps, person);
+    const context = await contextOrRefuse(deps, person, groupAsk);
     const at = deps.now();
-    const press = { memberId: context.memberId, at, day: localDateOf(at, context.zone), tell };
+    const press = { personId: person.id, memberId: context.memberId, at, day: localDateOf(at, context.zone), tell };
     const recorded = await deps.chat.pints.record(press, { most: PINT_PRESSES_KEPT_AN_HOUR, withinMs: HOUR_MS });
     if (recorded.id === null) {
       deps.log.info('limit.reached', { call: 'pint', person: person.id, group: context.groupId, requestId: requestIdOf(res) });
@@ -112,27 +120,28 @@ export function postPint(deps: Deps) {
       return;
     }
     const ask: TurnAsk = { personId: person.id, coach: 'auto', requestId: requestIdOf(res) };
-    await answerWithAuto(deps, ask, { memberId: context.memberId, pressId: recorded.id }, out);
+    await answerWithAuto(deps, ask, { personId: person.id, pressId: recorded.id }, out);
   };
 }
 
 export function deletePintFollowUp(deps: Deps) {
-  return async (_req: Request, res: Response): Promise<void> => {
+  return async (req: Request, res: Response): Promise<void> => {
     const person = personOf(res);
-    const context = await contextOrRefuse(deps, person);
+    const context = await contextOrRefuse(deps, person, asRead(groupAskOf(req)));
     const at = deps.now();
-    await deps.chat.pints.acknowledge(context.memberId, localDateOf(at, context.zone), at);
+    await deps.chat.pints.acknowledge(person.id, localDateOf(at, context.zone), at);
     deps.log.info('pint.acknowledged', { person: person.id, group: context.groupId, requestId: requestIdOf(res) });
     res.status(204).end();
   };
 }
 
-/** The follow-up Today carries: yesterday's latest press in the group's zone, not acknowledged. */
+/** The follow-up Today carries: the person's latest press yesterday, in any of their groups (each
+ * press's day in its group's zone), not acknowledged. */
 export async function pintFollowUpOf(
   deps: Pick<AppDeps, 'chat'>,
-  memberId: string,
+  person: Person,
   today: string,
 ): Promise<Readonly<{ followUp: Readonly<{ pressedAt: string }> | null }>> {
-  const pressedAt = await deps.chat.pints.followUpOf(memberId, addDays(today, -1));
+  const pressedAt = await deps.chat.pints.followUpOf(person.id, addDays(today, -1));
   return { followUp: pressedAt === null ? null : { pressedAt: pressedAt.toISOString() } };
 }

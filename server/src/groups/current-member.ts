@@ -10,8 +10,15 @@
 // - A leave locks the member's row before it deletes anything, so a write either lands before the
 //   leave (and the leave deletes it) or waits and then finds the membership ended.
 // A write that finds it ended throws MembershipEnded: the person is in no group, 404 no_group.
+//
+// A write that goes to several of a person's groups at once (a check-in, a dry answer, targets, a
+// plan: inEveryGroup) runs in one transaction and takes each group in one fixed order, by group id:
+// the group's lines, then the member's row, then the next group. Two such writes, or one and a
+// leave, so never wait on each other in a circle. A group whose membership has ended by then is
+// passed over; when every one has, MembershipEnded.
 
-import type { Queryable } from '../people/db.js';
+import { lockLines } from '../chat/events-store.js';
+import type { Db, Queryable } from '../people/db.js';
 
 /** A CTE that locks the member's row ($1) while the membership has not ended; `FROM current` writes. */
 export const CURRENT_MEMBER = 'WITH current AS (SELECT id FROM members WHERE id = $1 AND left_at IS NULL FOR UPDATE)';
@@ -33,4 +40,27 @@ export async function lockCurrent(tx: Queryable, memberId: string): Promise<void
 export async function isCurrent(q: Queryable, memberId: string): Promise<boolean> {
   const found = await q.query('SELECT 1 FROM members WHERE id = $1 AND left_at IS NULL', [memberId]);
   return found.rows.length > 0;
+}
+
+/** One of a person's memberships a write goes to. */
+export type GroupTarget = Readonly<{ memberId: string; groupId: string }>;
+
+/** In one transaction, `write` for each target still current, the groups in id order, each under its
+ * lines lock and its member's row; the results in the targets' order, null for one passed over. */
+export async function inEveryGroup<T extends GroupTarget, R>(
+  db: Db,
+  targets: readonly T[],
+  write: (tx: Queryable, target: T) => Promise<R>,
+): Promise<(R | null)[]> {
+  return db.transaction(async (tx) => {
+    const ordered = [...targets].sort((a, b) => (a.groupId < b.groupId ? -1 : a.groupId > b.groupId ? 1 : 0));
+    const done = new Map<string, R>();
+    for (const target of ordered) {
+      await lockLines(tx, target.groupId);
+      const current = await tx.query('SELECT 1 FROM members WHERE id = $1 AND left_at IS NULL FOR UPDATE', [target.memberId]);
+      if (current.rows.length > 0) done.set(target.memberId, await write(tx, target));
+    }
+    if (done.size === 0) throw new MembershipEnded();
+    return targets.map((target) => (done.has(target.memberId) ? (done.get(target.memberId) as R) : null));
+  });
 }

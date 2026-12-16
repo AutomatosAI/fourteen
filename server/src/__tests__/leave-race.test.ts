@@ -1,6 +1,6 @@
 // A write in flight when a leave commits (docs/api.md, "Leaving a group"): for each writer of a
-// membership's rows and lines (targets, a dry answer, a check-in and its line, a pint press and its
-// line), the leave is made to commit between the route's look-up of the membership and its write,
+// membership's rows and lines (targets, a dry answer, a check-in and its line, a check-in taken
+// back, a plan, a pint press and its line), the leave is made to commit between the route's look-up of the membership and its write,
 // on the real schema. The write finds the membership ended: 404 no_group, and no row or live line
 // is left on it. PGlite has one connection, so the two are interleaved at that point, in order;
 // the lock order that keeps two connections apart is groups/current-member.ts's.
@@ -57,24 +57,34 @@ const pint = (h: Harness, ana: Someone) => h.request({ method: 'POST', url: '/v1
 const WRITERS: readonly Writer[] = [
   {
     name: 'targets',
-    around: (deps, hook) => days(deps, { setTargets: stepBefore(deps.days.setTargets, hook) }),
+    around: (deps, hook) => days(deps, { setTargetsEvery: stepBefore(deps.days.setTargetsEvery, hook) }),
     call: (h, ana) => setTargets(h, ana, { sessionsAWeek: 3, dry: true }),
   },
   {
     name: 'a dry answer',
-    around: (deps, hook) => days(deps, { answerDry: stepBefore(deps.days.answerDry, hook) }),
+    around: (deps, hook) => days(deps, { answerDryEvery: stepBefore(deps.days.answerDryEvery, hook) }),
     before: (h, ana) => setTargets(h, ana, { sessionsAWeek: 3, dry: true }),
     call: (h, ana) => answerDry(h, ana, '2027-01-12'),
   },
   {
-    name: 'a check-in',
-    around: (deps, hook) => days(deps, { recordCheckIn: stepBefore(deps.days.recordCheckIn, hook) }),
+    // The check-in and its line are written in one transaction, in every group of the person's.
+    name: 'a check-in and its line',
+    around: (deps, hook) => days(deps, { checkInEvery: stepBefore(deps.days.checkInEvery, hook) }),
     call: (h, ana) => checkIn(h, ana, RUN),
   },
   {
-    name: "a check-in's line",
-    around: (deps, hook) => events(deps, { checkInLine: stepBefore(deps.chat.events.checkInLine, hook) }),
-    call: (h, ana) => checkIn(h, ana, RUN),
+    name: 'a check-in taken back',
+    around: (deps, hook) => days(deps, { deleteCheckInEvery: stepBefore(deps.days.deleteCheckInEvery, hook) }),
+    before: (h, ana) => checkIn(h, ana, RUN),
+    call: (h, ana) => h.request({ method: 'DELETE', url: '/v1/check-ins/2027-01-12', headers: ana.headers }),
+  },
+  {
+    name: 'a plan',
+    around: (deps, hook) => ({
+      ...deps,
+      chat: { ...deps.chat, plans: { ...deps.chat.plans, putEvery: stepBefore(deps.chat.plans.putEvery, hook) } },
+    }),
+    call: (h, ana) => h.request({ method: 'PUT', url: '/v1/plans/2027-01-12', headers: ana.headers, payload: { part: 'evening' } }),
   },
   {
     name: 'a pint press',

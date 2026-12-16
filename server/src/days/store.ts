@@ -14,12 +14,11 @@ import { z } from 'zod';
 
 import { CURRENT_MEMBER, isCurrent, MembershipEnded } from '../groups/current-member.js';
 import { previousOf, seasonsOf, type Season } from '../groups/current-season.js';
+import { PERSON_GROUP_ORDER } from '../groups/several.js';
 import { localDateOf } from '../scoring/calendar.js';
 import type { Db } from '../people/db.js';
 import type { PersonId } from '../people/ids.js';
 import {
-  CHECK_IN_SOURCES,
-  CHECK_IN_TYPES,
   type Answer,
   type CheckIn,
   type DryAnswer,
@@ -28,6 +27,18 @@ import {
   type Targets,
   type TargetsFrom,
 } from '../scoring/index.js';
+import { CHECK_IN_COLUMNS, CheckInRow, checkInOf, UPSERT_CHECK_IN, UpsertedRow, type CheckInOutcome } from './check-in-rows.js';
+import {
+  answerDryEvery,
+  checkInEvery,
+  deleteCheckInEvery,
+  setTargetsEvery,
+  type CheckInWritten,
+  type DayTarget,
+  type MondayTarget,
+  type Session,
+  type TakeBack,
+} from './every-group.js';
 
 export type DayContext = Readonly<{
   memberId: string;
@@ -41,18 +52,27 @@ export type DayContext = Readonly<{
   targets: readonly TargetsFrom[];
 }>;
 
-export type CheckInOutcome = 'created' | 'replaced' | 'kept';
+export type { CheckInOutcome } from './check-in-rows.js';
 
 /** A current member as the group store reads them: enough to hang their days on. */
 export type MemberRef = Readonly<{ memberId: string; displayName: string; joinedAt: Date; shares?: Shares }>;
 
 export interface DayStore {
-  /** The person's current membership, its group's zone and seasons at `at`, and their targets; null in none. */
+  /** The person's first current membership (join order), its group's zone and seasons at `at`, and their targets; null in none. */
   contextOf(personId: PersonId, at: Date): Promise<DayContext | null>;
+  /** Every current membership's context, in join order (docs/api.md, "More than one group"). */
+  contextsOf(personId: PersonId, at: Date): Promise<DayContext[]>;
   setTargets(memberId: string, fromMonday: string, targets: Targets, at: Date): Promise<void>;
   answerDry(memberId: string, date: string, answer: Answer, at: Date): Promise<DryAnswer>;
   recordCheckIn(memberId: string, checkIn: CheckIn, at: Date): Promise<Readonly<{ outcome: CheckInOutcome; checkIn: CheckIn }>>;
   deleteCheckIn(memberId: string, date: string): Promise<void>;
+  /** The member's check-in on a day, or null. */
+  checkInOn(memberId: string, date: string): Promise<CheckIn | null>;
+  /** The writes kept in every group of a person's that takes them (days/every-group.ts). */
+  checkInEvery(targets: readonly DayTarget[], session: Session, at: Date): Promise<(CheckInWritten | null)[]>;
+  deleteCheckInEvery(targets: readonly TakeBack[], at: Date): Promise<void>;
+  answerDryEvery(targets: readonly DayTarget[], answer: Answer, at: Date): Promise<void>;
+  setTargetsEvery(targets: readonly MondayTarget[], set: Targets, at: Date): Promise<void>;
   /** Every current member's records, in the order given. */
   recordsOf(groupId: string, members: readonly MemberRef[]): Promise<PersonRecord[]>;
   /** One membership's records. */
@@ -67,26 +87,6 @@ const ContextRow = z.object({
 });
 const TargetsRow = z.object({ member_id: z.string(), from_monday: z.string(), sessions_a_week: z.number().int(), dry: z.boolean() });
 const DryRow = z.object({ member_id: z.string(), day: z.string(), answer: z.enum(['dry', 'drink']), answered_at: z.date() });
-const CheckInRow = z.object({
-  member_id: z.string(),
-  day: z.string(),
-  started_at: z.date(),
-  minutes: z.number().int(),
-  type: z.enum(CHECK_IN_TYPES),
-  source: z.enum(CHECK_IN_SOURCES),
-});
-const UpsertedRow = CheckInRow.extend({ inserted: z.boolean() });
-
-const CHECK_IN_COLUMNS = 'member_id, day::text AS day, started_at, minutes, type, source';
-
-const UPSERT_CHECK_IN = `${CURRENT_MEMBER}
-  INSERT INTO check_ins AS c (member_id, day, started_at, minutes, type, source, recorded_at)
-  SELECT current.id, $2::date, $3::timestamptz, $4::int, $5::text, $6::text, $7::timestamptz FROM current
-  ON CONFLICT (member_id, day) DO UPDATE
-     SET started_at = EXCLUDED.started_at, minutes = EXCLUDED.minutes, type = EXCLUDED.type,
-         source = EXCLUDED.source, recorded_at = EXCLUDED.recorded_at
-   WHERE c.source = 'manual' AND EXCLUDED.source = 'health'
-  RETURNING ${CHECK_IN_COLUMNS}, (xmax = 0) AS inserted`;
 
 /** A row lost to a delete between the insert and the read is tried once more, then refused. */
 const CHECK_IN_ATTEMPTS = 2;
@@ -98,10 +98,6 @@ export class CheckInLost extends Error {
   }
 }
 
-function checkInOf(row: z.infer<typeof CheckInRow>): CheckIn {
-  return { date: row.day, startedAt: row.started_at, minutes: row.minutes, type: row.type, source: row.source };
-}
-
 function targetsOf(row: z.infer<typeof TargetsRow>): TargetsFrom {
   return { fromMonday: row.from_monday, sessionsAWeek: row.sessions_a_week, dry: row.dry };
 }
@@ -111,31 +107,38 @@ const datesOf = (season: Season): Readonly<{ startsOn: string; endsOn: string }>
   endsOn: season.endsOn,
 });
 
-async function contextOf(db: Db, personId: PersonId, at: Date): Promise<DayContext | null> {
-  const found = await db.query(
-    `SELECT m.id AS member_id, m.group_id, g.time_zone, m.joined_at
-       FROM members m JOIN groups g ON g.id = m.group_id
-      WHERE m.person_id = $1 AND m.left_at IS NULL`,
-    [personId],
-  );
-  const [row] = found.rows;
-  if (row === undefined) return null;
-  const parsed = ContextRow.parse(row);
-  const seasons = await seasonsOf(db, parsed.group_id, localDateOf(at, parsed.time_zone));
+async function contextIn(db: Db, row: z.infer<typeof ContextRow>, at: Date): Promise<DayContext> {
+  const seasons = await seasonsOf(db, row.group_id, localDateOf(at, row.time_zone));
   const previous = previousOf(seasons);
   const targets = await db.query(
     'SELECT member_id, from_monday::text AS from_monday, sessions_a_week, dry FROM member_targets WHERE member_id = $1',
-    [parsed.member_id],
+    [row.member_id],
   );
   return {
-    memberId: parsed.member_id,
-    groupId: parsed.group_id,
-    zone: parsed.time_zone,
+    memberId: row.member_id,
+    groupId: row.group_id,
+    zone: row.time_zone,
     season: datesOf(seasons.current),
     previous: previous === null ? null : datesOf(previous),
-    joinedAt: parsed.joined_at,
+    joinedAt: row.joined_at,
     targets: targets.rows.map((target) => targetsOf(TargetsRow.parse(target))),
   };
+}
+
+async function contextsOf(db: Db, personId: PersonId, at: Date): Promise<DayContext[]> {
+  const found = await db.query(
+    `SELECT m.id AS member_id, m.group_id, g.time_zone, m.joined_at
+       FROM members m JOIN groups g ON g.id = m.group_id
+      WHERE m.person_id = $1 AND m.left_at IS NULL
+      ORDER BY ${PERSON_GROUP_ORDER}`,
+    [personId],
+  );
+  return Promise.all(found.rows.map((row) => contextIn(db, ContextRow.parse(row), at)));
+}
+
+async function contextOf(db: Db, personId: PersonId, at: Date): Promise<DayContext | null> {
+  const [first] = await contextsOf(db, personId, at);
+  return first ?? null;
 }
 
 async function recordCheckIn(
@@ -208,6 +211,7 @@ async function written(query: Promise<Readonly<{ rows: readonly unknown[] }>>): 
 export function createDayStore(db: Db): DayStore {
   return Object.freeze({
     contextOf: (personId: PersonId, at: Date) => contextOf(db, personId, at),
+    contextsOf: (personId: PersonId, at: Date) => contextsOf(db, personId, at),
     setTargets: async (memberId: string, fromMonday: string, targets: Targets, at: Date): Promise<void> => {
       await written(
         db.query(
@@ -238,6 +242,14 @@ export function createDayStore(db: Db): DayStore {
     deleteCheckIn: async (memberId: string, date: string): Promise<void> => {
       await db.query('DELETE FROM check_ins WHERE member_id = $1 AND day = $2', [memberId, date]);
     },
+    checkInOn: async (memberId: string, date: string): Promise<CheckIn | null> => {
+      const [row] = (await db.query(`SELECT ${CHECK_IN_COLUMNS} FROM check_ins WHERE member_id = $1 AND day = $2`, [memberId, date])).rows;
+      return row === undefined ? null : checkInOf(CheckInRow.parse(row));
+    },
+    checkInEvery: (targets: readonly DayTarget[], session: Session, at: Date) => checkInEvery(db, targets, session, at),
+    deleteCheckInEvery: (targets: readonly TakeBack[], at: Date) => deleteCheckInEvery(db, targets, at),
+    answerDryEvery: (targets: readonly DayTarget[], answer: Answer, at: Date) => answerDryEvery(db, targets, answer, at),
+    setTargetsEvery: (targets: readonly MondayTarget[], set: Targets, at: Date) => setTargetsEvery(db, targets, set, at),
     recordsOf: (groupId: string, members: readonly MemberRef[]) => recordsOf(db, groupScope(groupId), members),
     recordOf: (member: MemberRef) => recordOf(db, member),
   });

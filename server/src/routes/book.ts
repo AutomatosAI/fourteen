@@ -1,6 +1,9 @@
 // The book (signed in, behind the consent gate). docs/api.md, "The book".
 //
 // GET    /v1/book                 { mine, group }, newest first; `group` is [] with no group.
+//
+// `?group=` names the group (routes/which-group.ts): the group's book, the share and the copy are
+// that group's; an item may be shared into several of the person's groups, each on its own.
 // POST   /v1/book                 { content, by } → 201 { item }; 409 book_full at BOOK_MAX.
 // DELETE /v1/book/{id}            the person's own item (and its line, when shared) → 204.
 // PUT    /v1/book/{id}/share      shares the person's item with their group → 204; 404 no_group.
@@ -22,13 +25,14 @@ import { z } from 'zod';
 
 import { bookContent, isTooLong, type Content } from '../book/content.js';
 import { WRITERS, type Writer } from '../book/store.js';
-import { groupBookFor, itemViewOf, type BookDeps } from '../book/view.js';
+import { groupBookFor, itemViewOf, mineViewOf, type BookDeps } from '../book/view.js';
 import type { AppDeps } from '../deps.js';
 import { personOf } from '../http/consent-gate.js';
 import { bookFull, bookItemNotFound, contentTooLong, invalidRequest, ownerOnly } from '../http/failure.js';
 import type { PersonId } from '../people/ids.js';
 import { requestIdOf } from '../http/request-id.js';
 import { membershipOrRefuse, mineOrRefuse } from './groups.js';
+import { groupAskOf } from './which-group.js';
 
 type Deps = BookDeps & Pick<AppDeps, 'log'>;
 
@@ -63,13 +67,14 @@ function idOf(req: Request): string {
 }
 
 export function getBook(deps: Deps) {
-  return async (_req: Request, res: Response): Promise<void> => {
+  return async (req: Request, res: Response): Promise<void> => {
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    const mine = await deps.chat.book.mine(person.id);
-    const group = await groupBookFor(deps, person);
+    const group = await groupBookFor(deps, person, ask);
+    const mine = await deps.chat.book.mine(person.id, group?.reader.groupId ?? null);
     const roster = group?.reader.roster ?? null;
     res.status(200).json({
-      mine: mine.map((item) => itemViewOf(item, roster)),
+      mine: mine.map((item) => mineViewOf(item, roster)),
       group: (group?.items ?? []).map((item) => itemViewOf(item, roster)),
     });
   };
@@ -101,8 +106,9 @@ export function deleteBookItem(deps: Deps) {
 export function putBookShare(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const id = idOf(req);
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    const { state, me } = await mineOrRefuse(deps, person);
+    const { state, me } = await mineOrRefuse(deps, person, ask);
     const shared = await deps.chat.book.share({ id, personId: person.id, groupId: state.id, memberId: me.memberId, at: deps.now() });
     if (shared === 'not_found') throw bookItemNotFound();
     if (shared === 'shared') deps.log.info('book.shared', { person: person.id, group: state.id, requestId: requestIdOf(res) });
@@ -113,12 +119,13 @@ export function putBookShare(deps: Deps) {
 export function deleteBookShare(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const id = idOf(req);
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    const membership = await membershipOrRefuse(deps, person);
+    const membership = await membershipOrRefuse(deps, person, ask);
     const item = await deps.chat.book.itemOf(id);
     if (item === null) throw bookItemNotFound();
     if (item.personId !== person.id) {
-      const group = await groupBookFor(deps, person);
+      const group = await groupBookFor(deps, person, { groupId: membership.groupId, write: false });
       if (!(group?.items ?? []).some((one) => one.id === id)) throw bookItemNotFound();
       if (membership.role !== 'owner') throw ownerOnly();
     }
@@ -132,9 +139,10 @@ export function deleteBookShare(deps: Deps) {
 export function postBookCopy(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const id = idOf(req);
+    const ask = groupAskOf(req);
     const person = personOf(res);
-    await membershipOrRefuse(deps, person);
-    const group = await groupBookFor(deps, person);
+    const membership = await membershipOrRefuse(deps, person, ask);
+    const group = await groupBookFor(deps, person, { groupId: membership.groupId, write: false });
     const found = (group?.items ?? []).find((item) => item.id === id);
     if (found === undefined) throw bookItemNotFound();
     const copy = await deps.chat.book.add(person.id, found.content, found.by, deps.now());

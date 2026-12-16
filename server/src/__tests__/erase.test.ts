@@ -30,6 +30,7 @@ afterAll(() => db.close());
 const KNOWN_TABLES = [
   'blocks',
   'book_items',
+  'book_shares',
   'challenges',
   'check_ins',
   'cheers',

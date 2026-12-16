@@ -2,7 +2,7 @@
 // transaction, with the group's row locked as a join locks it, so a join and a leave never cross.
 //
 // The membership is marked left. Its photos (and their pictures; the person's photos sent to Chef
-// too), targets, dry answers, check-ins and pint presses are deleted; its check-in, pint, joined and
+// too, when this was their last group), targets, dry answers, check-ins and pint presses are deleted; its check-in, pint, joined and
 // photo lines are taken back (a new seq, so a poll lists them in `gone`), with its plan, book and
 // challenge-done lines; its items leave the group's book and its cheers go
 // (groups/leaving-every-day.ts).
@@ -63,8 +63,14 @@ async function endMembership(tx: Queryable, memberId: string, groupId: string, a
   await lockLines(tx, groupId);
   await tx.query('SELECT 1 FROM members WHERE id = $1 FOR UPDATE', [memberId]);
   for (const table of MEMBER_ROWS) await tx.query(`DELETE FROM ${table} WHERE member_id = $1`, [memberId]);
-  // Chef's photos hang off the person, not the membership: they go with the group all the same.
-  await tx.query(`DELETE FROM photos WHERE use = 'coach' AND person_id = (SELECT person_id FROM members WHERE id = $1)`, [memberId]);
+  // Chef's photos hang off the person, not the membership: they go when the person leaves their last
+  // group, and leaving one of several touches nothing outside that group.
+  await tx.query(
+    `DELETE FROM photos p WHERE p.use = 'coach' AND p.person_id = (SELECT person_id FROM members WHERE id = $1)
+        AND NOT EXISTS (SELECT 1 FROM members o
+                         WHERE o.person_id = p.person_id AND o.left_at IS NULL AND o.id <> $1)`,
+    [memberId],
+  );
   await endEveryDayIn(tx, memberId, at);
   await tx.query(
     `UPDATE chat_events SET removed_at = $2, seq = ${NEXT_SEQ}

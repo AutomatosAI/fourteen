@@ -132,11 +132,11 @@ export function inQuietHours(quiet: Quiet, minutes: number): boolean {
 /** Whether a listener may be pushed at all, before the cap: agreed, not erasing, not muted, not
  * blocking the person it is about, not in their quiet hours. */
 export function passesGates(listener: Listener, minutes: number): boolean {
-  return (
-    listener.agreed &&
-    !listener.erasing &&
-    !listener.muted &&
-    !listener.blocksAbout &&
-    !inQuietHours(listener.settings.quiet, minutes)
-  );
+  return opensToPush(listener) && !inQuietHours(listener.settings.quiet, minutes);
+}
+
+/** The gates but quiet hours: which group an act kept in several reaches a person from is chosen by
+ * these (send.ts sendPushOnce), and the quiet hours then read on that group's clock. */
+export function opensToPush(listener: Listener): boolean {
+  return listener.agreed && !listener.erasing && !listener.muted && !listener.blocksAbout;
 }

@@ -8,8 +8,10 @@
 //    once the mark is set (chat/coach-store.ts), so once none is held none can be: the step throws
 //    LeaseHeld (503 automatos_busy to the app) and the same call, or the job, carries on later;
 // 3. Clerk deletes the user (a 404 counts as done);
-// 4. the membership ends as leaving ends it (the group gets a new owner, or goes), then the
-//    person's row and everything that hangs off it (erase-store.ts `removePerson`).
+// 4. every membership ends as leaving ends it, one group at a time in group id order (each gets a
+//    new owner, or goes, with its room), then the person's row and everything that hangs off it
+//    (erase-store.ts `removePerson`), which refuses while any membership is still current: a crash
+//    between two groups, or a join that raced the erase, leaves the next run to end the rest.
 // The claim is given back whatever happens, so the same call, or the job, carries on from there.
 //
 // The job finishes an erase the phone can no longer call (the Clerk step done) and any left
@@ -58,8 +60,9 @@ async function steps(deps: EraseDeps, state: EraseState): Promise<void> {
     await deps.erasing.clerkDone(personId, deps.now());
     deps.log.info('erase.step', { person: personId, call: 'clerk' });
   }
-  const memberId = await deps.erasing.currentMemberOf(personId);
-  if (memberId !== null) await endMembership(deps, { memberId, at: deps.now(), banned: false });
+  for (const memberId of await deps.erasing.currentMembersOf(personId)) {
+    await endMembership(deps, { memberId, at: deps.now(), banned: false });
+  }
   await deps.erasing.removePerson(personId, deps.now());
   deps.log.info('erase.done', { person: personId });
 }

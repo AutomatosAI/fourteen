@@ -274,7 +274,7 @@ describe('the group’s book', () => {
     const page = await timeline(h, bob);
     const line = bookLines(page.items)[0];
     // What a delete met when a share wrote its line between the delete's first read and its lock.
-    await db.query('UPDATE book_items SET shared_member_id = NULL, shared_at = NULL WHERE id = $1', [item.id]);
+    await db.query('DELETE FROM book_shares WHERE item_id = $1', [item.id]);
     expect((await h.request({ method: 'DELETE', url: `/v1/book/${item.id}`, headers: sam.headers })).statusCode).toBe(204);
     expect((await timeline(h, bob, `?after=${page.after ?? ''}`)).gone).toContain(line?.id);
     expect((await db.query("SELECT data ->> 'title' AS title FROM chat_events WHERE type = 'book' AND removed_at IS NULL")).rows).toEqual([]);
