@@ -6,7 +6,10 @@
 // the end of the last, backing off after failed reads (poll.ts). Every page goes through the one
 // merge (merge.ts). The person's posts in flight live in one store for the session (posts.ts),
 // made again after a leave so nothing reaches the next person. A post's photo (US-209) is uploaded
-// and posted through the same store (posts.ts), so its Try again never posts it twice.
+// and posted through the same store (posts.ts), so its Try again never posts it twice. While the
+// chat is on screen it also holds the live stream (US-307, use-live.ts): while that is up the poll
+// runs once a minute and at once on `changed`, and the timeline shows "Chef is answering…"
+// (answering.ts); while it is not, the poll is the 5-second one, exactly as before.
 
 import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
@@ -21,7 +24,10 @@ import { postChatMessage, readChat } from './api';
 import { forgetGroupDrafts } from './drafts';
 import { EMPTY_TIMELINE, fromNewest, withOlder, withPoll, type Timeline } from './merge';
 import { chatClearSteps } from './on-phone';
-import { catchUp, nextPollWait, POLL_MS, type PollResult } from './poll';
+import { answeringShown, askedHere } from './answering';
+import type { Coach } from '../coaches/coaches';
+import { catchUp, LIVE_POLL_MS, nextPollWait, POLL_MS, type PollResult } from './poll';
+import { useLive } from './use-live';
 import { uploadPhoto } from '../photos/api';
 import { dropPreview } from '../photos/files';
 import { forgetSessionPhotos } from '../photos/photo-cache';
@@ -94,18 +100,22 @@ type ReadPage = (at: Readonly<{ before: string }> | Readonly<{ after: string }>)
 
 type ApplyPoll = (page: Page, startedAt: number) => void;
 
+type PollWhen = Readonly<{ on: boolean; every: number; nudge: number }>;
+
 /**
  * Polls from the timeline's cursor while `on` (the chat on screen, the app in front), one poll at
- * a time: the next is timed from the end of the last, on the schedule in poll.ts. A new `nudge` (a
- * push for this group arrived, or a tap on one opened the chat) polls at once.
+ * a time: the next is timed from the end of the last, on the schedule in poll.ts, `every` apart
+ * while reads go. A new `nudge` (a push for this group arrived, a tap on one opened the chat, or
+ * the live stream said `changed`) polls at once.
  */
-function usePoll(on: boolean, timeline: Timeline, read: ReadPage, apply: ApplyPoll, nudge: number) {
+function usePoll(when: PollWhen, timeline: Timeline, read: ReadPage, apply: ApplyPoll) {
+  const { on, every, nudge } = when;
   const cursor = useRef<string | null>(null);
   const nudged = useRef(nudge);
   cursor.current = timeline.after;
   useEffect(() => {
     if (!on) return undefined;
-    const first = nudged.current === nudge ? POLL_MS : 0;
+    const first = nudged.current === nudge ? every : 0;
     nudged.current = nudge;
     const live = liveNow();
     let stopped = false;
@@ -119,15 +129,15 @@ function usePoll(on: boolean, timeline: Timeline, read: ReadPage, apply: ApplyPo
           return 'failed';
         });
       if (!alive()) return;
-      const next = nextPollWait(wait, result);
+      const next = nextPollWait(wait, result, every);
       timer = setTimeout(() => void poll(next), next);
     };
-    timer = setTimeout(() => void poll(POLL_MS), first);
+    timer = setTimeout(() => void poll(every), first);
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [on, read, apply, nudge]);
+  }, [on, every, read, apply, nudge]);
 }
 
 export type Chat = Readonly<{
@@ -142,6 +152,8 @@ export type Chat = Readonly<{
   retry: (localId: string) => void;
   /** The chat is on screen and the app in front. */
   onScreen: boolean;
+  /** The coaches answering in the group now, but for the ones the person's own post shows. */
+  answering: readonly Coach[];
   /** Asks for what is new at once (a push for this group arrived). */
   readNow: () => void;
   /** Reads the newest page again and starts the timeline from it (after a block). */
@@ -207,7 +219,9 @@ export function useChat(): Chat {
   const onScreen = useOnScreen();
   const [nudge, setNudge] = useState(0);
   const readNow = useCallback(() => setNudge((count) => count + 1), []);
-  usePoll(onScreen, timeline, read, applyPoll, nudge);
+  const live = useLive(onScreen, readNow);
+  const every = live.up ? LIVE_POLL_MS : POLL_MS;
+  usePoll({ on: onScreen, every, nudge }, timeline, read, applyPoll);
   const older = useOlder(timeline, read, applyOlder);
   const { refetch } = query;
   const readNewest = useCallback(async () => {
@@ -233,5 +247,18 @@ export function useChat(): Chat {
     [send, photos],
   );
   const posts = usePostsState();
-  return { query, timeline, posts, missing, older, post, retry, onScreen, readNow, readNewest };
+  const answering = answeringShown(live.answering, live.now, askedHere(posts));
+  return {
+    query,
+    timeline,
+    posts,
+    missing,
+    older,
+    post,
+    retry,
+    onScreen,
+    answering,
+    readNow,
+    readNewest,
+  };
 }
