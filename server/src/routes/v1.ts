@@ -16,6 +16,7 @@ import { sharedReads } from '../chat/shared-reads.js';
 import { tuningOf, type AppDeps } from '../deps.js';
 import { personLimit } from '../http/person-limit.js';
 import { getChat } from './chat.js';
+import { getChatLive } from './chat-live.js';
 import { postChatMessage } from './chat-post.js';
 import { postCoachTurn } from './coaches.js';
 import { deleteMemories, deleteMemory, getMemories } from './memories.js';
@@ -151,6 +152,7 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'DELETE', path: '/v1/memories', gated: true, handler: deleteMemories(deps) },
     { method: 'DELETE', path: '/v1/memories/:id', gated: true, handler: deleteMemory(deps) },
     { method: 'GET', path: '/v1/groups/current/chat', gated: true, handler: getChat(chat) },
+    { method: 'GET', path: '/v1/groups/current/chat/live', gated: true, handler: getChatLive(deps) },
     {
       method: 'POST',
       path: '/v1/groups/current/chat/messages',

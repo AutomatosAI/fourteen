@@ -11,6 +11,7 @@ import { createAutomatos, type StreamLimits, type Timers } from '../../automatos
 import { runRoundUps } from '../../chat/round-up.js';
 import { runJobs } from '../../jobs.js';
 import { createLater } from '../../later.js';
+import { createHub, createLiveStore, type HubTuning } from '../../live/index.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createPostgresBlobs } from '../../photos/blobs.js';
 import { createPhotoStore } from '../../photos/store.js';
@@ -62,6 +63,8 @@ export type HarnessOptions = Partial<Pick<AppDeps, 'trustRealIp' | 'tuning' | 'a
     coachPhotos?: boolean;
     /** A person's reports an hour (REPORTS_PER_HOUR); 10 unless set. */
     reportsPerHour?: number;
+    /** The live chat's hub tuning; its wakes are 1 ms apart unless set. */
+    liveTuning?: Partial<HubTuning>;
     /** Changes the deps the app is made with: a test puts a step between two of a route's calls. */
     around?: (deps: AppDeps) => AppDeps;
   }>;
@@ -108,6 +111,8 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
   const webhook: FakeWebhook = { posted: [], failing: false };
   const log = createLogger((line) => logs.push(line), () => clock.now);
   let ids = 0;
+  const liveStore = createLiveStore(db);
+  const liveHub = createHub({ store: liveStore, log, now: () => clock.now.getTime(), tuning: { coalesceMs: 1, ...options.liveTuning } });
   const deps: AppDeps = {
     store,
     consents: createConsentStore(db),
@@ -155,6 +160,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: options.coachPhotos === true },
     erasing: createEraseStore(db),
     later: createLater(log),
+    live: { store: liveStore, hub: liveHub },
     inviteLinkBase: INVITE_BASE,
     androidCertFingerprints: certificatesOf(options),
     log,

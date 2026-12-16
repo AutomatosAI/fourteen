@@ -10,6 +10,7 @@ import type { DayStore } from './days/store.js';
 import type { GroupStore } from './groups/store.js';
 import type { InviteStore } from './invites/store.js';
 import type { Later } from './later.js';
+import type { Live } from './live/index.js';
 import type { Logger } from './logger.js';
 import type { EraseStore } from './people/erase-store.js';
 import type { Store } from './people/store.js';
@@ -46,6 +47,9 @@ export type AppDeps = Readonly<{
   erasing: EraseStore;
   /** Work started after a route has answered. */
   later: Later;
+  /** The live chat: this process's streams and the coaches' answering notice (src/live/). Left out,
+   * GET /v1/groups/current/chat/live answers 503 not_ready and nothing is told. */
+  live?: Live;
   /** The https address invite links start with (INVITE_LINK_BASE_URL), no trailing slash. */
   inviteLinkBase: string;
   /** The Android app's signing certificates' SHA-256 (ANDROID_CERT_SHA256), for

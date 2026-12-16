@@ -98,7 +98,10 @@ export type LogEvent =
   | 'photo.uploaded'
   | 'photo.attached'
   | 'photo.deleted'
-  | 'photos.expired';
+  | 'photos.expired'
+  | 'live.listening'
+  | 'live.lost'
+  | 'live.failed';
 
 export type LogFields = Readonly<{
   requestId?: string;

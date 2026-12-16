@@ -18,7 +18,8 @@
 // a member who has stopped sharing, has left or has not agreed since is not named, and the rest
 // are ranked again among themselves. A failed ask is tried once more; a week that
 // is final by then gets no words. One group's failure never stops the others. Once Auto's words
-// are posted, the group's members are pushed (push/send.ts, kind round_up).
+// are posted, the group's members are pushed (push/send.ts, kind round_up). While Auto writes them,
+// the group's open chats show "Auto is answering…" (live/announce.ts).
 
 import type { AppDeps } from '../deps.js';
 import type { GroupState, Season } from '../groups/store.js';
@@ -36,6 +37,7 @@ import { madeRoomFor, type SyncDeps } from './room-sync.js';
 import type { Ask } from './round-up-store.js';
 import { ROUND_UP_INSTRUCTION } from './words.js';
 import { pushLater } from '../push/send.js';
+import { whileAnswering } from '../live/announce.js';
 
 export type RoundUpDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'push' | 'later'> &
   Readonly<{ now: () => Date }>;
@@ -108,13 +110,16 @@ async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
   }
   const syncDeps: SyncDeps = { ...deps, now: () => now };
   const roomId = await madeRoomFor(syncDeps, { groupId: ask.groupId, members: state.members, make: true });
-  const message = await deps.automatos.agentPost({
-    roomId,
-    agentId: deps.coaches.auto,
-    instruction: ROUND_UP_INSTRUCTION,
-    appContext: roundUpContextOf(state.banter, await factTableOf(deps, state, data)),
-    key: `round-up-${ask.groupId}-${ask.weekMonday}`,
-  });
+  const appContext = roundUpContextOf(state.banter, await factTableOf(deps, state, data));
+  const message = await whileAnswering(deps, ask.groupId, 'auto', () =>
+    deps.automatos.agentPost({
+      roomId,
+      agentId: deps.coaches.auto,
+      instruction: ROUND_UP_INSTRUCTION,
+      appContext,
+      key: `round-up-${ask.groupId}-${ask.weekMonday}`,
+    }),
+  );
   await deps.chat.roundUps.askDone(ask.groupId, ask.weekMonday, message.id, now);
   await deps.chat.rooms.changed(ask.groupId);
   deps.log.info('round_up.posted', { group: ask.groupId, count: ask.attempt });

@@ -23,6 +23,7 @@
   { "method": "DELETE", "path": "/v1/memories" },
   { "method": "DELETE", "path": "/v1/memories/{id}" },
   { "method": "GET", "path": "/v1/groups/current/chat" },
+  { "method": "GET", "path": "/v1/groups/current/chat/live" },
   { "method": "POST", "path": "/v1/groups/current/chat/messages" },
   { "method": "POST", "path": "/v1/pint" },
   { "method": "DELETE", "path": "/v1/pint/follow-up" },
