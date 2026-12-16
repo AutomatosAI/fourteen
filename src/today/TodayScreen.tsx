@@ -35,6 +35,7 @@ import { DAY_STATE_COPY, OUT_OF_DATE_COPY, WEEK_COPY } from './strings';
 import { useDryAnswer } from './use-dry-answer';
 import { useNow, useTakeBack, useToday } from './use-today';
 import { WeekCard } from './WeekCard';
+import { useWidgetNote } from '../widgets/use-widget-note';
 import { dateLine, lastUpdatedLine } from './words';
 
 function OutOfDate({ updatedAt, now, onRetry, dayGone }: OutOfDateProps) {
@@ -133,6 +134,7 @@ export function TodayScreen() {
   const dayGone = today !== undefined && !readOnSameDay(now, query.dataUpdatedAt);
   const localDate = localDateOf(new Date(now));
   const { refetch } = query;
+  useWidgetNote(today, query.dataUpdatedAt);
   useEffect(() => {
     // a new day on the phone's clock asks the server again (once a local day, not on each tick);
     // until it answers, Today is out of date

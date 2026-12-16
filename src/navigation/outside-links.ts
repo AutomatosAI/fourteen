@@ -5,8 +5,10 @@
 // scheme too, and the server's invite path, https://<the server's host>/j/..., as an Android App
 // Link and an iOS universal link when the build has the server's address (app.config.js,
 // plugins/build-environment.js; the server proves the claim with its association files). The
-// table has three rows. The app's root opens home. Your health data, `fourteen://health-privacy`,
-// opens its screen (Health Connect's privacy link, plugins/with-health-privacy.js). An invite (US-104), `fourteen://join/{code}` (the
+// table has four rows. The app's root opens home. Your health data, `fourteen://health-privacy`,
+// opens its screen (Health Connect's privacy link, plugins/with-health-privacy.js). The pint
+// sheet, `fourteen://pint` (the Pint button widget, src/widgets), opens Today with the sheet open;
+// it carries nothing and sends nothing. An invite (US-104), `fourteen://join/{code}` (the
 // app's own schemes only) or the server's own page for it, `https://<the server's host>/j/{code}`
 // (docs/api.md; `:443` names the same host), opens
 // /invite/{CODE}, which keeps the code for Join (pending-invite.ts); a code that cannot be one
@@ -81,6 +83,13 @@ const SCHEME_INVITE = /^join\/([^/]+)\/?$/i;
  * sends it).
  */
 const SCHEME_HEALTH_PRIVACY = /^health-privacy\/?$/i;
+/** What the app's own scheme names for the pint sheet (the Pint button widget): pint, one slash. */
+const SCHEME_PINT = /^pint\/?$/i;
+/** Today's query that opens the pint sheet (src/pint/PintBar.tsx reads it, then takes it away). */
+export const PINT_SHEET_PARAM = 'sheet';
+export const PINT_SHEET_VALUE = 'pint';
+/** Where the Pint button widget's link opens: Today, with the pint sheet open on it. */
+export const PINT_SHEET_PATH = `${routes.today}?${PINT_SHEET_PARAM}=${PINT_SHEET_VALUE}`;
 /** What the server's invite page names: {host}/j/{code}. */
 const WEB_INVITE = /^([^/]+)\/j\/([^/]+)\/?$/;
 
@@ -93,6 +102,11 @@ function isOwnLink(link: string): boolean {
 /** fourteen://health-privacy in one of the app's own schemes (never a bare path, never https). */
 function isHealthPrivacyLink(link: string): boolean {
   return SCHEME_NAME.test(link) && isOwnLink(link) && SCHEME_HEALTH_PRIVACY.test(namedBy(link));
+}
+
+/** fourteen://pint in one of the app's own schemes (never a bare path, never https). */
+function isPintLink(link: string): boolean {
+  return SCHEME_NAME.test(link) && isOwnLink(link) && SCHEME_PINT.test(namedBy(link));
 }
 
 /** The code the server's invite page carries; null for any other https link. */
@@ -140,5 +154,6 @@ export function appPathForOutsideLink(
   const invite = inviteIn(trimmed, inviteHost.toLowerCase());
   if (invite !== null) return inviteRoute(invite);
   if (isHealthPrivacyLink(trimmed)) return routes.healthPrivacy;
+  if (isPintLink(trimmed)) return PINT_SHEET_PATH;
   return development ? link : OUTSIDE_LINK_LOST;
 }
