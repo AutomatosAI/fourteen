@@ -64,6 +64,7 @@ const KNOWN_TABLES = [
   'round_up_asks',
   'seasons',
   'turn_leases',
+  'weight_shares',
 ];
 
 const ANA_WORDS = 'MARK-ANA-WORDS see you all at the track';
@@ -89,7 +90,7 @@ async function everyRow(): Promise<Map<string, string[]>> {
 
 type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: string }>;
 
-/** Sam, Bob and Ana, with Ana in every table: targets, a dry answer, check-ins, a pint, a token, a
+/** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, a dry answer, check-ins, a pint, a token, a
  * message, a photo line and an unused photo, a coach thread, a workout drafted, kept and shared
  * (Sam saves a copy), cheers both ways, a plan, blocks both ways, a report made and two about her
  * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown. */
@@ -102,6 +103,7 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   const bobMember = await memberIdOf(h, bob);
   for (const [who, name] of [[sam, 'sam'], [bob, 'bob'], [ana, 'ana']] as const) expect((await putToken(h, who, tokenFor(name))).statusCode).toBe(204);
   await setTargets(h, ana, { sessionsAWeek: 3, dry: true });
+  expect((await h.request({ method: 'PUT', url: '/v1/me/weight-share', headers: ana.headers, payload: { percent: -1.2 } })).statusCode).toBe(200);
   setClock(h, '2027-01-04T20:00:00Z');
   await answerDry(h, ana, '2027-01-04');
   for (const who of [sam, ana]) await checkIn(h, who, { startedAt: '2027-01-04T18:00:00Z', minutes: 30, type: 'yoga', source: 'manual' });
