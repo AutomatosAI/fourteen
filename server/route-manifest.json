@@ -71,6 +71,7 @@
   { "method": "GET", "path": "/v1/week-plan" },
   { "method": "PUT", "path": "/v1/week-plan" },
   { "method": "DELETE", "path": "/v1/week-plan/days/{date}" },
+  { "method": "GET", "path": "/v1/big-nights" },
   { "method": "PUT", "path": "/v1/big-nights/{date}" },
   { "method": "DELETE", "path": "/v1/big-nights/{date}" },
   { "method": "POST", "path": "/v1/photos" },

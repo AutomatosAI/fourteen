@@ -123,6 +123,7 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `PUT /v1/week-plan` | gated, the wording `2027-05` | The person's week, whole from today on, in every group that takes it |
 | `GET /v1/week-plan` | gated | Their days of the week, and who in the group is in on each day |
 | `DELETE /v1/week-plan/days/{date}` | gated | Takes a day out in every group, a waiting day or a plan |
+| `GET /v1/big-nights` | gated | The caller's own told nights from today on, in any of their groups |
 | `PUT /v1/big-nights/{date}` | gated, the wording `2027-05` | Tells one group about a big night, today to 13 days ahead |
 | `DELETE /v1/big-nights/{date}` | gated | Takes it back, whichever group was told |
 | `POST /v1/photos` | gated, photos | Takes a JPEG (raw bytes, `Idempotency-Key`), strips its metadata and keeps it (`src/photos/upload.ts`) |

@@ -34,7 +34,7 @@ import { postReport } from './reports.js';
 import { deleteBookItem, deleteBookShare, getBook, postBook, postBookCopy, putBookShare } from './book.js';
 import { postChallengeSwap } from './challenge.js';
 import { deleteCheer, putCheer } from './cheers.js';
-import { deleteBigNight, putBigNight } from './big-nights.js';
+import { deleteBigNight, getBigNights, putBigNight } from './big-nights.js';
 import { deleteDinners, getDinners, putDinners } from './dinners.js';
 import { postDinnersDraft, postProgrammeDraft, postRecipeDraft, postWorkoutDraft } from './drafts.js';
 import { deletePlan, putPlan } from './plans.js';
@@ -168,6 +168,7 @@ function weekRoutes(deps: AppDeps): readonly V1Route[] {
     { method: 'GET', path: '/v1/week-plan', gated: true, handler: getWeekPlan(deps) },
     { method: 'PUT', path: '/v1/week-plan', gated: true, before: writes, handler: putWeekPlan(deps) },
     { method: 'DELETE', path: '/v1/week-plan/days/:date', gated: true, before: writes, handler: deleteWeekPlanDay(deps) },
+    { method: 'GET', path: '/v1/big-nights', gated: true, handler: getBigNights(deps) },
     { method: 'PUT', path: '/v1/big-nights/:date', gated: true, before: writes, handler: putBigNight(deps) },
     { method: 'DELETE', path: '/v1/big-nights/:date', gated: true, before: writes, handler: deleteBigNight(deps) },
   ];

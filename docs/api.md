@@ -1121,6 +1121,8 @@ The week's sessions, suggested. `{ "week": "2027-01-18", "avoid": ["2027-01-22"]
 
 A hard night ahead that a person tells one group about, so it can back them. One kept as "Just me" stays on the phone, and no route takes it.
 
+`GET /v1/big-nights` → `200 { "nights": [{ "date", "kind", "groupId" }] }`: the caller's own told nights from today on (each by its group's clock), by date, whichever of their groups knows; `[]` for none. Nobody else's is in it, and it needs no `?group=` and no newer wording. A phone that has lost its list (a sign-out, a new phone) reads it before it says a night is known to nobody.
+
 `PUT /v1/big-nights/{date}` `{ "kind": "night_out" | "work_do" | "wedding" | "stag_or_hen" | "match" | "birthday" | "other" }` → `204`: tells the group `?group=` names, with a `big_night` line there.
 
 - `date` is today to 13 days ahead on that group's clock, else `409 day_closed`. `403 more_consent_required` without the wording `2027-05`. `400 group_needed` for a person in several groups who names none: telling is a choice of group each time, as a pint press is. `400 invalid_request` for another kind, or anything beside it. `404 no_group`.

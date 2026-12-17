@@ -25,6 +25,9 @@ export type Night = GroupTarget & Readonly<{ personId: PersonId; date: string; k
 /** A night told to a group, by memberId. */
 export type ToldNight = Readonly<{ memberId: string; date: string; kind: BigNightKind }>;
 
+/** A person's own told night: which of their groups knows, and that group's clock. */
+export type OwnNight = Readonly<{ date: string; kind: BigNightKind; groupId: string; zone: string }>;
+
 /** A night whose 16:00 push has not been claimed, for the job. */
 export type UnpushedNight = Readonly<{
   memberId: string;
@@ -49,6 +52,8 @@ export interface BigNightStore {
   datesOf(personId: PersonId, from: string, to: string): Promise<string[]>;
   /** The person's told night on a date, in any of their groups, or null. */
   nightOn(personId: PersonId, date: string): Promise<BigNightKind | null>;
+  /** Every told night of the person's still held, in date order, in any of their groups. */
+  ownOf(personId: PersonId): Promise<OwnNight[]>;
   /** The nights told to a group, from a date to a date, in date order. */
   toldIn(groupId: string, from: string, to: string): Promise<ToldNight[]>;
   /** The nights from a date to a date not pushed yet, but of a person whose delete all has begun. */
@@ -69,6 +74,7 @@ const MemberRow = z.object({ id: z.string(), group_id: z.string() });
 const KindRow = z.object({ kind: KIND });
 const DayRow = z.object({ day: z.string() });
 const ToldRow = z.object({ member_id: z.string(), day: z.string(), kind: KIND });
+const OwnRow = z.object({ day: z.string(), kind: KIND, group_id: z.string(), time_zone: z.string() });
 const UnpushedRow = z.object({
   member_id: z.string(),
   group_id: z.string(),
@@ -178,6 +184,19 @@ async function toldIn(db: Db, groupId: string, from: string, to: string): Promis
   });
 }
 
+async function ownOf(db: Db, personId: PersonId): Promise<OwnNight[]> {
+  const found = await db.query(
+    `SELECT b.day::text AS day, b.kind, m.group_id, g.time_zone
+       FROM big_nights b JOIN members m ON m.id = b.member_id JOIN groups g ON g.id = m.group_id
+      WHERE m.person_id = $1 AND m.left_at IS NULL ORDER BY b.day`,
+    [personId],
+  );
+  return found.rows.map((row) => {
+    const parsed = OwnRow.parse(row);
+    return { date: parsed.day, kind: parsed.kind, groupId: parsed.group_id, zone: parsed.time_zone };
+  });
+}
+
 export function createBigNightStore(db: Db): BigNightStore {
   return Object.freeze({
     tell: (night: Night, at: Date) => tell(db, night, at),
@@ -192,6 +211,7 @@ export function createBigNightStore(db: Db): BigNightStore {
       const [row] = (await db.query(`SELECT kind FROM big_nights WHERE ${PERSONS} AND day = $2 LIMIT 1`, [personId, date])).rows;
       return row === undefined ? null : KindRow.parse(row).kind;
     },
+    ownOf: (personId: PersonId) => ownOf(db, personId),
     toldIn: (groupId: string, from: string, to: string) => toldIn(db, groupId, from, to),
     unpushed: (from: string, to: string) => unpushed(db, from, to),
     claimPush: async (memberId: string, date: string, at: Date): Promise<boolean> => {

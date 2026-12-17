@@ -86,6 +86,30 @@ describe('a night told to the group', () => {
     expect([await bigNight(sam), await bigNight(bob)]).toEqual([{ kind: 'birthday' }, null]);
   });
 
+  it('is in the list of the person who told it, from today on, whichever group knows', async () => {
+    const h = await harness(db, ROOMY);
+    const { sam, bob } = await three(h);
+    const nights = (who: Someone) => getJson<{ nights: readonly { groupId: string }[] }>(h, who, '/v1/big-nights');
+    expect(await nights(sam)).toEqual({ nights: [] });
+    await tellNight(h, sam, SATURDAY, 'wedding');
+    await tellNight(h, sam, '2027-01-14', 'match');
+    const groupId = (await nights(sam)).nights[0]?.groupId;
+    expect(groupId).toEqual(expect.any(String));
+    expect(await nights(sam)).toEqual({
+      nights: [
+        { date: '2027-01-14', kind: 'match', groupId },
+        { date: SATURDAY, kind: 'wedding', groupId },
+      ],
+    });
+    expect(await nights(bob)).toEqual({ nights: [] });
+    setClock(h, '2027-01-15T09:00:00Z');
+    expect(await nights(sam)).toEqual({ nights: [{ date: SATURDAY, kind: 'wedding', groupId }] });
+    await takeNightBack(h, sam, SATURDAY);
+    expect(await nights(sam)).toEqual({ nights: [] });
+    const dee = await consented(h, 'Dee');
+    expect(await nights(dee)).toEqual({ nights: [] });
+  });
+
   it('goes two days after its date, its line and cheers with it', async () => {
     const h = await harness(db, ROOMY);
     const { sam, bob } = await three(h);

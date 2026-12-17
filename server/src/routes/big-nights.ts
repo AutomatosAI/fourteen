@@ -1,6 +1,9 @@
 // Big nights told to a group (signed in, behind the consent gate, in a group). docs/api.md, "Big
 // nights". A night kept as "Just me" stays on the phone: no route takes one.
 //
+// GET    /v1/big-nights          → { nights: [{ date, kind, groupId }] }: the person's own told nights from
+//                                today on, so a phone that lost its list (a sign-out, a new phone) can
+//                                still say a group knows, and take it back.
 // PUT    /v1/big-nights/{date}   { kind } → 204: tells the group `?group=` names. Needs the wording that
 //                                names it (consent/more.ts).
 // DELETE /v1/big-nights/{date}   → 204: takes it back, also when there was none.
@@ -33,6 +36,17 @@ type Deps = Pick<AppDeps, 'chat' | 'consents' | 'groups' | 'log' | 'now'>;
 export const BIG_NIGHT_DAYS_AHEAD = 13;
 
 const nightBody = z.strictObject({ kind: z.enum(BIG_NIGHT_KINDS) });
+
+export function getBigNights(deps: Deps) {
+  return async (_req: Request, res: Response): Promise<void> => {
+    const at = deps.now();
+    const own = await deps.chat.bigNights.ownOf(personOf(res).id);
+    const nights = own
+      .filter((night) => night.date >= localDateOf(at, night.zone))
+      .map(({ date, kind, groupId }) => ({ date, kind, groupId }));
+    res.status(200).json({ nights });
+  };
+}
 
 export function putBigNight(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
