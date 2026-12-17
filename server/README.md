@@ -280,7 +280,8 @@ group whose week is due (Sunday at 19:00 in its zone, or the season's last day),
 line is the claim (one per group and week, however many servers run); the table holds only current
 members who have agreed to the current wording. Then one ask to Auto per group and week, keyed so
 Auto posts once, tried a second time 30 minutes later if Automatos was down. Each send cuts the
-line's table to the people the audience allows then (`src/chat/audience.ts`), ranked again. A `crown` line is
+line's table to the people the audience allows then (`src/chat/audience.ts`), ranked again, and reads the week ahead as it stands then
+(`src/chat/ahead-facts.ts`: one function a kind of fact; nobody in a block with another member is named). A `crown` line is
 written when a week becomes final.
 
 **The pint button** (`src/routes/pint.ts`): every press is kept, up to 30 a member in any hour
