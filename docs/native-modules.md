@@ -311,8 +311,11 @@ turns, group posts and the pint button's press, sent through Fourteen's server t
 `DeviceID` (the phone's push address, kept with the person; the random install id the update check
 sends Expo, `EAS-Client-ID`, is the same type and goes without the account) and `PhotosorVideos`
 (the photos the person chooses to add to the group, a check-in or Chef, US-209: redrawn without
-metadata, kept privately at most 90 days), each linked to the
-person, not used for tracking, for app functionality only. Weight in kilos is never
+metadata, kept privately at most 90 days), `OtherFinancialInfo` (the money kept, as one figure, that
+a person adds to their group's goal, PRD-004 US-410) and `ProductInteraction` (the weekly marks: what
+was used that week, PRD-004 US-416, US-417), each linked to the person and not used for tracking. Each is
+for app functionality only, but for three: `ProductInteraction` is for analytics, and `Fitness` and
+`Health` are for both, because the marks count check-ins and dry answers. Weight in kilos is never
 collected: it stays on the phone. Under Health and Fitness, two things more since PRD-003, each only
 after the person turns it on: the weight percent shared with a group, and the week's averages sent
 with a private message to a coach. No crash data (no crash reporting). A feature that collects more adds its type here and
@@ -322,7 +325,9 @@ in `app.json` in its own PR, and costs a build.
 holds no file of them. They must say what this manifest says. US-209 adds one answer: **Photos or
 Videos**, collected, linked to the person, not used for tracking, for App Functionality. US-210
 adds none. PRD-003 adds none either: the weight percent and the week's averages (sessions and
-minutes, sleep, resting heart rate, steps) are Health and Fitness, both declared already.
+minutes, sleep, resting heart rate, steps) are Health and Fitness, both declared already. PRD-004 adds two:
+**Other Financial Info** (App Functionality) and **Product Interaction** (Analytics), and the purpose
+Analytics on Health and Fitness (`docs/release/app-store-privacy.md`).
 
 **Accessed API types** are the union of every `PrivacyInfo.xcprivacy` under `node_modules`
 (13 Dec 2026), de-duplicated by category with every reason kept:

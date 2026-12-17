@@ -22,8 +22,10 @@ import {
   ANDROID_BLOCKED,
   ANDROID_PERMISSIONS,
   LINKED_TYPES,
+  DEFAULT_PURPOSES,
   NEVER_DECLARED,
   NOT_LINKED_TYPES,
+  PURPOSES_BY_TYPE,
   OWN_ACCESSED_API_REASONS,
   REFERENCED_ONLY_KEYS,
   REQUIRED_KEYS,
@@ -131,12 +133,12 @@ describe('iOS privacy manifest (US-002f, ITMS-91053)', () => {
     );
   });
 
-  it('collects every type for App Functionality only, never for tracking', () => {
+  it('collects each type for the purposes it is declared for and no other, never for tracking', () => {
     for (const entry of privacy.NSPrivacyCollectedDataTypes) {
       expect(entry.NSPrivacyCollectedDataTypeTracking).toBe(false);
-      expect(entry.NSPrivacyCollectedDataTypePurposes).toEqual([
-        'NSPrivacyCollectedDataTypePurposeAppFunctionality',
-      ]);
+      expect(entry.NSPrivacyCollectedDataTypePurposes).toEqual(
+        PURPOSES_BY_TYPE.get(entry.NSPrivacyCollectedDataType) ?? DEFAULT_PURPOSES,
+      );
     }
   });
 
