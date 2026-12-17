@@ -80,6 +80,23 @@ export const ASK_COPY = Object.freeze({
   makeRecipe: 'Make it a recipe',
 });
 
+/** What can I cook from this? (PRD-004 US-415): Chef's recipe from the person's own photo. */
+export const COOK_COPY = Object.freeze({
+  title: 'What can I cook from this?',
+  lead: 'Take a photo of the fridge or a cupboard. Chef writes a recipe from the food in it.',
+  goesTo: 'The photo goes to Chef, never to your group. Its place and time are taken out first.',
+  photo: 'Your photo of what you have',
+  another: 'Use another photo',
+  noFood:
+    'Chef couldn’t make out any food in that photo. Try another, closer up or with more light.',
+  gone: 'That photo isn’t there for Chef any more. Take it again.',
+  held: 'Chef’s recipe was held back, so it isn’t shown. Ask again?',
+  tooSlow: 'Chef took too long this time. Your photo is still here. Ask again?',
+  /** The server has photos to Chef off now (400 invalid_request). */
+  off: 'Chef can’t look at photos just now. You can ask in words instead.',
+  consent: 'Photos need your OK first. Once you’ve agreed, ask again.',
+});
+
 export const ITEM_COPY = Object.freeze({
   notFound: 'That one isn’t in your book any more.',
   back: 'Back to the book',

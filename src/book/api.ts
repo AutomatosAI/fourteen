@@ -39,7 +39,7 @@ export type WorkoutAsk =
     }>
   | Readonly<{ text: string }>;
 
-/** What Chef is asked for: the choices, or a reply's own words. */
+/** What Chef is asked for: the choices, a reply's own words, or the person's photo (US-415). */
 export type RecipeAsk =
   | Readonly<{
       minutes: 15 | 30 | 45 | 60;
@@ -47,7 +47,15 @@ export type RecipeAsk =
       have: string | null;
       avoid: string | null;
     }>
+  | (PhotoPicks & Readonly<{ photoId: string }>)
   | Readonly<{ text: string }>;
+
+/** What goes with a photo for Chef to cook from: the choices, less what is in the fridge. */
+export type PhotoPicks = Readonly<{
+  minutes: 15 | 30 | 45 | 60;
+  serves: number;
+  avoid: string | null;
+}>;
 
 async function readDraft<T extends Content>(
   bytes: Uint8Array,

@@ -56,7 +56,7 @@ export const SENDERS: readonly Sender[] = frozen([
     through: 'prepareRecipeAsk(',
     screen: 'src/book/ask.ts',
     reason:
-      'an ask for a recipe (PRD-002 US-205) is sent only with what prepareRecipeAsk (or prepareFromReply) returns, after checkBeforeSend passed what they have, what to avoid or the text',
+      'an ask for a recipe (PRD-002 US-205) is sent only with what prepareRecipeAsk (or prepareFromReply) returns, after checkBeforeSend passed what they have, what to avoid or the text; beside a photo (PRD-004 US-415) preparePhotoAsk passes what to avoid the same way',
   },
   {
     call: 'requestDinnersDraft(',

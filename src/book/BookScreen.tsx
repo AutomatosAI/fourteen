@@ -1,7 +1,7 @@
 // Workouts and Recipes (PRD-002 US-204, US-205), on Coaches's stack: one screen for each kind.
 // Its one main action asks the coach for one (Trainer or Chef); then, while a workout is under way,
-// "Carry on", and on Recipes "Plan my dinners" (PRD-004 US-404, src/dinners); then the person's own,
-// the group's book (while they are in a group) and the ones that come with the app, each opening its
+// "Carry on", and on Recipes "What can I cook from this?" (US-415, CookEntry.tsx) and "Plan my
+// dinners" (PRD-004 US-404, src/dinners); then the person's own, the group's book (while they are in a group) and the ones that come with the app, each opening its
 // page. The book is the server's (GET /v1/book): while it loads or fails the app's own still show,
 // and after a failed refresh the lists stay under the out-of-date line.
 
@@ -27,6 +27,7 @@ import {
 } from '../ui';
 import { CarryOnCard } from '../workouts/CarryOnCard';
 import type { Content, ContentKind } from './content';
+import { CookEntry } from './CookEntry';
 import { itemPath } from './item-path';
 import type { BookItem } from './schemas';
 import { startersOf } from './starters';
@@ -132,6 +133,7 @@ export function BookScreen({ kind }: { readonly kind: ContentKind }) {
           onPress={() => router.push(kind === 'workout' ? routes.askTrainer : routes.askChef)}
           fullWidth
         />
+        {kind === 'recipe' ? <CookEntry /> : null}
         {kind === 'workout' ? <CarryOnCard /> : null}
         {kind === 'recipe' ? <DinnersEntry /> : null}
         <Lists kind={kind} />

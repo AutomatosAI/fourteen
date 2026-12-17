@@ -89,7 +89,8 @@ function frameOf(kind: ContentKind) {
     : { title: ASK_COPY.recipeTitle, lead: ASK_COPY.recipeLead, back: routes.recipes };
 }
 
-function ShownDraft({ content, coach, focus, onAgain }: ShownDraftProps) {
+/** The draft whole, with the AI caption, and what to do with it (CookScreen.tsx shows it too). */
+export function ShownDraft({ content, coach, focus, onAgain }: ShownDraftProps) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space4 }}>
@@ -108,7 +109,7 @@ function ShownDraft({ content, coach, focus, onAgain }: ShownDraftProps) {
 type ShownDraftProps = DraftActionsProps & Readonly<{ coach: string }>;
 
 /** Writing, the safety card, or why there is no draft, said aloud as it appears. */
-function AskStatus({ draft, coach, kind }: AskStatusProps) {
+export function AskStatus({ draft, coach, kind }: AskStatusProps) {
   const { spacing } = useTokens();
   const { state } = draft;
   const failed = state.kind === 'failed' ? state : null;

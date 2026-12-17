@@ -7,7 +7,7 @@
 
 import { checkBeforeSend, type SendTopic } from '../safety/gate';
 import { charactersOf, isOneLine, tidy } from '../lib/typed-names';
-import type { RecipeAsk, WorkoutAsk } from './api';
+import type { PhotoPicks, RecipeAsk, WorkoutAsk } from './api';
 
 export const WORKOUT_MINUTES = [15, 20, 30, 45, 60] as const;
 export const KITS = ['none', 'band', 'dumbbells', 'gym'] as const;
@@ -34,6 +34,9 @@ export type RecipeChoices = Readonly<{
   avoid: string;
 }>;
 
+/** The choices beside a photo (US-415): what is in the fridge is in the picture. */
+export type PhotoChoices = Omit<RecipeChoices, 'have'>;
+
 export const FIRST_WORKOUT: WorkoutChoices = Object.freeze({
   minutes: 30,
   kit: 'none',
@@ -47,6 +50,8 @@ export const FIRST_RECIPE: RecipeChoices = Object.freeze({
   have: '',
   avoid: '',
 });
+
+export const FIRST_PHOTO: PhotoChoices = Object.freeze({ minutes: 30, serves: 2, avoid: '' });
 
 /** Why an ask is not sent: the safety gate's topic, or a line the server would refuse. */
 export type AskProblem =
@@ -77,13 +82,25 @@ export function prepareWorkoutAsk(choices: WorkoutChoices): Prepared<WorkoutAsk>
   return { ok: true, ask: { minutes, kit, focus, note } };
 }
 
+const servesOf = (serves: number) =>
+  Math.min(SERVES_MOST, Math.max(SERVES_FEWEST, Math.round(serves)));
+
 export function prepareRecipeAsk(choices: RecipeChoices): Prepared<RecipeAsk> {
   const have = askLineOf(choices.have, LINE_MOST);
   if (isAskProblem(have)) return { ok: false, problem: have };
   const avoid = askLineOf(choices.avoid, LINE_MOST);
   if (isAskProblem(avoid)) return { ok: false, problem: avoid };
-  const serves = Math.min(SERVES_MOST, Math.max(SERVES_FEWEST, Math.round(choices.serves)));
-  return { ok: true, ask: { minutes: choices.minutes, serves, have, avoid } };
+  return {
+    ok: true,
+    ask: { minutes: choices.minutes, serves: servesOf(choices.serves), have, avoid },
+  };
+}
+
+/** What goes with a photo (US-415): its one typed line screened as any other. */
+export function preparePhotoAsk(choices: PhotoChoices): Prepared<PhotoPicks> {
+  const avoid = askLineOf(choices.avoid, LINE_MOST);
+  if (isAskProblem(avoid)) return { ok: false, problem: avoid };
+  return { ok: true, ask: { minutes: choices.minutes, serves: servesOf(choices.serves), avoid } };
 }
 
 /** A coach's reply sent to be laid out as a workout or a recipe: `{ text }`, screened too. */

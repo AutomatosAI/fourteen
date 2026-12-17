@@ -240,7 +240,8 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) => keepInBook(client, STARTER_RECIPES[0]!.content, 'app'),
   (client) => shareWithGroup(client, 'b-1'),
   (client) => copyToMine(client, 'b-1'),
-  // PRD-004: Chef's dinners
+  // PRD-004: a recipe from a photo, and Chef's dinners
+  (client) => requestRecipeDraft(client, { photoId: 'p-1', minutes: 30, serves: 2, avoid: 'Nuts' }),
   (client) =>
     requestDinnersDraft(client, {
       week: MONDAY,
