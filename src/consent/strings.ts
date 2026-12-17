@@ -200,3 +200,18 @@ export const HEALTH_CONSENT_COPY = Object.freeze({
   notNow: 'Not now',
   notNowNote: 'Nothing changed. It stays off.',
 });
+
+/** The words round the lines a person has not agreed to yet (HealthConsentStep `words`). */
+export type AddedLinesCopy = Readonly<Record<'title' | 'intro' | 'agree' | 'notNow', string>>;
+
+/**
+ * The same lines on Today, once, for a person already in (PRD-004 section 9): agreeing there turns
+ * no switch on, but the weekly count starts with it, and the words say both.
+ */
+export const MORE_CARD_COPY: AddedLinesCopy = Object.freeze({
+  title: 'New in what you agree to',
+  intro:
+    'We added these lines for what’s new in Fourteen. Agreeing turns no switch on. The weekly count starts when you agree, and stops in Settings whenever you like.',
+  agree: 'Agree',
+  notNow: 'Not now',
+});
