@@ -15,6 +15,7 @@ import { dinnersFor, PROGRAMME } from '../drafts/__tests__/support/ahead.js';
 import { clerkHashOf, ERASED_KEPT_MS } from '../people/erased.js';
 import { bearer, errorOf, harness, type Harness } from './support/harness.js';
 import { block, deleteAll, memberIdOf, postMessage, putSharing, putToken, report, timeline, tokenFor } from './support/actions.js';
+import { countIn, leagueMade } from './support/leagues.js';
 import { agreedToMore, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { answerDry, checkIn, joinsNow, seasonGroup, setClock, setTargets } from './support/season.js';
@@ -47,10 +48,16 @@ const KNOWN_TABLES = [
   'draft_receipts',
   'dry_days',
   'erased_accounts',
+  'goal_shares',
   'group_bans',
+  'group_goals',
   'group_rooms',
   'groups',
   'invites',
+  'league_counts',
+  'league_crowns',
+  'league_teams',
+  'leagues',
   'member_targets',
   'members',
   'move_fetches',
@@ -104,7 +111,8 @@ async function everyRow(): Promise<Map<string, string[]>> {
 
 type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: string }>;
 
-/** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, her week's steps shared, a workout started with the group told, her week's marks, a dry answer, check-ins, a pint, a token, a
+/** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, her week's steps shared, a workout started
+ * with the group told, her week's marks, her place in the league's team and in the goal's total, a dry answer, check-ins, a pint, a token, a
  * message, a photo line and an unused photo, a coach thread, a workout drafted, kept and shared
  * (Sam saves a copy), cheers both ways, a plan, blocks both ways, a report made and two about her
  * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown; then her week
@@ -124,6 +132,7 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   expect((await h.request({ method: 'PUT', url: '/v1/me/activity-share/steps', headers: ana.headers, payload: steps })).statusCode).toBe(200);
   await agreedToMore(h, ana);
   expect((await putSharing(h, ana, { checkIns: true, dryDays: true, tellOnCheckIn: true, tellOnStart: true })).statusCode).toBe(200);
+  await inLeagueAndGoal(h, sam, ana);
   setClock(h, '2027-01-04T20:00:00Z');
   expect((await h.request({ method: 'POST', url: '/v1/training-now', headers: ana.headers })).statusCode).toBe(204);
   await answerDry(h, ana, '2027-01-04');
@@ -172,6 +181,17 @@ async function theWeekAheadOfAna(h: Harness, ana: Someone): Promise<void> {
   expect((await h.request({ method: 'PUT', url: '/v1/big-nights/2027-01-16', headers: ana.headers, payload: { kind: 'wedding' } })).statusCode).toBe(204);
 }
 
+/** The group's league, in which Ana counts, and its goal, to which she adds (PRD-004). */
+async function inLeagueAndGoal(h: Harness, sam: Someone, ana: Someone): Promise<void> {
+  await agreedToMore(h, ana);
+  await leagueMade(h, sam);
+  await countIn(h, ana);
+  const goal = { title: 'Porto trip', currency: '€', target: 40 };
+  expect((await h.request({ method: 'PUT', url: '/v1/groups/current/goal', headers: sam.headers, payload: goal })).statusCode).toBe(200);
+  const share = { amount: 54, currency: '€', start: true };
+  expect((await h.request({ method: 'PUT', url: '/v1/me/goal-share', headers: ana.headers, payload: share })).statusCode).toBe(200);
+}
+
 /** Ana's part B: a draft (its conversation never kept here, erased in Automatos by her id), a
  * workout kept and shared and saved by Sam, a cheer each way and a plan for tomorrow. */
 async function everyDayOfAna(h: Harness, sam: Someone, ana: Someone): Promise<void> {
@@ -204,11 +224,15 @@ describe('the erase test: delete all leaves no trace', () => {
       'challenges',
       'erased_accounts',
       'group_bans',
+      'group_goals',
       'groups',
       'invites',
       'move_fetches', // pictures of the moves: about no person (PRD-004 US-414)
       'move_pictures',
       'move_steps',
+      'league_crowns',
+      'league_teams',
+      'leagues',
       'photo_blobs',
       'push_days',
       'report_pictures',

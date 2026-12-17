@@ -80,5 +80,15 @@
   { "method": "PUT", "path": "/v1/check-ins/{date}/photo" },
   { "method": "DELETE", "path": "/v1/check-ins/{date}/photo" },
   { "method": "POST", "path": "/v1/moves/lookup" },
-  { "method": "GET", "path": "/v1/moves/pictures/{id}" }
+  { "method": "GET", "path": "/v1/moves/pictures/{id}" },
+  { "method": "POST", "path": "/v1/leagues" },
+  { "method": "POST", "path": "/v1/leagues/join" },
+  { "method": "GET", "path": "/v1/leagues/current" },
+  { "method": "POST", "path": "/v1/leagues/current/leave" },
+  { "method": "DELETE", "path": "/v1/leagues/current/teams/{teamId}" },
+  { "method": "PUT", "path": "/v1/me/league-count" },
+  { "method": "PUT", "path": "/v1/groups/current/goal" },
+  { "method": "DELETE", "path": "/v1/groups/current/goal" },
+  { "method": "PUT", "path": "/v1/me/goal-share" },
+  { "method": "DELETE", "path": "/v1/me/goal-share" }
 ]

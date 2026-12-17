@@ -2,7 +2,7 @@
 //
 // POST  /v1/groups          starts a group: the caller is its owner, and it has an open invite.
 //                           A person may be in 5 groups: a sixth is 409 too_many_groups.
-// GET   /v1/groups/current  the caller's group as they see it (groups/view.ts).
+// GET   /v1/groups/current  the caller's group as they see it (groups/view.ts), with its goal.
 //
 // Every route under /v1/groups/current takes `?group=`: routes/which-group.ts says which group it
 // means.
@@ -23,12 +23,13 @@ import { requestIdOf } from '../http/request-id.js';
 import { GroupRefusal, type GroupRefusalReason } from '../groups/refusal.js';
 import { createGroupBody, patchGroupBody } from '../groups/schemas.js';
 import type { GroupState, Member, Membership } from '../groups/store.js';
+import type { Goal } from '../goals/store.js';
 import { groupViewOf, type GroupView } from '../groups/view.js';
 import type { Person } from '../people/store.js';
 import { PERSON_MAX_GROUPS } from '../groups/several.js';
 import { groupAskOf, membershipFor, type GroupAsk } from './which-group.js';
 
-type Deps = Pick<AppDeps, 'groups' | 'inviteLinkBase' | 'log' | 'now'>;
+type Deps = Pick<AppDeps, 'groups' | 'goals' | 'inviteLinkBase' | 'log' | 'now'>;
 
 const REFUSALS: Readonly<Record<GroupRefusalReason, () => Failure>> = {
   already_in_group: alreadyInGroup,
@@ -43,10 +44,13 @@ export function failureOfRefusal(error: unknown): unknown {
   return error instanceof GroupRefusal ? REFUSALS[error.reason]() : error;
 }
 
+/** A group with its season's goal, or null (goals/store.ts). */
+export type GroupWithGoal = GroupView & Readonly<{ goal: Goal | null }>;
+
 /** The person's group as they see it now. */
-export async function viewFor(deps: Deps, person: Person, groupId: string): Promise<GroupView> {
+export async function viewFor(deps: Deps, person: Person, groupId: string): Promise<GroupWithGoal> {
   const state = await deps.groups.stateOf(groupId, deps.now());
-  return groupViewOf(state, person.id, deps.inviteLinkBase);
+  return { ...groupViewOf(state, person.id, deps.inviteLinkBase), goal: await deps.goals.goalOf(state.season.id) };
 }
 
 /** The person's group the ask means (routes/which-group.ts), or 404 no_group / 400 group_needed. */

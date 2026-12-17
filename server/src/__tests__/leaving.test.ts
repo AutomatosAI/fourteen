@@ -89,6 +89,8 @@ describe('POST /v1/groups/current/leave', () => {
       weight: null,
       steps: false,
       distance: false,
+      league: false,
+      goal: false,
     });
     for (const who of [ana, bob]) expect((await leave(h, who)).statusCode).toBe(204);
     expect((await groupOf(h, sam)).nextOwner).toBeNull();

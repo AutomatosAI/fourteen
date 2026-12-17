@@ -5,8 +5,8 @@
 // In order, for each listener the kind picks:
 // - nobody is pushed about their own act, and the one whose mention started a coach's reply gets no
 //   push for that reply;
-// - the race's pushes (check_in, plan, challenge_set, trained_today, training_now) not to a member who
-//   stepped back;
+// - the race's pushes (check_in, plan, challenge_set, trained_today, training_now, league_crown) not to a
+//   member who stepped back;
 // - not to a person who has not agreed to a wording the gate takes, or whose delete-all has begun;
 // - not from a group the person muted (every kind);
 // - nothing about a person to someone who blocked them (a blocked person's mention included), and a
@@ -33,7 +33,9 @@ export type PushEvent =
   | Readonly<{ kind: 'cheer'; groupId: string; by: PersonId; to: PersonId; itemId: string }>
   | Readonly<{ kind: 'plan'; groupId: string; by: PersonId; itemId: string }>
   | Readonly<{ kind: 'training_now'; groupId: string; by: PersonId }>
-  | Readonly<{ kind: 'big_night'; groupId: string; by: PersonId; itemId: string }>;
+  | Readonly<{ kind: 'big_night'; groupId: string; by: PersonId; itemId: string }>
+  /** A league week's crown, to a group that took it (leagues/crowns.ts). */
+  | Readonly<{ kind: 'league_crown'; groupId: string; itemId: string }>;
 
 export type Planned = Readonly<{ personId: PersonId; kind: PushKind; body: string }>;
 
@@ -119,11 +121,17 @@ function bigNightPlan(event: Extract<PushEvent, { kind: 'big_night' }>, state: G
     .map((listener) => ({ personId: listener.personId, kind: 'big_night', body }));
 }
 
+/** A league week's crown goes to every member of a group that took it, counted or not. */
+function leagueCrownPlan(state: GroupState, listeners: readonly Listener[]): Planned[] {
+  const body = PUSH_WORDS.leagueCrown(state.name);
+  return listeners.map((listener) => ({ personId: listener.personId, kind: 'league_crown', body }));
+}
+
 /** PRD-004's pushes. */
-type AheadPush = Extract<PushEvent, { kind: 'big_night' | 'training_now' }>;
+type AheadPush = Extract<PushEvent, { kind: 'big_night' | 'training_now' | 'league_crown' }>;
 
 const isAheadPush = (event: PushEvent): event is AheadPush =>
-  event.kind === 'big_night' || event.kind === 'training_now';
+  event.kind === 'big_night' || event.kind === 'training_now' || event.kind === 'league_crown';
 
 function aheadPushesOf(event: AheadPush, state: GroupState, listeners: readonly Listener[]): Planned[] {
   switch (event.kind) {
@@ -131,12 +139,21 @@ function aheadPushesOf(event: AheadPush, state: GroupState, listeners: readonly 
       return bigNightPlan(event, state, listeners);
     case 'training_now':
       return trainingNowPlan(event, state, listeners);
+    case 'league_crown':
+      return leagueCrownPlan(state, listeners);
   }
 }
 
 /** The race's pushes: none reaches a member who stepped back in the group (docs/api.md, "Step
  * back"). Mentions, messages, the pint, big nights, the round-up and cheers still do. */
-export const RACE_KINDS: ReadonlySet<PushKind> = new Set<PushKind>(['check_in', 'plan', 'challenge_set', 'trained_today', 'training_now']);
+export const RACE_KINDS: ReadonlySet<PushKind> = new Set<PushKind>([
+  'check_in',
+  'plan',
+  'challenge_set',
+  'trained_today',
+  'training_now',
+  'league_crown',
+]);
 
 /** Each push the event makes, before the gates; the race's pushes not to a member who stepped back. */
 export function planOf(event: PushEvent, state: GroupState, listeners: readonly Listener[]): Planned[] {

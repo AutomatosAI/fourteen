@@ -50,6 +50,8 @@ import { deleteWeightShare, putWeightShare } from './weight-share.js';
 import { deleteActivityShare, putActivityShare } from './activity-share.js';
 import { postTrainingNow } from './training-now.js';
 import { putCounting } from './counting.js';
+import { deleteGoal, deleteGoalShare, putGoal, putGoalShare } from './goal.js';
+import { deleteLeagueTeam, getCurrentLeague, postLeague, postLeagueJoin, postLeagueLeave, putLeagueCount } from './leagues.js';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -58,7 +60,7 @@ export type V1Route = Readonly<{
   /** Express's pattern: `:name` for a parameter. */
   path: string;
   gated: boolean;
-  /** Takes an invite code: runs behind the wrong-code limit. */
+  /** Takes an invite's or a league's code: runs behind the wrong-code limit. */
   takesCode?: true;
   /** Runs after the gate, before the handler (a route's own limit). */
   before?: readonly RequestHandler[];
@@ -193,6 +195,30 @@ function moveRoutes(deps: AppDeps): readonly V1Route[] {
   ];
 }
 
+/** PRD-004 US-408: leagues. Joining takes a code, so it runs behind the wrong-code limit too. */
+function leagueRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'POST', path: '/v1/leagues', gated: true, before: writes, handler: postLeague(deps) },
+    { method: 'POST', path: '/v1/leagues/join', gated: true, takesCode: true, before: writes, handler: postLeagueJoin(deps) },
+    { method: 'GET', path: '/v1/leagues/current', gated: true, handler: getCurrentLeague(deps) },
+    { method: 'POST', path: '/v1/leagues/current/leave', gated: true, before: writes, handler: postLeagueLeave(deps) },
+    { method: 'DELETE', path: '/v1/leagues/current/teams/:teamId', gated: true, before: writes, handler: deleteLeagueTeam(deps) },
+    { method: 'PUT', path: '/v1/me/league-count', gated: true, before: writes, handler: putLeagueCount(deps) },
+  ];
+}
+
+/** PRD-004 US-410: the group's goal and the figure a member adds to it. */
+function goalRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'PUT', path: '/v1/groups/current/goal', gated: true, before: writes, handler: putGoal(deps) },
+    { method: 'DELETE', path: '/v1/groups/current/goal', gated: true, before: writes, handler: deleteGoal(deps) },
+    { method: 'PUT', path: '/v1/me/goal-share', gated: true, before: writes, handler: putGoalShare(deps) },
+    { method: 'DELETE', path: '/v1/me/goal-share', gated: true, before: writes, handler: deleteGoalShare(deps) },
+  ];
+}
+
 export function v1Routes(deps: AppDeps): readonly V1Route[] {
   const chat = { ...deps, reads: sharedReads() };
   return [
@@ -238,5 +264,7 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     ...weightShareRoutes(deps),
     ...usageRoutes(deps),
     ...moveRoutes(deps),
+    ...leagueRoutes(deps),
+    ...goalRoutes(deps),
   ];
 }

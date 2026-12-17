@@ -21,7 +21,7 @@ import { ownedOrRefuse, viewFor } from './groups.js';
 import { groupAskOf } from './which-group.js';
 import { refusedOr } from './season-refusals.js';
 
-type Deps = Pick<AppDeps, 'groups' | 'chat' | 'inviteLinkBase' | 'log' | 'now'>;
+type Deps = Pick<AppDeps, 'groups' | 'goals' | 'chat' | 'inviteLinkBase' | 'log' | 'now'>;
 
 /** A season the owner added that begins today gets its line now (the job would, within a minute). */
 async function lineIfBegun(deps: Deps, groupId: string, change: SeasonChange, at: Date): Promise<void> {

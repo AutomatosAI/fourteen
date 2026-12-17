@@ -1,9 +1,9 @@
-// A limit on wrong invite codes, on the two routes that take one (GET /v1/invites/{code} and
-// POST /v1/invites/{code}/join): `perPerson` wrong codes from one signed-in person, and `perAddress`
+// A limit on wrong codes, on the three routes that take one (GET /v1/invites/{code},
+// POST /v1/invites/{code}/join and POST /v1/leagues/join), counted together: `perPerson` wrong codes from one signed-in person, and `perAddress`
 // from one address bucket (addresses.ts), in one fixed window. Past either, every code is answered
 // 429 limit_reached, with Retry-After, until the window ends: a right one too, or guessing would go
 // on. Each try is counted when it arrives and given back once it is answered with anything but a
-// 404 (invite_not_found): so a good code counts nothing, while a try whose caller hangs up before
+// 404 (invite_not_found, league_not_found): so a good code counts nothing, while a try whose caller hangs up before
 // the answer, or a burst sent all at once, is counted before any of it is looked up. Kept in
 // memory, one table per replica, at most `maxTracked` buckets each (windows.ts), as the other limits.
 // The log line holds the event, which side was full and the request id: never the code or the address.

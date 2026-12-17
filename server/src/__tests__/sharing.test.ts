@@ -57,9 +57,11 @@ describe('GET and PUT /v1/me/sharing', () => {
       weight: null,
       steps: false,
       distance: false,
+      league: false,
+      goal: false,
     });
     const off = { checkIns: false, dryDays: true, tellOnCheckIn: false };
-    const answered = { ...off, tellOnStart: false, steppedBack: false, weight: null, steps: false, distance: false };
+    const answered = { ...off, tellOnStart: false, steppedBack: false, weight: null, steps: false, distance: false, league: false, goal: false };
     expect((await putSharing(h, sam, off)).json()).toEqual(answered);
     expect((await h.request({ method: 'GET', url: '/v1/me/sharing', headers: sam.headers })).json()).toEqual(answered);
     const payloads = [{ checkIns: false }, { ...off, weight: 80 }, { ...off, weight: { counts: -1 } }, { ...off, dryDays: 'no' }, { ...off, steppedBack: 'yes' }, { ...off, steps: true }, { ...off, tellOnStart: null }];

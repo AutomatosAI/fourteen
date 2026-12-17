@@ -58,6 +58,16 @@ export const ERROR_CODES = [
   'week_closed',
   // the week ahead (PRD-004; src/consent/more.ts)
   'more_consent_required',
+  // leagues (PRD-004 US-408; src/leagues/failures.ts)
+  'in_league',
+  'no_league',
+  'league_not_found',
+  'league_full',
+  'league_started',
+  'team_not_found',
+  // the group's goal (PRD-004 US-410; src/goals/failures.ts)
+  'no_goal',
+  'currency_differs',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

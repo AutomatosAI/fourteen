@@ -9,7 +9,9 @@ import type { ConsentStore } from './consent/store.js';
 import type { DayStore } from './days/store.js';
 import type { GroupStore } from './groups/store.js';
 import type { InviteStore } from './invites/store.js';
+import type { GoalStore } from './goals/store.js';
 import type { Later } from './later.js';
+import type { LeagueStore } from './leagues/store.js';
 import type { Live } from './live/index.js';
 import type { Logger } from './logger.js';
 import type { ListedMove } from './moves/list.js';
@@ -62,6 +64,10 @@ export type AppDeps = Readonly<{
   usage: Readonly<{ marks: MarksStore; totals: TotalsStore }>;
   /** Pictures of the moves: the list read by eye, the copy kept, and wger, where they come from (moves/). */
   moves: Readonly<{ list: readonly ListedMove[]; store: MoveStore; wger: Wger }>;
+  /** Leagues: their teams, who counts, the tables worked out live and the crowns' claims (leagues/store.ts). */
+  leagues: LeagueStore;
+  /** The group's goal and the figures its members add to it (goals/store.ts). */
+  goals: GoalStore;
   /** The marks and the last step of a person's delete-all. */
   erasing: EraseStore;
   /** Work started after a route has answered. */

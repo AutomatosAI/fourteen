@@ -6,10 +6,10 @@
 // a season's line (groups/season-lines.ts: the line's unique index), the week's challenge row
 // (challenges/week.ts), a group's weeks counted (usage/totals-store.ts: the group's row lock and the
 // last week kept on it), a week plan's day (plans/week-job.ts: the row deleted), a big night's push
-// (big-nights/jobs.ts: pushed_at); deleting old reports, big nights two days past, old plans (plans/store.ts), drafts' receipts past a
+// (big-nights/jobs.ts: pushed_at), a league week's crown (leagues/crowns.ts: its row in league_crowns); deleting old reports, big nights two days past, old plans (plans/store.ts), drafts' receipts past a
 // day (drafts/receipts.ts), the dinners of old weeks (dinners/store.ts), photos past their time (photos/jobs.ts) or the hashes of erased
 // accounts past theirs (people/erased.ts), or shared percents and shared steps and distance past theirs (weight/store.ts, activity/store.ts), or
-// starts of a workout past theirs (training/store.ts), twice
+// starts of a workout past theirs (training/store.ts), or a season's goal past its own (goals/store.ts), twice
 // deletes nothing more; the pictures of the moves (moves/job.ts: one exercise a run, by a claim), last,
 // as it waits on another site. One job's failure never stops the others.
 
@@ -20,6 +20,7 @@ import { runRoundUps } from './chat/round-up.js';
 import type { AppDeps } from './deps.js';
 import { errorKindOf } from './logger.js';
 import { payOwedRooms } from './groups/room-work.js';
+import { giveLeagueCrowns } from './leagues/crowns.js';
 import { writeSeasonLines } from './groups/season-lines.js';
 import { startWarmUps } from './groups/warm-up.js';
 import { refreshMoves } from './moves/job.js';
@@ -72,6 +73,12 @@ export async function forgetTraining(deps: Pick<AppDeps, 'training' | 'log'>, no
   if (deleted > 0) deps.log.info('training_now.expired', { count: deleted });
 }
 
+/** Deletes the goals (and their figures) of a season the group has moved on from, or whose time is up. */
+export async function expireGoals(deps: Pick<AppDeps, 'goals' | 'log'>, now: Date): Promise<void> {
+  const deleted = await deps.goals.expire(now);
+  if (deleted > 0) deps.log.info('goals.expired', { count: deleted });
+}
+
 export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
   const jobs: readonly (readonly [string, () => Promise<void>])[] = [
     ['warm-ups', () => startWarmUps(deps, now)],
@@ -95,6 +102,8 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['activity-weeks', () => expireActivityWeeks(deps, now)],
     ['training-now', () => forgetTraining(deps, now)],
     ['usage', () => countWeeks(deps, now)],
+    ['league-crowns', () => giveLeagueCrowns(deps, now)],
+    ['goals', () => expireGoals(deps, now)],
     ['moves', () => refreshMoves(deps, now)],
   ];
   for (const [call, job] of jobs) {

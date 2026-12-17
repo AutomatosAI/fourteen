@@ -2,14 +2,16 @@
 // and "Push".
 //
 // GET/PUT /v1/me/sharing         { checkIns, dryDays, tellOnCheckIn, tellOnStart, steppedBack, weight,
-//                                steps, distance }: kept on
+//                                steps, distance, league, goal }: kept on
 //                                the membership (404 no_group). A PUT takes the first three, and
 //                                `tellOnStart` and `steppedBack` when they are sent (left out: as they
 //                                were); turning `tellOnStart` on needs the wording that names it (403
 //                                more_consent_required, consent/more.ts); `weight` is
 //                                what the person shares (routes/weight-share.ts), read only: a PUT
 //                                that carries it is 400; `steps` and `distance` whether the person
-//                                shares them (routes/activity-share.ts), read only the same way. These are the person's own switches as they
+//                                shares them (routes/activity-share.ts), read only the same way; `league` whether they count for their
+//                                group's team (routes/leagues.ts) and `goal` whether they add to its
+//                                goal (routes/goal.ts), read only too. These are the person's own switches as they
 //                                set them: what others see of them is groups/sharing.ts.
 // GET/PUT /v1/me/notifications   { friendsCheckIns, friendsTrainingNow, quietHours, muted }: all but
 //                                `muted` kept on the person, `muted` on the membership (false with no group; a PUT of
@@ -39,7 +41,7 @@ import { percentOf } from '../weight/counts.js';
 import { mineOrRefuse, type Mine } from './groups.js';
 import { asRead, chosenOf, groupAskOf, type GroupAsk } from './which-group.js';
 
-type Deps = Pick<AppDeps, 'groups' | 'push' | 'weights' | 'activity' | 'consents' | 'log' | 'now'>;
+type Deps = Pick<AppDeps, 'groups' | 'push' | 'weights' | 'activity' | 'leagues' | 'goals' | 'consents' | 'log' | 'now'>;
 
 const SharingBody = z.strictObject({
   checkIns: z.boolean(),
@@ -92,10 +94,20 @@ function viewOf(settings: PersonSettings, muted: boolean): Notifications {
 }
 
 type SharingView = Sharing &
-  Readonly<{ steppedBack: boolean; weight: Readonly<{ counts: number }> | null; steps: boolean; distance: boolean }>;
+  Readonly<{
+    steppedBack: boolean;
+    weight: Readonly<{ counts: number }> | null;
+    steps: boolean;
+    distance: boolean;
+    /** They said "Count me in" for their group's team in its league. */
+    league: boolean;
+    /** They add their figure to the group's goal. */
+    goal: boolean;
+  }>;
 
 /** The person's own switches as they set them, Step back, the percent they share in the current
- * season (the figure that counts) or null, and whether they share their steps and their distance. */
+ * season (the figure that counts) or null, whether they share their steps and their distance, and
+ * whether they count in the league and add to the goal. */
 async function sharingViewOf(deps: Deps, mine: Mine): Promise<SharingView> {
   const { state, me } = mine;
   const share = await deps.weights.shareOf(me.memberId, state.season.id);
@@ -109,6 +121,8 @@ async function sharingViewOf(deps: Deps, mine: Mine): Promise<SharingView> {
     weight: share === null ? null : { counts: percentOf(share.counts) },
     steps: kinds.includes('steps'),
     distance: kinds.includes('distance'),
+    league: await deps.leagues.countsNow(me.memberId),
+    goal: await deps.goals.sharesIn(me.memberId, state.season.id),
   };
 }
 

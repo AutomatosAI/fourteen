@@ -59,6 +59,8 @@ const MEMBER_ROWS = [
   'usage_marks',
   'week_plans',
   'big_nights',
+  'league_counts',
+  'goal_shares',
 ] as const;
 
 async function lockedMember(tx: Queryable, memberId: string): Promise<z.infer<typeof MemberRow> | null> {
