@@ -4,5 +4,8 @@ export const LIFTED_COPY = Object.freeze({
   field: 'Kilos used',
   helper: 'Kept on this phone only. Nobody else sees it.',
   lastTime: (kilos: string) => `Last time: ${kilos}`,
+  /** After every rep last time (PRD-004 US-412): a little more, offered and never filled in. */
+  tryMore: (kilos: string, more: string) =>
+    `Last time: ${kilos}, every rep. Try ${more} if it felt easy.`,
   problem: 'Type the kilos as a number, like 20 or 22.5.',
 });

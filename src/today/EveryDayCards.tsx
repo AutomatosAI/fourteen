@@ -12,6 +12,7 @@ import { BOOK_COPY } from '../book/strings';
 import { ChallengeCard } from '../challenge/ChallengeCard';
 import { routes } from '../navigation/routes';
 import { TrainingCard } from '../plans/TrainingCard';
+import { TrainingNowLine } from '../training-now/TrainingNowLine';
 import { Card, ListRow } from '../ui';
 import { everyDayCardsOf } from './every-day-cards';
 import type { Today } from './schemas';
@@ -48,7 +49,13 @@ export function EveryDayCards({ today, now, readAt }: EveryDayCardsProps) {
   return (
     <>
       {shown.challenge === null ? null : <ChallengeCard challenge={shown.challenge} />}
-      {shown.day === null ? null : <TrainingCard today={today} day={shown.day} />}
+      {shown.day !== null ? (
+        <TrainingCard today={today} day={shown.day} training={shown.trainingNow} now={now} />
+      ) : shown.trainingNow.length === 0 ? null : (
+        <Card>
+          <TrainingNowLine members={shown.trainingNow} />
+        </Card>
+      )}
       {shown.somethingToDo ? <SomethingToDo /> : null}
     </>
   );

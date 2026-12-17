@@ -105,7 +105,7 @@ export const DELETE_ACCOUNT: LegalPage = {
       heading: 'What never reached us',
       lines: [
         `Your weight in kilos never left your phone, and ${APP_NAME} never wrote to Apple Health or Health Connect. ${L.row} in the app clears what ${APP_NAME} kept on the phone, your weight included; what Apple Health or Health Connect holds stays there, for you to keep or delete.`,
-        'From a workout, only its kind, its length and its time were sent to us, as a check-in, and that is deleted with the rest.',
+        'From a workout, only its kind, its length and its time were sent to us, as a check-in, and, if you switched that on, that you had started one. Both are deleted with the rest.',
         'The distance of a single session, the kilos you lifted, the drinks you did not have and what one costs were never sent to us. The money you kept was not either, unless you added it to a group’s goal, and then only that one figure, which is deleted with the rest.',
         'A big night you kept to yourself stayed on your phone, but for its date when you asked for a plan of that week, which we did not keep.',
         "Your sleep and resting heart rate were never sent to us either, unless you let the coaches see your week, and nor were your steps unless you did that or shared them with a group. For the coaches, the week's averages went with each message for that one reply, and we kept none of them. For a group, only the week's total was sent, and it is deleted with the rest.",

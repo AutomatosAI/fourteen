@@ -17,9 +17,17 @@ const WEEK = '2027-01-18';
 describe("a change to the week's dinners", () => {
   it('writes what the server answered while the person is still here', async () => {
     const cache = new QueryClient();
+    cache.setQueryData(queryKeys.dinners(WEEK), 'what was there');
     const change = weekChangeOf(cache, WEEK);
     change.write(await change.onMutate(), NO_DINNERS);
     expect(cache.getQueryData(queryKeys.dinners(WEEK))).toEqual(NO_DINNERS);
+  });
+
+  it('makes nothing in a cache that leaving has just cleared', async () => {
+    const cache = new QueryClient();
+    const change = weekChangeOf(cache, WEEK);
+    change.write(await change.onMutate(), NO_DINNERS);
+    expect(cache.getQueryData(queryKeys.dinners(WEEK))).toBeUndefined();
   });
 
   it('writes and reads nothing once the person has left', async () => {

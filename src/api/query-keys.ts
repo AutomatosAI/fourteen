@@ -49,6 +49,8 @@ export const queryKeys = Object.freeze({
   moves: (names: readonly string[]) => Object.freeze(['moves', ...names]),
   /** GET /v1/dinners/{week}: the person's dinners for a week, by its Monday (src/dinners). */
   dinners: (week: string) => ['dinners', week] as const,
+  /** GET /v1/programmes: the person's programmes from Trainer (src/programmes/routes.ts). */
+  programmes: () => ['programmes'] as const,
 });
 
 type Segment = string;
@@ -67,7 +69,8 @@ export type KeyFamilyName =
   | 'blocks'
   | 'book'
   | 'moves'
-  | 'dinners';
+  | 'dinners'
+  | 'programmes';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -91,8 +94,9 @@ type KeyFamily = {
  * show a saved state the server no longer holds. The book is kept, so a saved workout can be
  * followed at a gym with no signal; its words are screened when parsed (src/book/schemas.ts). So are
  * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person, and the
- * week's dinners, for the shopping list in a shop with no signal (src/dinners/schemas.ts); what is
- * ticked on it is never in this cache (src/dinners/ticks.ts).
+ * week's dinners, for the shopping list in a shop with no signal (src/dinners/schemas.ts; what is
+ * ticked on it is never in this cache, src/dinners/ticks.ts), and the person's programmes, screened the
+ * same way (src/programmes/schemas.ts): never where they are in one.
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -109,6 +113,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   book: { pattern: ['book'], persist: true },
   moves: { pattern: ['moves'], persist: true },
   dinners: { pattern: ['dinners'], persist: true },
+  programmes: { pattern: ['programmes'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];

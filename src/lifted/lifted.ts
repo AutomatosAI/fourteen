@@ -3,7 +3,10 @@
 // key, cache entry or log line ever carries them (__tests__/lifted-privacy.test.ts and
 // src/api/__tests__/request-bodies.test.ts prove it). Kept by the move's name, as a person would
 // say it again, so "Goblet squat" in any workout finds the same; a value typed again in the same
-// workout replaces this time's and keeps last time's. A move's slot is "move:" and that name, and
+// workout replaces this time's and keeps last time's. When the workout ends, each move also keeps
+// whether every round of it was done at the full reps (PRD-004 US-412: withEveryRep, from
+// src/workouts/results.ts): only then is a little more offered next time (moreKilos), in words, never
+// filled in. A move's slot is "move:" and that name, and
 // every read is of an own property, so a move called "constructor" or "__proto__" is kept like any
 // other and never reads or breaks the object's own machinery. Leaving empties the store
 // (src/session/leave.ts). Pure.
@@ -20,7 +23,12 @@ export const MOVES_MOST = 200;
 
 const KgSchema = z.number().min(KG_FEWEST).max(KG_MOST);
 const Moment = z.number().int().nonnegative();
-const UsedSchema = z.object({ kg: KgSchema, at: Moment });
+const UsedSchema = z.object({
+  kg: KgSchema,
+  at: Moment,
+  /** Every round done at the full reps; absent until the workout ends, and in what an older app kept. */
+  full: z.boolean().optional(),
+});
 export type Used = z.infer<typeof UsedSchema>;
 
 const EntrySchema = UsedSchema.extend({ before: UsedSchema.nullable() });
@@ -50,11 +58,16 @@ function entryOf(lifted: Lifted, name: string): Entry | undefined {
   return Object.hasOwn(lifted.moves, slot) ? lifted.moves[slot] : undefined;
 }
 
+/** The kilos, when, and whether every rep was done when that is known. */
+function usedOf({ kg, at, full }: Used): Used {
+  return full === undefined ? { kg, at } : { kg, at, full };
+}
+
 /** What was used last time, for a workout started at `startedAt`; null when nothing is kept. */
 export function lastTime(lifted: Lifted, name: string, startedAt: number): Used | null {
   const entry = entryOf(lifted, name);
   if (entry === undefined) return null;
-  return entry.at < startedAt ? { kg: entry.kg, at: entry.at } : entry.before;
+  return entry.at < startedAt ? usedOf(entry) : entry.before;
 }
 
 /** What was typed this time, in the workout started at `startedAt`; null when nothing yet. */
@@ -78,9 +91,40 @@ export function withLifted(
   const entry = {
     kg,
     at: input.now,
-    before: before === null ? null : { kg: before.kg, at: before.at },
+    before: before === null ? null : usedOf(before),
   };
   return { moves: Object.fromEntries([[key, entry], ...kept]) };
+}
+
+/** What became of a move in a workout: whether every round of it was done at the full reps. */
+export type MoveResult = Readonly<{ name: string; full: boolean }>;
+
+/** Once the workout started at `startedAt` ends: kept on the moves with kilos typed in it alone. */
+export function withEveryRep(
+  lifted: Lifted,
+  results: readonly MoveResult[],
+  startedAt: number,
+): Lifted {
+  const changed = results.flatMap(({ name, full }) => {
+    const entry = entryOf(lifted, name);
+    if (entry === undefined || entry.at < startedAt) return [];
+    return [[slotOf(name), { ...entry, full }] as const];
+  });
+  return changed.length === 0
+    ? lifted
+    : { moves: { ...lifted.moves, ...Object.fromEntries(changed) } };
+}
+
+/** From here up a step is a pair of small plates; under it, a kilo. */
+const HEAVY_FROM = 20;
+const HEAVY_STEP = 2.5;
+const LIGHT_STEP = 1;
+
+/** The little more offered after every rep last time; null when it was not, or is the most kept. */
+export function moreKilos(last: Used): number | null {
+  if (last.full !== true) return null;
+  const more = last.kg + (last.kg >= HEAVY_FROM ? HEAVY_STEP : LIGHT_STEP);
+  return more > KG_MOST ? null : Math.round(more * 100) / 100;
 }
 
 /** Kilos as typed ("20", "22.5", "22,5"); null for anything that is not a value in range. */

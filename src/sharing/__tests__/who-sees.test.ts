@@ -145,11 +145,13 @@ describe('who sees each figure about the person', () => {
     const api = readFileSync(path.resolve(__dirname, '../../../docs/api.md'), 'utf8');
     const table = api.slice(api.indexOf('**Who sees each figure about the caller.**'));
     const rows = table.split('\n').filter((line) => line.startsWith('| `GET'));
-    expect(rows.length).toBe(22);
+    expect(rows.length).toBe(24);
     expect(rows.some((line) => line.includes('`weight`'))).toBe(true);
     expect(rows.some((line) => line.includes('`steps`, `distance`'))).toBe(true);
     expect(rows.some((line) => line.includes('`history`'))).toBe(true);
     expect(rows.some((line) => line.includes('/v1/leagues/current'))).toBe(true);
+    expect(rows.some((line) => line.includes('`bigNight`'))).toBe(true);
+    expect(rows.some((line) => line.includes('/v1/week-plan'))).toBe(true);
     expect(rows.some((line) => line.includes('`goal.total`, `goal.adding`'))).toBe(true);
     for (const route of ['/v1/today', '/v1/me/days', '/v1/me`', '/v1/boards', '/v1/book']) {
       expect(rows.some((line) => line.includes(route))).toBe(true);

@@ -2,7 +2,9 @@
 // signal, and the two changes, each putting what the server now holds in the cache. They are the
 // person's own, so the key names the week and no group. A read under way when a change starts is
 // stopped, so its older answer never lands over the change's. An answer that comes after the person has
-// left the phone writes nothing: the cache is the next person's by then (session/generation.ts).
+// left the phone writes nothing: the cache is the next person's by then (session/generation.ts). Leaving
+// clears the cache a moment before that check turns, so a week the cache no longer holds is not made
+// again here: the next read brings it.
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
@@ -49,7 +51,8 @@ export function weekChangeOf(queryClient: QueryClient, week: string) {
       return live;
     },
     write: (live: Live, kept: KeptDinners) => {
-      if (live()) queryClient.setQueryData<KeptDinners>(queryKey, kept);
+      if (!live()) return;
+      queryClient.setQueryData<KeptDinners>(queryKey, (was) => (was === undefined ? was : kept));
     },
     onError: (_error: Error, _asked: unknown, live: Live | undefined) =>
       live?.() === true ? queryClient.invalidateQueries({ queryKey }) : undefined,

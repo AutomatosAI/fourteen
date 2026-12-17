@@ -21,7 +21,7 @@ import {
 } from './ask';
 import { ASK_COPY } from './strings';
 
-/** One question with its answers as pills, one picked (the dinners' form asks with it too). */
+/** One question with its answers as pills, one picked (the dinners' and the programme's forms ask with it too). */
 export function Choice<T extends string | number>(props: ChoiceProps<T>) {
   const { spacing } = useTokens();
   return (

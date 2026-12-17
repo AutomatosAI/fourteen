@@ -2,7 +2,9 @@
 // checked in, "Training tomorrow?" from noon (ask.ts). "I'm in" opens the choice: morning, midday
 // or evening, and what if they like. The group's plans for that day show under it, with "Me too"
 // beside a friend's. Changing your mind ("I'm not now") tells nobody. Every change reads Today
-// again, so the card shows what the server holds. Works before and between seasons.
+// again, so the card shows what the server holds. Works before and between seasons. Who is training
+// now (PRD-004 US-413) is the card's first line; while it asks about tomorrow, one tap there is "I'm
+// in" for today.
 
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -11,6 +13,7 @@ import { StyleSheet, View } from 'react-native';
 import { isApiError } from '../api/errors';
 import { useApiClient } from '../app-state/session';
 import { useOneAtATime } from '../lib/one-at-a-time';
+import type { MemberRef } from '../group/member-ref';
 import { useWhoSees } from '../sharing/use-who-sees';
 import { useTokens } from '../styles/theme';
 import {
@@ -22,10 +25,12 @@ import {
 } from '../today/schemas';
 import { CHECK_IN_COPY } from '../today/strings';
 import { useRefreshDays } from '../today/use-today';
+import { partNow } from '../training-now/now';
+import { TrainingNowLine } from '../training-now/TrainingNowLine';
 import { WhoSees } from '../today/WhoSees';
 import { Button, Card, Pill, SegmentedControl, Text, useToast } from '../ui';
 import { removePlan, setPlan, type NewPlan } from './api';
-import { offersMeToo, plansOf, type PlanDay } from './ask';
+import { checkedInToday, offersMeToo, plansOf, type PlanDay } from './ask';
 import { PART_WORDS, PLAN_COPY } from './strings';
 import { planWords } from './words';
 
@@ -64,9 +69,9 @@ function usePlanChange(date: string) {
   return { run, busy: change.isPending };
 }
 
-function Choose({ start, busy, onSave, onCancel }: ChooseProps) {
+function Choose({ start, part: first, busy, onSave, onCancel }: ChooseProps) {
   const { spacing } = useTokens();
-  const [part, setPart] = useState<PlanPart>(start?.part ?? 'evening');
+  const [part, setPart] = useState<PlanPart>(start?.part ?? first);
   const [type, setType] = useState<CheckInType | null>(start?.type ?? null);
   return (
     <View style={{ gap: spacing.space3 }}>
@@ -97,6 +102,8 @@ function Choose({ start, busy, onSave, onCancel }: ChooseProps) {
 
 type ChooseProps = Readonly<{
   start: Plan | null;
+  /** The part of the day picked to begin with, when there is no plan yet. */
+  part: PlanPart;
   busy: boolean;
   onSave: (plan: NewPlan) => void;
   onCancel: () => void;
@@ -144,7 +151,28 @@ type FriendsProps = Readonly<{
   onMeToo: (plan: NewPlan) => void;
 }>;
 
-export function TrainingCard({ today, day }: Readonly<{ today: Today; day: PlanDay }>) {
+/** Who is training now, with "I'm in" for today where the card asks about tomorrow. */
+function NowOnCard({ today, day, training, now }: TrainingCardProps) {
+  const { run, busy } = usePlanChange(today.date);
+  if (day.day === 'today' || checkedInToday(today)) return <TrainingNowLine members={training} />;
+  if (plansOf(today.plans, 'today').mine !== null) {
+    return <TrainingNowLine members={training} join={{ kind: 'in' }} />;
+  }
+  const onJoin = () => run({ part: partNow(now), type: null });
+  return <TrainingNowLine members={training} join={{ kind: 'offer', busy, onJoin }} />;
+}
+
+export type TrainingCardProps = Readonly<{
+  today: Today;
+  day: PlanDay;
+  /** Who is training now; [] for nobody. */
+  training: readonly MemberRef[];
+  /** The phone's clock. */
+  now: number;
+}>;
+
+export function TrainingCard(props: TrainingCardProps) {
+  const { today, day, training, now } = props;
   const { spacing } = useTokens();
   const { run, busy } = usePlanChange(day.date);
   const [choosing, setChoosing] = useState(false);
@@ -153,12 +181,14 @@ export function TrainingCard({ today, day }: Readonly<{ today: Today; day: PlanD
   return (
     <Card>
       <View style={{ gap: spacing.space3 }}>
+        <NowOnCard {...props} />
         <Text variant="title" level={4} accessibilityRole="header">
           {day.day === 'today' ? PLAN_COPY.today : PLAN_COPY.tomorrow}
         </Text>
         {choosing ? (
           <Choose
             start={mine}
+            part={day.day === 'today' && training.length > 0 ? partNow(now) : 'evening'}
             busy={busy}
             onSave={(plan) => run(plan, () => setChoosing(false))}
             onCancel={() => setChoosing(false)}

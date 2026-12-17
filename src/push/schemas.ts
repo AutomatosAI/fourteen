@@ -16,6 +16,8 @@ export const NotificationsSchema = z.object({
   friendsCheckIns: z.boolean(),
   quietHours: QuietHoursSchema.nullable(),
   muted: z.boolean(),
+  /** Others starting a workout (PRD-004 US-413): undefined from a server before it, and not sent. */
+  friendsTrainingNow: z.boolean().optional().catch(undefined),
 });
 export type Notifications = z.infer<typeof NotificationsSchema>;
 
@@ -37,10 +39,11 @@ export const PUSH_KINDS = [
   'challenge_set',
   'cheer',
   'plan',
+  'training_now',
 ] as const;
 
-/** The kinds a tap opens Today for (PRD-002: the week's challenge, who's training). */
-export const TODAY_KINDS: readonly PushKind[] = ['challenge_set', 'plan'];
+/** The kinds a tap opens Today for (PRD-002: the week's challenge, who's training; PRD-004: now). */
+export const TODAY_KINDS: readonly PushKind[] = ['challenge_set', 'plan', 'training_now'];
 
 /** A push's `data`: its kind, the group it is about and, where there is one, the timeline item. */
 export const PushDataSchema = z.object({

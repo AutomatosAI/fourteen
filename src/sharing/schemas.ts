@@ -24,6 +24,8 @@ export const SharingSchema = z.object({
   weight: SharedWeightSchema.nullable().optional().catch(undefined),
   steps: z.boolean().optional().catch(undefined),
   distance: z.boolean().optional().catch(undefined),
+  /** Tell the group when I start a workout (PRD-004 US-413): undefined from a server before it. */
+  tellOnStart: z.boolean().optional().catch(undefined),
 });
 export type Sharing = z.infer<typeof SharingSchema>;
 
@@ -38,6 +40,12 @@ export function sharingBody(sharing: Sharing): Readonly<Record<string, boolean>>
   const { checkIns, dryDays, tellOnCheckIn, steppedBack } = sharing;
   const switches = { checkIns, dryDays, tellOnCheckIn };
   return steppedBack === undefined ? switches : { ...switches, steppedBack };
+}
+
+/** The PUT that changes "Tell the group when I start a workout": it goes in no other, so a stale
+ * copy of the switches never turns it on or off (left out, it stays as it is: docs/api.md). */
+export function tellOnStartBody(sharing: Sharing, on: boolean): Readonly<Record<string, boolean>> {
+  return { ...sharingBody(sharing), tellOnStart: on };
 }
 
 /**
