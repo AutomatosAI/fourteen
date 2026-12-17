@@ -1,0 +1,1 @@
+{ "name": "Fourteen Fitness", "short_name": "Fourteen", "icons": [{ "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" }], "theme_color": "#090E1F", "background_color": "#090E1F", "display": "browser" }

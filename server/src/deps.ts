@@ -89,6 +89,8 @@ export type Tuning = Readonly<{
   personRefillMs: number;
   /** Requests one address may send to the open routes in a window. */
   addressPerWindow: number;
+  /** The same for the public website's files, in the same window: one view of it loads about thirty. */
+  sitePerWindow: number;
   addressWindowMs: number;
   /** Refused sign-ins (401s) one address may have on /v1 in a window before it is held back. */
   refusalsPerWindow: number;
@@ -111,6 +113,7 @@ export const DEFAULT_TUNING: Tuning = Object.freeze({
   personBurst: 30,
   personRefillMs: 2000,
   addressPerWindow: 60,
+  sitePerWindow: 1200,
   addressWindowMs: 60_000,
   refusalsPerWindow: 30,
   refusalWindowMs: 60_000,

@@ -16,6 +16,11 @@ const ONE_WAY_TO_CLERK = {
   patterns: [{ group: ['@clerk/*'], message: 'Only src/clerk/ calls Clerk: use the Clerk in AppDeps.' }],
 };
 const TEST_FILES = ['src/**/__tests__/**'];
+const BROWSER = [
+  'document', 'window', 'location', 'navigator', 'localStorage', 'performance', 'matchMedia', 'getComputedStyle',
+  'requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout', 'devicePixelRatio', 'innerHeight', 'scrollY',
+  'ResizeObserver', 'IntersectionObserver', 'CustomEvent', 'reportError', 'addEventListener',
+];
 // A second name for the core max-lines rule, so a file can warn at 400 and fail at 800.
 const shapePlugin = { rules: { 'target-file-lines': builtinRules.get('max-lines') } };
 
@@ -37,6 +42,15 @@ export default tseslint.config(
   {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: { globals: { process: 'readonly', console: 'readonly', URL: 'readonly' } },
+  },
+  {
+    // The public website's own scripts: they run in a browser, and fetch stays refused there too.
+    files: ['site/**/*.js'],
+    languageOptions: { globals: Object.fromEntries(BROWSER.map((name) => [name, 'readonly'])) },
+  },
+  {
+    files: ['site/js/first-paint.js'],
+    languageOptions: { sourceType: 'script' },
   },
   {
     plugins: { shape: shapePlugin },

@@ -1,0 +1,89 @@
+/* The hero, the week, the season, the forfeit, the looks and the last call. */
+.hero{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse 45% 60% at 92% -8%,var(--panel),transparent 72%),radial-gradient(ellipse 45% 60% at 38% -12%,var(--panel),transparent 72%),var(--page)}
+.hero h1{font-size:clamp(54px,8vw,120px);line-height:.94;max-width:8ch}
+.hero .copy{position:relative;z-index:2;padding:clamp(28px,5vw,56px) max(5vw,18px) 0;pointer-events:none}
+.hero .copy a,.hero .copy button{pointer-events:auto}
+.lede{font-size:clamp(18px,1.6vw,22px);color:var(--quiet);max-width:32ch;margin-top:20px;text-wrap:pretty}
+#heroboard{width:100%;height:min(74vw,460px);margin-top:16px}
+.tally{display:grid;gap:10px;margin-top:24px}
+.tally p{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+.pips{display:flex;gap:6px;align-items:center}
+.pips i{width:15px;height:15px;border-radius:4px;background:var(--unlit);transition:background .12s,transform .3s var(--spring)}
+.pips i:nth-child(-n+7){border-radius:50%}.pips i:nth-child(7),.pips i:nth-child(12){margin-right:8px}
+.pips i:nth-child(n+13){transform:rotate(45deg) scale(.8)}
+.pips .lit{background:var(--ses);transform:scale(1.15)}.pips .lit:nth-child(-n+7){background:var(--dry)}.pips .lit:nth-child(n+13){transform:rotate(45deg) scale(.95)}
+
+.rules{display:grid;gap:14px;margin-top:28px}.rules li{display:flex;gap:14px;align-items:center}
+.week{display:grid;gap:14px}
+#weekboard{width:100%;aspect-ratio:22/7;max-height:230px}
+.sum{font:600 15px/1.5 var(--mono);color:var(--quiet)}.sum b{font:800 21px var(--head);color:var(--ink)}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.day-col{display:grid;gap:6px;text-align:center;font:600 12px var(--mono);color:var(--quiet)}
+.tog{display:grid;place-items:center;align-content:center;gap:6px;min-height:62px;padding:0;border:0;border-radius:14px;background:var(--raised);font:600 12px/1 var(--body);transition:transform .22s var(--spring),background .12s}
+.tog i{width:14px;height:14px;border:2.5px solid currentColor;border-radius:4px}.tog.dry i{border-radius:50%}
+.tog[aria-pressed=true]{background:var(--ses);color:var(--on-ses);transform:scale(1.05)}.tog.dry[aria-pressed=true]{background:var(--dry);color:var(--on-dry)}
+.tog[aria-pressed=true] i{background:currentColor}
+
+.race{display:grid;gap:16px;margin-top:40px}
+.ctrl{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+#racechart{width:100%;height:clamp(300px,42vw,440px);touch-action:pan-y;cursor:crosshair}
+#racechart .grid{stroke:var(--line);stroke-dasharray:2 7;stroke-linecap:round}
+#racechart .now{stroke:var(--ink);stroke-opacity:.3}
+#racechart text{fill:var(--quiet);font:600 12px var(--mono)}
+#racechart polyline{fill:none;stroke:var(--quiet);stroke-opacity:.55;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#racechart .lead-a{stroke:var(--ink);stroke-opacity:1;stroke-width:4}#racechart .lead-b{stroke:var(--crown);stroke-opacity:1;stroke-width:4}
+#racechart .head{stroke:var(--card);stroke-width:3}#racechart .h1{fill:var(--a1)}#racechart .h2{fill:var(--a2)}#racechart .h3{fill:var(--a3)}#racechart .h4{fill:var(--a4)}#racechart .h5{fill:var(--a5)}
+#racechart .init{fill:var(--ink);font:600 12px var(--body);text-anchor:middle}
+#racechart .name{fill:var(--ink);font:600 13px var(--body)}#racechart .score{font:800 15px var(--head)}
+.weeks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:10px}
+.weeks button{min-height:44px;border:0;border-radius:12px;background:none;font:600 14px var(--mono);color:var(--quiet)}.weeks button[aria-pressed=true]{background:var(--raised);color:var(--ink)}
+.table h3{font-size:28px}
+.table table{width:100%;margin:10px 0;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.table th{font:600 12px var(--mono);color:var(--quiet);text-align:right;padding:8px 3px}
+.table td{padding:11px 3px;text-align:right;border-top:1px solid var(--line)}
+.table th:first-child,.table td:first-child{text-align:left}
+.table .sc{font:800 24px/1 var(--head)}
+.who{display:flex;align-items:center;gap:7px;font-weight:600}
+#season h2{max-width:22ch}
+@media (min-width:960px){.race{grid-template-columns:minmax(0,1fr) 380px}.table{display:flex;flex-direction:column}.table table{flex:1}}
+
+.forfeit{background:var(--panel)}
+.forfeit .lead,.forfeit .mono{color:color-mix(in srgb,var(--ink) 80%,var(--panel))}
+.forfeit .chips{margin-top:28px}
+.slip{background:var(--ink);color:var(--page);border-radius:28px;padding:clamp(22px,3vw,40px);transform:rotate(-2deg);box-shadow:0 40px 80px -30px var(--shadow)}
+.slip .mono,.slip-top span{color:color-mix(in srgb,var(--page) 72%,var(--ink))}
+.slip-top{display:flex;align-items:center;gap:12px;line-height:1.35}.slip-top p span{display:block;font-size:15px}.slip-top .av{width:44px;height:44px;font-size:17px;color:var(--ink)}
+.slip-line{display:grid;align-items:center;min-height:4.3em;margin:20px 0;font:800 clamp(32px,4.4vw,56px)/1.04 var(--head);letter-spacing:-.035em;text-wrap:balance}
+
+.lookhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:24px}.looks .seg{background:var(--raised)}
+.lookgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin-top:36px}
+.look{display:grid;gap:16px;padding:18px;border:0;border-radius:26px;background:var(--page);color:var(--ink);text-align:left;box-shadow:0 0 0 2px var(--line);transition:transform .22s var(--spring)}
+.look[aria-pressed=true]{box-shadow:0 0 0 4px var(--ses)}
+.look span{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;place-items:center;padding:16px;border-radius:16px;background:var(--card)}
+.look span .k{width:14px;height:14px}.look span .k:nth-child(n+8){border-radius:3.5px}.look svg.crown{grid-column:7}
+.look b{font:800 24px var(--head);letter-spacing:-.03em}
+@media (hover:hover){.look:hover{transform:translateY(-4px)}}
+
+.last{text-align:center;background:radial-gradient(ellipse 60% 70% at 50% 0%,var(--panel),transparent 72%),var(--page)}
+.last .wrap{display:grid;justify-items:center}
+#lastboard{width:100%;height:clamp(150px,26vw,330px)}
+@media (max-width:599px){#lastboard{height:64vw}}
+.namer{display:grid;gap:8px;width:min(340px,100%);margin-top:28px;font-weight:600}
+.namer input{min-height:54px;padding:0 20px;border:2px solid var(--line);border-radius:999px;background:var(--card);text-align:center;font-size:18px}
+.namer input::placeholder{color:var(--quiet);opacity:1}.namer small{font-weight:400;color:var(--quiet);font-size:14px}
+.last .lead{text-wrap:balance}
+.last h2{font-size:clamp(60px,11vw,150px);margin-top:56px}
+.last .cta{justify-content:center}.last>.wrap>.mono{margin-top:20px}
+
+@media (min-width:960px){
+  .hero{min-height:min(900px,calc(100svh - 69px));display:grid;align-items:center}
+  #heroboard{position:absolute;inset:0;height:100%;margin:0;z-index:-1;-webkit-mask-image:linear-gradient(90deg,transparent 26%,#000 40%);mask-image:linear-gradient(90deg,transparent 26%,#000 40%)}
+  .hero .copy{padding-block:40px 64px;max-width:calc(660px + 5vw)}
+  .hero h1{max-width:5em}
+}
+@media (min-width:960px) and (max-width:1279px){.hero h1{font-size:6.6vw}.hero .lede{font-size:17px;max-width:30ch}.hero .cta .mono{flex-basis:100%}.hero .tally .mono{max-width:290px}}
+
+/* With less motion asked for there is nothing to play again. With no script there is nothing to work. */
+@media (prefers-reduced-motion:reduce){#replay,#racereplay{display:none}}
+:root:not(.js) :is(#heroboard,.tally,.week,#how .lead,.race,#draw,#forfeit .made,#pint,.looks,#lastboard,.namer,#share,.lights,.progress,a[href='#looks']){display:none}
+:root:not(.js) .wordmark::before{content:'Fourteen';font:800 20px var(--head)}

@@ -5,7 +5,7 @@ The steps that take Fourteen from a merge to a phone, copied whole from the temp
 rule 14.7). The scripts are `scripts/release/`; their tests are `scripts/__tests__/release-*.test.ts`.
 
 Fourteen's EAS project is `@gerard161/fourteen` (`app.json`) and its App Store Connect app is
-"Automatos Fourteen" (`eas.json`, `ascAppId`), made by hand. So the first release is "An app App Store
+"Fourteen Fitness" (`eas.json`, `ascAppId`), made by hand. So the first release is "An app App Store
 Connect already has" below, then `first-release.mjs`.
 
 Before the first submit of every native build, download its IPA and run
@@ -177,13 +177,14 @@ npx eas-cli env:set --environment preview --name EXPO_PUBLIC_SERVER_URL --value 
 A change to the app's JavaScript alone reaches the phones that have a build with the same
 fingerprint. `eas workflow:run testflight.yml` needs the EAS project linked to GitHub; until it is,
 it answers "No repository found for appId". These commands need no link and can never start a build.
-Run them on the owner's word, from a clean checkout of `main` after `npm ci --ignore-scripts`:
+Run them on the owner's word, from a clean checkout of `origin/main`, fetched just before
+(an older one would replace a newer update), after `npm ci --ignore-scripts`:
 
 ```bash
 export EXPO_NO_CAPABILITY_SYNC=1
 npx eas-cli fingerprint:generate -p ios -e preview --json --non-interactive
-npx eas-cli env:exec preview "node scripts/check-release-env.js testflight" --non-interactive
-npx eas-cli update --channel testflight --environment preview --platform ios --message "<what changed>" --non-interactive
+npx eas-cli env:exec preview "node scripts/check-release-env.js testflight" --non-interactive &&
+  npx eas-cli update --channel testflight --environment preview --platform ios --message "<what changed>" --non-interactive
 ```
 
 Publish only when the fingerprint is the one of the build on the phones (`eas build:list`): an

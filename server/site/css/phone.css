@@ -1,0 +1,25 @@
+/* The phones. The screens are the app's own Today and Group (src/today, src/chat), drawn from its
+   code with a made-up group, one picture for each look by night and by day: only the pair the page
+   shows is fetched. README.md (The website) says when to draw them again. */
+[data-look=night][data-light=night] .today{background-image:url(../img/app/today-night-night.webp)}[data-look=night][data-light=night] .group{background-image:url(../img/app/group-night-night.webp)}
+[data-look=night][data-light=day] .today{background-image:url(../img/app/today-night-day.webp)}[data-look=night][data-light=day] .group{background-image:url(../img/app/group-night-day.webp)}
+[data-look=green][data-light=night] .today{background-image:url(../img/app/today-green-night.webp)}[data-look=green][data-light=night] .group{background-image:url(../img/app/group-green-night.webp)}
+[data-look=green][data-light=day] .today{background-image:url(../img/app/today-green-day.webp)}[data-look=green][data-light=day] .group{background-image:url(../img/app/group-green-day.webp)}
+[data-look=late][data-light=night] .today{background-image:url(../img/app/today-late-night.webp)}[data-look=late][data-light=night] .group{background-image:url(../img/app/group-late-night.webp)}
+[data-look=late][data-light=day] .today{background-image:url(../img/app/today-late-day.webp)}[data-look=late][data-light=day] .group{background-image:url(../img/app/group-late-day.webp)}
+[data-look=classic][data-light=night] .today{background-image:url(../img/app/today-classic-night.webp)}[data-look=classic][data-light=night] .group{background-image:url(../img/app/group-classic-night.webp)}
+[data-look=classic][data-light=day] .today{background-image:url(../img/app/today-classic-day.webp)}[data-look=classic][data-light=day] .group{background-image:url(../img/app/group-classic-day.webp)}
+
+/* As tall as --tall allows, so the whole phone is always on screen; its width follows the picture's. */
+.phone{--tall:600px;--edge:9px;position:relative;z-index:3;width:min(100%,calc((var(--tall) - 2*var(--edge))*402/874 + 2*var(--edge)));margin-inline:auto;padding:var(--edge);border-radius:44px;background:var(--page);box-shadow:0 0 0 2px var(--line),0 50px 90px -20px var(--shadow)}
+.screen{position:relative;aspect-ratio:402/874;border-radius:35px;overflow:hidden;background:var(--page) center/100% 100% no-repeat}
+.screen::before{content:'';position:absolute;top:1.7%;left:50%;width:30%;height:3.9%;border-radius:99px;background:#000;transform:translateX(-50%)}
+[data-light=night] .screen::before{box-shadow:0 0 0 1px var(--line)}
+
+.hero .phone{--tall:min(570px,calc(100svh - 110px));margin-block:40px 56px;transform:rotate(4deg)}
+.chatphone{--tall:min(760px,calc(100svh - 110px))}
+@media (min-width:960px){
+  .hero .phone{--tall:min(620px,42vw,calc(100svh - 133px));position:absolute;right:max(5vw,18px);top:50%;margin:0;translate:0 -50%}
+  .chat{padding-block:56px}
+  .chatphone{--tall:min(780px,calc(100svh - 156px))}
+}

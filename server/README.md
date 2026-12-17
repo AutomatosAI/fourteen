@@ -35,6 +35,7 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | --- | --- | --- |
 | `GET /healthz` | (no sign-in) | 200 `{status: "ok", commit}` while the process is up; `commit` is the host's `RAILWAY_GIT_COMMIT_SHA` when it looks like a commit (40 lower-case hex), else `null`. Touches nothing else |
 | `GET /readyz` | (no sign-in) | 200 `{status: "ready"}` when the database answers; 503 `not_ready` when it does not |
+| `GET /` and its files | (no sign-in) | The public website: everything in `site/`, each file under its own path (The website, below) |
 | `GET /j/{code}` | (no sign-in) | The invite link's page: a static page with the code and a `fourteen://join/{code}` link. Never looks the code up |
 | `GET /privacy`, `GET /terms` | (no sign-in) | The privacy policy and the terms, two static pages the app links to. The words are `src/legal/words.ts`: a change to what is kept, who handles it or for how long changes them too |
 | `GET /delete-account` | (no sign-in) | How to delete an account, in the app or by email, and what is deleted and kept: the page the store listing links to. The words are `src/legal/delete-account.ts`, true to delete all (below); the in-app labels are held equal to the app's strings files by its test |
@@ -407,6 +408,26 @@ When Clerk's keys cannot be loaded (Clerk down or slow), the check answers 502 a
 5 seconds (`PAUSE_AFTER_FAULT_MS`, `src/clerk/pause.ts`), answers 502 at once without calling the
 library, then tries again. The key-id limit's own 502 does not start the pause.
 
+## The website
+
+`site/` is Fourteen's public website, plain HTML, CSS and browser modules with no build step and no
+library, served at `/` by `src/routes/site.ts`. Every file in the folder is public. The page loads
+nothing from anywhere else (the fonts are the app's own, cut to the letters a page needs), sets no
+cookie, sends nothing a visitor types, and keeps one thing in the browser: the look they picked.
+
+- `index.html` holds the words. `__ORIGIN__` becomes `INVITE_LINK_BASE_URL`, and `__JOIN__` becomes
+  `JOIN_URL` in `src/routes/site.ts`: the contact page until there is a public test link.
+- `css/base.css` holds the app's four looks, each by night and by day; the colours are the app's
+  tokens (`src/styles/tokens/look-*.ts`). `js/` has one module for each part of the page.
+- `img/app/` holds what the two phones show: the app's own Today and Group screens, drawn in a browser
+  from `src/today` and `src/chat` with a made-up group, 402 by 874 points at twice the size, one for
+  each look by night and by day. A change to either screen's design leaves them behind: draw them
+  again, and never from a real group.
+- The policy refuses an inline script or style, so none is written: `src/__tests__/site.test.ts`.
+- The try-it week counts as the server scores: `src/__tests__/site-week.test.ts` holds the two
+  together, so a change to the scoring rules changes `site/js/score.js` too.
+- `img/og.png` is the picture a shared link shows (1200 by 630): the hero by night.
+
 ## Limits
 
 - **Per person**, on every signed-in route: a burst of 30 requests, one coming back every 2
@@ -414,7 +435,8 @@ library, then tries again. The key-id limit's own 502 does not start the pause.
   server key and one Clerk secret key, so one person's loop must not spend everyone's.
 - **Per address**, on the open routes (`/healthz`, `/readyz`, `/j/{code}`, the three legal pages
   and the two `/.well-known` files): 60 requests a minute from one address
-  (`src/http/address-limit.ts`).
+  (`src/http/address-limit.ts`). The public website's files have a count of their own, 1200 a
+  minute: one view of the page loads about thirty.
 - **Wrong invite codes**, on `GET /v1/invites/{code}` and `POST /v1/invites/{code}/join`
   (`src/http/wrong-code-limit.ts`): 10 answers of 404 `invite_not_found` to one person, or 30 to
   one address, in 15 minutes, and every code is answered 429 until the window ends, a good one

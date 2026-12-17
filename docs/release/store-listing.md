@@ -8,19 +8,15 @@ sells nothing). Limits marked "check on screen" were not read in the consoles he
 
 ## Name
 
-`app.json` `expo.name` and `src/brand/strings.ts` `APP_NAME`: **Fourteen**. Play's limit is 30,
-Apple's 30.
+Limit 30 on both stores.
 
 ```text
-Fourteen
+Fourteen Fitness
 ```
 
-**Owner decision.** App Store Connect's record is named "Automatos Fourteen"
-(`docs/release/README.md`), and an App Store name must be unique. PRD-001 D4 calls Fourteen a working
-name, and its App Store listing, domain and trademark are not checked (PRD-001, section 17).
-Options, recommendation first: (1) "Fourteen" on both stores if App Store Connect accepts it; (2)
-"Automatos Fourteen" on both, as App Store Connect already holds it; (3) "Fourteen" on Play and
-"Automatos Fourteen" on the App Store. The home screen shows "Fourteen" whichever is chosen.
+**Decided (16 December 2026).** Plain "Fourteen" was refused: an App Store name must be unique. The
+app itself stays **Fourteen**, on the home screen and in its own words (`app.json` `expo.name`,
+`src/brand/strings.ts` `APP_NAME`).
 
 ## Google Play
 

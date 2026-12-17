@@ -1135,6 +1135,10 @@ A photo is deleted 90 days after it was uploaded, with its line, from the server
 
 Off unless the server is set: then no coach is ever sent a picture, and a photo is only ever a photo line or a check-in's picture. On: Chef's private thread takes a food photo ([`POST /v1/coaches/{coach}/turns`](#post-v1coachescoachturns)), and a group post that mentions a coach takes one ([`POST /v1/groups/current/chat/messages`](#post-v1groupscurrentchatmessages)). Automatos's limits are 2 MB decoded and a JPEG or PNG; the server sends the stored JPEG as it is. When Automatos refuses the picture (`413` or `422`), the answer is `422 picture_refused` with one plain sentence, and nothing was sent.
 
+## Not under `/v1`: the website
+
+`GET /` is Fourteen's public website and its files (`server/site/`, `server/README.md`, "The website"): no sign-in, no cookie, a Content-Security-Policy that allows only this server's own files, and a per-address limit of its own. The app never calls it.
+
 ## Not under `/v1`: the privacy policy, the terms and deleting an account
 
 `GET /privacy` and `GET /terms` are two static pages, with no sign-in, that the app links to from Welcome and the consent step. They are sent as the invite page below is: no script, no cookie, nothing loaded from anywhere else, a strict Content-Security-Policy, and limited per address.

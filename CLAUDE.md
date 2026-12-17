@@ -164,7 +164,7 @@ targets/widget/       the iPhone's WidgetKit extension (Swift), linked by @bacon
                       scripts/generate-widget-theme.ts and held by a test
 index.ts              the entry (package.json "main"): expo-router's, then the widgets' task
 scripts/              release-env guard, key scan, sync-core, check-routes, licences, the Android icons; release/ (first release, state check, IPA and APK scans)
-server/               Fourteen's server, its own package
+server/               Fourteen's server, its own package; server/site/ is the public website it serves at /
 ```
 
 Code rules: HTTP only through `src/api/`; zod at every boundary; files 200–400 lines (never over

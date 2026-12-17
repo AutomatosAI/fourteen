@@ -7,7 +7,7 @@
 #      commit null (CI sets no RAILWAY_GIT_COMMIT_SHA);
 #   2. GET /v1/me with no token, a malformed header, and a token with a JWT's shape that is not a
 #      JWT: each 401 unauthorized in the envelope with a request id, and none of them asks Clerk;
-#   3. an unknown path is 404 in the envelope; the invite page GET /j/{code} answers 200 with no
+#   3. an unknown path is 404 in the envelope; the website's page and files are in the image; the invite page GET /j/{code} answers 200 with no
 #      sign-in, its Content-Security-Policy, no cookie and no script;
 #   4. on the real Postgres: the live chat's own connection LISTENs (a live.listening line), and
 #      the erase command (docs/release/delete-requests.md) runs in the image and answers "none"
@@ -134,8 +134,11 @@ expect_envelope 401 unauthorized "$(call GET /v1/me)" "no token"
 expect_envelope 401 unauthorized "$(call GET /v1/me 'Bearer not-a-token')" "a malformed header"
 expect_envelope 401 unauthorized "$(call GET /v1/me "Bearer $NOT_A_JWT")" "a token that is not a JWT"
 
-echo "3. an unknown path is 404 in the envelope; the invite page and the two legal pages answer with their policy"
+echo "3. an unknown path is 404 in the envelope; the website, the invite page and the two legal pages answer with their policy"
 expect_envelope 404 not_found "$(call GET /no-such-path)" "an unknown path"
+for file in "" css/base.css js/main.js img/og.png; do
+  [ "$(curl -s -o "$OUT/page" -w '%{http_code}' "$BASE/$file")" = "200" ] || fail "the website's /$file did not answer 200"
+done
 page_status=$(curl -s -D "$OUT/page-headers" -o "$OUT/page" -w '%{http_code}' "$BASE/j/$INVITE_CODE")
 [ "$page_status" = "200" ] || fail "the invite page answered $page_status, not 200"
 grep -qi "^content-security-policy: default-src 'none'" "$OUT/page-headers" || fail "the invite page has no strict policy"
