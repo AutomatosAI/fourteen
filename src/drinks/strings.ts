@@ -1,5 +1,6 @@
 // User-facing copy for drinks not had and money kept (PRD-002 US-208). "About", because it is
-// worked out from a usual week. Never sent, and the words say so.
+// worked out from a usual week. The usual week is never sent, and the words say so; the money kept goes
+// only when the person adds it to the group's goal (src/goal).
 
 export const DRINKS_COPY = Object.freeze({
   row: 'Drinks not had',
