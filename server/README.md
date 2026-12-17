@@ -99,6 +99,12 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `DELETE /v1/groups/current/chat/events/{id}/cheer` | gated | Takes the cheer back |
 | `PUT /v1/plans/{date}` | gated | The person is in for a session today or tomorrow, in every group where the date is one of those |
 | `DELETE /v1/plans/{date}` | gated | Takes the plan back in every group |
+| `POST /v1/week-plan/proposal` | gated | The week's sessions as a rule suggests them (`src/plans/propose.ts`); keeps nothing |
+| `PUT /v1/week-plan` | gated, the wording `2027-05` | The person's week, whole from today on, in every group that takes it |
+| `GET /v1/week-plan` | gated | Their days of the week, and who in the group is in on each day |
+| `DELETE /v1/week-plan/days/{date}` | gated | Takes a day out in every group, a waiting day or a plan |
+| `PUT /v1/big-nights/{date}` | gated, the wording `2027-05` | Tells one group about a big night, today to 13 days ahead |
+| `DELETE /v1/big-nights/{date}` | gated | Takes it back, whichever group was told |
 | `POST /v1/photos` | gated, photos | Takes a JPEG (raw bytes, `Idempotency-Key`), strips its metadata and keeps it (`src/photos/upload.ts`) |
 | `GET /v1/photos/{id}` | gated | The picture, to its person or a member of its own group who may see it (`src/photos/access.ts`) |
 | `DELETE /v1/photos/{id}` | gated | Its person deletes it, wherever it is |
@@ -256,6 +262,18 @@ is read only through the group's state (`GroupState.season`) and `src/scoring/we
 to a new seq; a member's first cheer of a line is marked in `cheers_pushed` and only that one is
 pushed, so a cheer taken back and given again pushes nothing more; a plan is its `plan` line, one a member a day. Both are cut per reader as the lines
 are: blocks either way, and the `checkIns` switch for plans.
+
+**The week plan** (`src/plans/propose.ts`, `week-*.ts`, `tell.ts`): a day of a week is in one place,
+never both: its `plan` line once it is today or tomorrow on the group's clock, a row in `week_plans`
+until then. Every write of a plan or a week takes the group's lines, then the member's row, so a tap
+on Today, a week kept and the noon job never leave two. The one `week_planned` line a member a week
+(`week-line.ts`) goes when the last day of that week does. `propose.ts` is pure: the clock, the
+sessions, the others' days and the nights come in as arguments. `tell.ts` decides a plan's push for
+all three ways a plan is made.
+
+**Big nights** (`src/big-nights/`): a night is its `big_nights` row and its `big_night` line, written
+and taken back together, one a person a date across their groups (a write takes every one of their
+groups' locks). A night kept as "Just me" never reaches the server.
 
 **The round-up** (`src/chat/round-up.ts`) runs every minute, with the clock passed in: for each
 group whose week is due (Sunday at 19:00 in its zone, or the season's last day), the `round_up`
@@ -611,6 +629,10 @@ draft: `draft.made` (the coach, `kind`: `workout` or `recipe`, `count`: the asks
 `book.shared`, `book.unshared`, `challenge.set` and `challenge.swapped` (the group, `kind`),
 `cheer.set`, `cheer.removed`, `plan.set`, `plan.removed` and `plans.deleted` (a count).
 
+PRD-004's week events hold the person, a group and counts, never a date, a part of the day or a kind
+of night: `week_plan.set`, `week_plan.day_removed`, `week_plans.turned` (a count), `big_night.told`,
+`big_night.removed` and `big_nights.deleted` (a count).
+
 Photos' events hold ids, kinds and counts only, never a byte, an alt text or a caption:
 `photo.uploaded`, `photo.attached` (`kind`: `chat` or `check_in`), `photo.deleted` and
 `photos.expired` (a count).
@@ -680,6 +702,8 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `weight_shares` | One shared percent a membership: the season, the week of the last update, `counts` and `base` (the figure that counts and where the week started, in tenths of a percent). Never the percent sent, never kilos. Goes with the membership, on a stop, when the group's next season begins and 30 days after the season ends | A figure outside -5.0 to 30.0 or lower than a week allows (`weight_shares_within_a_week`) |
 | `activity_shares`, `activity_weeks` | Steps and distance shared (`migrations/1797638400000_fourteen-steps-and-distance.sql`): a switch a membership and kind, and one total a membership, kind, season and week (0 to 2,000,000), dropped with the switch, the membership or the season. Never a single reading; nothing derived | A kind but `steps` or `distance`; a total out of range; a total with no switch |
 | `coach_threads`, `reports` | `physio` and `sleep` added to the coaches the two checks take (`migrations/1797465600002_fourteen-more-coaches.sql`) | An unknown coach |
+| `week_plans` | A day of a member's week plan that is not a plan yet (`migrations/1797724800001_fourteen-week-plan-and-big-nights.sql`, as is the next): the day, the part of the day, the kind of session or null. Goes with the membership, at noon the day before (it becomes its `plan` line) and once the day has gone by | A second row a member a day; an unknown part or kind |
+| `big_nights` | A night told to the membership's group: the date, the kind, its line, when it was told, when its 16:00 push was claimed. Goes with the membership, with its line, and two days after its date | A second row a member a day; an unknown kind; a second row for one line |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
 `reports`, which keeps its words with the reporter and the author set to null, and `seasons.added_by`,
@@ -729,6 +753,11 @@ once by a claim in the database, and one's failure never stops the others:
   `challenge_set` push; the `challenges` row is the claim. Then each group's `challenge_done` lines
   for the weeks whose check-ins can still change are put right.
 - **Old plans**: plans for days more than 7 days ago (UTC) become tombstones, their cheers deleted.
+- **The week plan** (`src/plans/week-job.ts`): from noon on a group's clock, each day of a week plan
+  that is tomorrow there becomes a plan, with its push. Run late, a day that is today becomes a plan
+  with no push and one gone by is deleted. The row deleted is the claim.
+- **Big nights** (`src/big-nights/jobs.ts`): from 16:00 to 17:00 on a night's day, its one push
+  (`pushed_at` is the claim); two days after its date, the night goes and its line becomes a tombstone.
 - **Drafts' receipts**: receipts in `draft_receipts` more than a day old are deleted.
 
 ## Push

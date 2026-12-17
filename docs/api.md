@@ -79,15 +79,15 @@ A person is in up to 5 groups at once, and a group holds up to 20 people.
 
 Nothing tells a group's members that a person is in another: no answer, event line, push or word given to a coach names or counts one.
 
-**Which group a route means.** Every route about one group takes `?group={groupId}`: everything under `/v1/groups/current`, and `GET /v1/today`, `GET /v1/boards`, `GET /v1/me/days`, `/v1/me/sharing`, `/v1/me/weight-share`, `/v1/me/notifications` (for `muted`), `POST /v1/pint`, `GET /v1/book`, `/v1/book/{id}/share`, `POST /v1/book/{id}/copy` and `/v1/check-ins/{date}/photo`. A value without a group id's shape is `400 invalid_request`; a group the caller is not in now is `404 no_group`, the same as one that does not exist.
+**Which group a route means.** Every route about one group takes `?group={groupId}`: everything under `/v1/groups/current`, and `GET /v1/today`, `GET /v1/boards`, `GET /v1/me/days`, `GET /v1/week-plan`, `POST /v1/week-plan/proposal`, `PUT /v1/big-nights/{date}`, `/v1/me/sharing`, `/v1/me/weight-share`, `/v1/me/notifications` (for `muted`), `POST /v1/pint`, `GET /v1/book`, `/v1/book/{id}/share`, `POST /v1/book/{id}/copy` and `/v1/check-ins/{date}/photo`. A value without a group id's shape is `400 invalid_request`; a group the caller is not in now is `404 no_group`, the same as one that does not exist.
 
 With no `group`: for a person in one group, that one. For a person in several, a `GET` answers for the one they joined first, and any other method is `400 group_needed`: the server never guesses which group a write is for. In none: `404 no_group`.
 
-**What goes to every group.** One session, one dry answer, one set of targets, one plan. `POST /v1/check-ins`, `DELETE /v1/check-ins/{date}`, `PUT /v1/dry-days/{date}`, `PUT /v1/plans/{date}`, `DELETE /v1/plans/{date}` and `PUT /v1/me/targets` are kept in each of the person's groups, in one transaction. Each group judges the day on its own clock and season by its own rules ([The season's days](#the-seasons-days)), and one that does not take it is passed over. The answer is that of the group `?group=` names (the one joined first with none named) when it took the write, else of the first that did. It is a refusal only when no group took it: the named group's own. Taking something back takes it back wherever the day is open.
+**What goes to every group.** One session, one dry answer, one set of targets, one plan, one week plan. `POST /v1/check-ins`, `DELETE /v1/check-ins/{date}`, `PUT /v1/dry-days/{date}`, `PUT /v1/plans/{date}`, `DELETE /v1/plans/{date}`, `PUT /v1/week-plan`, `DELETE /v1/week-plan/days/{date}` and `PUT /v1/me/targets` are kept in each of the person's groups, in one transaction. Each group judges the day on its own clock and season by its own rules ([The season's days](#the-seasons-days)), and one that does not take it is passed over. The answer is that of the group `?group=` names (the one joined first with none named) when it took the write, else of the first that did. It is a refusal only when no group took it: the named group's own. Taking something back takes it back wherever the day is open.
 
-**What belongs to one group.** Its season, targets bars, boards, crown, challenge, forfeit, chat, round-up and banter level; and the person's sharing switches, Step back, shared percent and mute in it. A photo on a check-in goes to one group, and so does a pint press told to a group.
+**What belongs to one group.** Its season, targets bars, boards, crown, challenge, forfeit, chat, round-up and banter level; and the person's sharing switches, Step back, shared percent and mute in it. A photo on a check-in goes to one group, and so does a pint press told to a group, and a big night ([Big nights](#big-nights)).
 
-**Joining another group** copies the person's targets into it. Nothing else comes along: no past check-in, dry answer or plan. Their days in it start the day they join, as for anyone.
+**Joining another group** copies the person's targets into it. Nothing else comes along: no past check-in, dry answer, plan, week plan or big night. Their days in it start the day they join, as for anyone.
 
 **Pushes.** One thing a person does is pushed to another person once, however many groups they share.
 
@@ -330,7 +330,8 @@ Everything the Today place shows, worked out by the server.
       }
     ],
     "tomorrow": []
-  }
+  },
+  "bigNight": null
 }
 ```
 
@@ -347,10 +348,11 @@ Everything the Today place shows, worked out by the server.
 - `streak.state` says which words the app shows: `running` (the count stands), `waiting` (yesterday is still open and not answered), `restarts` (the last closed day was a drink or missed: it starts again tonight) or `starts` (nothing counted yet).
 - `streak.days` counts `dry` answers back from today: today unanswered is passed over; yesterday unanswered while open is passed over and makes the state `waiting`; a drink, or a closed day with no answer, ends it; so does a day in a week the person was not doing dry days (quietly: `starts` if nothing was counted). A dry answer today counts at once.
 - `yesterday.open` is true until noon.
-- For a person in several groups, everything here is the named group's, with two exceptions that are the person's own: `dry.today`, `dry.yesterday` and `checkInDays` say what is open in any of their groups (a day's answer is the same in each that took it), and so do `plans` of the caller's own.
+- For a person in several groups, everything here is the named group's, with two exceptions that are the person's own: `dry.today`, `dry.yesterday` and `checkInDays` say what is open in any of their groups (a day's answer is the same in each that took it), and so do `plans` of the caller's own. `bigNight` is the person's too.
 - `pint` carries the follow-up, when one is waiting ([The next morning](#the-next-morning)), and the count of presses.
 - `challenge` is the current week's challenge, `null` when the week has none (yet); `challengesDone` counts the person's this season ([The week's challenge](#the-weeks-challenge)).
 - `plans` is who is in today and tomorrow on the group's clock, in the order the plans were made ([Plans](#plans)).
+- `bigNight` is `{ "kind" }` when the person told a group about a night that is today, whichever of their groups they told, else `null` ([Big nights](#big-nights)). Only the person's own; another member's is its line in the chat. A night kept on the phone ("Just me") is not here: the server never has it.
 
 ### `GET /v1/me/days?from=2027-01-01&to=2027-01-31`
 
@@ -656,13 +658,15 @@ When nothing has been posted in the room since `after`, the server answers from 
 | `plan`           | `{ "member", "date", "part": "evening", "type": "run" }`                           | A member's plan for a day ([Plans](#plans)): one a member a day, changed in place, taken back with the plan                                                                                                           |
 | `challenge_set`  | `{ "kind" }`                                                                       | The week's challenge is set ([The week's challenge](#the-weeks-challenge)); changed in place by the owner's swap                                                                                                      |
 | `challenge_done` | `{ "member" \| null, "kind" }`                                                     | A member does the week's challenge (`member` `null`: the group did `everyone_trains`). Taken back when a check-in taken back undoes it                                                                                |
+| `week_planned`   | `{ "member", "week": "2027-01-18" }`                                               | A member keeps a week plan ([The week plan](#the-week-plan)), `week` its Monday: one a member a week, never how many days. Left as it is by later changes; taken back once no day of that week is left                |
+| `big_night`      | `{ "member", "date", "kind": "wedding" }`                                          | A member tells this group about a big night ([Big nights](#big-nights)). Changed in place; taken back with the night, and gone two days after `date`                                                                  |
 | `season`         | `{ "startsOn": "2027-01-01", "endsOn": "2027-01-31" }`                             | A season the owner added begins (its first day on the group's clock), once a season; never for the season a group started with                                                                                        |
 
 No event line holds a weight, a place, a route or a heart rate. No event line, photo or caption is ever given to a coach. An app older than the `photo` type drops the line (it reads only the types it knows), and ignores `photo` on a check-in.
 
-A line about a friend (`check_in`, `plan`, `book`, and `challenge_done` with a `member`) also carries `"cheers": { "count", "you", "by": [member] }` ([Cheers](#cheers)). An old app drops a line of a type it does not know and reads the fields it knows of the rest.
+A line about a friend (`check_in`, `plan`, `book`, `week_planned`, `big_night`, and `challenge_done` with a `member`) also carries `"cheers": { "count", "you", "by": [member] }` ([Cheers](#cheers)). An old app drops a line of a type it does not know and reads the fields it knows of the rest.
 
-What each reader sees is worked out per reader, after the page's cursors (`server/src/chat/visible.ts`): another member's check-in lines while that member shares check-ins ([What the group sees](#what-the-group-sees)), and nothing of a person the reader blocked ([Block](#block)). A `book`, `plan` or `challenge_done` line is not shown between two people when either blocked the other, and a `plan` or `challenge_done` line of another member follows their `checkIns` switch as a check-in line does. So a page can hold fewer than `limit` items while `more` is true; the cursors still move on. When a member switches `checkIns` off or on, their check-in lines come in the next poll: in `gone` for the others while off, as items again when on. A block or an unblock changes what the newest page and older pages show; the app reads the newest page again after either.
+What each reader sees is worked out per reader, after the page's cursors (`server/src/chat/visible.ts`): another member's check-in lines while that member shares check-ins ([What the group sees](#what-the-group-sees)), and nothing of a person the reader blocked ([Block](#block)). A `book`, `plan`, `challenge_done`, `week_planned` or `big_night` line is not shown between two people when either blocked the other, and a `plan`, `challenge_done` or `week_planned` line of another member follows their `checkIns` switch as a check-in line does. So a page can hold fewer than `limit` items while `more` is true; the cursors still move on. When a member switches `checkIns` off or on, their check-in lines come in the next poll: in `gone` for the others while off, as items again when on. A block or an unblock changes what the newest page and older pages show; the app reads the newest page again after either.
 
 ### `GET /v1/groups/current/chat/live`
 
@@ -766,6 +770,13 @@ The week is not final at 19:00 on Sunday (Sunday's dry answers stay open until M
 - `onCourse` is true when `done` is at least `target` × the season's days so far (today counted) ÷ the season's days, rounded up.
 
 **Auto's words.** Auto is given names and plain facts in words, in this order: who leads, who shares the lead, who holds the crown, who rose most on last week, who met their session target, and whether each bar is on course. It also gets the banter level. It is given no figure of any kind (R6, FR-13). Its message is an ordinary coach message, after the `round_up` line.
+
+**The week ahead.** After those, when there is anything to say of it, Auto is given the calendar week after the round-up's, as it stands when the ask is sent, in fixed words with a day by its name and never a date:
+
+- who is in together: each day two or more of them plan to train (`"Sam" and "Bob" are in on Wednesday.`), from plans and week plans alike, never when in the day or what kind;
+- the big nights told to this group (`"Sam" has a wedding on Saturday.`). A night told to another of the person's groups is not among them.
+
+Both name only current members who have agreed to a wording the server takes and share check-ins: one who keeps them private or has stepped back is not named, their told night included (its line is still in the chat). The round-up is one message to the whole room, so a member who is in a block, in either direction, with another current member of the group is in neither fact: what the timeline hides between two people is not told to one of them here. A day left with one name has no fact. Nothing in the facts says that anybody was left out. The table's facts above do not change with a block, as the boards do not.
 
 If Automatos is down, the table still shows (it is the server's own line), and the ask is tried once more 30 minutes later, with the same key. If that fails too, the week has no words. Each time the ask is sent, Auto is given only the people the table may hold at that moment (a current member who has agreed to the current wording and shares both check-ins and dry days), ranked again among themselves: one who stopped sharing or left between the line and the ask is not in Auto's words.
 
@@ -915,7 +926,7 @@ A `challenge_done` line is written for each member who does it, and one with no 
 
 ## Cheers
 
-`PUT` and `DELETE /v1/groups/current/chat/events/{id}/cheer` → `204`: one cheer a member a line, taken back with `DELETE`. A line takes cheers when it is a `check_in`, a `plan`, a `book` line or a `challenge_done` with a `member`. One's own line is `400 invalid_request`; a line the caller cannot see, of a person the caller blocked or who blocked the caller, or that takes no cheers, is `404 not_found`.
+`PUT` and `DELETE /v1/groups/current/chat/events/{id}/cheer` → `204`: one cheer a member a line, taken back with `DELETE`. A line takes cheers when it is a `check_in`, a `plan`, a `book`, a `week_planned` or a `big_night` line, or a `challenge_done` with a `member`. One's own line is `400 invalid_request`; a line the caller cannot see, of a person the caller blocked or who blocked the caller, or that takes no cheers, is `404 not_found`.
 
 The line carries `"cheers": { "count", "you", "by": [member] }`, oldest cheer first. A cheer by a person the reader blocked, or who blocked the reader, is not shown or counted to them. A cheer or its taking back brings the line again in the next poll. The one whose line it is gets a `cheer` push for a member's first cheer of that line only: a cheer taken back and given again is never pushed again.
 
@@ -926,7 +937,95 @@ The line carries `"cheers": { "count", "you", "by": [member] }`, oldest cheer fi
 - One plan a member a day: a second `PUT` changes it in place and says nothing to anyone.
 - Today's `plans`: `{ "today": [plan], "tomorrow": [plan] }`, a plan `{ "member", "part", "type" }`. Another member's shows while they share check-ins and neither of the two blocked the other.
 - The first plan of tomorrow in the group, by a member who shares check-ins, is pushed to the others (`plan`). A later plan, a change or a plan taken back and made again pushes nothing.
+- The date may also be a day of the person's week plan: the plan takes that day's place there ([The week plan](#the-week-plan)), and a plan taken back is not made again at noon. In a group where the date is later than tomorrow and waits in the week plan, the day follows: changed, or gone.
 - A plan's line goes when the plan is taken back. Plans for days more than 7 days ago are deleted, their lines with them (a poll lists them in `gone`).
+
+## The week plan
+
+The sessions a person means to do in a week, kept ahead. It works with no season: on the day a group is started, in a warm-up and between seasons. A week is named by its Monday, and is this week or the next one on the group's clock.
+
+A day of it is a `plan` ([Plans](#plans)) once it is today or tomorrow on the group's clock, and waits until then. At 12:00 the day before, the server turns a waiting day into its plan, with the line and the push a plan makes, as if the person had tapped it. A server that was down at noon catches up: a day that is today by then becomes a plan with no push, and a day gone by is dropped. So a week never puts more than two `plan` lines in the chat at once.
+
+A day: `{ "date": "2027-01-20", "part": "morning" | "midday" | "evening", "type": null }`, `type` a check-in type or `null`.
+
+### `POST /v1/week-plan/proposal`
+
+The week's sessions, suggested. `{ "week": "2027-01-18", "avoid": ["2027-01-22"] }` → `200 { "week", "days": [day] }`, in date order. Nothing is kept: the app shows it, the person changes what they like, and `PUT` keeps it.
+
+- `avoid` (may be left out) is the big nights the phone keeps to itself: up to 14 dates, each in that week or the evening before its Monday. It is used for this answer, kept nowhere and logged nowhere. The nights the person told a group are added by the server; the app need not send them.
+- It is a rule, not a model, so the screen carries no AI caption. It works from the person's own check-ins, target and groups; a person with no history gets days spread from the start of the week, in the evening.
+- **How many:** their `sessionsAWeek` that week, less the days of it they have trained on and the plans already standing. `days` can be empty: the target is met, or the week is over.
+- A plan already standing is in `days` as it is, with its `type`. Every other day has `type: null`. Days waiting in an earlier week plan are not: the proposal is made afresh.
+- **Which days**, of those left (never one with a check-in; today only while a part of it is left: morning to 11:00, midday to 16:00, evening to 21:00): the set with the fewest days running, so none two days running while there is room; then the weekdays they trained on most in the last 28 days; then the days most others are in, as the caller may see them; then the earliest.
+- **When:** the part of the day they usually start on that weekday; else the one most of the others in that day are in; else the one they usually start; else the evening. Never the morning after a night in `avoid` or told, nor that evening: the next part of the day that is free is used.
+- `400 invalid_request` for a `week` that is no Monday or neither of the two weeks, or a date in `avoid` outside them. `400 group_needed` for a person in several groups who names none. `404 no_group`.
+
+### `PUT /v1/week-plan`
+
+`{ "week": "2027-01-18", "days": [day] }` → `200 { "week", "days" }`, the days as kept. `type` may be left out.
+
+- **It is the whole week from today on.** A day of the week not in `days` goes: a waiting day with nothing said to anyone, a plan as `DELETE /v1/plans/{date}` takes it back. Days gone by are not touched and cannot be sent. So the app sends every day it shows, the plans made by a tap on Today included. `days: []` takes the week back. The same week sent twice changes nothing and says nothing.
+- A day that is today or tomorrow becomes a plan at once, tomorrow's with the push a plan makes when it is the group's first. A week kept on a Sunday writes Monday's line at once, and Tuesday's on Monday at noon.
+- A day with a check-in on it is taken like any other: a plan and a check-in stand side by side.
+- It goes to each of the person's groups for which `week` is this week or the next on its own clock, in one transaction. Each keeps the days that are not before its own today. `?group=` is never needed: it only says whose clock the answer is read on.
+- `403 more_consent_required` without the wording `2027-05`, also for `days: []` (`DELETE` takes days out without it). `400 invalid_request` for a `week` that is this or next in none of their groups, more than seven days, a date twice or outside the week. `409 day_closed` for a day before today in every group that takes the week: nothing is kept. `404 no_group`.
+
+### `GET /v1/week-plan?week=2027-01-18`
+
+```json
+{
+  "week": "2027-01-18",
+  "days": [{ "date": "2027-01-20", "part": "evening", "type": "run" }],
+  "together": [
+    {
+      "date": "2027-01-20",
+      "members": [
+        {
+          "member": { "memberId": "…", "displayName": "Sam", "you": true },
+          "part": "evening",
+          "type": "run"
+        },
+        {
+          "member": { "memberId": "…", "displayName": "Bob", "you": false },
+          "part": "evening",
+          "type": null
+        }
+      ]
+    }
+  ]
+}
+```
+
+- Both lists hold the days from today on, on the group's clock: days gone by are left out, so late in the week they are short.
+- `days` are the caller's own, plans and waiting days alike, whichever of their groups they are kept in.
+- `together` is the group's week: each day somebody is in, in date order, the members in the order `GET /v1/groups/current` lists them, the caller included. A day with nobody in is not there. "In together" is two or more `members`; "Me too" is a day whose `members` hold no `you`.
+- Another member is there while they share check-ins and neither of the two blocked the other, as in Today's `plans`. So it is the same for every member apart from their own row and blocks, and nothing says that anybody is left out.
+- In a group the person joined after they kept the week, their own days show to them and to nobody else until they keep the week again.
+- `400 invalid_request` for any other `week`, none, or another parameter. With no `?group=`, the group joined first. `404 no_group`.
+
+### `DELETE /v1/week-plan/days/{date}`
+
+`204`: takes a day out in every group of the person's, a waiting day or a plan, also when there was none. `409 day_closed` for a day before today in every group. `404 no_group`.
+
+**The line.** `week_planned` is written the first time a week is kept with a day in it, and is never pushed. Later changes leave it as it is. It goes when no day of that week is left, waiting or a plan, and the same line comes back if the week is kept again. The app never says how many days: the number is only the person's.
+
+## Big nights
+
+A hard night ahead that a person tells one group about, so it can back them. One kept as "Just me" stays on the phone, and no route takes it.
+
+`PUT /v1/big-nights/{date}` `{ "kind": "night_out" | "work_do" | "wedding" | "stag_or_hen" | "match" | "birthday" | "other" }` → `204`: tells the group `?group=` names, with a `big_night` line there.
+
+- `date` is today to 13 days ahead on that group's clock, else `409 day_closed`. `403 more_consent_required` without the wording `2027-05`. `400 group_needed` for a person in several groups who names none: telling is a choice of group each time, as a pint press is. `400 invalid_request` for another kind, or anything beside it. `404 no_group`.
+- One a person a date. Told again to the same group with another `kind`, the line changes in place; told to another group, the first group's line is taken back.
+- Like a pint line, it is the person's choice each time: it shows with `checkIns` off and to and about a member who stepped back. Between two people when either blocked the other, it does not.
+
+`DELETE /v1/big-nights/{date}` → `204`: takes the night and its line back, whichever group it was told to, also when there was none. It needs no `?group=` and no newer wording.
+
+**The push.** At 16:00 on the day, on the group's clock, the others are told once: "{Name}'s big night is tonight. Back them." A night told from 16:00 on its own day is not pushed, nor is one taken back and told again after it. One whose quiet hours hold 16:00 gets none later. If the server was down from 16:00 to 17:00, the night has no push.
+
+**How long.** Two days after `date` (at midnight on the group's clock) the night and its line are deleted: a poll lists the line in `gone`.
+
+The line in words ("has a wedding on Saturday") is among what a coach mentioned in that group is given, as other lines are, and the round-up may be given it ([The Sunday round-up](#the-sunday-round-up)). Nothing of a night told to another group is.
 
 ## What the group sees
 
@@ -934,12 +1033,12 @@ The line carries `"cheers": { "count", "you", "by": [member] }`, oldest cheer fi
 
 The person's switches in their current group, kept on their membership: `{ "checkIns": true, "dryDays": true, "tellOnCheckIn": true, "steppedBack": false, "weight": null, "steps": false, "distance": false }`. The first three are `true` when they join, and `PUT` takes all three; `steppedBack` ([Step back](#step-back)) may be left out, and then stays as it is. `weight` is what they share ([Share as percent](#share-as-percent)), `{ "counts": -1.6 }` or `null`; a `PUT` that carries it is `400 invalid_request`. `steps` and `distance` say whether the person shares that week's total ([Steps and distance shared](#steps-and-distance-shared)); they are changed only by those routes, and a `PUT` that carries either is `400 invalid_request`. The answer is the same shape. `404 no_group`. A new membership starts as if new.
 
-- `checkIns` off: the person's check-in, plan and challenge-done lines are on nobody else's timeline, in no push and in nothing sent to Automatos; their plans are in nobody else's Today, they are in no one else's `doneBy`, and `everyone_trains` does not count them. They are on no sessions board, not counted in the group's sessions bar, and other members read their `trained` in Today as `null`.
+- `checkIns` off: the person's check-in, plan, week-planned and challenge-done lines are on nobody else's timeline, in no push and in nothing sent to Automatos; their plans are in nobody else's Today, their week plan in nobody else's `together`, they are in no one else's `doneBy`, and `everyone_trains` does not count them. They are on no sessions board, not counted in the group's sessions bar, and other members read their `trained` in Today as `null`.
 - `dryDays` off: the person is on no dry-days board, not counted in the group's dry-days bar, and their dry days are in nothing sent to Automatos.
 - Either one off takes the person off the score boards (the score is the two together): no rank, no crown, not most improved, not last place, and not in the week table Automatos is given. The crown goes to the highest score among the people on the score board. It is worked out live: switching back on puts them back, past weeks included.
 - In the timeline's `crown` and `round_up` lines, only the members on the score board now are named, for every reader: a crown whose holders are all off it is not shown. When a member goes on or off the score board those lines come again in the next poll (or in `gone`).
 - `tellOnCheckIn` off: no `check_in` push when they check in. The line is still on the timeline.
-- A pint line is chosen at each press (`tell`), so no switch covers it.
+- A pint line is chosen at each press (`tell`), and a big night each time it is told, so no switch covers either.
 - The person's own timeline, Today and month are unchanged: their own figures are theirs.
 
 In `GET /v1/boards` such a person is still in `people`, with `"onScoreBoard": false`, and with `null` for every figure they do not share: `week.score`, `week.outOf`, `season.score` when either switch is off; `week.sessions` and `season.sessions` with `checkIns` off; `week.dryDays` and `season.dryDays` with `dryDays` off. Their crowns, `holdsCrown`, `heldCrownLastWeek` and `mostImproved` are those of the live score board, so `0`, `false` and `null` while they are off it. `onScoreBoard` is `true` for everyone else. The boards answer is the same for every member apart from `you` and `history` (which holds the caller's own series whatever they share), so a person reads their own row as the group does.
@@ -949,7 +1048,7 @@ In `GET /v1/boards` such a person is still in `people`, with `"onScoreBoard": fa
 `steppedBack` takes the person out of the group's race and leaves them in its chat. While it is `true`, in that group:
 
 - To everyone else it is exactly as if `checkIns` and `dryDays` were both off: every answer another member can read, every line and every word given to a coach or the round-up is the same for the two. Nothing anywhere says that a person stepped back or came back. They are not on the weight board either. The group's targets do not move.
-- The race's pushes do not reach them: `check_in`, `plan`, `challenge_set` and `trained_today`. `mention`, `message`, `pint`, `round_up` and `cheer` do.
+- The race's pushes do not reach them: `check_in`, `plan`, `challenge_set` and `trained_today`. `mention`, `message`, `pint`, `big_night`, `round_up` and `cheer` do.
 - Their own Today, month and streak are unchanged.
 
 Their own switches and their shared percent are kept as they left them and hold again when they come back, past weeks included. The crown goes to the next person at once, as with the switches.
@@ -976,25 +1075,28 @@ The server keeps the latest total for each person, group, kind and week, and whe
 
 **Who sees each figure about the caller.** The app labels each "Only you" or "The group sees this" from this table, not from a field:
 
-| Answer            | Figure                                                                      | Who sees it                                                                                            |
-| ----------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET /v1/today`   | `dry.today`, `dry.yesterday` (the answers), `dry.streak`, `week.days[].dry` | Only you                                                                                               |
-| `GET /v1/today`   | `dry.seasonDays`                                                            | The group sees this while `dryDays` is on (as a dry-days board count); otherwise only you              |
-| `GET /v1/today`   | `week.score`, `week.outOf`                                                  | The group sees this while both `checkIns` and `dryDays` are on; otherwise only you                     |
-| `GET /v1/today`   | `week.sessions.done`, `week.days[].session`                                 | The group sees this while `checkIns` is on; otherwise only you                                         |
-| `GET /v1/today`   | `week.sessions.target`                                                      | Only you                                                                                               |
-| `GET /v1/today`   | `week.sessions.met`                                                         | The group sees this while both are on (Auto's round-up names who met their target); otherwise only you |
-| `GET /v1/today`   | your entry in `group.trainedToday`                                          | The group sees this while `checkIns` is on; otherwise only you                                         |
-| `GET /v1/today`   | `group.*` totals, `forfeit`                                                 | The group's own figures: everyone sees them                                                            |
-| `GET /v1/today`   | `pint`                                                                      | Only you                                                                                               |
-| `GET /v1/today`   | `challenge.you`, `challengesDone`                                           | Only you (the group sees that you did it, in `doneBy` and a line, while `checkIns` is on)              |
-| `GET /v1/today`   | your entry in `plans`                                                       | The group sees this while `checkIns` is on; otherwise only you                                         |
-| `GET /v1/book`    | `mine`                                                                      | Only you, until you share an item: the group sees what you share                                       |
-| `GET /v1/me/days` | `session` (type and minutes)                                                | The group sees this while `checkIns` is on (the check-in line); otherwise only you                     |
-| `GET /v1/me/days` | `dry`                                                                       | Only you                                                                                               |
-| `GET /v1/me`      | `targets.sessionsAWeek`                                                     | Only you                                                                                               |
-| `GET /v1/me`      | `targets.dry`                                                               | The group sees whether you do dry days (the dry-days board lists those who do) while `dryDays` is on   |
-| `GET /v1/boards`  | everything but `history`                                                    | The group sees this: the answer is the same for every member                                           |
+| Answer                        | Figure                                                                      | Who sees it                                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /v1/today`               | `dry.today`, `dry.yesterday` (the answers), `dry.streak`, `week.days[].dry` | Only you                                                                                               |
+| `GET /v1/today`               | `dry.seasonDays`                                                            | The group sees this while `dryDays` is on (as a dry-days board count); otherwise only you              |
+| `GET /v1/today`               | `week.score`, `week.outOf`                                                  | The group sees this while both `checkIns` and `dryDays` are on; otherwise only you                     |
+| `GET /v1/today`               | `week.sessions.done`, `week.days[].session`                                 | The group sees this while `checkIns` is on; otherwise only you                                         |
+| `GET /v1/today`               | `week.sessions.target`                                                      | Only you                                                                                               |
+| `GET /v1/today`               | `week.sessions.met`                                                         | The group sees this while both are on (Auto's round-up names who met their target); otherwise only you |
+| `GET /v1/today`               | your entry in `group.trainedToday`                                          | The group sees this while `checkIns` is on; otherwise only you                                         |
+| `GET /v1/today`               | `group.*` totals, `forfeit`                                                 | The group's own figures: everyone sees them                                                            |
+| `GET /v1/today`               | `pint`                                                                      | Only you                                                                                               |
+| `GET /v1/today`               | `challenge.you`, `challengesDone`                                           | Only you (the group sees that you did it, in `doneBy` and a line, while `checkIns` is on)              |
+| `GET /v1/today`               | your entry in `plans`                                                       | The group sees this while `checkIns` is on; otherwise only you                                         |
+| `GET /v1/today`               | `bigNight`                                                                  | The group you told sees its line; no other group does                                                  |
+| `GET /v1/week-plan`           | `days`, your entry in `together`                                            | The group sees this while `checkIns` is on; otherwise only you                                         |
+| `POST /v1/week-plan/proposal` | `days`                                                                      | Only you                                                                                               |
+| `GET /v1/book`                | `mine`                                                                      | Only you, until you share an item: the group sees what you share                                       |
+| `GET /v1/me/days`             | `session` (type and minutes)                                                | The group sees this while `checkIns` is on (the check-in line); otherwise only you                     |
+| `GET /v1/me/days`             | `dry`                                                                       | Only you                                                                                               |
+| `GET /v1/me`                  | `targets.sessionsAWeek`                                                     | Only you                                                                                               |
+| `GET /v1/me`                  | `targets.dry`                                                               | The group sees whether you do dry days (the dry-days board lists those who do) while `dryDays` is on   |
+| `GET /v1/boards`              | everything but `history`                                                    | The group sees this: the answer is the same for every member                                           |
 
 | `GET /v1/boards` | `weight` | The group sees this while the person shares a percent in it |
 
@@ -1041,12 +1143,14 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 | `challenge_set` | "This week's challenge is up."                                                                             | every member, when the week's challenge is set (not on a swap)                                                                                                                                               |
 | `cheer`         | "{Name} cheered you on."                                                                                   | the one whose line was cheered, once a cheerer and line ever, at most one `cheer` push in any 60 minutes                                                                                                     |
 | `plan`          | "{Name} is training tomorrow. Are you in?"                                                                 | every other member, for the first plan of tomorrow in the group, by a member who shares check-ins                                                                                                            |
+| `big_night`     | "{Name}'s big night is tonight. Back them."                                                                | every other member of the group it was told to, at 16:00 on the day on the group's clock, once a night ([Big nights](#big-nights))                                                                           |
 
 `{type}` is the check-in's type in words (`run` is "a run", as the app says it); a coach is named "Auto", "Trainer" or "Chef".
 
 - A person mentioned gets `mention`, not also `message`. Nobody is pushed about their own post, check-in or press, and the one whose mention started a coach's reply gets no push for that reply.
 - `muted` stops every kind for that group.
-- Nothing about a person is pushed to someone who blocked them, and a mention by a blocked person pushes nothing to the blocker. A `cheer` or a `plan` is not pushed to someone the person blocked either.
+- Nothing about a person is pushed to someone who blocked them, and a mention by a blocked person pushes nothing to the blocker. A `cheer`, a `plan` or a `big_night` is not pushed to someone the person blocked either.
+- A day of a week plan that becomes a plan is pushed as a plan is. Where a person's groups are on different clocks, whoever the first noon told is not told again at the second.
 - One thing a person does (a check-in, a plan) is pushed to another once, however many groups they share: through the one the receiver joined first. It does not go through a group where the one who did it does not share check-ins, or that the receiver has muted or stepped back from: the next shared group is tried.
 - Nothing is pushed to, or about, a person who has not agreed to a wording the server still takes or whose delete-all has begun.
 - **Quiet hours:** a push that falls in them is not sent and not kept for later: the timeline has it.
@@ -1070,7 +1174,7 @@ The owner removes a current member. `204`. `403 owner_only`. `404 member_not_fou
 
 Both do the same to the membership:
 
-- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses, shared percent and shared steps and distance (the switches and every week's total) are deleted. Its check-in, pint, joined, plan, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
+- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses, week plan, big nights, shared percent and shared steps and distance (the switches and every week's total) are deleted. Its check-in, pint, joined, plan, week-planned, big-night, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
 - The person is taken out of the group's room in Automatos at once. If that call fails, the server keeps it owed and tries it again, further apart each time, until Automatos takes it; the next post or round-up puts it right too.
 - What they wrote in the group chat stays, under the name they had (delete all is what removes the words).
 - One `left` line says they are no longer in the group. Leaving and being removed write the same line, and it names nobody who removed anyone.
@@ -1090,7 +1194,7 @@ Open before consent and with no group. `204` when everything is deleted. The ste
 1. The server marks that the delete has begun. From then on every other route answers the person `409 erase_in_progress` (the app shows "Deleting your data" and offers the same call again), and nothing is pushed to them or about them.
 2. Automatos erases the person: their memories, their private conversations (a draft's conversation, whose id the server never keeps, included: Automatos erases by person), the words of their messages in the group chat (each message shows `removed`), their place in the room and their consent record. `502 automatos_unavailable` or `503 automatos_busy` when it could not. While a request of the person's that began before step 1 is still running (a coach turn, a group post, a pint button's turn, a forget-all or a `POST /v1/consent`), this step waits: the call answers `503 automatos_busy` with `Retry-After` (at most 5 seconds) and erases nothing yet, because that request could still write a memory, a conversation or a consent record in Automatos after the erase, and it would stay. The same call carries on once it has finished, and so does the server's own job (below).
 3. Their Clerk account is deleted. `502 server_error` when Clerk could not be reached.
-4. The server deletes its own record: each of their memberships as leaving does (so a group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
+4. The server deletes its own record: each of their memberships as leaving does (so a group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their week plan and big nights, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
 
 **What delete all leaves.** A report keeps the words (and the picture) it was made about until the report's own time is up (90 days unless the server is set otherwise). If the person made a report, it stays with no reporter. If a report is about a message they wrote, their id goes from it and the words they wrote stay in it until then. Nothing else of theirs is kept by the server, apart from the hash above for its hour: each of their event lines stays only as an empty row with no member and no data, so a poll can drop it. What other members, or a coach, wrote in the group chat stays as it was, even where it names them.
 
@@ -1112,9 +1216,9 @@ For the blocker only:
 - a message that quotes one of theirs carries `"replyHidden": true` (every message carries `replyHidden`, `false` otherwise), and the app shows the quote as hidden, with no text and no name;
 - nothing about the blocked person is pushed to them, and the blocked person's mention pushes nothing.
 
-Between the two, whoever blocked whom: no `book`, `plan` or `challenge_done` line of the other, none of the other's cheers, none of the other's plans in Today, items in the group's book or place in `doneBy`, and no cheer of the other's lines (`404 not_found`).
+Between the two, whoever blocked whom: no `book`, `plan`, `challenge_done`, `week_planned` or `big_night` line of the other, none of the other's cheers, none of the other's plans in Today, nor of their days in the group's week (`together`), no `big_night` push about the other, items in the group's book or place in `doneBy`, and no cheer of the other's lines (`404 not_found`).
 
-The blocked person is not told and sees nothing different apart from those. The boards are not filtered. A coach's reply to the blocked person stays: it is the coach's.
+The blocked person is not told and sees nothing different apart from those. The boards are not filtered. Auto's round-up names neither of the two in its facts of the week ahead, to anyone ([The Sunday round-up](#the-sunday-round-up)). A coach's reply to the blocked person stays: it is the coach's.
 
 ## Report
 
