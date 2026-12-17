@@ -79,13 +79,13 @@ A person is in up to 5 groups at once, and a group holds up to 20 people.
 
 Nothing tells a group's members that a person is in another: no answer, event line, push or word given to a coach names or counts one.
 
-**Which group a route means.** Every route about one group takes `?group={groupId}`: everything under `/v1/groups/current`, and `GET /v1/today`, `GET /v1/boards`, `GET /v1/me/days`, `/v1/me/sharing`, `/v1/me/weight-share`, `/v1/me/notifications` (for `muted`), `POST /v1/pint`, `GET /v1/book`, `/v1/book/{id}/share`, `POST /v1/book/{id}/copy` and `/v1/check-ins/{date}/photo`. A value without a group id's shape is `400 invalid_request`; a group the caller is not in now is `404 no_group`, the same as one that does not exist.
+**Which group a route means.** Every route about one group takes `?group={groupId}`: everything under `/v1/groups/current`, and `GET /v1/today`, `GET /v1/boards`, `GET /v1/me/days`, `/v1/me/sharing`, `/v1/me/weight-share`, `/v1/me/notifications` (for `muted`), `POST /v1/pint`, `GET /v1/book`, `/v1/book/{id}/share`, `POST /v1/book/{id}/copy`, `/v1/check-ins/{date}/photo`, everything under `/v1/leagues`, `/v1/me/league-count` and `/v1/me/goal-share`. A value without a group id's shape is `400 invalid_request`; a group the caller is not in now is `404 no_group`, the same as one that does not exist.
 
 With no `group`: for a person in one group, that one. For a person in several, a `GET` answers for the one they joined first, and any other method is `400 group_needed`: the server never guesses which group a write is for. In none: `404 no_group`.
 
 **What goes to every group.** One session, one dry answer, one set of targets, one plan. `POST /v1/check-ins`, `DELETE /v1/check-ins/{date}`, `PUT /v1/dry-days/{date}`, `PUT /v1/plans/{date}`, `DELETE /v1/plans/{date}` and `PUT /v1/me/targets` are kept in each of the person's groups, in one transaction. Each group judges the day on its own clock and season by its own rules ([The season's days](#the-seasons-days)), and one that does not take it is passed over. The answer is that of the group `?group=` names (the one joined first with none named) when it took the write, else of the first that did. It is a refusal only when no group took it: the named group's own. Taking something back takes it back wherever the day is open.
 
-**What belongs to one group.** Its season, targets bars, boards, crown, challenge, forfeit, chat, round-up and banter level; and the person's sharing switches, Step back, shared percent and mute in it. A photo on a check-in goes to one group, and so does a pint press told to a group.
+**What belongs to one group.** Its season, targets bars, boards, crown, challenge, forfeit, chat, round-up and banter level; its league and its goal; and the person's sharing switches, Step back, shared percent, "Count me in", figure in the goal and mute in it. A photo on a check-in goes to one group, and so does a pint press told to a group.
 
 **Joining another group** copies the person's targets into it. Nothing else comes along: no past check-in, dry answer or plan. Their days in it start the day they join, as for anyone.
 
@@ -150,14 +150,15 @@ Starts a group. The caller becomes its owner.
       { "memberId": "…", "displayName": "Sam", "role": "owner", "joinedAt": "…", "you": true }
     ],
     "invite": { "code": "K7M2QX", "link": "https://…/j/K7M2QX", "expiresAt": "…" },
-    "nextOwner": "…"
+    "nextOwner": "…",
+    "goal": { "title": "Porto trip", "currency": "€", "target": 500, "total": 230, "adding": 4 }
   }
 }
 ```
 
 `season` is the current season, with its `id` and its `state` on the group's clock: `before`, `running` or `ended`, as in Today. `warmUp` is `true` for the warm-up the server runs until a season to come. `nextSeason` is the season to come while the current one is running, with its own `targets` and `forfeit` (as `season`'s; every member sees them), else `null` (while the current one is `before` it is itself the one to come). An app older than this field reads the answer as before: nothing it read has changed shape.
 
-`role` is the caller's. `members` are the current members, earliest first (so the owner, who started the group, is first; the owner first again on a tie); `you` marks the caller. `invite` is the open invite, for every member, so any of them can share it; `null` when none is open. Only the owner makes or cancels one (below). `nextOwner` is, for the owner, the `memberId` of the member who would become owner if they left now ([Leaving a group](#leaving-a-group)), `null` when they are the only member, and `null` for everyone else. `404 no_group` when the person is in none.
+`role` is the caller's. `members` are the current members, earliest first (so the owner, who started the group, is first; the owner first again on a tie); `you` marks the caller. `invite` is the open invite, for every member, so any of them can share it; `null` when none is open. Only the owner makes or cancels one (below). `nextOwner` is, for the owner, the `memberId` of the member who would become owner if they left now ([Leaving a group](#leaving-a-group)), `null` when they are the only member, and `null` for everyone else. `goal` is the season's goal ([The group's goal](#the-groups-goal)), the same for every member, or `null`; every answer that holds a group carries it. `404 no_group` when the person is in none.
 
 ### `PATCH /v1/groups/current`
 
@@ -656,6 +657,10 @@ When nothing has been posted in the room since `after`, the server answers from 
 | `plan`           | `{ "member", "date", "part": "evening", "type": "run" }`                           | A member's plan for a day ([Plans](#plans)): one a member a day, changed in place, taken back with the plan                                                                                                           |
 | `challenge_set`  | `{ "kind" }`                                                                       | The week's challenge is set ([The week's challenge](#the-weeks-challenge)); changed in place by the owner's swap                                                                                                      |
 | `challenge_done` | `{ "member" \| null, "kind" }`                                                     | A member does the week's challenge (`member` `null`: the group did `everyone_trains`). Taken back when a check-in taken back undoes it                                                                                |
+| `league`         | `{ "league": "Office Cup", "team": "Lisbon Runners" }`                             | A group joins the league, its first team included: in every team's timeline ([Leagues](#leagues)). Taken back in the others' when the league's owner takes that team out                                              |
+| `league_crown`   | `{ "week": "2027-01-04", "teams": ["Lisbon Runners"] }`                            | A league week becomes final and gives a crown: in every team's timeline, a tie naming each                                                                                                                            |
+| `goal_set`       | `{ "title": "Porto trip" }`                                                        | The owner names the season's goal, or gives it another name ([The group's goal](#the-groups-goal)). Never an amount                                                                                                   |
+| `goal_reached`   | `{ "title": "Porto trip" }`                                                        | The total first reaches the goal's figure. Never an amount                                                                                                                                                            |
 | `season`         | `{ "startsOn": "2027-01-01", "endsOn": "2027-01-31" }`                             | A season the owner added begins (its first day on the group's clock), once a season; never for the season a group started with                                                                                        |
 
 No event line holds a weight, a place, a route or a heart rate. No event line, photo or caption is ever given to a coach. An app older than the `photo` type drops the line (it reads only the types it knows), and ignores `photo` on a check-in.
@@ -765,7 +770,7 @@ The week is not final at 19:00 on Sunday (Sunday's dry answers stay open until M
 - `people` are the current members who have agreed to the current wording and have days in the week, in board order and ranked among themselves (equal scores share a rank; the next rank skips). A person who has not agreed, or has left, is in neither the table nor Auto's words.
 - `onCourse` is true when `done` is at least `target` × the season's days so far (today counted) ÷ the season's days, rounded up.
 
-**Auto's words.** Auto is given names and plain facts in words, in this order: who leads, who shares the lead, who holds the crown, who rose most on last week, who met their session target, and whether each bar is on course. It also gets the banter level. It is given no figure of any kind (R6, FR-13). Its message is an ordinary coach message, after the `round_up` line.
+**Auto's words.** Auto is given names and plain facts in words, in this order: who leads, who shares the lead, who holds the crown, who rose most on last week, who met their session target, and whether each bar is on course. For a group in a league that is running, with another team in it and somebody's score on the table, one line more says where the group stands now: "The group leads the league.", "The group shares the lead of the league." or "The group is behind the group \"Lisbon Runners\" in the league." (the team just above it, its name as quoted data). It also gets the banter level. It is given no figure of any kind (R6, FR-13). Its message is an ordinary coach message, after the `round_up` line.
 
 If Automatos is down, the table still shows (it is the server's own line), and the ask is tried once more 30 minutes later, with the same key. If that fails too, the week has no words. Each time the ask is sent, Auto is given only the people the table may hold at that moment (a current member who has agreed to the current wording and shares both check-ins and dry days), ranked again among themselves: one who stopped sharing or left between the line and the ask is not in Auto's words.
 
@@ -928,11 +933,120 @@ The line carries `"cheers": { "count", "you", "by": [member] }`, oldest cheer fi
 - The first plan of tomorrow in the group, by a member who shares check-ins, is pushed to the others (`plan`). A later plan, a change or a plan taken back and made again pushes nothing.
 - A plan's line goes when the plan is taken back. Plans for days more than 7 days ago are deleted, their lines with them (a poll lists them in `gone`).
 
+## Leagues
+
+Groups play as teams for 4, 6 or 8 weeks. A group plays in one league at a time, and a league holds up to 8 teams. Owners make, join and leave; every member of every team reads the same table.
+
+**What another group is told:** the group's name, its team score each week, its total, its rank and its crowns. Never a member's name or figure, how many count, its chat, its challenge or its forfeit. A team has an id of its own in the league (`teamId`), and the group's id is in no answer, line, push or error another group can read. When a score is `null` nothing says why.
+
+### `POST /v1/leagues`
+
+The owner begins one, with their group as its first team. `{ "name": "Office Cup", "weeks": 4, "starts": "this_week" }` → `201 { "league": <league> }`. `name` by a group name's rule; `weeks` 4, 6 or 8; `starts` `this_week` or `next_week`: the Monday of this week, or the next one, on the group's own clock. `403 owner_only`; `404 no_group`; `409 in_league` while the group is in a league that has not ended.
+
+### `POST /v1/leagues/join`
+
+Another group's owner joins by the code. `{ "code": "K7M2QX" }`, typed in any case → `200 { "league": <league> }`. In order:
+
+- `403 owner_only`; `404 no_group`.
+- `409 in_league`, before the code is looked up.
+- `404 league_not_found`: a code no league has, one past its 7 days, one whose league nobody plays any more, and one whose owner took this group out of it. One answer for all of them.
+- `409 league_started` once the league's first week is final; `409 league_full` with 8 teams in it.
+- `429 limit_reached` with `Retry-After`: a wrong code counts in the same limit as a wrong invite code ([Invites](#invites)).
+
+### `GET /v1/leagues/current`
+
+```json
+{
+  "league": {
+    "id": "…",
+    "name": "Office Cup",
+    "weeks": 4,
+    "firstWeek": "2027-01-04",
+    "state": "running",
+    "code": "K7M2QX",
+    "teams": [
+      {
+        "teamId": "…",
+        "name": "Lisbon Runners",
+        "you": true,
+        "total": 19.8,
+        "rank": 1,
+        "crowns": 1,
+        "weeks": [
+          { "week": "2027-01-04", "score": 10.5 },
+          { "week": "2027-01-11", "score": 9.3 }
+        ]
+      },
+      {
+        "teamId": "…",
+        "name": "The Other Floor",
+        "you": false,
+        "total": 8,
+        "rank": 2,
+        "crowns": 0,
+        "weeks": [
+          { "week": "2027-01-04", "score": 8 },
+          { "week": "2027-01-11", "score": null }
+        ]
+      }
+    ],
+    "crowns": [{ "week": "2027-01-04", "teams": ["<teamId>"] }]
+  }
+}
+```
+
+`{ "league": null }` for a group in none. The answer is the same for a member of any team, but for `you` and `code`.
+
+- A week is named by its Monday. `firstWeek` is the first one's; `weeks` beside it is how many there are. A team's `weeks` are the league's weeks begun so far on any team's clock, the same ones for every team.
+- `state`: `before` until the first Monday has come on any team's clock; `ended` once the last week is final; else `running`. A league that has ended stays here until the group leaves it, or begins or joins another; the other teams keep the old table with the group in it.
+- `teams` are in order of `rank`; equal totals share a rank, the next rank skips (1, 1, 3), and a shared rank is in name order. `total` is the sum of the scores shown, a `null` adding 0.
+- `crowns` holds each final week that gave one, with the `teamId`s of the teams that took it; a team's `crowns` is how many it has.
+- `code` is for the owner of the group that runs the league, while another team could still join by it; `null` for everyone else, once its 7 days are up, and once the first week is final. There is no second code.
+
+**A team's week score** is the mean of its counted members' week scores, each first put on a scale of 14 (`score` ÷ `outOf` × 14, from [the week score](#the-week-score-the-boards-and-the-crown)), to one decimal. A member counts who has said "Count me in" (below), is on their group's score board (both sharing switches on, not stepped back) and has days in the week. With fewer than two counted, the score is `null`. It is worked out live from the days: a member who stops counting, turns a switch off, steps back or leaves is out of it at once, past weeks included, and one who says "Count me in" is in it, past weeks included.
+
+**The weeks** run Monday to Sunday on each group's own clock. When two of a group's seasons share a calendar week, the score is the one of the season week that holds its Sunday. A week in none of the group's seasons, or not begun on its clock, has no score. A warm-up is a season like any other.
+
+**The league crown.** A league week is final when it is final on every team's clock (Monday at noon on the last one). Its crown goes to the top team score, a tie sharing it; a week in which nobody scored, or with one team in the league, gives none. A job the server runs each minute then writes one `league_crown` line in every team's timeline and pushes the members of the teams that took it, once. The line keeps the names as they were; `crowns` is worked out live, as the score boards' crown is, so the two can differ when somebody stops counting or a team leaves.
+
+**Who runs a league:** the owner of the group that made it. When that group leaves the league or is deleted, it passes to the team that joined next. When the group's owner changes, the new owner has it.
+
+### `POST /v1/leagues/current/leave`
+
+The owner takes their group out. `204`, also when it is in none. `403 owner_only`; `404 no_group`. The team goes from the table, with every "Count me in" of its members; nothing tells the other teams. A league that nobody plays any more is deleted. The group may join it again by its code while joining is open, as a new team.
+
+### `DELETE /v1/leagues/current/teams/{teamId}`
+
+The owner of the group that runs the league takes another team out. `204`. `403 owner_only` for anyone else; `404 team_not_found`; `409 no_league`; `400 invalid_request` for their own team (they leave instead). The team goes as if it had left, and its name goes from the other teams' timelines: the `league` line that told its joining is taken back, and it is no longer named in the crowns it took. It cannot join that league again.
+
+### `PUT /v1/me/league-count`
+
+"Count me in", for one group: `{ "on": true }` or `{ "on": false }` → `204`. Off until the person chooses. `403 more_consent_required` to turn it on without the wording `2027-05`; `409 no_league` to turn it on when the group is in no league, or in one that has ended. `GET /v1/me/sharing` says it back as `league`, and no other answer does. It is asked again in a new league, and after leaving the group and coming back. Turning it off takes the person out of every league table this group's team is in, an ended one too. A person in two groups of one league chooses in each, counts in each, and nothing says they are in both.
+
+## The group's goal
+
+Something the group is saving towards ("Porto trip"), one a season. It is tracking only: the app holds, moves and asks for no money. It never scores, is on no board, is never pushed, and is in nothing sent to a coach or to Automatos.
+
+```json
+{ "title": "Porto trip", "currency": "€", "target": 500, "total": 230, "adding": 4 }
+```
+
+The group sees the `total` and how many add to it (`adding`), never whose figure is what. With one person adding, the total is their figure: the app says so before they turn it on. A person who has stepped back is in neither. Because the total is live, a group that watches it can work out a figure when one person's comes or goes.
+
+- `PUT /v1/groups/current/goal` `{ "title", "currency": "€" | "£" | "$", "target": 500 | null }` → `200 { "goal": <goal> }`. The owner names the current season's goal, or changes it; every field is sent. `title` is 1 to 40 characters by the forfeit's one-line rule; `target` a whole number 1 to 100,000, or `null` for none. `403 owner_only`; `404 no_group`. Another `currency` deletes every figure in it (a figure in pounds is no part of a total in euros), and each member turns it on again; the same `currency` keeps them.
+- `DELETE /v1/groups/current/goal` → `204`, with every figure in it; also when there is none. `403 owner_only`.
+- `PUT /v1/me/goal-share` `{ "amount": 54, "currency": "€", "start": true }` → `200 { "amount": 54 }`. The one figure the person adds, in whole units of money (0 to 100,000), worked out on their phone and sent when it changes; never how many drinks, or what one costs. `start` is sent only for the person's own tap on the switch, as for [Share as percent](#share-as-percent); without it, only a figure that is on is changed. In order: `403 more_consent_required`; `404 no_group`; `409 no_goal`; `409 currency_differs` when `currency` is not the goal's; `409 not_sharing` without `start` when none is on. A refusal keeps nothing.
+- `DELETE /v1/me/goal-share` → `204`: the figure goes in the same call; also when nothing was added. `GET /v1/me/sharing` says `goal: true` while they add to the current season's goal.
+
+A `goal_set` line is written when the goal is named or renamed (not when only its figure changes). A `goal_reached` line is written the first time the total reaches `target`, looked at when a figure is sent and when the goal is set: once, however often the total falls under it and passes it again. Another `target`, or another `currency`, starts that again.
+
+The goal is the current season's, warm-ups included: it works before a season, in one and after it. When the group's next season begins there is no goal until the owner names one, and every figure goes. A figure also goes when the person turns it off, leaves or deletes everything, and with the goal; the goal goes 30 days after the season ends (or after it, or a figure in it, last changed, when that is later).
+
 ## What the group sees
 
 ### `GET /v1/me/sharing`, `PUT /v1/me/sharing`
 
-The person's switches in their current group, kept on their membership: `{ "checkIns": true, "dryDays": true, "tellOnCheckIn": true, "steppedBack": false, "weight": null, "steps": false, "distance": false }`. The first three are `true` when they join, and `PUT` takes all three; `steppedBack` ([Step back](#step-back)) may be left out, and then stays as it is. `weight` is what they share ([Share as percent](#share-as-percent)), `{ "counts": -1.6 }` or `null`; a `PUT` that carries it is `400 invalid_request`. `steps` and `distance` say whether the person shares that week's total ([Steps and distance shared](#steps-and-distance-shared)); they are changed only by those routes, and a `PUT` that carries either is `400 invalid_request`. The answer is the same shape. `404 no_group`. A new membership starts as if new.
+The person's switches in their current group, kept on their membership: `{ "checkIns": true, "dryDays": true, "tellOnCheckIn": true, "steppedBack": false, "weight": null, "steps": false, "distance": false, "league": false, "goal": false }`. The first three are `true` when they join, and `PUT` takes all three; `steppedBack` ([Step back](#step-back)) may be left out, and then stays as it is. `weight` is what they share ([Share as percent](#share-as-percent)), `{ "counts": -1.6 }` or `null`; a `PUT` that carries it is `400 invalid_request`. `steps` and `distance` say whether the person shares that week's total ([Steps and distance shared](#steps-and-distance-shared)); they are changed only by those routes, and a `PUT` that carries either is `400 invalid_request`. `league` says whether they count for the group's team in its league ([Leagues](#leagues)), `goal` whether they add to its goal ([The group's goal](#the-groups-goal)): both changed only by their own routes, and `400 invalid_request` in a `PUT`. The answer is the same shape. `404 no_group`. A new membership starts as if new.
 
 - `checkIns` off: the person's check-in, plan and challenge-done lines are on nobody else's timeline, in no push and in nothing sent to Automatos; their plans are in nobody else's Today, they are in no one else's `doneBy`, and `everyone_trains` does not count them. They are on no sessions board, not counted in the group's sessions bar, and other members read their `trained` in Today as `null`.
 - `dryDays` off: the person is on no dry-days board, not counted in the group's dry-days bar, and their dry days are in nothing sent to Automatos.
@@ -949,7 +1063,8 @@ In `GET /v1/boards` such a person is still in `people`, with `"onScoreBoard": fa
 `steppedBack` takes the person out of the group's race and leaves them in its chat. While it is `true`, in that group:
 
 - To everyone else it is exactly as if `checkIns` and `dryDays` were both off: every answer another member can read, every line and every word given to a coach or the round-up is the same for the two. Nothing anywhere says that a person stepped back or came back. They are not on the weight board either. The group's targets do not move.
-- The race's pushes do not reach them: `check_in`, `plan`, `challenge_set` and `trained_today`. `mention`, `message`, `pint`, `round_up` and `cheer` do.
+- They do not count for the group's team in its league, and are not in the goal's total.
+- The race's pushes do not reach them: `check_in`, `plan`, `challenge_set`, `trained_today` and `league_crown`. `mention`, `message`, `pint`, `round_up` and `cheer` do.
 - Their own Today, month and streak are unchanged.
 
 Their own switches and their shared percent are kept as they left them and hold again when they come back, past weeks included. The crown goes to the next person at once, as with the switches.
@@ -1002,7 +1117,11 @@ The server keeps the latest total for each person, group, kind and week, and whe
 
 | `GET /v1/boards` | your series in `history`, `history.bests` | Your series: the group sees it while you are on the score board; otherwise only you. Your bests: only you |
 
-Kilos are never sent, so they are never in this table.
+| `GET /v1/leagues/current` | the teams' figures | Every group in the league sees them. Yours is in your team's average while you count and are on the score board; no answer says that you are, or what it is |
+
+| `GET /v1/groups/current` | `goal.total`, `goal.adding` | The group sees this. Your figure is in the total while you add to it; with one person adding, the total is that figure |
+
+Kilos are never sent, so they are never in this table. Nor is what a drink costs, or how many: the goal's figure is all that is sent.
 
 ## Push
 
@@ -1041,6 +1160,7 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 | `challenge_set` | "This week's challenge is up."                                                                             | every member, when the week's challenge is set (not on a swap)                                                                                                                                               |
 | `cheer`         | "{Name} cheered you on."                                                                                   | the one whose line was cheered, once a cheerer and line ever, at most one `cheer` push in any 60 minutes                                                                                                     |
 | `plan`          | "{Name} is training tomorrow. Are you in?"                                                                 | every other member, for the first plan of tomorrow in the group, by a member who shares check-ins                                                                                                            |
+| `league_crown`  | "{Group} took the league crown this week."                                                                 | every member of each group that took a league week's crown ([Leagues](#leagues)), once a person however many of those groups they are in                                                                     |
 
 `{type}` is the check-in's type in words (`run` is "a run", as the app says it); a coach is named "Auto", "Trainer" or "Chef".
 
@@ -1070,12 +1190,12 @@ The owner removes a current member. `204`. `403 owner_only`. `404 member_not_fou
 
 Both do the same to the membership:
 
-- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses, shared percent and shared steps and distance (the switches and every week's total) are deleted. Its check-in, pint, joined, plan, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
+- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses, shared percent, shared steps and distance (the switches and every week's total), "Count me in" and figure in the group's goal are deleted. Its check-in, pint, joined, plan, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
 - The person is taken out of the group's room in Automatos at once. If that call fails, the server keeps it owed and tries it again, further apart each time, until Automatos takes it; the next post or round-up puts it right too.
 - What they wrote in the group chat stays, under the name they had (delete all is what removes the words).
 - One `left` line says they are no longer in the group. Leaving and being removed write the same line, and it names nobody who removed anyone.
-- They are off every board and total at once, past crowns included.
-- When the owner leaves, the current member who joined first becomes the owner (on a tie, the lower `memberId`). `GET /v1/groups/current` tells the owner who that is (below). When the last member leaves, the group goes, with its room in Automatos: if deleting the room fails, the server keeps it owed and tries again, further apart each time, until Automatos deletes it or answers that it is gone; it never gives up.
+- They are off every board and total at once, past crowns included, and out of their team's average in the league, past weeks included.
+- When the owner leaves, the current member who joined first becomes the owner (on a tie, the lower `memberId`). `GET /v1/groups/current` tells the owner who that is (below). When the last member leaves, the group goes, with its place in its league and its goal, and with its room in Automatos: if deleting the room fails, the server keeps it owed and tries again, further apart each time, until Automatos deletes it or answers that it is gone; it never gives up.
 - A write of that membership still in flight (targets, a dry answer, a check-in, a pint press) either lands first and goes with the rest, or is answered `404 no_group` and keeps nothing.
 - A person the owner removed cannot join that group again: any code of that group answers them `404 invite_not_found`, exactly as a code that does not exist (and counts as a wrong code). Leaving on their own does not stop them coming back, as a new member: nothing of the old membership returns.
 
@@ -1120,7 +1240,7 @@ The blocked person is not told and sees nothing different apart from those. The 
 
 ### `POST /v1/reports`
 
-Three kinds of target. An item in the group chat:
+Four kinds of target. An item in the group chat:
 
 ```json
 { "itemId": "…", "reason": "offensive", "note": "Not on." }
@@ -1138,10 +1258,17 @@ A workout or a recipe in the caller's book or their group's:
 { "target": { "type": "book", "id": "…" }, "reason": "inaccurate" }
 ```
 
+A team in the league the caller's group plays:
+
+```json
+{ "target": { "type": "team", "id": "<teamId>" }, "reason": "offensive" }
+```
+
 - `reason`: `harmful`, `offensive`, `inaccurate`, `privacy` or `other`. `note`: optional, at most 500 characters.
 - `itemId` is a timeline item's `id`, a member's message, a coach's message or an event line, that the caller can read in their current group (`404 no_group` with no group). One that is not there is `404 item_not_found`. The server keeps the report: who made it, the group, the item, its author, the item's words as they stood, the reason, the note and the time. For a photo line, a check-in with a picture or a message a picture went with, it keeps a copy of the picture with the report, for the report's life only (deleted with the report, even when the photo went before).
 - `replyId` is the `replyId` of the private turn's `end` frame ([`POST /v1/coaches/{coach}/turns`](#post-v1coachescoachturns)). The server passes the report on to Automatos for that person, and keeps a record with no words. A reply Automatos does not find for that person is `404 item_not_found`; Automatos down is `502 automatos_unavailable`.
 - A book item is one of the caller's own, or one in their group's book as they see it; any other is `404 item_not_found`. The report keeps every text in the item and its writer (`by`, when a coach wrote it).
+- A team is one `GET /v1/leagues/current` shows the caller now, by its `teamId`; any other id is `404 item_not_found`. The report keeps the team's name as it stands and the reporter's own group: nothing says which group the team is.
 - `201 { "reportId": "…" }` for a new report; `200` with the same `reportId` when the person already reported that item.
 - At most `REPORTS_PER_HOUR` reports a person in any hour (10 unless set): `429 limit_reached` with `Retry-After`.
 

@@ -21,7 +21,9 @@ SELECT r.id, r.reported_at::text AS reported_at, r.target, r.target_id, r.reason
 ```
 
 A `private_reply` report keeps no words: Automatos holds the report of it (its own report route,
-for the person), and `automatos_status` says it took it. Dates are read as text, never turned into
+for the person), and `automatos_status` says it took it. A `team` report is of another group's name in
+a league: `words` is the name, `target_id` the team's id there (`league_teams.team_id`), and `group_name`
+the reporter's own group. Dates are read as text, never turned into
 a date in your own time zone.
 
 ## The reported picture

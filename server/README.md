@@ -69,12 +69,22 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `GET /v1/groups/current/chat/live` | gated | The live chat: a `text/event-stream` saying `changed` (no ids, no words) when the timeline changes and `answering` while a coach's turn runs |
 | `POST /v1/pint` | gated | The pint button: the press kept in the group named, a line there if asked, Auto's reply as a stream; the limits are the person's |
 | `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up, from a press in any group |
-| `GET /v1/me/sharing` | gated | The person's switches on what the named group sees: check-ins, dry days, a push when they check in; `steppedBack`; `weight` (`{counts}` or null, read only); and `steps` and `distance` (booleans, read only) |
+| `GET /v1/me/sharing` | gated | The person's switches on what the named group sees: check-ins, dry days, a push when they check in; `steppedBack`; `weight` (`{counts}` or null, read only); and `steps`, `distance`, `league` and `goal` (booleans, read only) |
 | `PUT /v1/me/sharing` | gated | Sets the three, and `steppedBack` when sent (left out: as it was). Step back takes the person out of the race (`src/groups/sharing.ts`, below) |
 | `PUT /v1/me/weight-share` | gated | Share as percent, in the group named: `{percent, start?}`, the percent change since the season's first day, never kilos. `start: true` (the person's own tap) turns it on; without it, only a share that is on is brought up to date (409 `not_sharing`). The figure that counts (`src/weight/counts.ts`) is kept, never the percent sent. 403 `health_consent_required`; 409 `not_in_season` |
 | `DELETE /v1/me/weight-share` | gated | Stops sharing: the server's figures go at once. 204 also when nothing was shared |
 | `PUT /v1/me/activity-share/{kind}` | gated | Steps or distance shared, in the group named: `{week, total, start?}`, one total a week (steps, or metres of sessions), never a single reading. `start: true` (the person's own tap) turns it on; without it, 409 `not_sharing` when off. 403 `activity_consent_required` without `2027-04`; 409 `week_closed` outside the current week (or last week until it is final) |
 | `DELETE /v1/me/activity-share/{kind}` | gated | Stops sharing that kind: its totals go at once. 204 also when nothing was shared |
+| `POST /v1/leagues` | gated | The owner begins a league for 4, 6 or 8 weeks with their group as its first team; its code is in the answer for them alone. 409 `in_league` |
+| `POST /v1/leagues/join` | gated | The owner joins another group's league by its code, behind the wrong-code limit (below). 404 `league_not_found`; 409 `in_league`, `league_full` or `league_started` |
+| `GET /v1/leagues/current` | gated | The named group's league, or null: each team's name, weeks, total, rank and crowns under an id of its own; never a group's id, a member, or how many count |
+| `POST /v1/leagues/current/leave` | gated | The owner takes their group out. 204, also in none |
+| `DELETE /v1/leagues/current/teams/{teamId}` | gated | The owner of the group that runs the league takes another team out, for good. 204 |
+| `PUT /v1/me/league-count` | gated | `{on}`: "Count me in" the group's team. Turning it on: 403 `more_consent_required` without `2027-05`, 409 `no_league`. 204 |
+| `PUT /v1/groups/current/goal` | gated | The owner names or changes the season's goal: `{title, currency, target}`. Other money deletes its figures |
+| `DELETE /v1/groups/current/goal` | gated | The owner takes it away with its figures. 204 |
+| `PUT /v1/me/goal-share` | gated | `{amount, currency, start?}`: the one figure the person adds to the goal, never how it was worked out. `start: true` turns it on; without it, 409 `not_sharing`. 403 `more_consent_required`; 409 `no_goal` or `currency_differs` |
+| `DELETE /v1/me/goal-share` | gated | The figure goes at once. 204 also when nothing was added |
 | `GET /v1/me/notifications` | gated | Friends' check-ins, quiet hours (the group's clock) and the mute of the group named |
 | `PUT /v1/me/notifications` | gated | Sets the three |
 | `PUT /v1/me/push-token` | open | Registers the phone's Expo push token for the person (at most 5; the token moves to its last registrant) |
@@ -85,7 +95,7 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `GET /v1/blocks` | gated | The people the caller blocked who are in any of their groups, each once |
 | `PUT /v1/blocks/{memberId}` | gated | Blocks the person who holds that membership (in any of the caller's groups); it holds in every group |
 | `DELETE /v1/blocks/{memberId}` | gated | Unblocks them |
-| `POST /v1/reports` | gated | Reports a group chat item or a book item (kept here) or a coach's private reply (passed on to Automatos) |
+| `POST /v1/reports` | gated | Reports a group chat item, a book item or a team in the group's league (kept here) or a coach's private reply (passed on to Automatos) |
 | `POST /v1/workouts/drafts` | gated | Trainer drafts a workout: a coach turn in a conversation of its own, read with the book's schema (below) |
 | `POST /v1/recipes/drafts` | gated | Chef drafts a recipe, the same way |
 | `GET /v1/book` | gated | The person's own workouts and recipes (each with `sharedIn`), and the named group's book |
@@ -169,7 +179,7 @@ what a coach and the round-up are given) reads them through `sharingOf(member)`,
 off while the member has stepped back. A member's stored switches (`Member.switches`) are read
 only by `GET` and `PUT /v1/me/sharing`. So a person who stepped back is, to everyone else, byte for
 byte a person with both switches off (`src/__tests__/step-back.test.ts`), is on no weight board, and
-gets none of the race's pushes (`check_in`, `plan`, `challenge_set`, `trained_today`).
+gets none of the race's pushes (`check_in`, `plan`, `challenge_set`, `trained_today`, `league_crown`).
 
 **Automatos** (`src/automatos/`, the only place allowed `fetch`). **Consent**: `PUT
 {AUTOMATOS_API_URL}/api/memory/end-users/{person id}` with `Authorization: Bearer <server key>`
@@ -307,6 +317,13 @@ group's zone. It works out the week score, a person's days in a week and their p
 `outOf`, ranks (1, 1, 3, then by name), the crowns, most improved, the dry streak, the group's two
 bars and the season's end. Nothing else in the server computes a score.
 
+**Leagues** (`src/leagues/`). A team's week is the mean of its counted members' week scores from the
+module above, put on a scale of 14 (`score.ts`, pure); a table is worked out live in seven reads,
+however many teams and people there are (`read.ts`). What another group is told is `view.ts` and the
+lines of `lines.ts`: names and team figures, never a group's id, a member or how many count. The
+group that runs the league is the team that joined first among those still in it, so it passes on
+by itself. Every change takes its locks in the order `locks.ts` gives.
+
 **Invite codes** (`src/invites/codes.ts`): six characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`,
 each picked with `crypto.randomInt`; taken in any case (ASCII letters only, so a look-alike such as
 `ſ` that upper-cases to `S` is no code); never reused; 7 days. A new invite cancels
@@ -335,6 +352,12 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `health_consent_required` | 403 | A shared percent or a coach turn with the week before the person has agreed to the wording that names health figures (`2027-03`) |
 | `not_sharing` | 409 | `PUT /v1/me/weight-share` without `start` when no share of the current season is on, or `PUT /v1/me/activity-share/{kind}` without `start` when that kind is off; nothing is kept |
 | `activity_consent_required` | 403 | Steps or distance shared before the person has agreed to the wording that names them (`2027-04`) |
+| `in_league` | 409 | Beginning or joining a league while the group is in one that has not ended |
+| `no_league` | 409 | "Count me in", or taking a team out, with no league (or, to count in, an ended one) |
+| `league_not_found` | 404 | A league code that does not work, for any reason |
+| `league_full`, `league_started` | 409 | Joining a league of 8 teams, or one whose first week is final |
+| `team_not_found` | 404 | No team of that id in the league |
+| `no_goal`, `currency_differs` | 409 | Adding to a goal the group does not have, or in other money than its own |
 | `week_closed` | 409 | A steps or distance total for a week that is not the current season week, or the week before once it is final |
 | `photo_too_large` | 413 | An upload over 2 MiB (counted while it is read) or with a side over 4,096 pixels |
 | `photo_not_supported` | 415 | An upload that is not a JPEG by its first bytes, or cannot be read |
@@ -446,8 +469,8 @@ cookie, sends nothing a visitor types, and keeps one thing in the browser: the l
   and the two `/.well-known` files): 60 requests a minute from one address
   (`src/http/address-limit.ts`). The public website's files have a count of their own, 1200 a
   minute: one view of the page loads about thirty.
-- **Wrong invite codes**, on `GET /v1/invites/{code}` and `POST /v1/invites/{code}/join`
-  (`src/http/wrong-code-limit.ts`): 10 answers of 404 `invite_not_found` to one person, or 30 to
+- **Wrong codes**, on `GET /v1/invites/{code}`, `POST /v1/invites/{code}/join` and `POST /v1/leagues/join`
+  together (`src/http/wrong-code-limit.ts`): 10 answers of 404 (`invite_not_found`, `league_not_found`) to one person, or 30 to
   one address, in 15 minutes, and every code is answered 429 until the window ends, a good one
   too, so guessing stops. A try is counted when it arrives (tries sent all at once are held back
   too) and taken off the count when its answer is anything but 404, so a good code counts nothing.
@@ -621,6 +644,11 @@ group and the kind, never the total), `activity_weeks.expired` (a count). A
 coach turn with the week logs as any turn: the sentence and its figures are in no line, error or
 table (`src/__tests__/coach-week.test.ts`).
 
+A league's events (`league.created`, `league.joined`, `league.left`, `league.team_removed`,
+`league_count.set`) hold the person and their own group, never a code, a name or another team;
+`league_crown.written` and `goals.expired` hold a count. `goal.set`, `goal.removed`, `goal_share.set`
+and `goal_share.removed` hold the person and the group, never a title, the money or a figure.
+
 ## Migrations
 
 `migrations/*.sql`, applied by `node-pg-migrate` on every boot before the server listens
@@ -679,6 +707,8 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `members.stepped_back_at` | When the member stepped back, null when not (`migrations/1797465600001_fourteen-step-back-and-percent.sql`). Read only through `src/groups/sharing.ts` | |
 | `weight_shares` | One shared percent a membership: the season, the week of the last update, `counts` and `base` (the figure that counts and where the week started, in tenths of a percent). Never the percent sent, never kilos. Goes with the membership, on a stop, when the group's next season begins and 30 days after the season ends | A figure outside -5.0 to 30.0 or lower than a week allows (`weight_shares_within_a_week`) |
 | `activity_shares`, `activity_weeks` | Steps and distance shared (`migrations/1797638400000_fourteen-steps-and-distance.sql`): a switch a membership and kind, and one total a membership, kind, season and week (0 to 2,000,000), dropped with the switch, the membership or the season. Never a single reading; nothing derived | A kind but `steps` or `distance`; a total out of range; a total with no switch |
+| `leagues`, `league_teams`, `league_counts`, `league_crowns` | Leagues (`migrations/1797724800002_fourteen-leagues-and-goal.sql`): the league, its first Monday, weeks and code; each group's team under an id of its own, with the order they joined in, whether it left, was taken out or moved on; who said "Count me in" (a membership and a team); and the weeks whose crown has been given. No score is kept | A first day that is not a Monday; weeks but 4, 6 or 8; a code used before; a group in two leagues at once; a team with its group's id |
+| `group_goals`, `goal_shares` | The season's goal (title, money sign, figure to reach, when it was reached) and one whole figure a membership. Never a drink or what one costs | A second goal a season; money but €, £ or $; a figure over 100,000; a figure with no goal |
 | `coach_threads`, `reports` | `physio` and `sleep` added to the coaches the two checks take (`migrations/1797465600002_fourteen-more-coaches.sql`) | An unknown coach |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
@@ -719,6 +749,13 @@ once by a claim in the database, and one's failure never stops the others:
 - **Shared steps and distance** (`src/activity/store.ts`): an `activity_weeks` row goes once its group's
   next season has begun on the group's clock, or 30 days after its own season's last day. The switch (`activity_shares`) stays until the person turns it off,
   leaves or deletes everything.
+- **League crowns** (`src/leagues/crowns.ts`): a league week final on its last team's clock gets its
+  `league_crown` line in every team's timeline, and one push to the members of the teams that took it.
+  The claim is the week's `league_crowns` row, in the lines' own transaction. Leagues nobody plays
+  any more are deleted.
+- **Goals** (`src/goals/store.ts`): a `group_goals` row goes, with its figures, once its group's next
+  season has begun on the group's clock, or 30 days after its season's last day (or after it or a
+  figure in it last moved, when that is later).
 - **Owed room calls** (`src/groups/room-work.ts`): a room's delete or sync that failed when a member
   left is tried again, claimed in one statement that counts the try and doubles the wait (1 minute,
   then up to an hour), until Automatos takes it (a delete's 404 is done). One owed for 7 days is
