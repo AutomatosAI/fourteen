@@ -10,6 +10,7 @@ import { createGroupStore } from '../../groups/store.js';
 import { createInviteStore } from '../../invites/store.js';
 import { createLogger } from '../../logger.js';
 import { createLater } from '../../later.js';
+import { createMoveStore } from '../../moves/store.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createActivityStore } from '../../activity/store.js';
 import { createTrainingStore } from '../../training/store.js';
@@ -59,6 +60,7 @@ export function bareDeps(db: TestDb): AppDeps {
     activity: createActivityStore(db),
     training: createTrainingStore(db),
     usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
+    moves: { list: [], store: createMoveStore(db), wger: { exercise: () => Promise.reject(new Error('not in this test')) } },
     erasing: createEraseStore(db),
     later: createLater(createLogger(() => undefined)),
     inviteLinkBase: 'https://fourteen.test',

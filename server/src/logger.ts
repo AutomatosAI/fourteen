@@ -116,6 +116,8 @@ export type LogEvent =
   | 'counting.set'
   | 'usage.totalled'
   | 'usage.expired'
+  | 'move.fetched'
+  | 'move.fetch_failed'
   | 'live.listening'
   | 'live.lost'
   | 'live.failed';

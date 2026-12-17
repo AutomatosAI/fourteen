@@ -2,7 +2,8 @@
 // - no console anywhere: the logger (src/logger.ts) writes to stdout itself, and nothing else logs;
 // - no fetch outside src/automatos/: that module is the one caller of Automatos, and the rule is
 //   lifted there, and for the two other calls out: Expo's push service (src/push/expo.ts) and the
-//   reports webhook (src/safety/webhook.ts);
+//   reports webhook (src/safety/webhook.ts). node:https is refused the same way everywhere but
+//   src/moves/transport.ts, the one GET to wger for the pictures of the moves;
 // - @clerk/backend only in src/clerk/: the one module that calls Clerk;
 // - the size limits: files warn over 400 lines and fail over 800, functions 50 lines (tests
 //   exempt), depth 4, complexity 10;
@@ -12,9 +13,9 @@ import { builtinRules } from 'eslint/use-at-your-own-risk';
 import tseslint from 'typescript-eslint';
 
 const ONE_WAY_OUT = 'Only src/automatos/ calls Automatos: nothing else uses fetch (but push/expo.ts and safety/webhook.ts).';
-const ONE_WAY_TO_CLERK = {
-  patterns: [{ group: ['@clerk/*'], message: 'Only src/clerk/ calls Clerk: use the Clerk in AppDeps.' }],
-};
+const CLERK_ONLY_IN_CLERK = { group: ['@clerk/*'], message: 'Only src/clerk/ calls Clerk: use the Clerk in AppDeps.' };
+const NO_HTTPS = { group: ['node:https', 'https', 'node:http2'], message: 'Only src/moves/transport.ts uses node:https: see ONE_WAY_OUT.' };
+const ONE_WAY_TO_CLERK = { patterns: [CLERK_ONLY_IN_CLERK, NO_HTTPS] };
 const TEST_FILES = ['src/**/__tests__/**'];
 const BROWSER = [
   'document', 'window', 'location', 'navigator', 'localStorage', 'performance', 'matchMedia', 'getComputedStyle',
@@ -68,7 +69,11 @@ export default tseslint.config(
   },
   {
     files: ['src/clerk/**'],
-    rules: { 'no-restricted-imports': 'off' },
+    rules: { 'no-restricted-imports': ['error', { patterns: [NO_HTTPS] }] },
+  },
+  {
+    files: ['src/moves/transport.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [CLERK_ONLY_IN_CLERK] }] },
   },
   {
     files: ['src/automatos/**', 'src/push/expo.ts', 'src/safety/webhook.ts'],

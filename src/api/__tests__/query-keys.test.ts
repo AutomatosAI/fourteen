@@ -28,6 +28,7 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   notifications: queryKeys.notifications(),
   blocks: queryKeys.blocks(),
   book: queryKeys.book(),
+  moves: queryKeys.moves(['Goblet squat']),
 };
 
 describe('query keys', () => {

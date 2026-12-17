@@ -18,6 +18,7 @@ import type { Coach } from '../chat/coaches.js';
 import { AISLES, SHOPPING_MAX, type Night } from '../dinners/content.js';
 import { mondaySchema } from '../dinners/week.js';
 import { SESSIONS_MAX } from '../programmes/content.js';
+import { preferNamesWords } from '../moves/list.js';
 
 export type DraftKind = 'workout' | 'recipe' | 'dinners' | 'programme';
 
@@ -127,7 +128,8 @@ const RULES = [
   'For a sharp or lasting pain, give nothing but this: see a doctor or physiotherapist.',
 ].join(' ');
 
-const WORKOUT_RULES = `${RULES} Never give a weight to lift: no kilos or pounds.`;
+/** The names with a picture (moves/list.ts), so a draft's moves have one more often. */
+const WORKOUT_RULES = `${RULES} Never give a weight to lift: no kilos or pounds. ${preferNamesWords()}`.trimEnd();
 
 const DINNERS_SHAPE = `{"kind":"dinners","nights":[{"day":"mon","recipe":${RECIPE_SHAPE},"leftoversFrom":null},{"day":"tue","recipe":{"kind":"recipe","title":"Chicken and pepper wraps","minutes":15,"serves":4,"ingredients":[{"item":"wraps","amount":"8"}],"steps":["Warm the chicken, then fill the wraps."],"note":null},"leftoversFrom":"mon"}],"shopping":[{"aisle":"meat_and_fish","items":[{"item":"chicken thighs","amount":"8"}]},{"aisle":"bakery","items":[{"item":"wraps","amount":"8"}]}]}`;
 

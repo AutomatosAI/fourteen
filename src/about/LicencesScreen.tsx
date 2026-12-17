@@ -1,7 +1,8 @@
 // Settings → Licences (routes.licences: /me/settings/licences; docs/app-standard.md rule 8.3): every
 // package the app is built from, a row each with its version and licence id, in a list the screen
 // owns (rule 4.1: Screen's scroll is off and the list is virtualised, for nine hundred rows). A row
-// opens that package's licence on a sheet (LicenceSheet.tsx). The head is drawn as the other
+// opens that package's licence on a sheet (LicenceSheet.tsx). Above them, one row for what is not a
+// package: the pictures and steps of the moves, from wger (PRD-004 US-414), on the same sheet. The head is drawn as the other
 // settings screens draw theirs (back, then the eyebrow, the title and a lede) and scrolls with the
 // rows. Back returns to Settings, or opens it when this screen was opened first.
 //
@@ -32,7 +33,17 @@ import { LICENCES_COPY } from './strings';
 const TITLE_LEVEL = 2;
 const LEDE_LEVEL = 3;
 
-function Head({ count, onBack }: { readonly count: number; readonly onBack: () => void }) {
+/** wger's row on the sheet a package uses: words of ours, as each picture carries its own credit. */
+const MOVES_VIEW: LicenceSheetView = Object.freeze({
+  title: LICENCES_COPY.moves,
+  meta: LICENCES_COPY.movesSummary,
+  text: LICENCES_COPY.movesText,
+  note: null,
+});
+
+type HeadProps = Readonly<{ count: number; onBack: () => void; onMoves: () => void }>;
+
+function Head({ count, onBack, onMoves }: HeadProps) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space6, paddingBottom: spacing.space6 }}>
@@ -46,6 +57,12 @@ function Head({ count, onBack }: { readonly count: number; readonly onBack: () =
           {LICENCES_COPY.lede(count)}
         </Text>
       </View>
+      <ListRow
+        title={LICENCES_COPY.moves}
+        summary={LICENCES_COPY.movesSummary}
+        accessibilityHint={LICENCES_COPY.movesHint}
+        onPress={onMoves}
+      />
     </View>
   );
 }
@@ -63,6 +80,7 @@ export function LicencesScreen() {
   const rows = useMemo(() => licenceRows(data), [data]);
   const [open, setOpen] = useState<Open>(CLOSED);
   const close = useCallback(() => setOpen((now) => ({ ...now, visible: false })), []);
+  const openMoves = useCallback(() => setOpen({ view: MOVES_VIEW, visible: true }), []);
   const renderItem = useCallback<ListRenderItem<LicenceRowView>>(
     ({ item }) => (
       <ListRow
@@ -81,7 +99,7 @@ export function LicencesScreen() {
         keyExtractor={keyOf}
         renderItem={renderItem}
         ItemSeparatorComponent={Divider}
-        ListHeaderComponent={<Head count={rows.length} onBack={goBack} />}
+        ListHeaderComponent={<Head count={rows.length} onBack={goBack} onMoves={openMoves} />}
         contentContainerStyle={{ padding: spacing.space9 }}
       />
       <LicenceSheet visible={open.visible} view={open.view} onClose={close} />

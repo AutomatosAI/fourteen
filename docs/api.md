@@ -873,6 +873,7 @@ Trainer drafts a workout, Chef a recipe. No group is needed. The rules below hol
 - `200 { "draft": <workout or recipe>, "replyId" }`. `replyId` names the coach's answer as Automatos saved it, for a report (`{ "coach", "replyId" }`, [Report](#report)), or `null`.
 - A draft is a coach turn: it takes the one-at-a-time place (`409 turn_in_progress`) and counts once towards the turns a day (`429 limit_reached`). The server asks the coach's agent in a conversation of its own, never the person's thread, and keeps no id of it; the person's words go in as quoted data. It reads the JSON out of the answer (an answer over 64 KB is not read as a draft) and checks it with the schema and with what was asked for; when it does not fit, it asks once more, in the same conversation, saying what was wrong and where. Then `502 draft_failed`. A refusal from Automatos is `503 automatos_busy` or `502 automatos_unavailable`, and so is an error in its stream.
 - The whole draft, both asks, ends within 4 minutes, inside the one-at-a-time place's 5: a stream still running then is cut (`502 automatos_unavailable`), and the server asks once more only with a minute or more left (else `502 draft_failed`). Once the person's delete-all has begun it does not ask again: `409 erase_in_progress`.
+- A workout's fixed words name the moves Fourteen has a picture of and ask Trainer to prefer those names ([Pictures of the moves](#pictures-of-the-moves)).
 - No word of the draft is kept. The server keeps a receipt for a day: the person, the coach, the kind and a hash of the content, so the book can tell a coach's draft from words labelled as one (below). Delete-all deletes it.
 
 #### A recipe from a photo
@@ -1317,6 +1318,52 @@ A photo is deleted 90 days after it was uploaded, with its line, from the server
 ### The coaches and pictures (`COACH_PHOTOS`)
 
 Off unless the server is set: then no coach is ever sent a picture, and a photo is only ever a photo line or a check-in's picture. On: Chef's private thread takes a food photo ([`POST /v1/coaches/{coach}/turns`](#post-v1coachescoachturns)), Chef drafts a recipe from one ([A recipe from a photo](#a-recipe-from-a-photo)), and a group post that mentions a coach takes one ([`POST /v1/groups/current/chat/messages`](#post-v1groupscurrentchatmessages)). Automatos's limits are 2 MB decoded and a JPEG or PNG; the server sends the stored JPEG as it is. When Automatos refuses the picture (`413` or `422`), the answer is `422 picture_refused` with one plain sentence, and nothing was sent.
+
+## Pictures of the moves
+
+A picture of a move and how to do it, for the player and a workout's page, with their credit. They are from [wger](https://wger.de), an open exercise database: the server fetches its main picture (the 400-pixel copy) and its English steps, keeps a copy and serves it here. The app never calls wger, and nothing about a person is sent to it: only an exercise's number.
+
+Which move shows which exercise is a list in the repository (`server/src/moves/wger-moves.json`), read by eye, one name to one exercise; a name is compared trimmed, with one space between words and in lower case, and never guessed from one that is near. The names on the list are also in the fixed words of a [workout's draft](#post-v1workoutsdrafts-post-v1recipesdrafts), as names Trainer is asked to prefer.
+
+A picture is used only when wger marks it as the exercise's main one and as not made by a model, and its licence is one of CC-BY-SA 3, CC-BY-SA 4, CC-BY 4, CC0 or ODbL. Steps are used only under one of those, as plain text with the markup out, whole or not at all: not when they hold a web address or a word a workout may not (calories, a body measure, a weight to lift). Each exercise is fetched again about once a week. A fetch that fails leaves the copy as it was; one that finds the picture or the steps no longer usable takes the copy away. With the list empty there is nothing to show and nothing is fetched.
+
+### `POST /v1/moves/lookup`
+
+Body `{ "names": ["Goblet squat"] }`: 1 to 36 names, each 1 to 60 characters. A body, as a name may be a coach's or the person's own words, which belong in no address or log.
+
+```json
+{
+  "moves": [
+    {
+      "name": "Goblet squat",
+      "picture": { "id": "…", "width": 400, "height": 300 },
+      "steps": ["Hold it at your chest.", "Sit down between your knees."],
+      "credit": {
+        "picture": {
+          "author": "Everkinetic",
+          "licence": "CC-BY-SA 3",
+          "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
+        },
+        "steps": {
+          "author": "wger contributors",
+          "licence": "CC-BY-SA 4",
+          "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/deed.en"
+        },
+        "source": "https://wger.de/en/exercise/…/view"
+      }
+    }
+  ]
+}
+```
+
+- `name` is the name as it was asked, each answered once. A name with no match, or with nothing kept for it yet, is left out.
+- `picture` and `steps` are each `null` when there is none, and then so is its credit. One is never sent without its credit.
+- `author` is plain text, at most 300 characters (a longer one cut with "…"), and "wger contributors" when wger names nobody. `steps` is 1 to 20 lines of plain text, each at most 1,000 characters. The app shows both as text and opens nothing from them.
+- `400 invalid_request` for any other body. No group is needed, and no name asked for is kept or logged.
+
+### `GET /v1/moves/pictures/{id}`
+
+The picture as wger sent it: `200` with `Content-Type: image/jpeg` or `image/png`, at most 1 MiB and 800 pixels a side, and the other headers `GET /v1/photos/{id}` has. Any signed-in person who has agreed to the wording may read it. An `id` stands for the same bytes for as long as it is served: a new picture has a new one. `404 picture_not_found` for any other id.
 
 ## Not under `/v1`: the website
 

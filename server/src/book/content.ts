@@ -134,6 +134,11 @@ export function r9RefusalOf(texts: readonly string[], lifting: boolean): string 
 /** Why the content breaks R9, or null. */
 export const r9Refusal = (content: Content): string | null => r9RefusalOf(textsOf(content), content.kind === 'workout');
 
+/** Whether words from outside (an exercise's steps, moves/words.ts) break R9 as a workout would:
+ * calories, a body measure or a weight to lift. */
+export const breaksWordRules = (texts: readonly string[]): boolean =>
+  texts.flatMap(readingsOf).some((text) => BODY_WORDS.test(text) || LIFT_WEIGHT.test(text));
+
 /** The value as Postgres prints a jsonb (`{"a": 1, "b": [1, 2]}`): keys in any order give the same
  * length, which is all the size check needs. */
 function jsonbTextOf(value: unknown): string {

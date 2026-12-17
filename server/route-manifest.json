@@ -72,5 +72,7 @@
   { "method": "DELETE", "path": "/v1/photos/{id}" },
   { "method": "POST", "path": "/v1/groups/current/chat/photos" },
   { "method": "PUT", "path": "/v1/check-ins/{date}/photo" },
-  { "method": "DELETE", "path": "/v1/check-ins/{date}/photo" }
+  { "method": "DELETE", "path": "/v1/check-ins/{date}/photo" },
+  { "method": "POST", "path": "/v1/moves/lookup" },
+  { "method": "GET", "path": "/v1/moves/pictures/{id}" }
 ]

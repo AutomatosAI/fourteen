@@ -29,6 +29,7 @@ import { postChatMessage } from '../../chat/api';
 import { postChatPhoto } from '../../chat/photo-api';
 import { putCheckInPhoto, uploadPhoto } from '../../photos/api';
 import { preparedForTest } from '../../photos/__tests__/prepared';
+import { lookUpMoves } from '../../moves/api';
 import { setPlan } from '../../plans/api';
 import { sendTurn } from '../../coaches/api';
 import { agree } from '../../consent/consent';
@@ -247,6 +248,8 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       reason: 'inaccurate',
       note: 'That is not safe.',
     }),
+  // PRD-004: how to do a workout's moves, asked for by their names alone
+  (client) => lookUpMoves(client, ['Goblet squat', 'Plank']),
 ];
 
 async function sendEveryCall() {

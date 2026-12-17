@@ -1,6 +1,6 @@
 // A workout or a recipe laid out to read (PRD-002 US-204, US-205): the same for a draft, an item
 // in the book and one that comes with the app. A workout: how long, the kit, then each part with
-// its rounds and moves (reps or a time, the rest after, the note). A recipe: how long and how many
+// its rounds and moves (MoveRow.tsx: how to do each, where there is a picture or steps). A recipe: how long and how many
 // it serves, the allergy line every recipe carries, what it needs (ticked as you go: on this
 // screen only, never kept) and the steps. Only screened words reach here (schemas.ts, api.ts).
 
@@ -8,38 +8,27 @@ import Check from 'lucide-react-native/icons/check';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import type { MoveHelp } from '../moves/schemas';
+import { useMoveHelp } from '../moves/use-moves';
 import { useTokens } from '../styles/theme';
 import { Card, Text } from '../ui';
 import { ICON_STROKE, MIN_TOUCH } from '../ui/paint';
-import type { Content, Move, Part, Recipe, Workout } from './content';
+import type { Content, Part, Recipe, Workout } from './content';
+import { MoveRow } from './MoveRow';
 import { BOOK_COPY, ITEM_COPY } from './strings';
 
 const BOX = 24;
 const TICK = 16;
 
-function moveLine(move: Move): string {
-  const amount =
-    move.reps === null ? ITEM_COPY.seconds(move.seconds ?? 0) : ITEM_COPY.reps(move.reps);
-  return move.rest > 0 ? `${amount} · ${ITEM_COPY.rest(move.rest)}` : amount;
-}
+type FindHelp = (name: string) => MoveHelp | null;
 
-function PartCard({ part }: { readonly part: Part }) {
+function PartCard({ part, helpFor }: Readonly<{ part: Part; helpFor: FindHelp }>) {
   const { spacing } = useTokens();
   return (
     <Card header={{ label: ITEM_COPY.parts[part.part], value: ITEM_COPY.rounds(part.rounds) }}>
       <View style={{ gap: spacing.space4 }}>
         {part.moves.map((move, index) => (
-          <View key={`${move.name}-${index}`} style={{ gap: spacing.space1 }}>
-            <Text variant="title" level={5}>
-              {move.name}
-            </Text>
-            <Text level={4}>{moveLine(move)}</Text>
-            {move.note === null ? null : (
-              <Text level={5} tone="muted">
-                {move.note}
-              </Text>
-            )}
-          </View>
+          <MoveRow key={`${move.name}-${index}`} move={move} help={helpFor(move.name)} />
         ))}
       </View>
     </Card>
@@ -48,6 +37,7 @@ function PartCard({ part }: { readonly part: Part }) {
 
 function WorkoutView({ workout }: { readonly workout: Workout }) {
   const { spacing } = useTokens();
+  const helpFor = useMoveHelp(workout);
   const kit =
     workout.kit.length === 0 ? ITEM_COPY.noKit : ITEM_COPY.kitNeeded(workout.kit.join(', '));
   return (
@@ -56,7 +46,7 @@ function WorkoutView({ workout }: { readonly workout: Workout }) {
         {`${BOOK_COPY.minutes(workout.minutes)} · ${kit}`}
       </Text>
       {workout.parts.map((part) => (
-        <PartCard key={part.part} part={part} />
+        <PartCard key={part.part} part={part} helpFor={helpFor} />
       ))}
     </View>
   );

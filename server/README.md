@@ -115,6 +115,8 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `POST /v1/groups/current/chat/photos` | gated, photos | A photo line in the group's chat |
 | `PUT /v1/check-ins/{date}/photo` | gated, photos | The picture on the person's check-in for an open day |
 | `DELETE /v1/check-ins/{date}/photo` | gated | Takes it off |
+| `POST /v1/moves/lookup` | gated | The moves named that have a picture or steps, each with its credit (`src/moves/routes.ts`) |
+| `GET /v1/moves/pictures/{id}` | gated | A move's picture, from the copy kept here |
 
 Anything else is 404 `not_found`.
 
@@ -257,6 +259,21 @@ programme, and the same content kept again is the one there, still its coach's a
 gone. The two routes that keep one read a body up to 64 KB, after the sign-in and the limits
 (`src/http/json-body.ts`); every other route's limit stays 16 KB.
 
+**Pictures of the moves** (`src/moves/`): a copy of wger's main picture and English steps for each
+exercise in `wger-moves.json`, with its credit (`move_pictures`, `move_steps`; nothing about a person
+in either). The list is read by eye: a row goes in by a pull request, once its picture was looked at.
+A second name for an exercise already listed is a second row; the first is the one Trainer is asked
+to use (`preferNamesWords` in `list.ts`, in the workout's fixed words). The fetch is the one call out
+that is not `fetch`: `transport.ts` uses `node:https`, whose connection takes the lookup that refuses
+a private address (`addresses.ts`), so the address checked is the one connected to. It follows no
+redirect, takes a 200 only, and bounds the time and the bytes. A picture is kept only when its own
+bytes are a whole JPEG or PNG of the type its header says (`picture.ts`), from wger's own host; the
+steps and authors are made plain text (`words.ts`); a licence not on the list of `licences.ts` means
+it is not used. Nothing about a person is sent: only an exercise's number, with a user agent that
+names the app. **Before the list is filled**: wger's `robots.txt` refuses crawlers its `/api/v2`,
+the path this job reads, though its API documentation offers public endpoints to applications; the
+owner settles that first (PRD-004, section 16). With the list empty the job asks for nothing.
+
 **The book** (`src/book/`): `book_items`, a person's own; sharing into a group adds a row to
 `book_shares` (the membership it is shared under, and when) and writes the `book` line in one transaction under the group's lines lock, then the member's
 row. Taking an item out, deleting it, leaving, removal and delete all take the line back (its title
@@ -365,6 +382,7 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `photo_not_supported` | 415 | An upload that is not a JPEG by its first bytes, or cannot be read |
 | `photo_not_found` | 404 | A photo the caller may not see or use, whatever the reason |
 | `check_in_not_found` | 404 | A picture for a day with no check-in |
+| `picture_not_found` | 404 | A move's picture by an id this server does not hold |
 | `picture_refused` | 422 | Automatos would not take a picture sent to a coach (its 413 or 422), or Chef said the photo for a recipe shows no food; one plain sentence |
 | `owner_only` | 403 | A group change by a member who is not its owner |
 | `no_group` | 404 | A group route for a person in none, or naming a group the caller is not in |
@@ -562,6 +580,7 @@ go in the host's settings.
 | `REPORTS_PER_HOUR` | no | A person's reports in any hour, 1 to 1000. Default 10 |
 | `REPORT_RETENTION_DAYS` | no | Days a report is kept, 1 to 3650. Default 90. The privacy policy and the delete-account page say 90: change them together |
 | `COACH_PHOTOS` | no | `on` or `off`. Default off. On: Chef's private thread takes a food photo, Chef drafts a recipe from one, and a group post that mentions a coach takes one, sent to Automatos as a picture (`src/photos/coach-picture.ts`). Off: no coach is ever sent a picture. `GET /v1/me` tells the app (`capabilities.chefPhotos`) |
+| `WGER_BASE_URL` | no | Where the pictures of the moves are fetched from: wger's https address, a name (never an IP number), no sign-in, query or fragment. Default `https://wger.de` |
 | `ANDROID_CERT_SHA256` | no | The Android app's signing certificates' SHA-256, comma-separated, 1 to 4: each 32 bytes as hex pairs joined by colons (`AB:CD:…`), in either case, colons optional; kept upper-case, a repeat once. List both the EAS upload key's and Google Play's app signing key's (they differ). Not set: `/.well-known/assetlinks.json` lists none, so Android opens invite links in the browser |
 
 **Automatos's address, key and retention are required** because every route but two waits on
@@ -763,6 +782,10 @@ once by a claim in the database, and one's failure never stops the others:
   left is tried again, claimed in one statement that counts the try and doubles the wait (1 minute,
   then up to an hour), until Automatos takes it (a delete's 404 is done). One owed for 7 days is
   logged as an error (`room.owed_overdue`) once a day; none is dropped.
+- **Pictures of the moves** (`src/moves/job.ts`), last, as it waits on another site: one exercise of
+  the list a run, each about once a week, claimed in `move_fetches` so one server asks at a time. A
+  failure leaves the copy kept and is logged by its kind (`move.fetch_failed`); wger turning a call
+  away (401, 403, 429 or a 5xx) stops them all for a day. What the list no longer names is deleted.
 - **Erased accounts**: the hashes in `erased_accounts` past their time are deleted.
 - **The week's challenge** (`src/challenges/week.ts`): from 08:00 on a week's first day in the
   season, however short the week, the week's row and its `challenge_set` line, then the

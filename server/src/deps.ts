@@ -12,6 +12,9 @@ import type { InviteStore } from './invites/store.js';
 import type { Later } from './later.js';
 import type { Live } from './live/index.js';
 import type { Logger } from './logger.js';
+import type { ListedMove } from './moves/list.js';
+import type { MoveStore } from './moves/store.js';
+import type { Wger } from './moves/wger.js';
 import type { Offer } from './offer.js';
 import type { EraseStore } from './people/erase-store.js';
 import type { Store } from './people/store.js';
@@ -57,6 +60,8 @@ export type AppDeps = Readonly<{
   training: TrainingStore;
   /** The weekly counts: the marks of a week and the totals they become. No route reads either (usage/). */
   usage: Readonly<{ marks: MarksStore; totals: TotalsStore }>;
+  /** Pictures of the moves: the list read by eye, the copy kept, and wger, where they come from (moves/). */
+  moves: Readonly<{ list: readonly ListedMove[]; store: MoveStore; wger: Wger }>;
   /** The marks and the last step of a person's delete-all. */
   erasing: EraseStore;
   /** Work started after a route has answered. */

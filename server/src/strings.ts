@@ -45,6 +45,8 @@ export const ERROR_CODES = [
   'photo_not_found',
   'check_in_not_found',
   'picture_refused',
+  // pictures of the moves (docs/api.md, "Pictures of the moves")
+  'picture_not_found',
   // more than one group (docs/api.md, "More than one group")
   'group_needed',
   'too_many_groups',
