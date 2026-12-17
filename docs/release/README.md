@@ -306,30 +306,36 @@ Each step says what it must show; any other result stops the release until it is
 6. Talk to all five coaches in their private threads (Auto, Trainer, Chef, Physio, Sleep), one
    message each, and check that What Auto knows lists at least one memory. Must show: a reply from
    each.
-7. Write down the account's Clerk user id (the Clerk dashboard, "Users", the throwaway address):
-   step 9 needs it.
+7. Plan a week and mark a big night for group A ("Tell the group"), keep a week of Chef's dinners and
+   one of Trainer's programmes, and, where group A is in a league or has a goal, turn on "Count me in
+   the league" and "Add my money kept". Must show: the friend sees your days, the big night's line,
+   and the team's score and the goal's total move.
+8. Write down the account's Clerk user id (the Clerk dashboard, "Users", the throwaway address):
+   step 10 needs it.
 
 **Delete:**
 
-8. Me, Settings, Delete all my data, and confirm. Must show: "Deleting your data", then the phone
+9. Me, Settings, Delete all my data, and confirm. Must show: "Deleting your data", then the phone
    back at Welcome, signed out.
 
 **Check:**
 
-9. On the server's service shell (as [delete-requests.md](delete-requests.md), step 2):
-   `npm run erase -- status USER_ID`. Must show `erase status: deleted: …` within the first hour, or
-   `erase status: none: …` after it. Never `not deleting` or `deleting` once the phone said done.
-10. The friend opens group A's chat and waits a minute (the live chat, or the poll, brings it).
+10. On the server's service shell (as [delete-requests.md](delete-requests.md), step 2):
+    `npm run erase -- status USER_ID`. Must show `erase status: deleted: …` within the first hour, or
+    `erase status: none: …` after it. Never `not deleting` or `deleting` once the phone said done.
+11. The friend opens group A's chat and waits a minute (the live chat, or the poll, brings it).
     Must show: each message you wrote says "This message was removed."; every line of yours is
     gone (check-ins and their pictures, the photo line, the joined line, and no `left` line either:
     delete all takes that too); your shared recipe is gone from the group's book (a copy the friend
-    saved stays); your percent is gone; you are off the boards. Group B shows the same. What the
+    saved stays); your percent is gone; you are off the boards; your days and
+    your big night are gone from the group's week, and your score and your figure are out of the team's
+    average and the goal's total. Group B shows the same. What the
     friend and the coaches wrote stays.
-11. In the Clerk dashboard, search for the throwaway address. Must show: no user.
-12. The server's log for the hour: `erase.step` lines (`begun`, `automatos`, `clerk`) and
+12. In the Clerk dashboard, search for the throwaway address. Must show: no user.
+13. The server's log for the hour: `erase.step` lines (`begun`, `automatos`, `clerk`) and
     `erase.done` for the person's id, no `erase.failed` left unanswered, and no line holding the
     name, the email address or a word of a message.
-13. On the test phone, enter the throwaway address on the sign-in screen. Must show: a new
+14. On the test phone, enter the throwaway address on the sign-in screen. Must show: a new
     sign-up, not a sign-in (Clerk deleted the account): the consent step asks again, and the new
     account has nothing from before: no group, no book, no memories in What Auto knows, empty
     coach threads. Delete this new account the same way when done.
