@@ -24,6 +24,7 @@
 <link rel="preload" as="font" type="font/woff2" href="fonts/Inter-Regular.woff2" crossorigin>
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/sections.css">
+<link rel="stylesheet" href="css/phone.css">
 <link rel="stylesheet" href="css/people.css">
 <link rel="stylesheet" href="css/footer.css">
 <script src="js/first-paint.js"></script>
@@ -52,26 +53,7 @@
       <p class="mono"><span id="tallyline">7 dry + 5 sessions + 2 target = 14</span><button class="textbtn" id="replay" type="button">Play it again</button></p>
     </div>
   </div>
-  <div class="phone" role="img" aria-label="The app's Today screen: dry today, 12 out of 14 this week, and the group's season so far.">
-    <div class="screen" aria-hidden="true">
-      <div class="p-top"><b>Today</b><span>Week 6</span></div>
-      <div class="p-card p-dry"><i><svg viewBox="0 0 24 24" width="12" height="12"><path d="M20 6 9 17l-5-5"/></svg></i><span><b>Dry today</b><small>Counted at 21:34</small></span></div>
-      <div class="p-card">
-        <div class="p-row"><b>Your week</b><small>The group sees this</small></div>
-        <div class="p-score"><span data-dots="12" data-board></span><b>/ 14</b></div>
-        <div class="p-week" id="phoneweek"></div>
-        <div class="p-row p-rule"><span>Dry streak: <b>9 days</b></span><small>Only you</small></div>
-      </div>
-      <div class="p-card">
-        <b>The season so far</b>
-        <div class="p-row"><span>Sessions</span><b>82 / 90</b></div><progress class="ses" value="82" max="90"></progress>
-        <div class="p-row"><span>Dry days</span><b>155 / 210</b></div><progress class="dry" value="155" max="210"></progress>
-        <p>Last place cooks dinner for everyone.</p>
-      </div>
-      <div class="p-drink">Thinking about a drink?</div>
-      <div class="p-tabs"><b>Today</b><span>Group</span><span>Boards</span><span>Coaches</span><span>Me</span></div>
-    </div>
-  </div>
+  <div class="phone" role="img" aria-label="The app’s Today screen on a Sunday evening: dry today, and a week of 14 out of 14, with seven dry days and five sessions."><div class="screen today"></div></div>
 </header>
 
 <section class="band how" id="how" aria-labelledby="howh">
@@ -143,29 +125,13 @@
       <h2 id="chath">The group chat, with the score kept.</h2>
       <p class="lead">Let your phone or watch check your workouts in for you. The banter you do yourselves.</p>
       <ul class="points">
-        <li><b>Nobody marks their own homework.</b> A session from your watch posts itself. One typed in by hand says so.</li>
-        <li><b>Sunday, 7pm.</b> Auto, the group’s coach, writes the round-up. Gentle, banter or merciless: the group picks.</li>
-        <li><b>Monday, noon.</b> The week closes and the crown changes heads.</li>
+        <li><svg class="watch" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="3"/><path d="m9 6.5.8-3h4.4l.8 3M9 17.5l.8 3h4.4l.8-3"/></svg><p><b>Nobody marks their own homework.</b> A session from your watch posts itself. One typed in by hand says so.</p></li>
+        <li><svg class="bot" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8V4H8M2 14h2M20 14h2M15 13v2M9 13v2"/><rect x="4" y="8" width="16" height="12" rx="2"/></svg><p><b>Sunday, 7pm.</b> Auto, the group’s coach, writes the round-up. Gentle, banter or merciless: the group picks.</p></li>
+        <li><span data-crown="24"></span><p><b>Monday, noon.</b> The week closes and the crown changes heads.</p></li>
       </ul>
       <p class="mono made">A made-up group. Anything a coach writes is marked as AI.</p>
     </div>
-    <div class="phone chatphone" id="chatphone">
-      <div class="screen">
-        <div class="c-head"><b>Saturday club</b><span class="faces" aria-hidden="true"><i class="av a1">T</i><i class="av a2">M</i><i class="av a3">P</i><i class="av a4">S</i><i class="av a5">L</i></span></div>
-        <ol class="msgs" id="msgs">
-          <li class="ev"><i class="k ses"></i><span>Tom checked in: strength, 48 min.</span><time>07:12</time></li>
-          <li class="say"><i class="av a2" aria-hidden="true">M</i><div><b>Maya</b><p>Fair play. I’m going at six.</p></div></li>
-          <li class="say"><i class="av a3" aria-hidden="true">P</i><div><b>Priya</b><div class="pic"><svg viewBox="0 0 180 112" role="img" aria-label="Photo: four lunch boxes of rice, greens and chicken"><rect class="p-bg" width="180" height="112"/><g id="lunches"></g></svg><p>Four lunches. Nobody talk to me till Thursday.</p></div></div></li>
-          <li class="say"><i class="av a5" aria-hidden="true">L</i><div><b>Leo</b><p>Some of us have a sofa to look after.</p></div></li>
-          <li class="say"><i class="av a4" aria-hidden="true">S</i><div><b>Sam</b><p>That sofa’s had more sessions than you, Leo.</p></div></li>
-          <li class="ev"><i class="k ses hand"></i><span>Leo checked in: run, 30 min. <em>Self-reported.</em></span><time>18:40</time></li>
-          <li class="say ai"><i class="av auto" aria-hidden="true">A</i><div><b>Auto</b><p>That’s the week. Maya leads, Tom’s close enough to be annoying, and Leo went outside. Write it down.</p><small>Written by AI · 19:00</small></div></li>
-          <li class="day">Monday</li>
-          <li class="ev won"><span data-crown="18"></span><span>Maya won the crown.</span><time>12:00</time></li>
-          <li class="say me"><div><p>Enjoy it. I want it back by Sunday.</p></div></li>
-        </ol>
-      </div>
-    </div>
+    <div class="phone chatphone" role="img" aria-label="The app’s group chat. Maya takes the crown for week 2. Sam says Leo’s had the sofa since Tuesday. Leo checks in a 30 minute run, marked as self-reported. Tom asks Chef for something quick, and Chef answers, marked as written by AI."><div class="screen group"></div></div>
   </div>
 </section>
 
@@ -203,13 +169,12 @@
     <h2 id="coachh">Five coaches in your pocket.</h2>
     <p class="lead">Each one is an AI. Talk one to one and the group never sees it, or mention one in the group chat. They only know your week if you turn that on, and Chef never does.</p>
     <div class="squad" tabindex="0" role="group" aria-label="The five coaches">
-      <article class="coach auto"><h3>Auto</h3><p>Your coach. Writes Sunday’s round-up for the group.</p><div class="ex"><p class="you">Wedding on Saturday.</p><p class="them">Drive there. Lime and soda in hand before anyone asks, and be first on the dance floor.</p></div></article>
-      <article class="coach trainer"><h3>Trainer</h3><p>Sessions built round the time and kit you’ve got.</p><div class="ex"><p class="you">Forty minutes, no gym.</p><p class="them">Four rounds: 12 squats, 10 press-ups, a 40-second plank, a two-minute brisk walk. Done.</p></div></article>
-      <article class="coach chef"><h3>Chef</h3><p>Food that fits the week, from what’s in the fridge.</p><div class="ex"><p class="you">Chicken thighs, tin of chickpeas.</p><p class="them">Tray bake. Paprika, garlic, oil, 200°C until the chicken’s cooked through. Lemon at the end.</p></div></article>
-      <article class="coach physio"><h3>Physio</h3><p>Warming up and easing back in. Not medical.</p><div class="ex"><p class="you">First run in a month tomorrow.</p><p class="them">Walk five minutes. Then one minute running, one walking, eight times. Slow enough to chat.</p></div></article>
-      <article class="coach sleep"><h3>Sleep</h3><p>Winding down after a late one. Not medical.</p><div class="ex"><p class="you">Wired after a late class.</p><p class="them">Lights low, phone in the other room, same alarm tomorrow. Earlier class on Thursday?</p></div></article>
+      <article class="coach auto"><h3><i></i>Auto</h3><p>Your coach. Writes Sunday’s round-up for the group.</p><div class="ex"><p class="you">Wedding on Saturday.</p><p class="them"><b>Auto</b>Drive there. Lime and soda in hand before anyone asks, and be first on the dance floor.</p></div><p class="mono">Written by AI · example</p></article>
+      <article class="coach trainer"><h3><i></i>Trainer</h3><p>Sessions built round the time and kit you’ve got.</p><div class="ex"><p class="you">Forty minutes, no gym.</p><p class="them"><b>Trainer</b>Four rounds: 12 squats, 10 press-ups, a 40-second plank, a two-minute brisk walk. Done.</p></div><p class="mono">Written by AI · example</p></article>
+      <article class="coach chef"><h3><i></i>Chef</h3><p>Food that fits the week, from what’s in the fridge.</p><div class="ex"><p class="you">Chicken thighs, tin of chickpeas.</p><p class="them"><b>Chef</b>Tray bake. Paprika, garlic, oil, 200°C until the chicken’s cooked through. Lemon at the end.</p></div><p class="mono">Written by AI · example</p></article>
+      <article class="coach physio"><h3><i></i>Physio</h3><p>Warming up and easing back in. Not medical.</p><div class="ex"><p class="you">First run in a month tomorrow.</p><p class="them"><b>Physio</b>Walk five minutes. Then one minute running, one walking, eight times. Slow enough to chat.</p></div><p class="mono">Written by AI · example</p></article>
+      <article class="coach sleep"><h3><i></i>Sleep</h3><p>Winding down after a late one. Not medical.</p><div class="ex"><p class="you">Wired after a late class.</p><p class="them"><b>Sleep</b>Lights low, phone in the other room, same alarm tomorrow. Earlier class on Thursday?</p></div><p class="mono">Written by AI · example</p></article>
     </div>
-    <p class="mono made">Examples of what a coach might say.</p>
   </div>
 </section>
 

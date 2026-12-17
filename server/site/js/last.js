@@ -10,13 +10,14 @@ const CROWN_COLS = 9;
 const LINE_STEP = GLYPH_ROWS + 1;
 const NAME_FROM = LINE_STEP + 1; // under the crown and the board's edge
 
-/** What the board can show of a name: accents dropped, other characters left out. */
-const drawable = (name) =>
+/** What the board can show of a name: accents dropped, other characters left out, never over `most`. */
+const drawable = (name, most) =>
   [...name.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘]/g, "'").toUpperCase()]
     .filter(canDraw)
     .join('')
     .replace(/ +/g, ' ')
-    .trim();
+    .trim()
+    .slice(0, most); // ß is drawn as SS, so a name can grow
 
 /** A name on one line, or on two where a small screen's dots would be too fine: at its space if it can. */
 function linesOf(name, width) {
@@ -65,7 +66,7 @@ export function startLast() {
   });
   const say = () => canvas.setAttribute('aria-label', `The dot board, with the crown lit over ${name}`);
   input.addEventListener('input', () => {
-    name = drawable(input.value) || FIRST_NAME;
+    name = drawable(input.value, input.maxLength) || FIRST_NAME;
     say();
     board.relayout();
   });

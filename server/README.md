@@ -419,6 +419,10 @@ cookie, sends nothing a visitor types, and keeps one thing in the browser: the l
   `JOIN_URL` in `src/routes/site.ts`: the contact page until there is a public test link.
 - `css/base.css` holds the app's four looks, each by night and by day; the colours are the app's
   tokens (`src/styles/tokens/look-*.ts`). `js/` has one module for each part of the page.
+- `img/app/` holds what the two phones show: the app's own Today and Group screens, drawn in a browser
+  from `src/today` and `src/chat` with a made-up group, 402 by 874 points at twice the size, one for
+  each look by night and by day. A change to either screen's design leaves them behind: draw them
+  again, and never from a real group.
 - The policy refuses an inline script or style, so none is written: `src/__tests__/site.test.ts`.
 - The try-it week counts as the server scores: `src/__tests__/site-week.test.ts` holds the two
   together, so a change to the scoring rules changes `site/js/score.js` too.

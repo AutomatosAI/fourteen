@@ -1,7 +1,12 @@
 // The stadium board: a canvas of dots that light, glow, answer a finger and go dark. It draws only
 // while something is changing, and holds still for a person who asked for less motion.
 
-export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+/** Read it where it is used: it follows the person's setting while the page is open. */
+export let reduceMotion = lessMotion.matches;
+lessMotion.addEventListener('change', ({ matches }) => {
+  reduceMotion = matches;
+});
 
 const COLOURS = ['dry', 'ses', 'crown', 'ink', 'unlit'];
 const LIT_RADIUS = 0.4;
@@ -167,13 +172,12 @@ class Board {
 
   /** The dots near a pointer swell, and a tap sends a ring: `target` is what is listened to. */
   answerTo(target) {
-    if (reduceMotion) return;
     const point = (pointer) => {
       this.pointer = pointer;
       this.wake();
     };
     target.addEventListener('pointermove', (event) => {
-      if (this.grid !== null && event.pointerType !== 'touch') point(this.place(event));
+      if (!reduceMotion && this.grid !== null && event.pointerType !== 'touch') point(this.place(event));
     });
     target.addEventListener('pointerleave', () => point(null));
     target.addEventListener('pointerdown', (event) => {

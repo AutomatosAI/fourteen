@@ -48,6 +48,7 @@ const KINDS: Readonly<Record<string, Kind>> = {
   '.txt': { type: 'text/plain; charset=utf-8', cache: A_DAY, text: true },
   '.svg': { type: 'image/svg+xml', cache: A_DAY, text: true },
   '.png': { type: 'image/png', cache: A_DAY, text: false },
+  '.webp': { type: 'image/webp', cache: A_DAY, text: false },
   '.woff2': { type: 'font/woff2', cache: A_MONTH, text: false },
 };
 
@@ -77,9 +78,11 @@ function assets(): readonly SiteFile[] {
   return kept;
 }
 
+const inAttribute = (text: string): string => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+
 /** The page and its files, for the address the site is on. */
 export function siteFiles(origin: string): readonly SiteFile[] {
-  const page = readFileSync(`${SITE_DIR}${PAGE}`, 'utf8').replaceAll('__ORIGIN__', origin).replaceAll('__JOIN__', JOIN_URL);
+  const page = readFileSync(`${SITE_DIR}${PAGE}`, 'utf8').replaceAll('__ORIGIN__', inAttribute(origin)).replaceAll('__JOIN__', inAttribute(JOIN_URL));
   return [fileOf(PAGE, Buffer.from(page)), ...assets()];
 }
 

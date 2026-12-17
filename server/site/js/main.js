@@ -1,5 +1,4 @@
 // The page's one script: each part starts by itself, and a part that fails leaves the rest working.
-import { startChat } from './chat.js';
 import { crownSvg, fillDots } from './dots.js';
 import { startForfeit } from './forfeit.js';
 import { startHero } from './hero.js';
@@ -15,7 +14,7 @@ const fillCrowns = () =>
     el.innerHTML = crownSvg(Number(el.dataset.crown));
   });
 
-const PARTS = [fillDots, fillCrowns, startProgress, startLooks, startHero, startWeek, startSeason, startForfeit, startChat, startPint, startLast];
+const PARTS = [fillDots, fillCrowns, startProgress, startLooks, startHero, startWeek, startSeason, startForfeit, startPint, startLast];
 
 for (const start of PARTS) {
   try {
