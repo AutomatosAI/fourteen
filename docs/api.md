@@ -949,7 +949,7 @@ Another group's owner joins by the code. `{ "code": "K7M2QX" }`, typed in any ca
 
 - `403 owner_only`; `404 no_group`.
 - `409 in_league`, before the code is looked up.
-- `404 league_not_found`: a code no league has, one past its 7 days, one whose league nobody plays any more, and one whose owner took this group out of it. One answer for all of them.
+- `404 league_not_found`: a code no league has, one past its 7 days, one whose league nobody plays any more, one whose owner took this group out of it, and one that has changed since. One answer for all of them.
 - `409 league_started` once the league's first week is final; `409 league_full` with 8 teams in it.
 - `429 limit_reached` with `Retry-After`: a wrong code counts in the same limit as a wrong invite code ([Invites](#invites)).
 
@@ -1001,7 +1001,7 @@ Another group's owner joins by the code. `{ "code": "K7M2QX" }`, typed in any ca
 - `state`: `before` until the first Monday has come on any team's clock; `ended` once the last week is final; else `running`. A league that has ended stays here until the group leaves it, or begins or joins another; the other teams keep the old table with the group in it.
 - `teams` are in order of `rank`; equal totals share a rank, the next rank skips (1, 1, 3), and a shared rank is in name order. `total` is the sum of the scores shown, a `null` adding 0.
 - `crowns` holds each final week that gave one, with the `teamId`s of the teams that took it; a team's `crowns` is how many it has.
-- `code` is for the owner of the group that runs the league, while another team could still join by it; `null` for everyone else, once its 7 days are up, and once the first week is final. There is no second code.
+- `code` is for the owner of the group that runs the league, while another team could still join by it; `null` for everyone else, once its 7 days are up, and once the first week is final. Taking a team out changes it, with the same 7 days; there is no other way to a second code.
 
 **A team's week score** is the mean of its counted members' week scores, each first put on a scale of 14 (`score` ÷ `outOf` × 14, from [the week score](#the-week-score-the-boards-and-the-crown)), to one decimal. A member counts who has said "Count me in" (below), is on their group's score board (both sharing switches on, not stepped back) and has days in the week. With fewer than two counted, the score is `null`. It is worked out live from the days: a member who stops counting, turns a switch off, steps back or leaves is out of it at once, past weeks included, and one who says "Count me in" is in it, past weeks included.
 
@@ -1017,7 +1017,7 @@ The owner takes their group out. `204`, also when it is in none. `403 owner_only
 
 ### `DELETE /v1/leagues/current/teams/{teamId}`
 
-The owner of the group that runs the league takes another team out. `204`. `403 owner_only` for anyone else; `404 team_not_found`; `409 no_league`; `400 invalid_request` for their own team (they leave instead). The team goes as if it had left, and its name goes from the other teams' timelines: the `league` line that told its joining is taken back, and it is no longer named in the crowns it took. It cannot join that league again.
+The owner of the group that runs the league takes another team out. `204`. `403 owner_only` for anyone else; `404 team_not_found`; `409 no_league`; `400 invalid_request` for their own team (they leave instead). The team goes as if it had left, and its name goes from the other teams' timelines: the `league` line that told its joining is taken back, and it is no longer named in the crowns it took. It cannot join that league again, and the league's code changes: the old one opens it for nobody, and the owner reads the new one in `code`.
 
 ### `PUT /v1/me/league-count`
 

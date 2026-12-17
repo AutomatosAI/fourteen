@@ -8,7 +8,7 @@ import type { LeagueView } from '../leagues/view.js';
 import { timeline } from './support/actions.js';
 import { errorOf, harness, type Harness } from './support/harness.js';
 import { countIn, inOneLeague, joinLeague, LEAGUE, leagueMade, leagueOf, leagueSeen, pairOf, rivals, ROOMY, teamOf } from './support/leagues.js';
-import type { Someone } from './support/people.js';
+import { startGroup, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { setClock } from './support/season.js';
 import { call, inGroup, LISBON, memberIn } from './support/several.js';
@@ -227,6 +227,23 @@ describe('DELETE /v1/leagues/current/teams/{teamId}', () => {
     expect((await timeline(h, lisbon.member, `?after=${encodeURIComponent(cursor)}`)).gone).toHaveLength(1);
     expect(await refused(joinLeague(h, madrid.owner, code))).toEqual([404, 'league_not_found']);
     expect((await db.query('SELECT count(*)::int AS n FROM league_counts')).rows).toEqual([{ n: 2 }]);
+  });
+
+  it('changes the code, so the old one opens the league for no other group, and the new one not for the team taken out', async () => {
+    const h = await start();
+    const groups = await rivals(h);
+    const code = await inOneLeague(h, groups);
+    const { lisbon, madrid } = groups;
+    const { teamId } = teamOf(await leagueSeen(h, lisbon.owner), 'Madrid Mornings');
+    expect((await call(h, lisbon.owner, 'DELETE', `/v1/leagues/current/teams/${teamId}`)).statusCode).toBe(204);
+    const fresh = (await leagueSeen(h, lisbon.owner)).code;
+    expect(fresh).toMatch(/^[A-Z2-9]{6}$/);
+    expect(fresh).not.toBe(code);
+    expect(await refused(joinLeague(h, madrid.owner, fresh ?? '', madrid.group))).toEqual([404, 'league_not_found']);
+    const another = await startGroup(h, madrid.owner, { ...LISBON, name: 'Madrid Again' });
+    expect(await refused(joinLeague(h, madrid.owner, code, another))).toEqual([404, 'league_not_found']);
+    const third = await pairOf(h, ['Eve', 'Fay'], { ...LISBON, name: 'Third' });
+    expect((await joinLeague(h, third.owner, fresh ?? '')).statusCode).toBe(200);
   });
 
   it('is for the owner of the group that runs it, and for another team of it', async () => {

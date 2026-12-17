@@ -7,7 +7,8 @@
 //
 // Joining is open until the league's first week is final on every team's clock, for up to 8 teams. A
 // group whose place was taken from it may not come back to that league: its code answers it as one
-// that does not exist. Leaving and being taken out delete the team's "Count me in"s; a league that
+// that does not exist, and the code changes when a team is taken out, so the one that team was given
+// opens nothing for another group of the same owner either. Leaving and being taken out delete the team's "Count me in"s; a league that
 // nobody plays any more is deleted.
 
 import { randomUUID } from 'node:crypto';
@@ -164,8 +165,20 @@ export function leaveLeague(db: Db, asker: Asker): Promise<void> {
   });
 }
 
-/** The owner of the group that runs the league takes another team out of it. */
-export function removeTeam(db: Db, asker: Asker, teamId: string): Promise<void> {
+/** A new code in the place of the league's: the old one stops working, and its 7 days stay as they were. */
+async function changeCode(tx: Queryable, leagueId: string, makeCode: () => InviteCode): Promise<void> {
+  for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt += 1) {
+    const changed = await tx.query(
+      'UPDATE leagues SET code = $2 WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM leagues l WHERE l.code = $2) RETURNING id',
+      [leagueId, makeCode()],
+    );
+    if (changed.rows.length > 0) return;
+  }
+  throw new Error('No free league code was found.');
+}
+
+/** The owner of the group that runs the league takes another team out of it, and its code changes. */
+export function removeTeam(db: Db, asker: Asker, teamId: string, makeCode: () => InviteCode = newInviteCode): Promise<void> {
   return db.transaction(async (tx) => {
     const place = await placeOf(tx, asker.groupId);
     const league = place === null ? null : await leagueById(tx, place.leagueId, true);
@@ -181,6 +194,7 @@ export function removeTeam(db: Db, asker: Asker, teamId: string): Promise<void> 
     const left = teams.filter((team) => team.teamId !== teamId);
     await lockEveryLine(tx, left.map((team) => team.groupId));
     await endPlace(tx, teamId, asker.at, true);
+    await changeCode(tx, league.id, makeCode);
     await forgetTeam(tx, league, gone, left, asker.at);
   });
 }
