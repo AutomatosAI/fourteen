@@ -36,6 +36,7 @@ export function useSaveSharing() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.boards(groupId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.today(groupId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.league(groupId) }),
       ]);
     },
     onError: (error, _next, context) => {

@@ -10,7 +10,14 @@ import { INVITE_COPY } from './strings';
 const CHARACTER_LEVEL = 4;
 const BOX_SIZE = 44;
 
-export function InviteCode({ code }: { readonly code: string }) {
+export function InviteCode({
+  code,
+  label = INVITE_COPY.codeLabel(code),
+}: {
+  readonly code: string;
+  /** What it is, read out, when it is not a group's invite (the league's code). */
+  readonly label?: string;
+}) {
   const { colours, spacing, radii } = useTokens();
   const box = {
     borderColor: colours.border,
@@ -22,7 +29,7 @@ export function InviteCode({ code }: { readonly code: string }) {
       style={[styles.row, { gap: spacing.space2 }]}
       accessible
       accessibilityRole="text"
-      accessibilityLabel={INVITE_COPY.codeLabel(code)}
+      accessibilityLabel={label}
     >
       {[...code].map((character, index) => (
         <View key={`${index}-${character}`} style={[styles.box, box]}>

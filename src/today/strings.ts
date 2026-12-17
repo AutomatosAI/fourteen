@@ -20,6 +20,10 @@ export const DAY_STATE_COPY = Object.freeze({
 export const WHO_SEES_COPY = Object.freeze({
   group: 'The group sees this',
   you: 'Only you',
+  /** A team's figures in a league (PRD-004 US-408). */
+  league: 'Every group in the league sees this',
+  /** The group's goal: the total, never a figure of one person's (PRD-004 US-410). */
+  total: 'The group sees this in the total',
   /** A label for one figure of several on a card: "Dry: Only you". */
   of: (what: string, words: string) => `${what}: ${words}`,
 });

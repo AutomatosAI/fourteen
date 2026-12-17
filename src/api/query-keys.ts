@@ -49,6 +49,8 @@ export const queryKeys = Object.freeze({
   moves: (names: readonly string[]) => Object.freeze(['moves', ...names]),
   /** GET /v1/dinners/{week}: the person's dinners for a week, by its Monday (src/dinners). */
   dinners: (week: string) => ['dinners', week] as const,
+  /** GET /v1/leagues/current: the league the group plays, or that it plays none (src/league). */
+  league: (groupId?: string) => withGroup(['league'], groupId),
 });
 
 type Segment = string;
@@ -67,7 +69,8 @@ export type KeyFamilyName =
   | 'blocks'
   | 'book'
   | 'moves'
-  | 'dinners';
+  | 'dinners'
+  | 'league';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -92,7 +95,8 @@ type KeyFamily = {
  * followed at a gym with no signal; its words are screened when parsed (src/book/schemas.ts). So are
  * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person, and the
  * week's dinners, for the shopping list in a shop with no signal (src/dinners/schemas.ts); what is
- * ticked on it is never in this cache (src/dinners/ticks.ts).
+ * ticked on it is never in this cache (src/dinners/ticks.ts). The league's table is kept as the boards
+ * are; its code is only shown from an answer read since the app opened (src/league/LeagueView.tsx).
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -109,6 +113,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   book: { pattern: ['book'], persist: true },
   moves: { pattern: ['moves'], persist: true },
   dinners: { pattern: ['dinners'], persist: true },
+  league: { pattern: ['league'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];
@@ -128,6 +133,7 @@ export const GROUP_SCOPED_FAMILIES: readonly KeyFamilyName[] = Object.freeze([
   'notifications',
   'blocks',
   'book',
+  'league',
 ]);
 
 /** The group a group-scoped key names (its last segment), or null for any other key. */

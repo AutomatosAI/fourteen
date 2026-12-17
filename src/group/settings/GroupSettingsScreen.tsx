@@ -1,7 +1,7 @@
 // Group settings (C-GS), pushed on Group's stack: the owner's chip, the group, the seasons (the
 // owner's warm-up, next season and changing the dates, and for everyone the next season's own
 // targets and forfeit while one is to come: PRD-002 US-201), the targets, the forfeit, the
-// banter level (the owner's only), the members, the invite, and "For you" (mute,
+// league the group plays (src/league), the banter level (the owner's only), the members, the invite, and "For you" (mute,
 // leave, and the owner's "Remove a person"). The owner changes the targets and the forfeit through
 // the edit sheet, and a tap on another member's row opens the confirm to remove them; a member
 // reads the same cards without the changes. After a failed refresh the group stays on screen under
@@ -12,6 +12,7 @@ import { View } from 'react-native';
 
 import { localDateOf } from '../../lib/local-day';
 import { routes } from '../../navigation/routes';
+import { LeagueSettingsCard } from '../../league/LeagueSettingsCard';
 import { useToday } from '../../today/use-today';
 import { useTokens } from '../../styles/theme';
 import { Chip, Header, OutOfDateNote, Screen } from '../../ui';
@@ -64,6 +65,7 @@ function Cards({ group }: { readonly group: Group }) {
       <SeasonsCard group={group} today={today} onEdit={setEditing} />
       <TargetsCard group={group} onEdit={setEditing} />
       <ForfeitCard group={group} onEdit={setEditing} />
+      <LeagueSettingsCard owner={owner} />
       <BanterCard group={group} />
       <MembersCard group={group} onRemove={setRemoving} />
       <InviteCard group={group} />

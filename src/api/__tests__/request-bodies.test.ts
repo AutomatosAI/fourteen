@@ -54,6 +54,7 @@ import { createApiClient, type ApiClient } from '../client';
 import { fakeTransport, reply, SERVER } from './fake-transport';
 import { block, unblock } from '../../blocks/api';
 import { deleteAll } from '../../erase/api';
+import { countInLeague, joinLeague, leaveLeague, startLeague, takeTeamOut } from '../../league/api';
 import { leaveGroup, removeMember } from '../../leaving/api';
 import { registerPushToken, saveNotifications, unregisterPushToken } from '../../push/api';
 import { sendReport } from '../../reports/api';
@@ -269,6 +270,18 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
     }),
   // PRD-004: how to do a workout's moves, asked for by their names alone
   (client) => lookUpMoves(client, ['Goblet squat', 'Plank']),
+  // PRD-004 US-408: a league, counting in it, and a report of a team's name
+  (client) => startLeague(client, { name: 'Office Cup', weeks: 4, starts: 'this_week' }),
+  (client) => joinLeague(client, 'K7M2QX'),
+  (client) => leaveLeague(client),
+  (client) => takeTeamOut(client, 't-2'),
+  (client) => countInLeague(client, true),
+  (client) =>
+    sendReport(client, {
+      target: { kind: 'team', teamId: 't-2' },
+      reason: 'offensive',
+      note: 'That name.',
+    }),
 ];
 
 async function sendEveryCall() {

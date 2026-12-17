@@ -58,6 +58,7 @@ const SAMPLES: Readonly<
   book: { key: queryKeys.book(), data: BOOK },
   moves: { key: queryKeys.moves(['Goblet squat']), data: [] },
   dinners: { key: queryKeys.dinners('2027-01-18'), data: { kind: 'none' } },
+  league: { key: queryKeys.league(), data: { id: 'l-1', teams: [] } },
 };
 
 const NAMES = Object.keys(KEY_FAMILIES) as KeyFamilyName[];
@@ -119,6 +120,7 @@ describe('leaving, a removal or a change of group', () => {
       'boards',
       'chat',
       'book',
+      'league',
     ];
     for (const name of groupish) expect(GROUP_DATA[name].leave, name).not.toBe('keep');
   });

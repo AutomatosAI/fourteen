@@ -92,6 +92,8 @@ export const GROUP_DATA: Readonly<Record<KeyFamilyName, GroupDataRule>> = Object
   book: { leave: bookWithoutGroup, block: bookWithout },
   /** How to do a move is about no person, but its key names the moves of the group's workouts. */
   moves: REMOVE,
+  /** The league is the group's: another member's name is never in it, so a block changes nothing. */
+  league: REMOVE,
 });
 
 const NAMES = Object.keys(GROUP_DATA) as readonly KeyFamilyName[];
