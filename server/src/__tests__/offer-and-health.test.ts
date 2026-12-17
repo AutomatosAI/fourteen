@@ -30,9 +30,9 @@ describe('the wording that names health figures (2027-03)', () => {
     const h = await harness(db, { tuning: { writeBurst: 20 } });
     const ana = await signedUp(h);
     expect((await agree(h, ana, '2027-02')).json()).toEqual({ agreed: true, version: '2027-02' });
-    expect(await consentOf(h, ana)).toEqual({ agreed: true, version: '2027-02', current: '2027-03', photos: true, health: false });
+    expect(await consentOf(h, ana)).toEqual({ agreed: true, version: '2027-02', current: '2027-03', photos: true, health: false, activity: false });
     expect((await agree(h, ana, '2027-03')).json()).toEqual({ agreed: true, version: '2027-03' });
-    const now = { agreed: true, version: '2027-03', current: '2027-03', photos: true, health: true };
+    const now = { agreed: true, version: '2027-03', current: '2027-03', photos: true, health: true, activity: false };
     expect(await consentOf(h, ana)).toEqual(now);
     for (const older of ['2027-01', '2027-02']) {
       expect((await agree(h, ana, older)).json()).toEqual({ agreed: true, version: older });
@@ -45,9 +45,9 @@ describe('the wording that names health figures (2027-03)', () => {
   it('still takes 2027-01, which lets the person in with neither photos nor health, and refuses a wording it does not know', async () => {
     const h = await harness(db);
     const bo = await signedUp(h);
-    expect(errorOf(await agree(h, bo, '2027-04')).code).toBe('consent_version_stale');
+    expect(errorOf(await agree(h, bo, '2027-09')).code).toBe('consent_version_stale');
     expect((await agree(h, bo, '2027-01')).statusCode).toBe(200);
-    expect(await consentOf(h, bo)).toEqual({ agreed: true, version: '2027-01', current: '2027-03', photos: false, health: false });
+    expect(await consentOf(h, bo)).toEqual({ agreed: true, version: '2027-01', current: '2027-03', photos: false, health: false, activity: false });
     expect(errorOf(await h.request({ method: 'GET', url: '/v1/today', headers: bo.headers })).code).toBe('no_group');
   });
 });

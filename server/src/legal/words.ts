@@ -13,6 +13,8 @@
 // - the shared percent: one figure a membership, gone when sharing stops, on leaving, on delete all,
 //   when the next season begins and 30 days after its season ends (weight/store.ts);
 // - the week's averages: passed on with one private message and kept nowhere here (US-305);
+// - steps and distance shared: one total a week a kind, gone when sharing stops, on leaving, on
+//   delete all and 30 days after its season ends (activity/store.ts); never scored, never sent on;
 // - the alcohol line and the group rules are the app's, word for word (src/welcome/strings.ts).
 
 export interface LegalSection {
@@ -41,7 +43,7 @@ export interface LegalPage {
 /** Where the server serves each page (app.ts). */
 export const LEGAL_PATHS = Object.freeze({ privacy: '/privacy', terms: '/terms', deleteAccount: '/delete-account' });
 
-export const UPDATED = 'Last updated: 16 December 2026';
+export const UPDATED = 'Last updated: 17 December 2026';
 
 export const PRIVACY: LegalPage = {
   title: 'Fourteen: privacy policy',
@@ -61,6 +63,7 @@ export const PRIVACY: LegalPage = {
         'The name your groups see, the groups you are in (five at most), your targets, your dry-day answers, your check-ins (the kind of session, how long and when) and the scores worked out from them.',
         'What you post in a group, and what you say to the coaches: Auto, Trainer, Chef, Physio and Sleep.',
         'If you share your weight as a percent with a group: the figure its board shows and the week before’s, only while you share it. Never your weight itself.',
+        'If you share your steps or your distance with a group: one total a week (your steps, or the kilometres of your sessions), only while you share it. Never a single day or session.',
         'Your settings for each group: what it sees, whether you have stepped back from its boards, and whether it is muted.',
         "The workouts and recipes in your book, the ones you share with a group, the days you say you plan to train, and your cheers.",
         'Photos you add to a group, to a check-in or for a coach. We take out the hidden details a photo can carry, such as where and when it was taken, before we keep it.',
@@ -75,14 +78,14 @@ export const PRIVACY: LegalPage = {
       lines: [
         'We use it to run Fourteen for you and your group, and for nothing else. We do not sell it, show ads or track you across other apps.',
         'Dry days and training say something about your health, so we ask for your consent after you sign in, before any of your answers, check-ins or chats are kept. You can withdraw it at any time by deleting your data in Settings.',
-        'Two things are asked for on their own, and stay off until you turn them on: sharing your weight with a group as a percent, and letting the coaches see your week. You can turn either off again at any time.',
+        'Some things are asked for on their own, and stay off until you turn them on: sharing your weight with a group as a percent, sharing your steps or your distance with a group, and letting the coaches see your week. You can turn each off again at any time.',
       ],
     },
     {
       heading: 'What stays on your phone',
       lines: [
         'Your weight in kilos. It is never sent to us. If you choose to share it with a group as a percent, your phone works out the change since the season began and sends only that.',
-        'Your steps, the distance of a session, your hours asleep and your resting heart rate, if you choose to see them. Fourteen asks for each one on its own, reads it on your phone and shows it only to you. None of it is sent to us unless you let the coaches see your week, and then only as averages.',
+        'Your steps, the distance of a session, your hours asleep and your resting heart rate, if you choose to see them. Fourteen asks for each one on its own, reads it on your phone and shows it only to you. None of it is sent to us unless you let the coaches see your week, and then only as averages, or you share your steps or your distance with a group, and then only that week’s total. Your hours asleep and your resting heart rate are never shared with a group.',
         'The kilos you lifted, the drinks you did not have and the money you kept.',
         'Your workouts as Apple Health or Health Connect holds them. Fourteen reads the kind, the length and the time to make a check-in, and sends only that.',
         'What a home-screen widget shows, if you add one: your group, its week and your sessions, as the app last read them. Anyone who can see your home screen can see it.',
@@ -95,6 +98,7 @@ export const PRIVACY: LegalPage = {
         'Your name, check-ins, dry days, sessions and score, and what you post, photos included. Settings shows what the group sees and lets you turn parts of it off: a check-in photo is hidden with your check-ins.',
         'A check-in, a dry day and a plan to train count in each group you are in. What you post and your photos go only to the group you choose. No group is told that you are in another.',
         "If you share your weight as a percent, the group's board shows the change since the season began, at most 1% a week of it.",
+        "If you share your steps or your distance, the group's Steps or Distance board shows your week's total. It never counts towards the score or the crown, and the coaches never get it.",
         'If you step back from a group, you are off its boards and still in its chat, and the app tells nobody.',
         'Your group never sees your private chats with the coaches.',
       ],
@@ -120,6 +124,7 @@ export const PRIVACY: LegalPage = {
         'Your account, your targets, your dry days, your check-ins and your scores: until you delete your data.',
         'Your workouts and recipes: until you delete them or your data. The days you plan to train: about a week after the day.',
         'A weight percent you share: until you stop sharing it, leave the group or delete your data, and at most until 30 days after the season ends.',
+        'The week’s steps or distance you share: until you stop sharing it, leave the group or delete your data, and at most until 30 days after the season ends.',
         'Your photos: up to 90 days, kept privately. You can delete one at any time, and the ones in a group go when you leave it. They all go when you leave your last group or delete your data, the ones you sent Chef too. A photo you never use is deleted within a day. If someone reported a photo, a copy of it stays with the report for up to 90 days, even after the photo is deleted.',
         "A report keeps the words, or the photo, that were reported for up to 90 days, even if the person who wrote them deletes their data. A report on a coach's private reply goes to Automatos AI, which keeps it.",
         'Backups can hold deleted data for a few months, until they expire.',

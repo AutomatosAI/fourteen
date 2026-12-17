@@ -1,0 +1,101 @@
+// The season race on Boards: one line a person on the board, week by week, by week score (0 to 14)
+// or by the season's total through each week, with a crown on each week's holders and the person's
+// own line drawn strongest. A touch, a drag or VoiceOver's swipe picks a week; its figures are said
+// under the chart in words. Every figure is the server's (race.ts). A first week, or a group of one,
+// says so plainly.
+
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { LineChart, type ChartLine } from '../charts/LineChart';
+import { Legend } from '../charts/Legend';
+import { CHART_COPY } from '../charts/strings';
+import { useRoles, useTokens } from '../styles/theme';
+import { avatarRole } from '../ui/avatar-fill';
+import { Card, SegmentedControl, Text } from '../ui';
+import { raceOf, racePicked, raceSummary, WEEK_TOP, type Race, type RaceMode } from './race';
+import type { Boards } from './schemas';
+import { CHART_WORDS } from './strings';
+
+const HEIGHT = 180;
+const MODES = [
+  { value: 'week', label: CHART_WORDS.raceWeek },
+  { value: 'total', label: CHART_WORDS.raceTotal },
+] as const;
+
+function useLines(race: Race): readonly ChartLine[] {
+  const roles = useRoles();
+  return race.lines.map((line) => ({
+    key: line.key,
+    values: line.values,
+    colour: line.you ? roles.session : roles[avatarRole(line.name)],
+    strong: line.you,
+  }));
+}
+
+function Drawn({ race, mode }: { readonly race: Race; readonly mode: RaceMode }) {
+  const { spacing } = useTokens();
+  const [selected, setSelected] = useState<number | null>(null);
+  const lines = useLines(race);
+  const at = selected === null ? null : Math.min(selected, race.weeks.length - 1);
+  const picked = at === null ? null : racePicked(race, at);
+  return (
+    <View style={{ gap: spacing.space3 }}>
+      <LineChart
+        lines={lines}
+        labels={race.weeks.map(CHART_COPY.weekShort)}
+        height={HEIGHT}
+        fixedTop={mode === 'week' ? WEEK_TOP : undefined}
+        crowns={race.crowns}
+        pick={{ selected: at, onSelect: setSelected }}
+        summary={raceSummary(race, mode)}
+        picked={picked}
+      />
+      <Legend
+        items={race.lines.map((line, index) => ({
+          label: line.name,
+          colour: lines[index]?.colour ?? '',
+          shape: line.you ? 'line' : 'dot',
+        }))}
+      />
+      <Text variant="mono" tone="muted">
+        {picked ?? CHART_WORDS.raceFigures}
+      </Text>
+      {race.lines.length === 1 ? (
+        <Text level={4} tone="muted">
+          {CHART_WORDS.raceAlone}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+export function RaceCard({ boards }: { readonly boards: Boards }) {
+  const { spacing } = useTokens();
+  const [mode, setMode] = useState<RaceMode>('week');
+  const race = raceOf(boards, mode);
+  return (
+    <Card>
+      <View style={{ gap: spacing.space3 }}>
+        <Text variant="title" level={4} accessibilityRole="header">
+          {CHART_WORDS.raceTitle}
+        </Text>
+        {race === null ? (
+          <Text level={4} tone="muted">
+            {CHART_WORDS.raceEmpty}
+          </Text>
+        ) : (
+          <>
+            <SegmentedControl
+              options={MODES}
+              value={mode}
+              onChange={setMode}
+              accessibilityLabel={CHART_WORDS.raceMode}
+            />
+            <Drawn race={race} mode={mode} />
+          </>
+        )}
+      </View>
+    </Card>
+  );
+}

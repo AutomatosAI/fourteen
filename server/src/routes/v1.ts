@@ -42,6 +42,7 @@ import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPho
 import { postPhoto } from '../photos/upload.js';
 import { getBoards, getMyDays, getToday } from './today.js';
 import { deleteWeightShare, putWeightShare } from './weight-share.js';
+import { deleteActivityShare, putActivityShare } from './activity-share.js';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -90,12 +91,14 @@ function sliceDRoutes(deps: AppDeps): readonly V1Route[] {
   ];
 }
 
-/** PRD-003 US-303: Share as percent, behind the write limit. */
+/** PRD-003 US-303: Share as percent, and steps and distance shared with a group, behind the write limit. */
 function weightShareRoutes(deps: AppDeps): readonly V1Route[] {
   const writes = [writeLimit(deps)];
   return [
     { method: 'PUT', path: '/v1/me/weight-share', gated: true, before: writes, handler: putWeightShare(deps) },
     { method: 'DELETE', path: '/v1/me/weight-share', gated: true, before: writes, handler: deleteWeightShare(deps) },
+    { method: 'PUT', path: '/v1/me/activity-share/:kind', gated: true, before: writes, handler: putActivityShare(deps) },
+    { method: 'DELETE', path: '/v1/me/activity-share/:kind', gated: true, before: writes, handler: deleteActivityShare(deps) },
   ];
 }
 

@@ -50,6 +50,9 @@ export const ERROR_CODES = [
   // health figures: the shared percent and the week's averages (src/consent/health.ts)
   'health_consent_required',
   'not_sharing',
+  // steps and distance shared with a group (src/activity/)
+  'activity_consent_required',
+  'week_closed',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -71,6 +74,8 @@ export const MESSAGES = {
   consentRequired: 'Agree to how Fourteen uses your data before you carry on.',
   consentStale: 'The wording has changed. Read it again, then agree.',
   healthConsentRequired: 'Agree to the new lines on your health figures before you share one.',
+  activityConsentRequired: 'Agree to the new lines on sharing your steps and distance before you share them.',
+  weekClosed: 'That week has closed, so its total can no longer change.',
   notSharing: "You're not sharing this now. Turn it on to share it.",
   automatosUnavailable: 'Your agreement is saved here but could not be passed on yet. Try again in a moment.',
   ownerOnly: "Only the group's owner can do that.",

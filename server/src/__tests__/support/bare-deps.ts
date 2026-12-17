@@ -11,6 +11,7 @@ import { createInviteStore } from '../../invites/store.js';
 import { createLogger } from '../../logger.js';
 import { createLater } from '../../later.js';
 import { createEraseStore } from '../../people/erase-store.js';
+import { createActivityStore } from '../../activity/store.js';
 import { createWeightStore } from '../../weight/store.js';
 import { createStore } from '../../people/store.js';
 import { createPostgresBlobs } from '../../photos/blobs.js';
@@ -52,6 +53,7 @@ export function bareDeps(db: TestDb): AppDeps {
     },
     photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: false },
     weights: createWeightStore(db),
+    activity: createActivityStore(db),
     erasing: createEraseStore(db),
     later: createLater(createLogger(() => undefined)),
     inviteLinkBase: 'https://fourteen.test',

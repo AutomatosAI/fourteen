@@ -1,0 +1,196 @@
+// A line chart (the season race, your weeks' totals, a resting heart rate): one thin line a series,
+// the strong one (the person's own) drawn last and thicker with its points, the rest quieter; an
+// optional band behind the lines (the two weeks before the season); a crown over each point named
+// in `crowns`; a rule at the point picked. A touch or a drag picks the nearest point; VoiceOver and
+// TalkBack read the summary and move point by point (use-pick.ts). No animation: what is drawn is
+// the final state, so reduced motion is always kept. Colours come from the caller, from the tokens.
+
+import { StyleSheet, View } from 'react-native';
+import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+
+import { CrownMark } from '../boards/CrownMark';
+import { useTokens } from '../styles/theme';
+import { AxisWords, TickLines } from './Axis';
+import { ChartBox } from './ChartBox';
+import { yOf } from './geometry';
+import { lineModel, type LineModel } from './model';
+import { CHART_COPY } from './strings';
+import { pickHandlers, type Pick } from './use-pick';
+
+const STRONG = 3;
+const QUIET = 1.5;
+const QUIET_OPACITY = 0.55;
+const DOT = 3.5;
+const CROWN = 16;
+const BAND_OPACITY = 0.16;
+
+export type ChartLine = Readonly<{
+  key: string;
+  values: readonly (number | null)[];
+  colour: string;
+  strong: boolean;
+}>;
+
+export type LineChartProps = Readonly<{
+  lines: readonly ChartLine[];
+  labels: readonly string[];
+  height: number;
+  /** The axis's top unless a value passes it (14 for a week score). */
+  fixedTop?: number;
+  /** Each point (by index) that carries a crown, with the series that hold it. */
+  crowns?: readonly Readonly<{ index: number; keys: readonly string[] }>[];
+  band?: Readonly<{ low: number; high: number; colour: string }> | null;
+  pick: Pick;
+  /** The whole chart in words, and the point picked in words. */
+  summary: string;
+  picked: string | null;
+  hint?: string;
+}>;
+
+function Band({
+  model,
+  band,
+}: {
+  readonly model: LineModel;
+  readonly band: LineChartProps['band'];
+}) {
+  if (band == null) return null;
+  const top = yOf(band.high, model.top, model.plot);
+  const foot = yOf(band.low, model.top, model.plot);
+  return (
+    <Rect
+      x={model.plot.left}
+      y={top}
+      width={model.plot.width}
+      height={Math.max(foot - top, 1)}
+      fill={band.colour}
+      opacity={BAND_OPACITY}
+    />
+  );
+}
+
+function Lines({
+  model,
+  lines,
+}: {
+  readonly model: LineModel;
+  readonly lines: readonly ChartLine[];
+}) {
+  const ordered = [...lines].sort((a, b) => Number(a.strong) - Number(b.strong));
+  return (
+    <>
+      {ordered.map((line) => {
+        const drawn = model.lines.find((one) => one.key === line.key);
+        if (drawn === undefined) return null;
+        return (
+          <Path
+            key={line.key}
+            d={drawn.d}
+            stroke={line.colour}
+            strokeWidth={line.strong ? STRONG : QUIET}
+            strokeOpacity={line.strong ? 1 : QUIET_OPACITY}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        );
+      })}
+      {ordered.map((line) =>
+        (model.lines.find((one) => one.key === line.key)?.points ?? []).map((point, index) =>
+          point === null || !(line.strong || model.xs.length === 1) ? null : (
+            <Circle
+              key={`${line.key}-${index}`}
+              cx={point.x}
+              cy={point.y}
+              r={DOT}
+              fill={line.colour}
+            />
+          ),
+        ),
+      )}
+    </>
+  );
+}
+
+function Crowns({
+  model,
+  crowns,
+}: {
+  readonly model: LineModel;
+  readonly crowns: LineChartProps['crowns'];
+}) {
+  const placed = (crowns ?? []).flatMap((crown) =>
+    crown.keys.flatMap((key) => {
+      const point = model.lines.find((one) => one.key === key)?.points[crown.index] ?? null;
+      return point === null ? [] : [{ key: `${key}-${crown.index}`, point }];
+    }),
+  );
+  return (
+    <>
+      {placed.map(({ key, point }) => (
+        <View
+          key={key}
+          pointerEvents="none"
+          style={[styles.crown, { left: point.x - CROWN / 2, top: point.y - CROWN - DOT }]}
+        >
+          <CrownMark size={CROWN} />
+        </View>
+      ))}
+    </>
+  );
+}
+
+function Drawn(props: LineChartProps & { readonly width: number }) {
+  const { colours } = useTokens();
+  const values = props.lines.map((line) => ({ key: line.key, values: line.values }));
+  const model = lineModel(
+    values,
+    props.labels.length,
+    { width: props.width, height: props.height },
+    props.fixedTop,
+  );
+  const rule = props.pick.selected === null ? null : (model.xs[props.pick.selected] ?? null);
+  return (
+    <View
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={props.summary}
+      accessibilityValue={props.picked === null ? undefined : { text: props.picked }}
+      accessibilityHint={props.hint ?? CHART_COPY.adjustHint}
+      {...pickHandlers(model.xs, props.pick)}
+      style={{ width: props.width, height: props.height }}
+    >
+      <Svg width={props.width} height={props.height}>
+        <Band model={model} band={props.band} />
+        <TickLines ticks={model.ticks} plot={model.plot} />
+        {rule === null ? null : (
+          <Line
+            x1={rule}
+            x2={rule}
+            y1={model.plot.top}
+            y2={model.plot.top + model.plot.height}
+            stroke={colours.mutedForeground}
+            strokeWidth={1}
+          />
+        )}
+        <Lines model={model} lines={props.lines} />
+      </Svg>
+      <AxisWords
+        ticks={model.ticks}
+        xs={model.xs}
+        labels={props.labels}
+        plot={model.plot}
+        marked={props.pick.selected}
+      />
+      <Crowns model={model} crowns={props.crowns} />
+    </View>
+  );
+}
+
+export function LineChart(props: LineChartProps) {
+  return <ChartBox height={props.height}>{(width) => <Drawn {...props} width={width} />}</ChartBox>;
+}
+
+const styles = StyleSheet.create({
+  crown: { position: 'absolute' },
+});

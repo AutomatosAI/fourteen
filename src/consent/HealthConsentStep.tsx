@@ -1,4 +1,5 @@
-// The short ask before the weight percent or the week's averages goes on (PRD-003 section 8): only
+// The short ask before the weight percent, the week's averages, or steps and distance shared with the
+// group go on (PRD-003 section 8; "2027-04" for steps and distance, `version`): only
 // the lines the person has not agreed to (wording.ts addedSince: the health lines, and the photo
 // lines too for a person who agreed before photos), then Agree (POST /v1/consent "2027-03") or Not
 // now. Agreeing reads the person again and then calls onAgreed, which turns on only the switch the
@@ -20,15 +21,23 @@ const LINE_LEVEL = 4;
 export type HealthConsentStepProps = Readonly<{
   /** The wording the person agreed to (GET /v1/me `consent.version`). */
   agreed: string | null;
+  /** The wording to agree to: the health one ("2027-03") unless named (steps and distance: "2027-04"). */
+  version?: string;
   onAgreed: () => void;
   onClose: () => void;
 }>;
 
-function Sections({ agreed }: { readonly agreed: string | null }) {
+function Sections({
+  agreed,
+  version,
+}: {
+  readonly agreed: string | null;
+  readonly version: string;
+}) {
   const { spacing } = useTokens();
   return (
     <>
-      {addedSections(addedSince(agreed)).map((section) => (
+      {addedSections(addedSince(agreed, version)).map((section) => (
         <View key={section.heading} style={{ gap: spacing.space1 }}>
           <Text variant="eyebrow" tone="muted" accessibilityRole="header">
             {section.heading}
@@ -44,7 +53,12 @@ function Sections({ agreed }: { readonly agreed: string | null }) {
   );
 }
 
-export function HealthConsentStep({ agreed, onAgreed, onClose }: HealthConsentStepProps) {
+export function HealthConsentStep({
+  agreed,
+  version = CONSENT_VERSION,
+  onAgreed,
+  onClose,
+}: HealthConsentStepProps) {
   const client = useApiClient();
   const refresh = useRefreshPerson();
   const [busy, setBusy] = useState(false);
@@ -53,7 +67,7 @@ export function HealthConsentStep({ agreed, onAgreed, onClose }: HealthConsentSt
   const onAgree = () => {
     setBusy(true);
     setProblem(null);
-    agree(client, CONSENT_VERSION)
+    agree(client, version)
       .then(refresh)
       .then(onAgreed)
       .catch((error: unknown) => setProblem(agreeRefusal(error).words))
@@ -67,7 +81,7 @@ export function HealthConsentStep({ agreed, onAgreed, onClose }: HealthConsentSt
       <Text level={LINE_LEVEL} tone="muted">
         {HEALTH_CONSENT_COPY.intro}
       </Text>
-      <Sections agreed={agreed} />
+      <Sections agreed={agreed} version={version} />
       {problem === null ? null : (
         <Text level={LINE_LEVEL} tone="danger" accessibilityLiveRegion="polite">
           {problem}

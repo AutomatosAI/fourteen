@@ -31,6 +31,8 @@
   { "method": "PUT", "path": "/v1/me/sharing" },
   { "method": "PUT", "path": "/v1/me/weight-share" },
   { "method": "DELETE", "path": "/v1/me/weight-share" },
+  { "method": "PUT", "path": "/v1/me/activity-share/{kind}" },
+  { "method": "DELETE", "path": "/v1/me/activity-share/{kind}" },
   { "method": "GET", "path": "/v1/me/notifications" },
   { "method": "PUT", "path": "/v1/me/notifications" },
   { "method": "PUT", "path": "/v1/me/push-token" },

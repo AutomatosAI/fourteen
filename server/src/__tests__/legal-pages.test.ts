@@ -68,6 +68,10 @@ describe('the words', () => {
     expect(words).toContain(
       'Your steps, the distance of a session, your hours asleep and your resting heart rate',
     );
+    expect(words).toContain('one total a week (your steps, or the kilometres of your sessions), only while you share it');
+    expect(words).toContain('Your hours asleep and your resting heart rate are never shared with a group.');
+    expect(words).toContain('It never counts towards the score or the crown, and the coaches never get it.');
+    expect(words).toContain('The week’s steps or distance you share: until you stop sharing it, leave the group');
     expect(words).toContain(
       'The kilos you lifted, the drinks you did not have and the money you kept.',
     );

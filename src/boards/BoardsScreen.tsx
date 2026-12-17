@@ -6,7 +6,10 @@
 // failed refresh it keeps what the phone holds under the out-of-date line. While the person has
 // stepped back (US-302), "You've stepped back" with "Come back" sits over the boards. While someone
 // shares a percent, Weight joins the boards to choose from (US-303, weight-board.ts): the season's
-// figure that counts, so it has no Week or Season of its own.
+// figure that counts, so it has no Week or Season of its own. Steps and Distance join the same way
+// while someone shares them (activity-board.ts): never a score, never the crown. Over the rows sit
+// the charts: the season race, this week split into its parts, and the group's target (RaceCard,
+// SplitCard), drawn only from what the server sent: nobody who does not share, or stepped back.
 
 import { useRef, useState } from 'react';
 import { FlatList, View, type ViewToken } from 'react-native';
@@ -21,13 +24,16 @@ import { DAY_STATE_COPY } from '../today/strings';
 import { WhoSees } from '../today/WhoSees';
 import { SteppedBackCard } from '../sharing/SteppedBackCard';
 import { useWhoSees } from '../sharing/use-who-sees';
+import { useActivityGroup, useActivityShareSync } from '../activity-share/use-activity-share';
 import { useBoards } from './use-boards';
 import { boardLine, boardNote, notSharingRows, pinnedRow, type BoardRow } from './board-view';
 import { BoardRowView, NotSharingRowView } from './BoardRowView';
 import type { Boards, Period, Shown } from './schemas';
+import { RaceCard } from './RaceCard';
 import { SeasonEnd } from './SeasonEnd';
+import { GroupTargetCard, SplitCard } from './SplitCard';
 import { BOARDS_COPY } from './strings';
-import { shownChoices, shownOf, shownRows } from './weight-board';
+import { isShareBoard, shownChoices, shownOf, shownRows } from './weight-board';
 
 const PERIODS = [
   { value: 'week', label: BOARDS_COPY.week },
@@ -42,6 +48,10 @@ function headWords(
 ): Readonly<{ line: string; note: string | null }> {
   if (choice.measure === 'weight') {
     return { line: BOARDS_COPY.weightLine, note: BOARDS_COPY.weightNote };
+  }
+  if (choice.measure === 'steps' || choice.measure === 'distance') {
+    const line = choice.measure === 'steps' ? BOARDS_COPY.stepsLine : BOARDS_COPY.distanceLine;
+    return { line, note: BOARDS_COPY.activityNote };
   }
   const rows = shownRows(boards, choice.period, choice.measure);
   return {
@@ -64,7 +74,10 @@ function BoardHead(props: {
     <View style={{ gap: spacing.space3, paddingBottom: spacing.space2 }}>
       {props.outOfDate ? <OutOfDateNote words={BOARDS_COPY.outOfDate} /> : null}
       <SteppedBackCard />
-      {choice.measure === 'weight' ? null : (
+      <RaceCard boards={boards} />
+      <SplitCard boards={boards} />
+      <GroupTargetCard />
+      {isShareBoard(choice.measure) ? null : (
         <SegmentedControl
           options={PERIODS}
           value={choice.period}
@@ -102,8 +115,9 @@ function Board({ boards, outOfDate }: { readonly boards: Boards; readonly outOfD
     setOnScreen(new Set(viewableItems.map((token) => token.item.memberId))),
   );
   const rows = shownRows(boards, choice.period, choice.measure);
-  const unshared =
-    choice.measure === 'weight' ? [] : notSharingRows(boards, choice.period, choice.measure);
+  const unshared = isShareBoard(choice.measure)
+    ? []
+    : notSharingRows(boards, choice.period, choice.measure);
   const pinned = pinnedRow(rows, onScreen);
   return (
     <View style={{ flex: 1 }}>
@@ -137,6 +151,7 @@ function Board({ boards, outOfDate }: { readonly boards: Boards; readonly outOfD
 
 export function BoardsScreen() {
   const query = useBoards();
+  useActivityShareSync(useActivityGroup());
   const { spacing } = useTokens();
   const boards = query.data;
   if (boards !== undefined && boards.end !== null) {

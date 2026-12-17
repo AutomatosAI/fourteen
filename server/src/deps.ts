@@ -22,6 +22,7 @@ import type { BlockStore } from './safety/blocks-store.js';
 import type { ReportStore } from './safety/reports-store.js';
 import type { Webhook } from './safety/webhook.js';
 import type { WeightStore } from './weight/store.js';
+import type { ActivityStore } from './activity/store.js';
 import { DEFAULT_CHAT_TURNS_PER_DAY, type AgentIds } from './settings.js';
 
 export type AppDeps = Readonly<{
@@ -47,6 +48,8 @@ export type AppDeps = Readonly<{
   photos: Readonly<{ store: PhotoStore; coachPhotos: boolean }>;
   /** The shared percents of the weight board, in tenths (weight/store.ts). */
   weights: WeightStore;
+  /** Steps and distance shared with a group: the switches and the weeks' totals (activity/store.ts). */
+  activity: ActivityStore;
   /** The marks and the last step of a person's delete-all. */
   erasing: EraseStore;
   /** Work started after a route has answered. */

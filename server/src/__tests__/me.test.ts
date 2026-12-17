@@ -34,7 +34,7 @@ describe('GET /v1/me', () => {
     expect(me).toEqual({
       id: me.id,
       displayName: null,
-      consent: { agreed: false, version: null, current: CURRENT_CONSENT_VERSION, photos: false, health: false },
+      consent: { agreed: false, version: null, current: CURRENT_CONSENT_VERSION, photos: false, health: false, activity: false },
       group: null,
       groups: [],
       targets: null,
@@ -57,7 +57,7 @@ describe('GET /v1/me', () => {
     expect(me).toEqual({
       id: sam.id,
       displayName: 'Sam',
-      consent: { agreed: true, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION, photos: true, health: true },
+      consent: { agreed: true, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION, photos: true, health: true, activity: false },
       group: { id: group.id, name: 'Sunday League', role: 'owner' },
       groups: [{ id: group.id, name: 'Sunday League', role: 'owner', mark }],
       targets: null,

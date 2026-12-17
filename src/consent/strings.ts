@@ -13,6 +13,14 @@ import aiCompaniesList from './ai-companies.json';
 /** The wording's version, as the server knows it (docs/api.md: "2027-03", which added health). */
 export const CONSENT_VERSION = '2027-03';
 
+/**
+ * The wording that names steps and distance shared with a group ("2027-04"): "2027-03" with the
+ * activity lines. What the steps and distance switches agree to (src/activity-share). It is not the
+ * first run's wording until the server names it as current (wordingVersion): an app before it would
+ * stop new people while the server asked for a wording it does not hold.
+ */
+export const ACTIVITY_VERSION = '2027-04';
+
 /** The wording that added photos: what the photo step agrees to (the server still takes it). */
 export const PHOTOS_VERSION = '2027-02';
 
@@ -111,6 +119,21 @@ export const HEALTH_LINES: AddedLines = Object.freeze({
     'Physio and Sleep are AI too, run by Automatos AI in the same way',
     'Your week’s averages from Health (sessions, sleep, resting heart rate and steps) go with each message to Auto, Trainer, Physio or Sleep, if you let coaches see your week. They are used for that one reply and not kept, but a reply may mention them',
   ]),
+});
+
+/**
+ * What "2027-04" added to "2027-03": the group sees a week's steps and the kilometres of a week's
+ * sessions, each only if the person shares it with that group, and the server keeps those weekly
+ * totals while they do. Never a single reading, never sleep, heart rate or weight; not the coaches.
+ */
+export const ACTIVITY_LINES: AddedLines = Object.freeze({
+  groupSees: Object.freeze([
+    'Your week’s steps, and the kilometres of your week’s sessions, if you share them: each on its own switch, with the group you choose. Never a single reading, and never your sleep, heart rate or weight',
+  ]),
+  serversKeep: Object.freeze([
+    'Those weekly totals, while you share them. Turning a switch off, leaving the group or deleting your data removes them',
+  ]),
+  coachesRead: Object.freeze([]),
 });
 
 /** Nothing added: the wording as "2027-01" had it. */

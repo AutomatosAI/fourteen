@@ -59,6 +59,8 @@ export type WeekScore = Readonly<{
   dates: readonly string[];
   doingDry: boolean;
   score: number;
+  /** The score's three parts (pointsOf). */
+  points: WeekPoints;
   outOf: number;
   sessions: Readonly<{ done: number; target: number; met: boolean }>;
   dryDays: number;
@@ -97,6 +99,19 @@ export function outOfOf(days: number, doingDry: boolean): number {
   return (doingDry ? Math.min(days, DRY_POINTS_MAX) : 0) + Math.min(days, SESSION_POINTS_MAX) + TARGET_BONUS;
 }
 
+/** A week score's three parts (PRD-001 6.4): its dry days (up to 7), its check-in days (up to 5) and
+ * the 2 for meeting the target. The score is always their sum. */
+export type WeekPoints = Readonly<{ dryDays: number; checkIns: number; target: number }>;
+
+/** The points a week's dry days, check-in days and target give: THE one formula of the week score. */
+export function pointsOf(dryDays: number, done: number, met: boolean): WeekPoints {
+  return {
+    dryDays: Math.min(dryDays, DRY_POINTS_MAX),
+    checkIns: Math.min(done, SESSION_POINTS_MAX),
+    target: met ? TARGET_BONUS : 0,
+  };
+}
+
 /** The person's score for a week, as it stands; null when none of the week's days is theirs. */
 export function weekScoreOf(person: PersonRecord, week: Week, dates: readonly string[]): WeekScore | null {
   if (dates.length === 0) return null;
@@ -105,10 +120,12 @@ export function weekScoreOf(person: PersonRecord, week: Week, dates: readonly st
   const done = dates.filter((date) => person.checkIns.has(date)).length;
   const target = sessionTargetOf(targets.sessionsAWeek, dates.length);
   const met = done >= target;
+  const points = pointsOf(dryDays, done, met);
   return {
     dates,
     doingDry: targets.dry,
-    score: Math.min(dryDays, DRY_POINTS_MAX) + Math.min(done, SESSION_POINTS_MAX) + (met ? TARGET_BONUS : 0),
+    score: points.dryDays + points.checkIns + points.target,
+    points,
     outOf: outOfOf(dates.length, targets.dry),
     sessions: { done, target, met },
     dryDays,

@@ -49,6 +49,57 @@ export const BOARDS_COPY = Object.freeze({
   weight: 'Weight',
   weightLine: 'Change since the season began',
   weightNote: 'Only people who share it are here. At most 1% a week counts, and nothing past 5%.',
+  /** The steps and distance boards: only those who share them with the group, never a score. */
+  steps: 'Steps',
+  distance: 'Distance',
+  stepsLine: 'Steps this week',
+  distanceLine: 'Km in sessions this week',
+  activityNote:
+    'Only people who share it are here. It never counts towards the score or the crown.',
+  km: (km: string) => `${km} km`,
+});
+
+/** The charts over the boards: the season race, the week's split and the group's target. */
+export const CHART_WORDS = Object.freeze({
+  raceTitle: 'The season race',
+  raceWeek: 'Week score',
+  raceTotal: 'Season total',
+  raceMode: 'Race by week score or by season total',
+  raceEmpty: 'The race draws here once the season’s first week begins.',
+  raceAlone: 'Just you so far. Your friends’ lines show here once they join and share.',
+  raceNoCrown: 'No crown yet',
+  /** "The season race by week score: 3 weeks. You: 3, 14, 0. Bob: 9, 12, 4." */
+  raceSummary: (mode: string, weeks: number, lines: readonly string[]) =>
+    [
+      `The season race by ${mode.toLowerCase()}: ${weeks} ${weeks === 1 ? 'week' : 'weeks'}`,
+      ...lines,
+    ].join('. '),
+  raceLine: (name: string, values: readonly string[]) => `${name}: ${values.join(', ')}`,
+  /** "Week 2: You 14, Bob 9. Crown: You." */
+  racePicked: (week: number, figures: readonly string[], crown: string | null) =>
+    `Week ${week}: ${figures.join(', ')}.${crown === null ? '' : ` Crown: ${crown}.`}`,
+  noFigure: 'no figure',
+  splitTitle: (week: number) => `Week ${week}, split`,
+  splitDry: 'Dry days',
+  splitCheckIns: 'Check-ins',
+  splitTarget: 'Target met',
+  splitEmpty: 'Each person’s week shows here, split into its parts, once there are days in it.',
+  /** "Bob: 11 of 14. Dry days 5, check-ins 4, target 2." */
+  splitRow: (
+    name: string,
+    score: number,
+    outOf: number,
+    dry: number,
+    checkIns: number,
+    target: number,
+  ) => `${name}: ${score} of ${outOf}. Dry days ${dry}, check-ins ${checkIns}, target ${target}.`,
+  splitFigures: (score: number, outOf: number) => `${score}/${outOf}`,
+  /** "Dry 7 · Check-ins 4 · Target 2": each part named beside its figure, never by colour alone. */
+  splitParts: (dry: number, checkIns: number, target: number) =>
+    `Dry ${dry} · Check-ins ${checkIns} · Target ${target}`,
+  raceFigures: 'Tap or drag along the chart to see a week.',
+  targetTitle: 'The group’s target',
+  weeksLabel: (week: number) => `Week ${week}`,
 });
 
 export const SEASON_END_COPY = Object.freeze({

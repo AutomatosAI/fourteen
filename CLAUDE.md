@@ -134,12 +134,14 @@ src/session/          leaving (leave.ts: the one clearing), the reinstall check
 src/storage/          the encrypted key-value store and the one keychain registry
 src/places/           the places' shared words
 src/today/            Today: the dry question and its offline outbox, the week, the group, check in by hand
-src/boards/           the boards, the crown and the season's end
-src/me/               Me: the month and the tiles
+src/boards/           the boards, the crown and the season's end; the season race and the week split over them
+src/me/               Me: the month, the tiles, your weeks and your bests
+src/charts/           the charts (react-native-svg): pure geometry (geometry.ts, model.ts), thin components, tokens only
 src/targets/          Your targets (sessions a week, the dry days switch, the weight row)
 src/health/           Apple Health and Health Connect behind one port (native.ts, native.android.ts), the ask, workouts sent as check-ins
 src/weight/           weight, private: kept in the encrypted store only, the percent worked out on the phone
 src/weight-share/     Share as percent (US-303): the percent alone is sent, with its own consent; never kilos, never a coach
+src/activity-share/   steps and distance shared with a group: one total a week, its own consent (2027-04); never scored, never a coach
 src/coach-week/       Let coaches see my week (US-305): the week's averages with a private turn, with its own consent; never weight
 src/reminders/        the daily dry question, a local notification (expo-notifications), its time in Settings
 src/push/             push: the token sent with permission, a tap opening the chat, mute and the settings

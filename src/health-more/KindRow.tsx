@@ -1,6 +1,7 @@
 // One kind's row on Me's "From Apple Health" card (US-210): never asked, the plain explanation and
 // a button that shows the system's prompt for that kind alone (app standard 7.3: the app's words
-// first); then its figures, or a calm line when the store has none or does not allow it.
+// first); then its figures with their chart (charts.ts), or a calm line when the store has none or
+// does not allow it.
 
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -8,6 +9,8 @@ import { View } from 'react-native';
 import type { HealthSource, MoreKind } from '../health/types';
 import { useTokens } from '../styles/theme';
 import { Button, Text, useToast } from '../ui';
+import { chartOf } from './charts';
+import { KindChart } from './KindChart';
 import type { Reading } from './reading';
 import { KIND_COPY, MORE_COPY } from './strings';
 import { askKind } from './use-health-more';
@@ -65,6 +68,7 @@ function Body(props: {
     const hint = source === 'apple' ? ` ${MORE_COPY.appleHint}` : '';
     return <Calm words={`${KIND_COPY[kind].none(store)}${hint}`} />;
   }
+  const chart = reading.state === 'found' ? chartOf(reading.found) : null;
   return (
     <>
       {lines.map((line) => (
@@ -72,6 +76,7 @@ function Body(props: {
           {line}
         </Text>
       ))}
+      {chart === null ? null : <KindChart kind={kind} chart={chart} />}
     </>
   );
 }

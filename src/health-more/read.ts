@@ -1,32 +1,58 @@
 // US-210's figures read from the phone's store, one kind at a time, into what a card shows: steps
 // today and this week (Monday on), the latest session this week with a distance, last night's
-// hours asleep and the latest resting heart rate, with "Since you stopped" beside the last two.
+// hours asleep and the latest resting heart rate, with "Since you stopped" beside the last two; and
+// what Me's charts draw (series.ts): steps a day for the last 7 days, km in sessions for the last 4
+// weeks, and hours asleep and resting heart rate for the last 14 days with the usual range before
+// the season.
 // Nothing is read when the store does not allow the kind, nothing is answered when the person left
 // while the read was going (src/session/generation.ts), and nothing is kept: the answer is for the
 // screen only. Nothing is logged but a failure's class. Pure over its port; use-health-more.ts
 // wires the app's.
 
 import type { CheckInType } from '../today/schemas';
-import type { HealthPort, MoreKind, Workout } from '../health/types';
+import type { HealthPort, MoreKind } from '../health/types';
 import { addDays, weekOf } from '../lib/calendar';
 import { localDateOf, localMidnightOf } from '../lib/local-day';
 import { logger } from '../lib/logger';
 import type { Live } from '../session/generation';
 import { hoursByNight } from './records';
-import { BEFORE_DAYS, NOW_DAYS, sinceYouStopped, type SideBySide } from './since';
+import {
+  DISTANCE_WEEKS,
+  lastDays,
+  metresByWeek,
+  NIGHTS,
+  seriesOn,
+  STEP_DAYS,
+  usualBand,
+  weekStarts,
+  type Band,
+  type Series,
+  type Session,
+  type WeekMetres,
+} from './series';
+import { BEFORE_DAYS, sinceYouStopped, type SideBySide } from './since';
 
-export type Steps = Readonly<{ kind: 'steps'; today: number | null; week: number }>;
+export type Steps = Readonly<{ kind: 'steps'; today: number | null; week: number; days: Series }>;
 export type Distance = Readonly<{
   kind: 'distance';
   type: CheckInType;
   day: string;
   metres: number;
+  weeks: readonly WeekMetres[];
 }>;
-export type Sleep = Readonly<{ kind: 'sleep'; lastNight: number | null; since: SideBySide | null }>;
+export type Sleep = Readonly<{
+  kind: 'sleep';
+  lastNight: number | null;
+  since: SideBySide | null;
+  nights: Series;
+  band: Band | null;
+}>;
 export type Heart = Readonly<{
   kind: 'restingHeart';
   latest: number | null;
   since: SideBySide | null;
+  days: Series;
+  band: Band | null;
 }>;
 export type Found = Steps | Distance | Sleep | Heart;
 
@@ -46,34 +72,48 @@ export type ReadContext = Readonly<{
 const classOf = (error: unknown) => (error instanceof Error ? error.name : typeof error);
 
 async function readSteps(ctx: ReadContext): Promise<Steps | null> {
-  const days = await ctx.port.stepsByDay(weekOf(ctx.today).filter((day) => day <= ctx.today));
+  const week = weekOf(ctx.today).filter((day) => day <= ctx.today);
+  const last = lastDays(ctx.today, STEP_DAYS);
+  const asked = [...new Set([...last, ...week])].sort();
+  const days = await ctx.port.stepsByDay(asked);
   if (days.length === 0) return null;
   const today = days.find((each) => each.day === ctx.today)?.value ?? null;
-  return { kind: 'steps', today, week: days.reduce((sum, each) => sum + each.value, 0) };
+  const inWeek = days.filter((each) => week.includes(each.day));
+  const total = inWeek.reduce((sum, each) => sum + each.value, 0);
+  return { kind: 'steps', today, week: total, days: seriesOn(days, last) };
 }
 
-async function distanceOf(ctx: ReadContext, workout: Workout): Promise<Distance | null> {
-  const metres = await ctx.port.sessionDistance(workout);
-  if (metres === null) return null;
-  return { kind: 'distance', type: workout.type, day: localDateOf(workout.startedAt), metres };
+type Went = Session & Readonly<{ type: CheckInType; at: number }>;
+
+/** Each session from the first of the last weeks with a distance, read one by one, oldest first. */
+async function sessionsWent(ctx: ReadContext, starts: readonly string[]): Promise<readonly Went[]> {
+  const from = new Date(localMidnightOf(starts[0] ?? ctx.today));
+  const workouts = await ctx.port.workouts(from, new Date(ctx.nowMs));
+  const went: Went[] = [];
+  for (const workout of workouts) {
+    const metres = await ctx.port.sessionDistance(workout);
+    if (metres === null) continue;
+    const at = workout.startedAt.getTime();
+    went.push({ day: localDateOf(workout.startedAt), metres, type: workout.type, at });
+  }
+  return went;
 }
 
-/** The newest of this week's sessions (the last seven days) that has a distance. */
+/** The newest session of the last seven days that has a distance, and km in sessions by week. */
 async function readDistance(ctx: ReadContext): Promise<Distance | null> {
   if (!(await ctx.port.canRead('workouts'))) return null;
-  const from = new Date(localMidnightOf(addDays(ctx.today, -(NOW_DAYS - 1))));
-  const workouts = await ctx.port.workouts(from, new Date(ctx.nowMs));
-  const newestFirst = [...workouts].sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
-  for (const workout of newestFirst) {
-    const found = await distanceOf(ctx, workout);
-    if (found !== null) return found;
-  }
-  return null;
+  const starts = weekStarts(ctx.today, DISTANCE_WEEKS);
+  const went = await sessionsWent(ctx, starts);
+  const since = addDays(ctx.today, -(STEP_DAYS - 1));
+  const newest = went.filter((each) => each.day >= since).sort((a, b) => b.at - a.at)[0];
+  if (newest === undefined) return null;
+  const { type, day, metres } = newest;
+  return { kind: 'distance', type, day, metres, weeks: metresByWeek(went, starts) };
 }
 
-/** From the earlier of the week before today and the two weeks before the season, to now. */
+/** From the earlier of the last 14 days and the two weeks before the season, to now. */
 function longRange(ctx: ReadContext): Readonly<{ from: Date; to: Date }> {
-  const week = addDays(ctx.today, -(NOW_DAYS - 1));
+  const week = addDays(ctx.today, -(NIGHTS - 1));
   const before = ctx.startsOn === null ? week : addDays(ctx.startsOn, -BEFORE_DAYS);
   const first = before < week ? before : week;
   return { from: new Date(localMidnightOf(first)), to: new Date(ctx.nowMs) };
@@ -87,7 +127,13 @@ async function readSleep(ctx: ReadContext): Promise<Sleep | null> {
   const nights = hoursByNight(await ctx.port.sleepSpans(from, to));
   if (nights.length === 0) return null;
   const lastNight = nights.find((each) => each.day === ctx.today)?.value ?? null;
-  return { kind: 'sleep', lastNight, since: sinceOf(ctx, nights) };
+  return {
+    kind: 'sleep',
+    lastNight,
+    since: sinceOf(ctx, nights),
+    nights: seriesOn(nights, lastDays(ctx.today, NIGHTS)),
+    band: usualBand(nights, ctx.startsOn, ctx.today),
+  };
 }
 
 async function readHeart(ctx: ReadContext): Promise<Heart | null> {
@@ -95,7 +141,13 @@ async function readHeart(ctx: ReadContext): Promise<Heart | null> {
   const days = await ctx.port.restingHeart(from, to);
   const latest = days.at(-1);
   if (latest === undefined) return null;
-  return { kind: 'restingHeart', latest: latest.value, since: sinceOf(ctx, days) };
+  return {
+    kind: 'restingHeart',
+    latest: latest.value,
+    since: sinceOf(ctx, days),
+    days: seriesOn(days, lastDays(ctx.today, NIGHTS)),
+    band: usualBand(days, ctx.startsOn, ctx.today),
+  };
 }
 
 const READERS: Readonly<Record<MoreKind, (ctx: ReadContext) => Promise<Found | null>>> =

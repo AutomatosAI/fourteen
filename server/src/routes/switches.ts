@@ -1,11 +1,13 @@
 // The person's own switches (signed in, behind the consent gate). docs/api.md, "What the group sees"
 // and "Push".
 //
-// GET/PUT /v1/me/sharing         { checkIns, dryDays, tellOnCheckIn, steppedBack, weight }: kept on
+// GET/PUT /v1/me/sharing         { checkIns, dryDays, tellOnCheckIn, steppedBack, weight, steps,
+//                                distance }: kept on
 //                                the membership (404 no_group). A PUT takes the first three, and
 //                                `steppedBack` when it is sent (left out: as it was); `weight` is
 //                                what the person shares (routes/weight-share.ts), read only: a PUT
-//                                that carries it is 400. These are the person's own switches as they
+//                                that carries it is 400; `steps` and `distance` whether the person
+//                                shares them (routes/activity-share.ts), read only the same way. These are the person's own switches as they
 //                                set them: what others see of them is groups/sharing.ts.
 // GET/PUT /v1/me/notifications   { friendsCheckIns, quietHours, muted }: the first two kept on the
 //                                person, `muted` on the membership (false with no group; a PUT of
@@ -33,7 +35,7 @@ import { percentOf } from '../weight/counts.js';
 import { mineOrRefuse, type Mine } from './groups.js';
 import { asRead, chosenOf, groupAskOf, type GroupAsk } from './which-group.js';
 
-type Deps = Pick<AppDeps, 'groups' | 'push' | 'weights' | 'log' | 'now'>;
+type Deps = Pick<AppDeps, 'groups' | 'push' | 'weights' | 'activity' | 'log' | 'now'>;
 
 const SharingBody = z.strictObject({
   checkIns: z.boolean(),
@@ -82,19 +84,23 @@ function viewOf(settings: PersonSettings, muted: boolean): Notifications {
   };
 }
 
-type SharingView = Sharing & Readonly<{ steppedBack: boolean; weight: Readonly<{ counts: number }> | null }>;
+type SharingView = Sharing &
+  Readonly<{ steppedBack: boolean; weight: Readonly<{ counts: number }> | null; steps: boolean; distance: boolean }>;
 
-/** The person's own switches as they set them, Step back, and the percent they share in the current
- * season (the figure that counts), or null. */
+/** The person's own switches as they set them, Step back, the percent they share in the current
+ * season (the figure that counts) or null, and whether they share their steps and their distance. */
 async function sharingViewOf(deps: Deps, mine: Mine): Promise<SharingView> {
   const { state, me } = mine;
   const share = await deps.weights.shareOf(me.memberId, state.season.id);
+  const kinds = await deps.activity.kindsOf(me.memberId);
   return {
     checkIns: me.switches.checkIns,
     dryDays: me.switches.dryDays,
     tellOnCheckIn: me.switches.tellOnCheckIn,
     steppedBack: me.steppedBack,
     weight: share === null ? null : { counts: percentOf(share.counts) },
+    steps: kinds.includes('steps'),
+    distance: kinds.includes('distance'),
   };
 }
 

@@ -54,7 +54,8 @@ describe('agree', () => {
 
   it('knows when the server has moved past this app’s wording', () => {
     expect(appIsBehind('2027-03')).toBe(false);
-    expect(appIsBehind('2027-04')).toBe(true);
+    expect(appIsBehind('2027-04')).toBe(false);
+    expect(appIsBehind('2027-09')).toBe(true);
   });
 
   it('against a server still on an older wording it knows, shows and records that one', () => {
@@ -62,7 +63,8 @@ describe('agree', () => {
     expect(appIsBehind('2027-01')).toBe(false);
     expect(wordingVersion('2027-02')).toBe('2027-02');
     expect(wordingVersion('2027-03')).toBe('2027-03');
-    expect(wordingVersion('2027-04')).toBe(CONSENT_VERSION);
+    expect(wordingVersion('2027-04')).toBe('2027-04');
+    expect(wordingVersion('2027-09')).toBe(CONSENT_VERSION);
     expect(wordingVersion(undefined)).toBe(CONSENT_VERSION);
   });
 });

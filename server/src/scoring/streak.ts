@@ -64,6 +64,22 @@ export function streakOf(person: PersonRecord, season: SeasonDates, joinedOn: st
   return { days: 0, state: walk.ended ? 'restarts' : 'starts' };
 }
 
+/** The person's longest run of dry answers in the season so far, from the day they joined to today:
+ * the same steps as the streak, walked forward; an open day not yet answered neither counts nor ends
+ * a run. 0 for a person never doing dry days. */
+export function longestDryStreakOf(person: PersonRecord, season: SeasonDates, joinedOn: string, local: LocalNow): number {
+  const to = local.date < season.endsOn ? local.date : season.endsOn;
+  let run = 0;
+  let best = 0;
+  for (let date = later(season.startsOn, joinedOn); date <= to; date = addDays(date, 1)) {
+    const step = stepOf(person, date, local);
+    if (step === 'count') run += 1;
+    if (step === 'end' || step === 'stop') run = 0;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
 /** The person's dry days this season: each `dry` answer on a day of a week they were doing them. */
 export function seasonDryDaysOf(person: PersonRecord, season: SeasonDates): number {
   return [...person.dry.entries()].filter(
