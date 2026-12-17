@@ -115,6 +115,16 @@ const TABLE: readonly Readonly<{
     seen: always('you'),
     most: 'group',
   },
+  {
+    row: 'GET /v1/week-plan days, your row in together: the group while checkIns is on',
+    figures: ['weekPlan.days'],
+    seen: whileCheckIns,
+  },
+  {
+    row: 'POST /v1/week-plan/proposal days: Only you',
+    figures: ['weekPlan.proposal'],
+    seen: always('you'),
+  },
 ];
 
 describe('who sees each figure about the person', () => {
@@ -145,7 +155,10 @@ describe('who sees each figure about the person', () => {
     const api = readFileSync(path.resolve(__dirname, '../../../docs/api.md'), 'utf8');
     const table = api.slice(api.indexOf('**Who sees each figure about the caller.**'));
     const rows = table.split('\n').filter((line) => line.startsWith('| `GET'));
-    expect(rows.length).toBe(22);
+    // PRD-004's week added two: the week plan, and today's told big night
+    expect(rows.length).toBe(24);
+    expect(rows.some((line) => line.includes('/v1/week-plan'))).toBe(true);
+    expect(rows.some((line) => line.includes('`bigNight`'))).toBe(true);
     expect(rows.some((line) => line.includes('`weight`'))).toBe(true);
     expect(rows.some((line) => line.includes('`steps`, `distance`'))).toBe(true);
     expect(rows.some((line) => line.includes('`history`'))).toBe(true);

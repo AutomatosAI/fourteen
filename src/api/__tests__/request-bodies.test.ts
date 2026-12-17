@@ -61,6 +61,7 @@ import { saveSharing } from '../../sharing/api';
 import { saveCounting } from '../../counting/api';
 import { deleteActivityShare, putActivityShare } from '../../activity-share/api';
 import { deleteWeightShare, putWeightShare } from '../../weight-share/api';
+import { askProposal, dropDays, keepWeekPlan } from '../../week-plan/api';
 
 const SRC = join(__dirname, '..', '..');
 
@@ -269,6 +270,12 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
     }),
   // PRD-004: how to do a workout's moves, asked for by their names alone
   (client) => lookUpMoves(client, ['Goblet squat', 'Plank']),
+  // PRD-004: the week suggested, kept and taken back
+  (client) => askProposal(client, '2027-01-18', ['2027-01-22']),
+  (client) =>
+    keepWeekPlan(client, '2027-01-18', [{ date: '2027-01-20', part: 'evening', type: 'run' }]),
+  (client) => keepWeekPlan(client, '2027-01-18', []),
+  (client) => dropDays(client, ['2027-01-20']),
 ];
 
 async function sendEveryCall() {
@@ -362,6 +369,10 @@ describe('what a request body may carry', () => {
       'POST /v1/coaches/trainer/turns',
       // Chef's dinners name which week by its Monday (PRD-004 US-404): a date, never a figure.
       'POST /v1/dinners/drafts',
+      // So does the week plan (PRD-004 US-401), suggested, kept and taken back.
+      'POST /v1/week-plan/proposal',
+      'PUT /v1/week-plan',
+      'PUT /v1/week-plan',
     ]);
     expect(
       server.bodies().find((_, index) => calls[index] === 'POST /v1/dinners/drafts'),

@@ -13,6 +13,7 @@ import { checkIn, page } from '../../chat/__tests__/fixtures';
 import { PageSchema } from '../../chat/schemas';
 import { TodaySchema } from '../../today/schemas';
 import { todayBody } from '../../today/__tests__/fixtures';
+import { WeekPlanSchema } from '../../week-plan/schemas';
 import { dropGroupData, dropMemberData, GROUP_DATA } from '../group-data';
 
 const SAM = { memberId: 'm-sam', displayName: 'Sam', you: true };
@@ -40,6 +41,21 @@ const CHAT = PageSchema.parse(
   page([{ ...checkIn('e-1', 1), cheers: { count: 3, you: true, by: [SAM, BOB, ANA] } }]),
 );
 
+const WEEK_PLAN = WeekPlanSchema.parse({
+  week: '2027-01-18',
+  days: [{ date: '2027-01-20', part: 'evening', type: 'run' }],
+  together: [
+    { date: '2027-01-19', members: [{ member: BOB, part: 'morning', type: null }] },
+    {
+      date: '2027-01-20',
+      members: [
+        { member: SAM, part: 'evening', type: 'run' },
+        { member: BOB, part: 'evening', type: null },
+      ],
+    },
+  ],
+});
+
 /** Each family's key and a sample of what it holds. */
 const SAMPLES: Readonly<
   Record<KeyFamilyName, Readonly<{ key: readonly unknown[]; data: unknown }>>
@@ -58,6 +74,7 @@ const SAMPLES: Readonly<
   book: { key: queryKeys.book(), data: BOOK },
   moves: { key: queryKeys.moves(['Goblet squat']), data: [] },
   dinners: { key: queryKeys.dinners('2027-01-18'), data: { kind: 'none' } },
+  weekPlan: { key: queryKeys.weekPlan('2027-01-18'), data: WEEK_PLAN },
 };
 
 const NAMES = Object.keys(KEY_FAMILIES) as KeyFamilyName[];
@@ -119,6 +136,7 @@ describe('leaving, a removal or a change of group', () => {
       'boards',
       'chat',
       'book',
+      'weekPlan',
     ];
     for (const name of groupish) expect(GROUP_DATA[name].leave, name).not.toBe('keep');
   });
@@ -142,6 +160,7 @@ describe('leaving one of several groups', () => {
     queryKeys.notifications(groupId),
     queryKeys.blocks(groupId),
     queryKeys.book(groupId),
+    queryKeys.weekPlan('2027-01-18', groupId),
   ];
 
   function twoGroups() {
@@ -199,6 +218,15 @@ describe('a block', () => {
       you: true,
       by: [SAM, ANA],
     });
+  });
+
+  it('takes the member out of the group’s week, and a day only they were in with them', async () => {
+    const queryClient = seeded();
+    await dropMemberData(queryClient, BOB.memberId);
+    const week = queryClient.getQueryData<typeof WEEK_PLAN>(queryKeys.weekPlan('2027-01-18'));
+    expect(week?.days).toEqual(WEEK_PLAN.days);
+    expect(week?.together.map((day) => day.date)).toEqual(['2027-01-20']);
+    expect(week?.together[0]?.members.map(({ member }) => member.memberId)).toEqual(['m-sam']);
   });
 
   it('lets no read asked for before put the member’s items back', async () => {

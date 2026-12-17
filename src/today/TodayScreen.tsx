@@ -9,7 +9,8 @@
 // challenge, who's training and, outside a season, something to do (EveryDayCards.tsx). With two
 // or more groups the switcher sits under the title (src/group/GroupSwitcher.tsx, nothing with one),
 // and Today is the group on screen's, drawn afresh for each group. From the round-up on a week's last
-// day, the picture of the week to share comes over the week card (src/wrapped).
+// day, the picture of the week to share comes over the week card (src/wrapped). Under the
+// week, the week ahead's card (src/week-plan).
 
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import { useEffect, useState } from 'react';
@@ -40,6 +41,7 @@ import { DAY_STATE_COPY, OUT_OF_DATE_COPY, WEEK_COPY } from './strings';
 import { useDryAnswer } from './use-dry-answer';
 import { useNow, useTakeBack, useToday } from './use-today';
 import { WeekCard } from './WeekCard';
+import { WeekAheadCard } from '../week-plan/WeekAheadCard';
 import { useWidgetNote } from '../widgets/use-widget-note';
 import { WrappedCard } from '../wrapped/WrappedOffer';
 import { dateLine, lastUpdatedLine } from './words';
@@ -110,6 +112,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
           takingBack={takeBack.isPending}
         />
       )}
+      <WeekAheadCard today={today} now={now} readAt={readAt} />
       <EveryDayCards today={today} now={now} readAt={readAt} />
       <GroupTodayCard today={today} />
       <StepsLine />

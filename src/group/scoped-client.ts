@@ -31,6 +31,9 @@ export const GROUP_ROUTES: readonly RouteRule[] = Object.freeze([
   { methods: ['PUT', 'DELETE'], path: '/v1/book/{id}/share' },
   { methods: ['POST'], path: '/v1/book/{id}/copy' },
   { methods: ['PUT', 'DELETE'], path: '/v1/check-ins/{date}/photo' },
+  { methods: ['GET'], path: '/v1/week-plan' },
+  { methods: ['POST'], path: '/v1/week-plan/proposal' },
+  { methods: ['PUT'], path: '/v1/big-nights/{date}' },
 ]);
 
 function matches(rule: RouteRule, route: Route): boolean {

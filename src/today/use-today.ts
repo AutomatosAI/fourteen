@@ -17,6 +17,8 @@ export const PERSON_WIDE_STALE = Object.freeze([
   queryKeys.today(),
   queryKeys.boards(),
   KEY_FAMILIES.days.pattern,
+  // a plan made by a tap on Today is a day of the week plan too (PRD-004 US-401)
+  KEY_FAMILIES.weekPlan.pattern,
 ]);
 
 /** The phone's clock is read again this often, so "Dry today?" shows at 18:00 on an open screen. */
