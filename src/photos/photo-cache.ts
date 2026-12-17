@@ -21,7 +21,11 @@ export type PhotoCache = Readonly<{
   forget: (id: string) => void;
 }>;
 
-export function createPhotoCache(most: number = PHOTOS_HELD): PhotoCache {
+/** `toUri` makes the data address: a photo is always a JPEG; a move's picture may be a PNG. */
+export function createPhotoCache(
+  most: number = PHOTOS_HELD,
+  toUri: (bytes: Uint8Array) => string = jpegDataUri,
+): PhotoCache {
   let held = new Map<string, string>();
   const reading = new Map<string, Promise<string>>();
   const keep = (id: string, uri: string) => {
@@ -39,7 +43,7 @@ export function createPhotoCache(most: number = PHOTOS_HELD): PhotoCache {
     if (running !== undefined) return running;
     const started = read(id)
       .then((bytes) => {
-        const uri = jpegDataUri(bytes);
+        const uri = toUri(bytes);
         keep(id, uri);
         return uri;
       })

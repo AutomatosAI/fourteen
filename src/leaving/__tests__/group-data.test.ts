@@ -56,6 +56,7 @@ const SAMPLES: Readonly<
   notifications: { key: queryKeys.notifications(), data: { muted: false } },
   blocks: { key: queryKeys.blocks(), data: [] },
   book: { key: queryKeys.book(), data: BOOK },
+  moves: { key: queryKeys.moves(['Goblet squat']), data: [] },
 };
 
 const NAMES = Object.keys(KEY_FAMILIES) as KeyFamilyName[];

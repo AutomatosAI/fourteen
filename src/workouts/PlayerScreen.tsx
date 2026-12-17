@@ -13,6 +13,7 @@ import Play from 'lucide-react-native/icons/play';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useMoveHelp } from '../moves/use-moves';
 import { routes } from '../navigation/routes';
 import { useGoBack } from '../navigation/use-go-back';
 import { useTokens } from '../styles/theme';
@@ -94,6 +95,7 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
   const next = nextMove(steps, player.index);
   useAnnounce(said(step, next?.move.name ?? null), true, { occasion: player.index });
   const action = mainAction(step, paused);
+  const helpFor = useMoveHelp(player.workout);
   return (
     <View style={styles.grow}>
       {paused ? null : <KeepAwake />}
@@ -125,6 +127,7 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
           left={secondsLeft(player, now)}
           next={next}
           startedAt={player.startedAt}
+          help={step.kind === 'rest' ? null : helpFor(step.move.name)}
         />
       </ScrollView>
       <View style={{ gap: spacing.space3, padding: spacing.space4 }}>

@@ -45,6 +45,8 @@ export const queryKeys = Object.freeze({
   blocks: (groupId?: string) => withGroup(['blocks'], groupId),
   /** GET /v1/book: the person's own workouts and recipes and the group's book (src/book). */
   book: (groupId?: string) => withGroup(['book'], groupId),
+  /** POST /v1/moves/lookup: the pictures and steps there are for these moves (src/moves/routes.ts). */
+  moves: (names: readonly string[]) => Object.freeze(['moves', ...names]),
 });
 
 type Segment = string;
@@ -61,7 +63,8 @@ export type KeyFamilyName =
   | 'sharing'
   | 'notifications'
   | 'blocks'
-  | 'book';
+  | 'book'
+  | 'moves';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -83,7 +86,8 @@ type KeyFamily = {
  * never decide on a saved answer. What Auto knows is the person's alone and is never kept. The
  * person's settings (sharing, notifications, blocks) are read afresh too: a switch must never
  * show a saved state the server no longer holds. The book is kept, so a saved workout can be
- * followed at a gym with no signal; its words are screened when parsed (src/book/schemas.ts).
+ * followed at a gym with no signal; its words are screened when parsed (src/book/schemas.ts). So are
+ * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person.
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -98,6 +102,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   notifications: { pattern: ['notifications'], persist: false },
   blocks: { pattern: ['blocks'], persist: false },
   book: { pattern: ['book'], persist: true },
+  moves: { pattern: ['moves'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];
