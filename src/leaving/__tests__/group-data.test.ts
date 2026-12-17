@@ -56,6 +56,7 @@ const SAMPLES: Readonly<
   notifications: { key: queryKeys.notifications(), data: { muted: false } },
   blocks: { key: queryKeys.blocks(), data: [] },
   book: { key: queryKeys.book(), data: BOOK },
+  dinners: { key: queryKeys.dinners('2027-01-18'), data: { kind: 'none' } },
 };
 
 const NAMES = Object.keys(KEY_FAMILIES) as KeyFamilyName[];

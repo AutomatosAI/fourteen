@@ -65,6 +65,13 @@ export const routes = Object.freeze({
   askTrainer: '/coaches/workouts/ask',
   /** Ask Chef for a recipe (US-205). */
   askChef: '/coaches/recipes/ask',
+  /**
+   * Chef's dinners (PRD-004 US-404): a week's, and one night's recipe at /coaches/dinners/{day}
+   * (src/dinners/paths.ts writes both), pushed on Coaches's stack.
+   */
+  dinners: '/coaches/dinners',
+  /** What can I cook from this? (PRD-004 US-415): a recipe from a photo. */
+  cookFromPhoto: '/coaches/recipes/photo',
   /** One workout or recipe: /coaches/book/{id} (src/book/item-path.ts writes it). */
   bookItem: '/coaches/book',
   /** The workout player (US-204): full screen, over the tabs. */

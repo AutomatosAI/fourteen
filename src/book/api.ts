@@ -20,8 +20,12 @@ import {
   type DraftRead,
 } from './schemas';
 
-/** How long a draft may take: the coach's turn, and a second when the first did not fit. */
-export const DRAFT_WAIT_MS = 120_000;
+/**
+ * How long any draft may take: the server ends one, both asks together, within 4 minutes
+ * (docs/api.md), so the phone waits that long and a little over. Giving up sooner would leave Chef
+ * or Trainer still writing, and the next ask refused (409 turn_in_progress).
+ */
+export const DRAFT_WAIT_MS = 250_000;
 /** A draft's answer is one workout or recipe: far under this. */
 const DRAFT_MOST_BYTES = 256 * 1024;
 

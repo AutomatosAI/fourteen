@@ -40,8 +40,21 @@ export function startDeadline(timeoutMs: number, outer?: AbortSignal): Deadline 
   };
 }
 
+/** The cause of a call that gave up on its own deadline, apart from a connection that failed. */
+class NoAnswerError extends Error {
+  constructor(timeoutMs: number) {
+    super(`no answer within ${timeoutMs} ms`);
+    this.name = 'NoAnswerError';
+  }
+}
+
 function noAnswer(timeoutMs: number): Error {
-  return new Error(`no answer within ${timeoutMs} ms`);
+  return new NoAnswerError(timeoutMs);
+}
+
+/** True when the server did not answer in the time the call was given (the kind is 'network'). */
+export function isNoAnswer(error: unknown): boolean {
+  return isApiError(error) && error.cause instanceof NoAnswerError;
 }
 
 /**

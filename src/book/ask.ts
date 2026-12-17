@@ -57,8 +57,8 @@ export type AskProblem =
 export type Prepared<T> =
   Readonly<{ ok: true; ask: T }> | Readonly<{ ok: false; problem: AskProblem }>;
 
-/** A line as sent: tidied, null when empty; or why it cannot go. */
-function lineOf(typed: string, most: number): string | null | AskProblem {
+/** A line as sent: tidied, null when empty; or why it cannot go. Every line asked of a coach. */
+export function askLineOf(typed: string, most: number): string | null | AskProblem {
   const line = tidy(typed);
   if (line === '') return null;
   if (charactersOf(line) > most) return { kind: 'long' };
@@ -67,21 +67,21 @@ function lineOf(typed: string, most: number): string | null | AskProblem {
   return check.ok ? line : { kind: 'safety', topic: check.topic };
 }
 
-const isProblem = (value: string | null | AskProblem): value is AskProblem =>
+export const isAskProblem = (value: string | null | AskProblem): value is AskProblem =>
   value !== null && typeof value === 'object';
 
 export function prepareWorkoutAsk(choices: WorkoutChoices): Prepared<WorkoutAsk> {
-  const note = lineOf(choices.note, LINE_MOST);
-  if (isProblem(note)) return { ok: false, problem: note };
+  const note = askLineOf(choices.note, LINE_MOST);
+  if (isAskProblem(note)) return { ok: false, problem: note };
   const { minutes, kit, focus } = choices;
   return { ok: true, ask: { minutes, kit, focus, note } };
 }
 
 export function prepareRecipeAsk(choices: RecipeChoices): Prepared<RecipeAsk> {
-  const have = lineOf(choices.have, LINE_MOST);
-  if (isProblem(have)) return { ok: false, problem: have };
-  const avoid = lineOf(choices.avoid, LINE_MOST);
-  if (isProblem(avoid)) return { ok: false, problem: avoid };
+  const have = askLineOf(choices.have, LINE_MOST);
+  if (isAskProblem(have)) return { ok: false, problem: have };
+  const avoid = askLineOf(choices.avoid, LINE_MOST);
+  if (isAskProblem(avoid)) return { ok: false, problem: avoid };
   const serves = Math.min(SERVES_MOST, Math.max(SERVES_FEWEST, Math.round(choices.serves)));
   return { ok: true, ask: { minutes: choices.minutes, serves, have, avoid } };
 }

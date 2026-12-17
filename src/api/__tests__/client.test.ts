@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createApiClient, type ApiClientOptions } from '../client';
+import { isNoAnswer } from '../deadline';
 import { ApiError, isAbortError, userMessage } from '../errors';
 import type { Route } from '../routes';
 import {
@@ -291,6 +292,14 @@ describe('network, timeout and abort', () => {
     expect(error.kind).toBe('network');
     expect(String((error.cause as Error).message)).toContain('no answer within 5 ms');
     expect(transport.calls[0]?.signal.aborted).toBe(true);
+  });
+
+  it('tells a server that did not answer in time from a connection that failed', async () => {
+    const slow = clientWith(fakeTransport(hangUntilAborted), { timeoutMs: 5 });
+    expect(isNoAnswer(await failureOf(slow.request(ME)))).toBe(true);
+    const down = fakeTransport(() => Promise.reject(new TypeError('Network request failed')));
+    expect(isNoAnswer(await failureOf(clientWith(down).request(ME)))).toBe(false);
+    expect(isNoAnswer(new Error('no answer within 5 ms'))).toBe(false);
   });
 
   it("rejects with an AbortError, not an ApiError, on the caller's abort", async () => {

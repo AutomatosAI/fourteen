@@ -24,6 +24,8 @@ import {
 import { STARTER_RECIPES } from '../../book/starters/recipes';
 import { STARTER_WORKOUTS } from '../../book/starters/workouts';
 import { swapChallenge } from '../../challenge/api';
+import { deleteDinners, keepDinners, requestDinnersDraft } from '../../dinners/api';
+import { DINNERS, MONDAY } from '../../dinners/__tests__/fixtures';
 import { setCheer } from '../../cheers/api';
 import { postChatMessage } from '../../chat/api';
 import { postChatPhoto } from '../../chat/photo-api';
@@ -238,6 +240,19 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) => keepInBook(client, STARTER_RECIPES[0]!.content, 'app'),
   (client) => shareWithGroup(client, 'b-1'),
   (client) => copyToMine(client, 'b-1'),
+  // PRD-004: Chef's dinners
+  (client) =>
+    requestDinnersDraft(client, {
+      week: MONDAY,
+      nights: 5,
+      serves: 2,
+      minutes: 30,
+      have: 'Rice, eggs',
+      avoid: 'Nuts',
+      leftovers: true,
+    }),
+  (client) => keepDinners(client, MONDAY, DINNERS),
+  (client) => deleteDinners(client, MONDAY),
   (client) => swapChallenge(client),
   (client) => setCheer(client, 'e-1', true),
   (client) => setPlan(client, '2027-01-18', { part: 'evening', type: 'run' }),
@@ -338,7 +353,12 @@ describe('what a request body may carry', () => {
       'PUT /v1/me/activity-share/steps',
       'PUT /v1/me/activity-share/distance',
       'POST /v1/coaches/trainer/turns',
+      // Chef's dinners name which week by its Monday (PRD-004 US-404): a date, never a figure.
+      'POST /v1/dinners/drafts',
     ]);
+    expect(
+      server.bodies().find((_, index) => calls[index] === 'POST /v1/dinners/drafts'),
+    ).toMatchObject({ week: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
     expect(carrying('total')).toEqual([
       'PUT /v1/me/activity-share/steps',
       'PUT /v1/me/activity-share/distance',
