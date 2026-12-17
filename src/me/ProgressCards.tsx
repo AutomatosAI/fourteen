@@ -1,5 +1,5 @@
 // Me's progress cards (progress.ts): Your weeks, a bar a week of the season (out of 14, this week
-// drawn full and its label bold), and Your bests as tiles. Shown only to the person, whether or
+// drawn full and its label bold), and Your bests as tiles in the dot numerals. Shown only to the person, whether or
 // not they share with the group. Each figure is the server's.
 
 import { useState } from 'react';
@@ -10,9 +10,10 @@ import { CHART_COPY } from '../charts/strings';
 import { useBoards } from '../boards/use-boards';
 import { WEEK_TOP } from '../boards/race';
 import { useRoles, useTokens } from '../styles/theme';
+import { DotNumber } from '../today/DotNumber';
 import { WhoSees } from '../today/WhoSees';
 import { Card, Text } from '../ui';
-import { bestsOf, weekPicked, yourWeeksOf, type YourWeeks } from './progress';
+import { bestsOf, weekPicked, yourWeeksOf, type Best, type YourWeeks } from './progress';
 import { PROGRESS_COPY } from './strings';
 
 const HEIGHT = 150;
@@ -38,6 +39,36 @@ function WeeksChart({ chart }: { readonly chart: YourWeeks }) {
       />
       <Text variant="mono" tone="muted">
         {picked ?? PROGRESS_COPY.weeksHint}
+      </Text>
+    </View>
+  );
+}
+
+/** One best: the dot numerals with their unit and label under them, read as one. */
+function BestTile({ best }: { readonly best: Best }) {
+  const { spacing } = useTokens();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${best.label}: ${best.value}`}
+      style={[styles.tile, { gap: spacing.space1 }]}
+    >
+      {best.figure === null ? (
+        <Text variant="title" level={3}>
+          {best.value}
+        </Text>
+      ) : (
+        <View style={[styles.figure, { gap: spacing.space2 }]}>
+          <DotNumber value={best.figure} accessibilityLabel={best.value} />
+          {best.unit === undefined ? null : (
+            <Text level={5} weight={600}>
+              {best.unit}
+            </Text>
+          )}
+        </View>
+      )}
+      <Text level={5} tone="muted">
+        {best.label}
       </Text>
     </View>
   );
@@ -69,19 +100,7 @@ export function ProgressCards({ doingDry }: { readonly doingDry: boolean }) {
             </Text>
             <View style={[styles.tiles, { gap: spacing.space2 }]}>
               {bests.map((best) => (
-                <View
-                  key={best.key}
-                  accessible
-                  accessibilityLabel={`${best.label}: ${best.value}`}
-                  style={styles.tile}
-                >
-                  <Text variant="title" level={3}>
-                    {best.value}
-                  </Text>
-                  <Text level={5} tone="muted">
-                    {best.label}
-                  </Text>
-                </View>
+                <BestTile key={best.key} best={best} />
               ))}
             </View>
           </>
@@ -95,4 +114,5 @@ export function ProgressCards({ doingDry }: { readonly doingDry: boolean }) {
 const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap' },
   tile: { flexGrow: 1, flexBasis: '45%' },
+  figure: { flexDirection: 'row', alignItems: 'flex-end' },
 });

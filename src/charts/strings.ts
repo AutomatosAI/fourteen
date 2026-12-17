@@ -9,3 +9,13 @@ export const CHART_COPY = Object.freeze({
   /** The x labels: "W1"; a day's initial is the calendar's. */
   weekShort: (week: number) => `W${week}`,
 });
+
+/** The switch over Me's charts (periods.ts). */
+export const PERIOD_COPY = Object.freeze({
+  today: 'Today',
+  week: 'This week',
+  month: 'This month',
+});
+
+/** The day strip (day-strip.ts): what is said after the day's name when it is today. */
+export const DAY_STRIP_COPY = Object.freeze({ today: ', today' });

@@ -78,6 +78,27 @@ export function linePath(points: readonly (Point | null)[]): string {
   return parts.path.join(' ');
 }
 
+/** The points in runs with none missing between them: each run is drawn as one line. */
+export function runsOf(points: readonly (Point | null)[]): readonly (readonly Point[])[] {
+  return points.reduce<readonly (readonly Point[])[]>((runs, point, index) => {
+    if (point === null) return runs;
+    const before = index === 0 ? null : (points[index - 1] ?? null);
+    if (before === null) return [...runs, [point]];
+    return [...runs.slice(0, -1), [...(runs.at(-1) ?? []), point]];
+  }, []);
+}
+
+/** The area from each run of the line down to `foot`, closed; a point on its own has none. */
+export function areaPath(points: readonly (Point | null)[], foot: number): string {
+  return runsOf(points)
+    .filter((run) => run.length > 1)
+    .map((run) => {
+      const line = run.map((point) => `L${point.x} ${point.y}`).join(' ');
+      return `M${run[0]?.x ?? 0} ${foot} ${line} L${run.at(-1)?.x ?? 0} ${foot} Z`;
+    })
+    .join(' ');
+}
+
 /** The index of the x position nearest a touch; -1 with none. */
 export function nearestIndex(x: number, xs: readonly number[]): number {
   return xs.reduce(

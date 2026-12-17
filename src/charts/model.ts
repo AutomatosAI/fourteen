@@ -4,6 +4,7 @@
 // no bars, and the screen says so in words (never a broken axis).
 
 import {
+  areaPath,
   axisTop,
   barsOf,
   linePath,
@@ -38,7 +39,13 @@ function ticksFor(top: number, plot: Plot): readonly Tick[] {
 }
 
 export type LineSeries = Readonly<{ key: string; values: readonly (number | null)[] }>;
-export type DrawnLine = Readonly<{ key: string; d: string; points: readonly (Point | null)[] }>;
+export type DrawnLine = Readonly<{
+  key: string;
+  d: string;
+  /** The area under the line down to the axis, for its soft fill; empty with no two points together. */
+  area: string;
+  points: readonly (Point | null)[];
+}>;
 
 export type LineModel = Readonly<{
   plot: Plot;
@@ -47,6 +54,21 @@ export type LineModel = Readonly<{
   ticks: readonly Tick[];
   lines: readonly DrawnLine[];
 }>;
+
+/** A line of more points than this draws its last only (a month of days), or the dots would touch. */
+export const DOTS_MOST = 14;
+
+/**
+ * Which of a line's points are drawn as dots: all of a short line's; of a long one, the last known,
+ * and any with no neighbour on either side, which no line would show.
+ */
+export function dotsOn(points: readonly (Point | null)[]): readonly number[] {
+  const known = points.flatMap((point, index) => (point === null ? [] : [index]));
+  if (points.length <= DOTS_MOST) return known;
+  const alone = (index: number) =>
+    (points[index - 1] ?? null) === null && (points[index + 1] ?? null) === null;
+  return known.filter((index) => index === known.at(-1) || alone(index));
+}
 
 /** The highest value of any series; 0 with none. */
 export function highest(series: readonly LineSeries[]): number {
@@ -68,7 +90,8 @@ export function lineModel(
       const value = one.values[index] ?? null;
       return value === null ? null : { x, y: yOf(value, top, plot) };
     });
-    return { key: one.key, d: linePath(points), points };
+    const area = areaPath(points, plot.top + plot.height);
+    return { key: one.key, d: linePath(points), area, points };
   });
   return { plot, top, xs, ticks: ticksFor(top, plot), lines };
 }

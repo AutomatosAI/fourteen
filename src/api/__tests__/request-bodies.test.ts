@@ -56,6 +56,7 @@ import { leaveGroup, removeMember } from '../../leaving/api';
 import { registerPushToken, saveNotifications, unregisterPushToken } from '../../push/api';
 import { sendReport } from '../../reports/api';
 import { saveSharing } from '../../sharing/api';
+import { saveCounting } from '../../counting/api';
 import { deleteActivityShare, putActivityShare } from '../../activity-share/api';
 import { deleteWeightShare, putWeightShare } from '../../weight-share/api';
 
@@ -192,6 +193,8 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       steppedBack: true,
       weight: { counts: -1.6 },
     }),
+  // PRD-004 US-417: a yes or a no
+  (client) => saveCounting(client, false),
   (client) => putWeightShare(client, -2.4, 'g-1'),
   (client) => putWeightShare(client, -2.4, 'g-1', { start: true }),
   (client) => deleteWeightShare(client, 'g-1'),

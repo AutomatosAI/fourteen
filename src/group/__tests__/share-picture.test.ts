@@ -32,6 +32,14 @@ describe('sharing the invite picture', () => {
     expect(shot.releaseCapture).toHaveBeenCalledWith('file:///tmp/invite.png');
   });
 
+  it('a share sheet closed without sharing is not a failure, and the file is released', async () => {
+    // expo-sharing answers the same whether or not anything was sent: nothing is logged or toasted
+    sharing.shareAsync.mockResolvedValueOnce(undefined);
+    expect(await sharePicture(card, 'My week in Fourteen')).toBe(true);
+    expect(shot.releaseCapture).toHaveBeenCalledTimes(1);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
   it('releases the file when the share fails too', async () => {
     sharing.shareAsync.mockRejectedValueOnce(new Error('sheet'));
     expect(await sharePicture(card, 'Join')).toBe(false);

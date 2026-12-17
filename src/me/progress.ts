@@ -15,7 +15,15 @@ export type YourWeeks = Readonly<{
   summary: string;
 }>;
 
-export type Best = Readonly<{ key: string; value: string; label: string }>;
+export type Best = Readonly<{
+  key: string;
+  value: string;
+  label: string;
+  /** The same figure, for the dot numerals; null when there is none yet. */
+  figure: number | null;
+  /** A word beside the numerals ("days"), where the figure needs one. */
+  unit?: string;
+}>;
 
 /** This week's index among the weeks, or null. */
 function markedOf(boards: Boards, weeks: readonly number[]): number | null {
@@ -64,13 +72,21 @@ export function bestsOf(boards: Boards | undefined, doingDry: boolean): readonly
           key: 'streak',
           value: PROGRESS_COPY.days(bests.dryStreak),
           label: PROGRESS_COPY.longestStreak,
+          figure: bests.dryStreak,
+          unit: PROGRESS_COPY.daysUnit(bests.dryStreak),
         },
       ]
     : [];
+  const tile = (key: string, figure: number | null, label: string): Best => ({
+    key,
+    figure,
+    value: shown(figure),
+    label,
+  });
   return [
-    { key: 'week', value: shown(bests.weekScore), label: PROGRESS_COPY.bestWeek },
+    tile('week', bests.weekScore, PROGRESS_COPY.bestWeek),
     ...streak,
-    { key: 'sessions', value: shown(bests.sessionsInAWeek), label: PROGRESS_COPY.mostSessions },
-    { key: 'crowns', value: shown(crowns), label: PROGRESS_COPY.crownsWon },
+    tile('sessions', bests.sessionsInAWeek, PROGRESS_COPY.mostSessions),
+    tile('crowns', crowns, PROGRESS_COPY.crownsWon),
   ];
 }

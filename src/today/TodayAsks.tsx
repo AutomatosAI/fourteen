@@ -3,12 +3,15 @@
 // the dry days on a day with the question, once a dry answer is given; for anyone else, once they
 // have checked in today; the same card either way, in the words for which it is), the ask for
 // Health when the ask policy offers it again, and a workout found in Health and counted (C-13).
-// One ask at a time: the reminder's first. Each ask is the app's own words before any system
-// prompt (app standard 7.3).
+// One ask at a time: first, once, the lines the wording gained for the week ahead (PRD-004 section 9,
+// src/consent/MoreLinesCard.tsx), then the reminder's, then Health's. Each ask is the app's own
+// words before any system prompt (app standard 7.3).
 
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
+import { MoreLinesCard } from '../consent/MoreLinesCard';
+import { useMoreLines } from '../consent/use-more-lines';
 import { FoundSheet } from '../health/FoundSheet';
 import { isReading, offerHealthAsk } from '../health/memory';
 import { HEALTH_CARD_COPY, STORE_NAME } from '../health/strings';
@@ -56,6 +59,13 @@ function HealthCard({ store }: { readonly store: string }) {
   );
 }
 
+type Ask = 'lines' | 'reminder' | 'health';
+
+/** The one ask shown now: the first that is due, in this order; null with none. */
+function firstAsk(due: Readonly<Record<Ask, boolean>>): Ask | null {
+  return (['lines', 'reminder', 'health'] as const).find((ask) => due[ask]) ?? null;
+}
+
 export type TodayAsksProps = {
   readonly today: Today;
   readonly now: number;
@@ -66,11 +76,12 @@ export type TodayAsksProps = {
 export function TodayAsks({ today, now, fresh, freshAt }: TodayAsksProps) {
   const doingDry = today.dry.doing;
   const settings = useReminderSettings();
-  const { permission, ask } = usePermission();
+  const { permission, ask: askPermission } = usePermission();
   const port = useHealthPort();
   const memory = useHealthMemory();
   const found = useHealthAvailability();
   const sync = useWorkoutSync(fresh, freshAt);
+  const lines = useMoreLines();
   const questionToday = dryQuestionToday(today);
   useReminderSchedule(doingDry, questionToday, permission);
   const answeredToday = today.dry.today?.answer != null;
@@ -88,14 +99,18 @@ export function TodayAsks({ today, now, fresh, freshAt }: TodayAsksProps) {
       checkedInToday,
       now,
     });
-  const health =
-    !reminder && found === 'available' && !isReading(memory) && offerHealthAsk(memory, now);
+  const health = found === 'available' && !isReading(memory) && offerHealthAsk(memory, now);
+  const ask = firstAsk({ lines: lines.shown, reminder, health });
   return (
     <>
-      {reminder ? (
-        <ReminderAskCard onTurnOn={() => void ask()} doingDry={doingDry && questionToday} />
+      {ask === 'lines' ? <MoreLinesCard agreed={lines.agreed} onNotNow={lines.decline} /> : null}
+      {ask === 'reminder' ? (
+        <ReminderAskCard
+          onTurnOn={() => void askPermission()}
+          doingDry={doingDry && questionToday}
+        />
       ) : null}
-      {health ? <HealthCard store={STORE_NAME[port.source]} /> : null}
+      {ask === 'health' ? <HealthCard store={STORE_NAME[port.source]} /> : null}
       <FoundSheet
         counted={sync.counted}
         source={port.source}

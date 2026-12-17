@@ -72,17 +72,28 @@ export const SINCE_COPY = Object.freeze({
 
 /** Me's health charts: only the person's, plain words, no verdict and no target. */
 export const HEALTH_CHART_COPY = Object.freeze({
-  stepsSummary: (days: readonly string[]) => `Steps a day, the last 7 days: ${days.join('; ')}.`,
+  /** The switch over the charts, and what each choice draws. */
+  period: 'Your charts: today, this week or this month',
+  spans: Object.freeze({
+    today: 'Today’s figures.',
+    week: 'The last 7 days, to today.',
+    month: 'The last 30 days, to today. Distance by week.',
+  }),
+  stepsSummary: (days: readonly string[]) =>
+    `Steps a day, the last ${days.length} days: ${days.join('; ')}.`,
   distanceSummary: (weeks: readonly string[]) =>
     `Kilometres in sessions a week, the last 4 weeks: ${weeks.join('; ')}.`,
+  distanceDaysSummary: (days: readonly string[]) =>
+    `Kilometres in sessions a day, the last ${days.length} days: ${days.join('; ')}.`,
   sleepSummary: (nights: readonly string[], band: string | null) =>
-    `Hours asleep a night, the last 14 nights: ${nights.join('; ')}.${band === null ? '' : ` ${band}`}`,
+    `Hours asleep a night, the last ${nights.length} nights: ${nights.join('; ')}.${band === null ? '' : ` ${band}`}`,
   heartSummary: (days: readonly string[], band: string | null) =>
-    `Resting heart rate, the last 14 days: ${days.join('; ')}.${band === null ? '' : ` ${band}`}`,
+    `Resting heart rate, the last ${days.length} days: ${days.join('; ')}.${band === null ? '' : ` ${band}`}`,
   /** "Thursday 14 January, 6,240". */
   point: (day: string, figure: string) => `${day}, ${figure}`,
   weekOf: (day: string, km: string) => `week of ${day}, ${km} km`,
   noFigure: 'no figure',
+  km: (km: string) => `${km} km`,
   steps: (steps: string) => `${steps} steps`,
   hours: (hours: string) => `${hours} hours`,
   beats: (beats: string) => `${beats} beats a minute`,

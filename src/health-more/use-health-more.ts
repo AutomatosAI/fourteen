@@ -76,7 +76,7 @@ function useForegroundTick(): number {
   return tick;
 }
 
-async function readOne(kind: MoreKind, startsOn: string | null): Promise<Reading> {
+async function readOne(kind: MoreKind, startsOn: string | null, wide: boolean): Promise<Reading> {
   const allowed = await healthPort.canRead(kind).catch(() => false);
   const found = allowed
     ? await readKind(kind, {
@@ -84,16 +84,21 @@ async function readOne(kind: MoreKind, startsOn: string | null): Promise<Reading
         today: localDateOf(new Date()),
         nowMs: Date.now(),
         startsOn,
+        wide,
         live: liveNow(),
       })
     : null;
   return readingOf(allowed, found);
 }
 
-/** What to show for each kind: the ask for one never asked, else its figures once read. */
+/**
+ * What to show for each kind: the ask for one never asked, else its figures once read. `wide` reads
+ * a month of days; what was read before it stays on screen until it has.
+ */
 export function useMoreReadings(
   kinds: readonly MoreKind[],
   startsOn: string | null,
+  wide = false,
 ): Readonly<Partial<Record<MoreKind, Reading>>> {
   const memory = useKept(moreMemory);
   const tick = useForegroundTick();
@@ -104,13 +109,13 @@ export function useMoreReadings(
     const live = liveNow();
     const wanted = MORE_KINDS.filter((kind) => asked.split(',').includes(kind));
     for (const kind of wanted) {
-      void readOne(kind, startsOn).then((reading) => {
+      void readOne(kind, startsOn, wide).then((reading) => {
         if (mounted && live()) setRead((before) => ({ ...before, [kind]: reading }));
       });
     }
     return () => {
       mounted = false;
     };
-  }, [asked, startsOn, tick]);
+  }, [asked, startsOn, tick, wide]);
   return Object.fromEntries(kinds.map((kind) => [kind, read[kind] ?? startingOf(memory, kind)]));
 }
