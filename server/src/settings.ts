@@ -22,7 +22,9 @@
 //   as the three are; a coach whose setting is not set is one the server does not have
 //   (chat/coaches.ts);
 // - OFFER_APP_NAME, OFFER_APP_IOS_URL and OFFER_APP_ANDROID_URL: the other app the offer card names
-//   (offer.ts): its addresses only on apps.apple.com and play.google.com.
+//   (offer.ts): its addresses only on apps.apple.com and play.google.com;
+// - WGER_BASE_URL: where the pictures of the moves are fetched from (moves/wger.ts; default wger's
+//   own, https only, a name and never a number).
 
 import { z } from 'zod';
 
@@ -46,6 +48,8 @@ import {
   originList,
   postgresAddress,
 } from './setting-addresses.js';
+import { isBareAddress } from './moves/addresses.js';
+import { DEFAULT_WGER_BASE_URL } from './moves/wger.js';
 import { OFFER_RULES, offerOf, type Offer } from './offer.js';
 
 export { DEFAULT_PORT, MAX_AUTHORIZED_PARTIES } from './setting-shapes.js';
@@ -75,6 +79,7 @@ export const OPTIONAL_SETTINGS = [
   'REPORT_RETENTION_DAYS',
   'COACH_PHOTOS',
   'ANDROID_CERT_SHA256',
+  'WGER_BASE_URL',
 ] as const;
 /** Expo's push service, when EXPO_PUSH_URL is not set: its send and receipt routes hang off it. */
 export const DEFAULT_EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push';
@@ -130,6 +135,8 @@ export type Settings = Readonly<{
   androidCertFingerprints: readonly string[];
   /** The other app the offer card names, or null (offer.ts). */
   offer: Offer | null;
+  /** Where the pictures of the moves are fetched from, no trailing slash (moves/wger.ts). */
+  wgerBaseUrl: string;
 }>;
 
 export type PushSettings = Readonly<{
@@ -241,6 +248,10 @@ const RULES: Readonly<Record<SettingName, Rule>> = {
   ANDROID_CERT_SHA256: {
     schema: certFingerprintList,
     reason: `must be 1 to ${MAX_CERT_FINGERPRINTS} SHA-256 certificate fingerprints (32 bytes as hex pairs joined by colons), separated by commas`,
+  },
+  WGER_BASE_URL: {
+    schema: httpsAddress.refine((value) => !isBareAddress(new URL(value).hostname)).transform(withoutTrailingSlash),
+    reason: "must be wger's https address: a name, with no sign-in, query or fragment",
   },
   AUTOMATOS_AGENT_AUTO_ID: agentId,
   AUTOMATOS_AGENT_TRAINER_ID: agentId,
@@ -361,6 +372,7 @@ export function loadSettings(env: Env): Loaded<Settings> {
       coachPhotos: v.COACH_PHOTOS === true,
       androidCertFingerprints: listOf(v.ANDROID_CERT_SHA256),
       offer: offerOf({ name: v.OFFER_APP_NAME, iosUrl: v.OFFER_APP_IOS_URL, androidUrl: v.OFFER_APP_ANDROID_URL }),
+      wgerBaseUrl: v.WGER_BASE_URL === undefined ? DEFAULT_WGER_BASE_URL : text(v.WGER_BASE_URL),
     }),
   };
 }

@@ -40,6 +40,7 @@ import { getNotifications, getSharing, putNotifications, putSharing } from './sw
 import { photosConsent } from '../photos/consent.js';
 import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPhoto } from '../photos/routes.js';
 import { postPhoto } from '../photos/upload.js';
+import { getMovePicture, postMoveLookup } from '../moves/routes.js';
 import { getBoards, getMyDays, getToday } from './today.js';
 import { deleteWeightShare, putWeightShare } from './weight-share.js';
 import { deleteActivityShare, putActivityShare } from './activity-share.js';
@@ -138,6 +139,14 @@ function photoRoutes(deps: AppDeps, chat: AppDeps & Readonly<{ reads: ReturnType
   ];
 }
 
+/** PRD-004 US-414: pictures of the moves, from the copy this server keeps. A read, so no write limit. */
+function moveRoutes(deps: AppDeps): readonly V1Route[] {
+  return [
+    { method: 'POST', path: '/v1/moves/lookup', gated: true, handler: postMoveLookup(deps) },
+    { method: 'GET', path: '/v1/moves/pictures/:id', gated: true, handler: getMovePicture(deps) },
+  ];
+}
+
 export function v1Routes(deps: AppDeps): readonly V1Route[] {
   const chat = { ...deps, reads: sharedReads() };
   return [
@@ -179,5 +188,6 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     ...everyDayRoutes(deps),
     ...photoRoutes(deps, chat),
     ...weightShareRoutes(deps),
+    ...moveRoutes(deps),
   ];
 }

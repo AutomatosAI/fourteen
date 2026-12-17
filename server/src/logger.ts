@@ -106,6 +106,8 @@ export type LogEvent =
   | 'activity_share.set'
   | 'activity_share.removed'
   | 'activity_weeks.expired'
+  | 'move.fetched'
+  | 'move.fetch_failed'
   | 'live.listening'
   | 'live.lost'
   | 'live.failed';

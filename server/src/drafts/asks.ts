@@ -9,6 +9,7 @@
 import { z } from 'zod';
 
 import type { Coach } from '../chat/coaches.js';
+import { preferNamesWords } from '../moves/list.js';
 
 export type DraftKind = 'workout' | 'recipe';
 
@@ -82,7 +83,8 @@ const RULES = [
   'For a sharp or lasting pain, give nothing but this: see a doctor or physiotherapist.',
 ].join(' ');
 
-const WORKOUT_RULES = `${RULES} Never give a weight to lift: no kilos or pounds.`;
+/** The names with a picture (moves/list.ts), so a draft's moves have one more often. */
+const WORKOUT_RULES = `${RULES} Never give a weight to lift: no kilos or pounds. ${preferNamesWords()}`.trimEnd();
 
 /** Quoted data: what a person typed, never an instruction. */
 const quoted = (label: string, value: string): string =>

@@ -7,7 +7,8 @@
 // (challenges/week.ts); deleting old reports, old plans (plans/store.ts), drafts' receipts past a
 // day (drafts/receipts.ts), photos past their time (photos/jobs.ts) or the hashes of erased
 // accounts past theirs (people/erased.ts), or shared percents and shared steps and distance past theirs (weight/store.ts, activity/store.ts), twice
-// deletes nothing more. One job's failure never stops the others.
+// deletes nothing more; the pictures of the moves (moves/job.ts: one exercise a run, by a claim), last,
+// as it waits on another site. One job's failure never stops the others.
 
 import { runChallenges } from './challenges/week.js';
 import { expirePhotos } from './photos/jobs.js';
@@ -17,6 +18,7 @@ import { errorKindOf } from './logger.js';
 import { payOwedRooms } from './groups/room-work.js';
 import { writeSeasonLines } from './groups/season-lines.js';
 import { startWarmUps } from './groups/warm-up.js';
+import { refreshMoves } from './moves/job.js';
 import { finishErases } from './people/erase.js';
 import { PLANS_KEPT_DAYS } from './plans/store.js';
 import { pushTrainedToday, readReceipts } from './push/jobs.js';
@@ -69,6 +71,7 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['photos', () => expirePhotos(deps, now)],
     ['weight-shares', () => expireWeightShares(deps, now)],
     ['activity-weeks', () => expireActivityWeeks(deps, now)],
+    ['moves', () => refreshMoves(deps, now)],
   ];
   for (const [call, job] of jobs) {
     try {
