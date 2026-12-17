@@ -68,7 +68,7 @@ Each day can be moved, dropped or given a type; days can be added up to seven. T
 **One plan for every group.** Like a plan today (PRD-003 US-301), the week plan is the person's and goes to each of their groups that takes it.
 
 - [ ] A person with a target of 3, who trained on Monday, Wednesday and Saturday for four weeks, is offered those three days
-- [ ] A week accepted on Sunday writes no plan line until Monday noon, then Tuesday's plan line; the push rules for `plan` are unchanged (`server/src/push/rules.ts`)
+- [ ] A week accepted on Sunday writes Monday's plan line at once (Monday is tomorrow), Tuesday's at Monday noon, and so on; the push rules for `plan` are unchanged (`server/src/push/rules.ts`)
 - [ ] Changing or dropping a day before it became a plan says nothing to anyone; after, it takes the plan back as `DELETE /v1/plans/{date}` does
 - [ ] With `checkIns` off or stepped back, the person's week plan is on nobody else's screen, as plans are now
 - [ ] The proposal works on the day a group is started, in a warm-up and between seasons
@@ -76,7 +76,7 @@ Each day can be moved, dropped or given a type; days can be added up to seven. T
 
 **Contract**
 
-- `POST /v1/week-plan/proposal?group=` `{ "week": "YYYY-MM-DD", "avoid": ["YYYY-MM-DD"] }` → `200 { "week", "days": [{ "date", "part", "type" }] }`. `week` is the Monday of this week or next on the group's clock, else `400 invalid_request`. `avoid` (up to 14 dates in that week) is the phone's own big nights (US-403), used for this answer and kept nowhere. A `POST` because it carries `avoid` in a body, not a path a log could hold.
+- `POST /v1/week-plan/proposal?group=` `{ "week": "YYYY-MM-DD", "avoid": ["YYYY-MM-DD"] }` → `200 { "week", "days": [{ "date", "part", "type" }] }`. `week` is the Monday of this week or next on the group's clock, else `400 invalid_request`. `avoid` (up to 14 dates, each in that week or the evening before it, so a big Sunday night can keep Monday morning free) is the phone's own big nights (US-403), used for this answer and kept nowhere. A `POST` because it carries `avoid` in a body, not a path a log could hold.
 - `PUT /v1/week-plan?group=` `{ "week", "days": [{ "date", "part", "type" }] }` (0 to 7 days, each in that week and not before today) → `200 { "week", "days" }`. Written to every group of the person's that takes it, in one transaction, as plans are. `409 day_closed` for a day before today.
 - `GET /v1/week-plan?group=&week=YYYY-MM-DD` → `{ "week", "days", "together": [...] }` (US-402).
 - `DELETE /v1/week-plan/days/{date}?group=` → `204`.
@@ -148,7 +148,7 @@ The week screen offers **Plan my dinners**: how many nights (3 to 7), how many i
 
 ### US-405: Reminders on the day
 
-With a week accepted, the phone schedules a local notification for each planned day: "Training this evening. You're in with Bob." (the names from the group's week as last read, only people who share check-ins). Morning at 07:30, midday at 11:30, evening at 17:30, on the phone's clock, moved out of the person's quiet hours (`GET /v1/me/notifications`). A day with a check-in already loses its reminder at the next read of Today.
+With a week accepted, the phone schedules a local notification for each planned day: "Training this evening." It names nobody: a reminder is set days ahead, and a friend may stop sharing check-ins before it fires. Who is in shows when the person opens the app (US-402). Morning at 07:30, midday at 11:30, evening at 17:30, on the phone's clock, moved out of the person's quiet hours (`GET /v1/me/notifications`). A day with a check-in already loses its reminder at the next read of Today.
 
 Settings gains **Remind me on the day**, on by default because it sends nothing: "A notification on this phone. Nothing is sent to anyone." (the dry question's words, `src/reminders/strings.ts`).
 
@@ -163,7 +163,7 @@ The Sunday round-up (`server/src/chat/round-up.ts`) already ends with a line abo
 - the big nights told to this group: "Sam has a night out on Saturday";
 - that the group is in a league, and where it stands in words (US-409): "The group leads the league", "The group is behind Lisbon Runners".
 
-Each comes from the server (`server/src/chat/facts.ts`, `FACT_WORDS`) as names in quoted data, the way the table's facts do now. Week plans accepted after 19:00 miss that round-up, and the next one picks them up.
+Each comes from the server (`server/src/chat/facts.ts`, `FACT_WORDS`) as names in quoted data, the way the table's facts do now. A week plan accepted after 19:00 misses that round-up, which is not sent again. Its days still reach the group as plan lines the day before each one.
 
 - [ ] No fact holds a number, a date or a person who does not share check-ins
 - [ ] A big night told to another of the person's groups is not in this group's facts
