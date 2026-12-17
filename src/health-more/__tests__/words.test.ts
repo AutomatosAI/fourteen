@@ -35,7 +35,14 @@ describe('figures in words', () => {
       '41,300 this week',
     ]);
     expect(
-      foundLines({ kind: 'distance', type: 'run', day: '2027-01-19', metres: 5230, weeks: [] }),
+      foundLines({
+        kind: 'distance',
+        type: 'run',
+        day: '2027-01-19',
+        metres: 5230,
+        recent: true,
+        weeks: [],
+      }),
     ).toEqual(['Run, Tuesday: 5.2 km']);
     expect(
       foundLines({ kind: 'sleep', lastNight: 7.2, since: null, nights: NO_DAYS, band: null }),

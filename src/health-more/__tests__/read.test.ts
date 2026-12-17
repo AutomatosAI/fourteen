@@ -9,6 +9,7 @@ import { addDays } from '../../lib/calendar';
 import { logger } from '../../lib/logger';
 import { fakePort, workout } from '../../health/__tests__/fake-port';
 import type { DayFigure } from '../../health/types';
+import { foundLines } from '../words';
 import { readKind, type ReadContext } from '../read';
 
 const TODAY = '2027-01-20';
@@ -76,6 +77,7 @@ describe('each kind’s figures', () => {
       type: 'run',
       day: '2027-01-19',
       metres: 5230,
+      recent: true,
       weeks: [
         { startsOn: '2026-12-28', metres: 0 },
         { startsOn: '2027-01-04', metres: 9000 },
@@ -125,12 +127,18 @@ describe('each kind’s figures', () => {
     expect(await readKind('restingHeart', ctx)).toMatchObject({ since: null, band: null });
   });
 
-  it('distance: nothing when no session of the last seven days has one, whatever the weeks before hold', async () => {
+  it('distance: the weeks before still chart when no session of the last seven days has one', async () => {
     const port = fakePort({
       workouts: [workout('old', { day: 10, hour: 8 }, 30, 'run')],
       distances: { old: 9000 },
     });
-    expect(await readKind('distance', context(port))).toBeNull();
+    const found = await readKind('distance', context(port));
+    expect(found).toMatchObject({ kind: 'distance', recent: false });
+    expect(
+      found !== null && found.kind === 'distance' ? found.weeks.map((w) => w.metres) : [],
+    ).toContain(9000);
+    // no line names an old session by its weekday
+    expect(found === null ? null : foundLines(found)).toEqual([]);
   });
 });
 

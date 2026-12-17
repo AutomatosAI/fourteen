@@ -38,6 +38,8 @@ export type Distance = Readonly<{
   type: CheckInType;
   day: string;
   metres: number;
+  /** The newest session is in the last seven days: only then is its line shown. */
+  recent: boolean;
   weeks: readonly WeekMetres[];
 }>;
 export type Sleep = Readonly<{
@@ -85,30 +87,29 @@ async function readSteps(ctx: ReadContext): Promise<Steps | null> {
 
 type Went = Session & Readonly<{ type: CheckInType; at: number }>;
 
-/** Each session from the first of the last weeks with a distance, read one by one, oldest first. */
+/** Each session from the first of the last weeks with a distance, read side by side. */
 async function sessionsWent(ctx: ReadContext, starts: readonly string[]): Promise<readonly Went[]> {
   const from = new Date(localMidnightOf(starts[0] ?? ctx.today));
   const workouts = await ctx.port.workouts(from, new Date(ctx.nowMs));
-  const went: Went[] = [];
-  for (const workout of workouts) {
-    const metres = await ctx.port.sessionDistance(workout);
-    if (metres === null) continue;
+  const metres = await Promise.all(workouts.map((workout) => ctx.port.sessionDistance(workout)));
+  return workouts.flatMap((workout, index) => {
+    const each = metres[index];
+    if (each === null || each === undefined) return [];
     const at = workout.startedAt.getTime();
-    went.push({ day: localDateOf(workout.startedAt), metres, type: workout.type, at });
-  }
-  return went;
+    return [{ day: localDateOf(workout.startedAt), metres: each, type: workout.type, at }];
+  });
 }
 
-/** The newest session of the last seven days that has a distance, and km in sessions by week. */
+/** The newest session with a distance, whether it is of the last seven days, and km by week. */
 async function readDistance(ctx: ReadContext): Promise<Distance | null> {
   if (!(await ctx.port.canRead('workouts'))) return null;
   const starts = weekStarts(ctx.today, DISTANCE_WEEKS);
   const went = await sessionsWent(ctx, starts);
-  const since = addDays(ctx.today, -(STEP_DAYS - 1));
-  const newest = went.filter((each) => each.day >= since).sort((a, b) => b.at - a.at)[0];
+  const newest = [...went].sort((a, b) => b.at - a.at)[0];
   if (newest === undefined) return null;
   const { type, day, metres } = newest;
-  return { kind: 'distance', type, day, metres, weeks: metresByWeek(went, starts) };
+  const recent = day >= addDays(ctx.today, -(STEP_DAYS - 1));
+  return { kind: 'distance', type, day, metres, recent, weeks: metresByWeek(went, starts) };
 }
 
 /** From the earlier of the last 14 days and the two weeks before the season, to now. */

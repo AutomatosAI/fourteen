@@ -50,12 +50,9 @@ async function distanceTotal(ctx: TotalContext, days: readonly string[]): Promis
   const from = new Date(localMidnightOf(days[0] ?? ctx.today));
   const end = localMidnightOf(addDays(days.at(-1) ?? ctx.today, 1));
   const workouts = await ctx.port.workouts(from, new Date(Math.min(ctx.nowMs, end)));
-  let metres: number | null = null;
-  for (const workout of workouts) {
-    const one = await ctx.port.sessionDistance(workout);
-    if (one !== null) metres = (metres ?? 0) + one;
-  }
-  return metres;
+  const each = await Promise.all(workouts.map((workout) => ctx.port.sessionDistance(workout)));
+  const found = each.filter((one): one is number => one !== null);
+  return found.length === 0 ? null : found.reduce((sum, one) => sum + one, 0);
 }
 
 /** The week's total to send, a whole number within what the server takes, or null. */

@@ -53,6 +53,7 @@ export function foundLines(found: Found): readonly string[] {
         MORE_COPY.stepsWeek(wholeNumber(found.week)),
       ];
     case 'distance':
+      if (!found.recent) return [];
       return [
         MORE_COPY.distance(
           CHECK_IN_COPY.types[found.type],

@@ -114,6 +114,8 @@ function useForegroundTick(): number {
 
 /** The totals this phone last sent, by group, kind and week, so the same figure is not sent twice. */
 const lastSent = new Map<string, number>();
+const sentKey = (groupId: string, kind: ActivityKind, startsOn: string) =>
+  `${groupId}|${kind}|${startsOn}`;
 
 /** Sends the week's total for each kind that is on, for the group on screen. */
 export function useActivityShareSync(group: ActivityGroup): void {
@@ -129,7 +131,7 @@ export function useActivityShareSync(group: ActivityGroup): void {
     const [startsOn = '', endsOn = ''] = week.split(',');
     let timer: ReturnType<typeof setTimeout> | undefined;
     const sends = (kinds.split(',') as ActivityKind[]).map(async (kind) => {
-      const key = `${group.groupId}|${kind}|${startsOn}`;
+      const key = sentKey(group.groupId, kind, startsOn);
       const done = await updateShare(
         ports.current,
         kind,
@@ -140,8 +142,12 @@ export function useActivityShareSync(group: ActivityGroup): void {
       return done.outcome;
     });
     void Promise.all(sends).then((outcomes) => {
+      if (!outcomes.includes('retry')) {
+        tries.current = 0;
+        return;
+      }
       const wait = RETRY_AFTER_MS[tries.current];
-      if (!outcomes.includes('retry') || wait === undefined) return;
+      if (wait === undefined) return;
       tries.current += 1;
       timer = setTimeout(() => setRetry((count) => count + 1), wait);
     });
@@ -169,7 +175,11 @@ export function useActivityActions(group: ActivityGroup): ActivityActions {
     setBusy(true);
     const outcome = await startShare(ports, kind, group.week);
     setBusy(false);
-    if (outcome.kind === 'on') toast.show(ACTIVITY_KIND_COPY[kind].started);
+    if (outcome.kind === 'on') {
+      // the start sent this figure: the sync that follows the switch turning on need not send it again
+      lastSent.set(sentKey(group.groupId, kind, group.week.startsOn), outcome.total);
+      toast.show(ACTIVITY_KIND_COPY[kind].started);
+    }
     if (outcome.kind === 'failed') toast.show(userMessage(outcome.error));
     return outcome.kind;
   };

@@ -38,6 +38,7 @@ describe('each kind’s chart', () => {
       type: 'run',
       day: '2027-01-19',
       metres: 5000,
+      recent: true,
       weeks,
     });
     expect(chart).toMatchObject({ values: [0, 12.4], labels: ['11 Jan', '18 Jan'], marked: 1 });
