@@ -1,28 +1,32 @@
 // The person's own switches (signed in, behind the consent gate). docs/api.md, "What the group sees"
 // and "Push".
 //
-// GET/PUT /v1/me/sharing         { checkIns, dryDays, tellOnCheckIn, steppedBack, weight, steps,
-//                                distance }: kept on
+// GET/PUT /v1/me/sharing         { checkIns, dryDays, tellOnCheckIn, tellOnStart, steppedBack, weight,
+//                                steps, distance }: kept on
 //                                the membership (404 no_group). A PUT takes the first three, and
-//                                `steppedBack` when it is sent (left out: as it was); `weight` is
+//                                `tellOnStart` and `steppedBack` when they are sent (left out: as they
+//                                were); turning `tellOnStart` on needs the wording that names it (403
+//                                more_consent_required, consent/more.ts); `weight` is
 //                                what the person shares (routes/weight-share.ts), read only: a PUT
 //                                that carries it is 400; `steps` and `distance` whether the person
 //                                shares them (routes/activity-share.ts), read only the same way. These are the person's own switches as they
 //                                set them: what others see of them is groups/sharing.ts.
-// GET/PUT /v1/me/notifications   { friendsCheckIns, quietHours, muted }: the first two kept on the
-//                                person, `muted` on the membership (false with no group; a PUT of
+// GET/PUT /v1/me/notifications   { friendsCheckIns, friendsTrainingNow, quietHours, muted }: all but
+//                                `muted` kept on the person, `muted` on the membership (false with no group; a PUT of
 //                                true with no group is 404 no_group).
 //
 // Sharing, Step back, the shared percent and `muted` are of the group `?group=` names (docs/api.md,
 // "More than one group"): a GET unnamed reads the group joined first; a write unnamed by a person in
 // several is 400 group_needed.
 //
-// A notifications PUT takes every field. Each PUT answers its GET's shape. Nothing is logged but the
+// A notifications PUT takes every field but `friendsTrainingNow`, which left out stays as it is (an
+// older app does not know it). Each PUT answers its GET's shape. Nothing is logged but the
 // event: never a switch, never a percent.
 
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 
+import { refuseWithoutMoreConsent } from '../consent/more.js';
 import type { AppDeps } from '../deps.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
@@ -35,12 +39,13 @@ import { percentOf } from '../weight/counts.js';
 import { mineOrRefuse, type Mine } from './groups.js';
 import { asRead, chosenOf, groupAskOf, type GroupAsk } from './which-group.js';
 
-type Deps = Pick<AppDeps, 'groups' | 'push' | 'weights' | 'activity' | 'log' | 'now'>;
+type Deps = Pick<AppDeps, 'groups' | 'push' | 'weights' | 'activity' | 'consents' | 'log' | 'now'>;
 
 const SharingBody = z.strictObject({
   checkIns: z.boolean(),
   dryDays: z.boolean(),
   tellOnCheckIn: z.boolean(),
+  tellOnStart: z.boolean().optional(),
   steppedBack: z.boolean().optional(),
 });
 
@@ -50,6 +55,7 @@ const clock = z.string().regex(CLOCK);
 
 const NotificationsBody = z.strictObject({
   friendsCheckIns: z.boolean(),
+  friendsTrainingNow: z.boolean().optional(),
   quietHours: z
     .strictObject({ from: clock, to: clock })
     .refine((window) => window.from !== window.to)
@@ -57,7 +63,7 @@ const NotificationsBody = z.strictObject({
   muted: z.boolean(),
 });
 
-type Notifications = z.infer<typeof NotificationsBody>;
+type Notifications = Required<z.infer<typeof NotificationsBody>>;
 
 /** "22:00" as minutes of the day. */
 export function minutesOf(time: string): number {
@@ -79,6 +85,7 @@ function viewOf(settings: PersonSettings, muted: boolean): Notifications {
   const { quiet } = settings;
   return {
     friendsCheckIns: settings.friendsCheckIns,
+    friendsTrainingNow: settings.friendsTrainingNow,
     quietHours: quiet === null ? null : { from: clockOf(quiet.from), to: clockOf(quiet.to) },
     muted,
   };
@@ -97,6 +104,7 @@ async function sharingViewOf(deps: Deps, mine: Mine): Promise<SharingView> {
     checkIns: me.switches.checkIns,
     dryDays: me.switches.dryDays,
     tellOnCheckIn: me.switches.tellOnCheckIn,
+    tellOnStart: me.switches.tellOnStart,
     steppedBack: me.steppedBack,
     weight: share === null ? null : { counts: percentOf(share.counts) },
     steps: kinds.includes('steps'),
@@ -116,6 +124,7 @@ export function putSharing(deps: Deps) {
     const ask = groupAskOf(req);
     const person = personOf(res);
     const { state, me } = await mineOrRefuse(deps, person, ask);
+    if (change.tellOnStart === true && !me.switches.tellOnStart) await refuseWithoutMoreConsent(deps, person.id);
     await deps.groups.setSharing(me.memberId, change, deps.now());
     deps.log.info('sharing.set', { person: person.id, group: state.id, requestId: requestIdOf(res) });
     res.status(200).json(await sharingViewOf(deps, await mineOrRefuse(deps, person, asRead(ask))));
@@ -149,8 +158,8 @@ export function putNotifications(deps: Deps) {
     const person = personOf(res);
     const mute = await mutedOf(deps, person.id, ask);
     if (mute.memberId === null && body.muted) throw noGroup();
-    const settings: PersonSettings = { friendsCheckIns: body.friendsCheckIns, quiet: quietOf(body.quietHours) };
-    await deps.push.store.setSettings(person.id, settings);
+    const { friendsCheckIns, friendsTrainingNow } = body;
+    const settings = await deps.push.store.setSettings(person.id, { friendsCheckIns, friendsTrainingNow, quiet: quietOf(body.quietHours) });
     if (mute.memberId !== null) await deps.groups.setMuted(mute.memberId, body.muted);
     deps.log.info('notifications.set', { person: person.id, requestId: requestIdOf(res) });
     res.status(200).json(viewOf(settings, body.muted));

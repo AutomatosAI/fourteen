@@ -14,7 +14,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/**/__tests__/**', 'src/main.ts', 'src/migrate.ts', 'src/migrate-cli.ts', 'src/erase-cli.ts', 'src/people/db.ts'],
+      exclude: ['src/**/__tests__/**', 'src/main.ts', 'src/migrate.ts', 'src/migrate-cli.ts', 'src/erase-cli.ts', 'src/usage-cli.ts', 'src/people/db.ts'],
       thresholds: { lines: 80, functions: 80, branches: 70, statements: 80 },
       reporter: ['text'],
     },

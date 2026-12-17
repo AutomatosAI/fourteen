@@ -36,8 +36,9 @@ import { personOf } from '../http/consent-gate.js';
 import { coachesUnavailable, draftFailed, eraseInProgress } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import type { PersonId } from '../people/ids.js';
+import { markLater } from '../usage/mark.js';
 
-type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log' | 'now' | 'tuning'>;
+type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log' | 'now' | 'tuning' | 'later' | 'usage'>;
 
 type Answer = Readonly<{ text: string; chatId: string | null; replyId: string | null }>;
 
@@ -97,6 +98,7 @@ async function ask(asking: Asking, text: string, chatId: string | null): Promise
 async function drafted(asking: Asking, at: Date): Promise<Readonly<{ draft: unknown; replyId: string | null }>> {
   const opened = await ask(asking, firstWords(asking.draft), null);
   await asking.deps.chat.coaches.countTurn(asking.personId, at);
+  markLater(asking.deps, { personId: asking.personId, mark: 'usedCoach', at });
   const first = await answerOf(asking, opened);
   const firstRead = readDraft(asking.draft.kind, first.text);
   if (firstRead.ok) return made(asking, firstRead.content, first.replyId, 1);

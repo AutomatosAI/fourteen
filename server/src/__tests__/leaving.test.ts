@@ -84,6 +84,7 @@ describe('POST /v1/groups/current/leave', () => {
       checkIns: true,
       dryDays: true,
       tellOnCheckIn: true,
+      tellOnStart: false,
       steppedBack: false,
       weight: null,
       steps: false,

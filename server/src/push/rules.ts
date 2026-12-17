@@ -5,16 +5,17 @@
 // In order, for each listener the kind picks:
 // - nobody is pushed about their own act, and the one whose mention started a coach's reply gets no
 //   push for that reply;
-// - the race's pushes (check_in, plan, challenge_set, trained_today) not to a member who stepped back;
+// - the race's pushes (check_in, plan, challenge_set, trained_today, training_now) not to a member who
+//   stepped back;
 // - not to a person who has not agreed to a wording the gate takes, or whose delete-all has begun;
 // - not from a group the person muted (every kind);
 // - nothing about a person to someone who blocked them (a blocked person's mention included), and a
-//   cheer or a plan not to someone the person blocked either (they cannot see the line);
+//   cheer, a plan or a start not to someone the person blocked either (they cannot see it);
 // - not in the person's quiet hours, on the group's clock.
 // None of these counts towards the day's cap.
 
 import type { Coach } from '../chat/coaches.js';
-import { sharingOf } from '../groups/sharing.js';
+import { sharingOf, tellsOnStart } from '../groups/sharing.js';
 import type { GroupState } from '../groups/store.js';
 import type { PersonId } from '../people/ids.js';
 import type { CheckInType } from '../scoring/index.js';
@@ -30,7 +31,8 @@ export type PushEvent =
   | Readonly<{ kind: 'trained_today'; groupId: string; trained: number; total: number; to: readonly PersonId[] }>
   | Readonly<{ kind: 'challenge_set'; groupId: string; itemId: string }>
   | Readonly<{ kind: 'cheer'; groupId: string; by: PersonId; to: PersonId; itemId: string }>
-  | Readonly<{ kind: 'plan'; groupId: string; by: PersonId; itemId: string }>;
+  | Readonly<{ kind: 'plan'; groupId: string; by: PersonId; itemId: string }>
+  | Readonly<{ kind: 'training_now'; groupId: string; by: PersonId }>;
 
 export type Planned = Readonly<{ personId: PersonId; kind: PushKind; body: string }>;
 
@@ -42,6 +44,7 @@ export function aboutOf(event: PushEvent): PersonId | null {
     case 'pint':
     case 'cheer':
     case 'plan':
+    case 'training_now':
       return event.by;
     default:
       return null;
@@ -94,17 +97,29 @@ function everyDayPlan(event: Extract<PushEvent, { kind: 'cheer' | 'plan' }>, sta
   return open.map((listener) => ({ personId: listener.personId, kind: 'plan', body }));
 }
 
+/** A start goes to the others who want friends' starts, while the one who started tells this group and
+ * shares check-ins there. It does not reach someone they blocked. */
+function trainingNowPlan(event: Extract<PushEvent, { kind: 'training_now' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
+  const by = state.members.find((member) => member.personId === event.by);
+  if (by === undefined || !tellsOnStart(by)) return [];
+  const body = PUSH_WORDS.trainingNow(by.displayName);
+  return others(listeners, event.by)
+    .filter((listener) => listener.settings.friendsTrainingNow && !listener.blockedByAbout)
+    .map((listener) => ({ personId: listener.personId, kind: 'training_now', body }));
+}
+
 /** The race's pushes: none reaches a member who stepped back in the group (docs/api.md, "Step
  * back"). Mentions, messages, the pint, the round-up and cheers still do. */
-export const RACE_KINDS: ReadonlySet<PushKind> = new Set<PushKind>(['check_in', 'plan', 'challenge_set', 'trained_today']);
+export const RACE_KINDS: ReadonlySet<PushKind> = new Set<PushKind>(['check_in', 'plan', 'challenge_set', 'trained_today', 'training_now']);
 
 /** Each push the event makes, before the gates; the race's pushes not to a member who stepped back. */
 export function planOf(event: PushEvent, state: GroupState, listeners: readonly Listener[]): Planned[] {
   const steppedBack = new Set(state.members.filter((member) => member.steppedBack).map((member) => member.personId));
-  return pushesOf(event, state, listeners).filter((push) => !(RACE_KINDS.has(push.kind) && steppedBack.has(push.personId)));
+  const planned = event.kind === 'training_now' ? trainingNowPlan(event, state, listeners) : pushesOf(event, state, listeners);
+  return planned.filter((push) => !(RACE_KINDS.has(push.kind) && steppedBack.has(push.personId)));
 }
 
-function pushesOf(event: PushEvent, state: GroupState, listeners: readonly Listener[]): Planned[] {
+function pushesOf(event: Exclude<PushEvent, { kind: 'training_now' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
   switch (event.kind) {
     case 'post':
       return postPlan(event, state, listeners);

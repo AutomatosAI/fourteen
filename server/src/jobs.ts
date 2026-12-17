@@ -4,9 +4,11 @@
 // row (push/jobs.ts), an erase's claim (people/erase.ts), an owed room call's claim
 // (groups/room-work.ts), a warm-up for a group that waits (groups/warm-up.ts: the group's row lock),
 // a season's line (groups/season-lines.ts: the line's unique index), the week's challenge row
-// (challenges/week.ts); deleting old reports, old plans (plans/store.ts), drafts' receipts past a
+// (challenges/week.ts), a group's weeks counted (usage/totals-store.ts: the group's row lock and the
+// last week kept on it); deleting old reports, old plans (plans/store.ts), drafts' receipts past a
 // day (drafts/receipts.ts), photos past their time (photos/jobs.ts) or the hashes of erased
-// accounts past theirs (people/erased.ts), or shared percents and shared steps and distance past theirs (weight/store.ts, activity/store.ts), twice
+// accounts past theirs (people/erased.ts), or shared percents and shared steps and distance past theirs (weight/store.ts, activity/store.ts), or
+// starts of a workout past theirs (training/store.ts), twice
 // deletes nothing more. One job's failure never stops the others.
 
 import { runChallenges } from './challenges/week.js';
@@ -20,6 +22,7 @@ import { startWarmUps } from './groups/warm-up.js';
 import { finishErases } from './people/erase.js';
 import { PLANS_KEPT_DAYS } from './plans/store.js';
 import { pushTrainedToday, readReceipts } from './push/jobs.js';
+import { countWeeks } from './usage/jobs.js';
 
 /** How often main.ts runs them. */
 export const JOBS_EVERY_MS = 60_000;
@@ -52,6 +55,12 @@ export async function expireActivityWeeks(deps: Pick<AppDeps, 'activity' | 'log'
   if (deleted > 0) deps.log.info('activity_weeks.expired', { count: deleted });
 }
 
+/** Deletes the starts of a workout past TRAINING_KEPT_MS. */
+export async function forgetTraining(deps: Pick<AppDeps, 'training' | 'log'>, now: Date): Promise<void> {
+  const deleted = await deps.training.forget(now);
+  if (deleted > 0) deps.log.info('training_now.expired', { count: deleted });
+}
+
 export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
   const jobs: readonly (readonly [string, () => Promise<void>])[] = [
     ['warm-ups', () => startWarmUps(deps, now)],
@@ -69,6 +78,8 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['photos', () => expirePhotos(deps, now)],
     ['weight-shares', () => expireWeightShares(deps, now)],
     ['activity-weeks', () => expireActivityWeeks(deps, now)],
+    ['training-now', () => forgetTraining(deps, now)],
+    ['usage', () => countWeeks(deps, now)],
   ];
   for (const [call, job] of jobs) {
     try {

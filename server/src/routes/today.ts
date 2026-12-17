@@ -5,7 +5,8 @@
 // GET /v1/today       everything the Today place shows, with the pint button's follow-up, the
 //                     count of the last seven days' presses (only the person's), the week's
 //                     challenge, the challenges done this season and who is in today and
-//                     tomorrow (challenges/view.ts, plans/view.ts), and the picture on the person's
+//                     tomorrow (challenges/view.ts, plans/view.ts), who else is training now
+//                     (training/view.ts), and the picture on the person's
 //                     check-in of today (photos/).
 // GET /v1/me/days     the person's own days, from a date to a date (at most 92 days).
 // GET /v1/boards      every board, the crowns, the season's end, the weight board (weight/board.ts:
@@ -30,6 +31,8 @@ import type { GroupState, Season } from '../groups/store.js';
 import type { Person } from '../people/store.js';
 import { activityBoardOf } from '../activity/board.js';
 import type { ActivityKind } from '../activity/store.js';
+import { trainingNowOf } from '../training/view.js';
+import { markLater, type MarkDeps } from '../usage/mark.js';
 import { boardsOf, daysOf, historyOf, localDateOf, localNowOf, todayOf, type GroupInput } from '../scoring/index.js';
 import { weightBoardOf } from '../weight/board.js';
 import { pintFollowUpOf, pintLastSevenDaysOf } from './pint.js';
@@ -39,7 +42,7 @@ import { acrossGroups } from './today-several.js';
 import { groupAskOf, queryWithoutGroup, type GroupAsk } from './which-group.js';
 
 type Deps = Pick<AppDeps, 'groups' | 'days' | 'chat' | 'now' | 'safety'>;
-type TodayDeps = Deps & Pick<AppDeps, 'photos'>;
+type TodayDeps = Deps & Pick<AppDeps, 'photos' | 'training'>;
 
 type Scoring = Readonly<{ input: GroupInput; memberId: string; state: GroupState }>;
 
@@ -97,12 +100,16 @@ export async function todayAnswerOf(deps: TodayDeps, person: Person, ask: GroupA
     challenge: await challengeTodayOf(deps, state, input, viewer),
     challengesDone: await challengesDoneOf(deps, state, input, viewer),
     plans: own.plans,
+    trainingNow: await trainingNowOf(deps, state, viewer, input.now),
   };
 }
 
-export function getToday(deps: TodayDeps) {
+export function getToday(deps: TodayDeps & MarkDeps) {
   return async (req: Request, res: Response): Promise<void> => {
-    res.status(200).json(await todayAnswerOf(deps, personOf(res), groupAskOf(req)));
+    const person = personOf(res);
+    const at = deps.now();
+    res.status(200).json(await todayAnswerOf(deps, person, groupAskOf(req)));
+    markLater(deps, { personId: person.id, mark: 'opened', at }); // the app asks for Today on every open
   };
 }
 

@@ -43,6 +43,8 @@ import { postPhoto } from '../photos/upload.js';
 import { getBoards, getMyDays, getToday } from './today.js';
 import { deleteWeightShare, putWeightShare } from './weight-share.js';
 import { deleteActivityShare, putActivityShare } from './activity-share.js';
+import { postTrainingNow } from './training-now.js';
+import { putCounting } from './counting.js';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -99,6 +101,15 @@ function weightShareRoutes(deps: AppDeps): readonly V1Route[] {
     { method: 'DELETE', path: '/v1/me/weight-share', gated: true, before: writes, handler: deleteWeightShare(deps) },
     { method: 'PUT', path: '/v1/me/activity-share/:kind', gated: true, before: writes, handler: putActivityShare(deps) },
     { method: 'DELETE', path: '/v1/me/activity-share/:kind', gated: true, before: writes, handler: deleteActivityShare(deps) },
+  ];
+}
+
+/** PRD-004 US-413 and US-417: training now and the weekly counts' switch, behind the write limit. */
+function usageRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'POST', path: '/v1/training-now', gated: true, before: writes, handler: postTrainingNow(deps) },
+    { method: 'PUT', path: '/v1/me/counting', gated: true, before: writes, handler: putCounting(deps) },
   ];
 }
 
@@ -179,5 +190,6 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     ...everyDayRoutes(deps),
     ...photoRoutes(deps, chat),
     ...weightShareRoutes(deps),
+    ...usageRoutes(deps),
   ];
 }

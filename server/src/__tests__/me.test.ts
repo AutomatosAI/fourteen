@@ -40,6 +40,7 @@ describe('GET /v1/me', () => {
       targets: null,
       capabilities: { chefPhotos: false, coaches: ['auto', 'trainer', 'chef'] },
       offer: null,
+      counting: true,
     });
     expect(second.json()).toEqual(me);
     expect(first.payload).not.toContain(clerkUserId);
@@ -63,6 +64,7 @@ describe('GET /v1/me', () => {
       targets: null,
       capabilities: { chefPhotos: false, coaches: ['auto', 'trainer', 'chef'] },
       offer: null,
+      counting: true,
     });
   });
 

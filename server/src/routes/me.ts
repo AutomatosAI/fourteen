@@ -3,7 +3,8 @@
 // (`groups`, joined first first, each with its mark; `group`, the first, for an older app) and
 // their targets (the latest they set in their first group; null until set or with no group),
 // what this server offers (capabilities: chefPhotos, the COACH_PHOTOS setting, and the coaches it
-// has, chat/coaches.ts) and the other app the offer card names (offer.ts), or null.
+// has, chat/coaches.ts), the other app the offer card names (offer.ts), or null, and whether they are
+// counted in the weekly totals (`counting`, usage/).
 // Never the Clerk user id.
 // PUT /v1/me/name (behind the gate): the name the group sees. Never logged. 409 name_taken when
 // another current member of any of the person's groups holds it, compared as Automatos compares
@@ -60,15 +61,16 @@ export function consentViewOf(latest: ConsentRecord | null, recorded: readonly s
   };
 }
 
-export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'days' | 'log' | 'now' | 'photos' | 'coaches' | 'offer'>) {
+export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'days' | 'log' | 'now' | 'photos' | 'coaches' | 'offer' | 'usage'>) {
   return async (_req: Request, res: Response): Promise<void> => {
     const { person, created } = await deps.store.findOrCreatePerson(clerkUserOf(res));
     if (created) deps.log.info('person.created', { person: person.id, requestId: requestIdOf(res) });
-    const [latest, recorded, memberships, days] = await Promise.all([
+    const [latest, recorded, memberships, days, counting] = await Promise.all([
       deps.consents.latestFor(person.id),
       deps.consents.recordedVersions(person.id),
       deps.groups.membershipsOf(person.id),
       deps.days.contextOf(person.id, deps.now()),
+      deps.usage.marks.isCounting(person.id),
     ]);
     const [membership = null] = memberships;
     const marks = await deps.groups.marksOf(
@@ -86,6 +88,8 @@ export function getMe(deps: Pick<AppDeps, 'store' | 'consents' | 'groups' | 'day
       // COACH_PHOTOS: a picture may go to Chef with a turn, and to the coaches with a group post
       capabilities: { chefPhotos: deps.photos.coachPhotos, coaches: coachesOf(deps.coaches) },
       offer: deps.offer,
+      // "Count me in Fourteen's totals" (routes/counting.ts): on until the person turns it off
+      counting,
     });
   };
 }

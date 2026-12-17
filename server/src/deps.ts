@@ -23,6 +23,9 @@ import type { ReportStore } from './safety/reports-store.js';
 import type { Webhook } from './safety/webhook.js';
 import type { WeightStore } from './weight/store.js';
 import type { ActivityStore } from './activity/store.js';
+import type { TrainingStore } from './training/store.js';
+import type { MarksStore } from './usage/marks-store.js';
+import type { TotalsStore } from './usage/totals-store.js';
 import { DEFAULT_CHAT_TURNS_PER_DAY, type AgentIds } from './settings.js';
 
 export type AppDeps = Readonly<{
@@ -50,6 +53,10 @@ export type AppDeps = Readonly<{
   weights: WeightStore;
   /** Steps and distance shared with a group: the switches and the weeks' totals (activity/store.ts). */
   activity: ActivityStore;
+  /** Who has started a workout, for as long as their groups see it (training/store.ts). */
+  training: TrainingStore;
+  /** The weekly counts: the marks of a week and the totals they become. No route reads either (usage/). */
+  usage: Readonly<{ marks: MarksStore; totals: TotalsStore }>;
   /** The marks and the last step of a person's delete-all. */
   erasing: EraseStore;
   /** Work started after a route has answered. */
