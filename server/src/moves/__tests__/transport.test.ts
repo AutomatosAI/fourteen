@@ -75,6 +75,28 @@ describe('createGet', () => {
     expect((await failure(createGet({ send: sending(new PrivateAddressError()) })(ADDRESS, ASK))).kind).toBe('private_address');
   });
 
+  it('holds the address it connects to, as its name is looked up then, to a public one', async () => {
+    const asked: string[] = [];
+    /** Looks the name up as node:https does, and answers only when the lookup lets it. */
+    const connecting = (url: URL, options: RequestOptions): SentRequest => {
+      const request = sending({ pieces: ['{}'] })(url, options) as unknown as EventEmitter & { end: () => void };
+      const answer = request.end.bind(request);
+      const end = (): void => options.lookup?.(url.hostname, {}, (error) => (error === null ? answer() : void request.emit('error', error)));
+      return Object.assign(request, { end });
+    };
+    const going = (address: string) =>
+      createGet({
+        send: connecting,
+        resolve: (hostname, _options, callback) => {
+          asked.push(hostname);
+          callback(null, [{ address, family: 4 }]);
+        },
+      })(new URL('https://wger.example.test//other.test/a.png'), ASK);
+    expect((await going('8.8.8.8')).bytes.toString()).toBe('{}');
+    for (const address of ['127.0.0.1', '10.0.0.5', '169.254.169.254']) expect((await failure(going(address))).kind).toBe('private_address');
+    expect(new Set(asked)).toEqual(new Set(['wger.example.test']));
+  });
+
   it('never sends to http or to a number for a host', async () => {
     const send = (): SentRequest => {
       throw new Error('sent');

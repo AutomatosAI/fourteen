@@ -40,7 +40,7 @@ export class PrivateAddressError extends Error {
   }
 }
 
-type LookupAll = (
+export type LookupAll = (
   hostname: string,
   options: LookupOptions & { all: true },
   callback: (error: NodeJS.ErrnoException | null, found: LookupAddress[]) => void,

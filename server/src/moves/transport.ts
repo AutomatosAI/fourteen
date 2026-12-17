@@ -9,7 +9,7 @@
 import type { IncomingMessage } from 'node:http';
 import { request as httpsRequest, type RequestOptions } from 'node:https';
 
-import { isBareAddress, PrivateAddressError, publicLookup } from './addresses.js';
+import { isBareAddress, PrivateAddressError, publicLookup, type LookupAll } from './addresses.js';
 
 export type WgerFailure = 'timeout' | 'network' | 'private_address' | 'refused' | 'too_large' | 'unreadable' | 'not_a_picture';
 
@@ -41,7 +41,8 @@ export type SentRequest = Readonly<{
 }>;
 export type SendRequest = (url: URL, options: RequestOptions) => SentRequest;
 
-export type GetOptions = Readonly<{ send?: SendRequest; timeoutMs?: number }>;
+/** `send` and `resolve` are the tests' own in place of node:https and the machine's name lookup. */
+export type GetOptions = Readonly<{ send?: SendRequest; resolve?: LookupAll; timeoutMs?: number }>;
 
 function headOf(response: IncomingMessage, ask: Ask): string {
   if (response.statusCode !== 200) throw new WgerError('refused', response.statusCode ?? null);
@@ -85,7 +86,7 @@ export function createGet(options: GetOptions = {}): Get {
         const request = send(url, {
           method: 'GET',
           headers: { Accept: ask.accept, 'Accept-Encoding': 'identity', 'User-Agent': USER_AGENT },
-          lookup: publicLookup(),
+          lookup: publicLookup(options.resolve),
           signal: controller.signal,
         });
         request.on('response', resolve);

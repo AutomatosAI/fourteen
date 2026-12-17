@@ -6,7 +6,8 @@
 //
 // Every answer is untrusted: checked with zod, a picture read from its own bytes (picture.ts), words
 // made plain text (words.ts), a licence only from the fixed list (licences.ts). A picture's address is
-// used for its path alone, on the base's own host: one on another host is refused. A picture marked
+// used for its path alone, on the base's own origin: one on another host or port is refused, and the
+// address is checked again as it is asked for. A picture marked
 // as made by a model, one that is not the main one, or one whose licence is not on the list is not
 // used: the exercise then has no picture. Only an exercise's number is ever sent.
 
@@ -75,16 +76,27 @@ function usedLicence(names: Names, id: number): string | null {
   return name !== undefined && licenceAddressOf(name) !== null ? name : null;
 }
 
-/** The picture's path on the base's own host; another host is refused. */
+/** The picture's path and query put on a copy of the base. They are set on it, never resolved against
+ * it: a path that starts with two slashes would be read there as another host. */
 function pictureUrl(base: URL, address: string): URL {
-  let url: URL;
+  let given: URL;
   try {
-    url = new URL(address, base);
+    given = new URL(address, base);
   } catch {
     throw new WgerError('unreadable', 200);
   }
-  if (url.host !== base.host || url.username !== '' || url.password !== '') throw new WgerError('refused');
-  return new URL(`${url.pathname}${url.search}`, base);
+  if (given.host !== base.host || given.username !== '' || given.password !== '') throw new WgerError('refused');
+  const url = new URL(base);
+  url.pathname = given.pathname;
+  url.search = given.search;
+  return url;
+}
+
+/** Every call goes through here: the address as it will be asked for must be the base's own origin.
+ * The transport then holds that same address, and what its name leads to, to a public one. */
+function onlyFrom(baseUrl: string, get: Get): Get {
+  const { origin } = new URL(baseUrl);
+  return (url, ask) => (url.origin === origin && url.username === '' && url.password === '' ? get(url, ask) : Promise.reject(new WgerError('refused')));
 }
 
 function stepsFrom(exercise: z.output<typeof Exercise>, names: Names): FetchedSteps | null {
@@ -108,15 +120,16 @@ async function pictureFrom(get: Get, base: URL, exercise: z.output<typeof Exerci
 
 export function createWger(options: Readonly<{ baseUrl: string; get: Get }>): Wger {
   const under = (path: string): URL => new URL(`${options.baseUrl}${path}`);
+  const get = onlyFrom(options.baseUrl, options.get);
   const exercise = async (id: number): Promise<FetchedMove> => {
-    const found = await json(options.get, under(`/api/v2/exerciseinfo/${id}/`), Exercise);
+    const found = await json(get, under(`/api/v2/exerciseinfo/${id}/`), Exercise);
     if (found.id !== id) throw new WgerError('unreadable', 200);
-    const licences = await json(options.get, under('/api/v2/license/'), Licences);
+    const licences = await json(get, under('/api/v2/license/'), Licences);
     const names: Names = new Map(licences.results.map((one) => [one.id, one.short_name.trim()]));
     return {
       source: under(`/en/exercise/${id}/view`).toString(),
       steps: stepsFrom(found, names),
-      picture: () => pictureFrom(options.get, under('/'), found, names),
+      picture: () => pictureFrom(get, under('/'), found, names),
     };
   };
   return Object.freeze({ exercise });

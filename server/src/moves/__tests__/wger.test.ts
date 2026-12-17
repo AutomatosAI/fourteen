@@ -71,14 +71,41 @@ describe('the exercise', () => {
     expect(found.steps?.author).toBe('wger contributors');
   });
 
-  it('asks for a picture on wger’s own host only, over https', async () => {
-    const onHttp = await fetched({ images: [image({ thumbnails: { medium: 'http://wger.example.test/media/a.png' } })] });
-    await onHttp.found.picture();
-    expect(onHttp.world.asked.at(-1)).toBe(`${BASE}/media/a.png`);
-    for (const medium of ['https://other.test/a.png', '//other.test/a.png', 'https://me:pw@wger.example.test/a.png', 'http://169.254.169.254/latest']) {
+  it('never asks another host, port or person’s name for a picture, however its address is written', async () => {
+    for (const medium of [
+      'https://other.test/a.png',
+      '//other.test/a.png',
+      '/\\other.test/a.png',
+      '\\\\other.test\\a.png',
+      'https:\\\\other.test/a.png',
+      'https://me:pw@wger.example.test/a.png',
+      'https://wger.example.test@other.test/a.png',
+      'https://wger.example.test:8443/a.png',
+      'http://wger.example.test:80@other.test/a.png',
+      'http://169.254.169.254/latest',
+      'https://[::1]/a.png',
+      'file:///etc/passwd',
+      'data:image/png;base64,AAAA',
+    ]) {
       const { found, world } = await fetched({ images: [image({ thumbnails: { medium } })] });
-      expect(await kindOf(found.picture())).toBe('refused');
+      expect([medium, await kindOf(found.picture())]).toEqual([medium, 'refused']);
       expect(world.asked).toHaveLength(2);
+    }
+  });
+
+  it('keeps a path that looks like another host a path, on wger’s own origin and over https', async () => {
+    for (const [medium, asked] of [
+      [`${BASE}//other.test/a.png`, `${BASE}//other.test/a.png`],
+      [`${BASE}/\\other.test/a.png`, `${BASE}//other.test/a.png`],
+      [`${BASE}///other.test/a.png?x=//other.test`, `${BASE}///other.test/a.png?x=//other.test`],
+      [`${BASE}/@other.test/a.png#//other.test`, `${BASE}/@other.test/a.png`],
+      ['http://wger.example.test/media/a.png', `${BASE}/media/a.png`],
+      ['/media/a.png', `${BASE}/media/a.png`],
+    ] as const) {
+      const { found, world } = await fetched({ images: [image({ thumbnails: { medium } })] });
+      await found.picture();
+      expect(world.asked.at(-1)).toBe(asked);
+      expect(new URL(world.asked.at(-1) ?? '').origin).toBe(BASE);
     }
   });
 
