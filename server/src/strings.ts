@@ -53,6 +53,8 @@ export const ERROR_CODES = [
   // steps and distance shared with a group (src/activity/)
   'activity_consent_required',
   'week_closed',
+  // the week ahead (PRD-004; src/consent/more.ts)
+  'more_consent_required',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -75,6 +77,7 @@ export const MESSAGES = {
   consentStale: 'The wording has changed. Read it again, then agree.',
   healthConsentRequired: 'Agree to the new lines on your health figures before you share one.',
   activityConsentRequired: 'Agree to the new lines on sharing your steps and distance before you share them.',
+  moreConsentRequired: 'Agree to the new lines on what Fourteen keeps and shows before you carry on.',
   weekClosed: 'That week has closed, so its total can no longer change.',
   notSharing: "You're not sharing this now. Turn it on to share it.",
   automatosUnavailable: 'Your agreement is saved here but could not be passed on yet. Try again in a moment.',

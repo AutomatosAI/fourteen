@@ -13,6 +13,8 @@ import {
   CONSENT_COPY,
   CONSENT_VERSION,
   HEALTH_LINES,
+  MORE_LINES,
+  MORE_VERSION,
   NOTHING_ADDED,
   PHOTO_LINES,
   PHOTOS_VERSION,
@@ -29,6 +31,7 @@ const joined = (first: AddedLines, second: AddedLines): AddedLines =>
     groupSees: Object.freeze([...first.groupSees, ...second.groupSees]),
     serversKeep: Object.freeze([...first.serversKeep, ...second.serversKeep]),
     coachesRead: Object.freeze([...first.coachesRead, ...second.coachesRead]),
+    stays: Object.freeze([...(first.stays ?? []), ...(second.stays ?? [])]),
   });
 
 /** Everything "2027-03" adds to "2027-01": the photo lines, then the health lines. */
@@ -37,11 +40,15 @@ export const ALL_ADDED: AddedLines = joined(PHOTO_LINES, HEALTH_LINES);
 /** Everything "2027-04" adds to "2027-01": "2027-03"'s lines, then the steps and distance lines. */
 export const ACTIVITY_ADDED: AddedLines = joined(ALL_ADDED, ACTIVITY_LINES);
 
+/** Everything "2027-05" adds to "2027-01": "2027-04"'s lines, then the week ahead's. */
+export const MORE_ADDED: AddedLines = joined(ACTIVITY_ADDED, MORE_LINES);
+
 const ADDED_BY_VERSION: Readonly<Record<string, AddedLines>> = Object.freeze({
   [BEFORE_PHOTOS_VERSION]: NOTHING_ADDED,
   [PHOTOS_VERSION]: PHOTO_LINES,
   [CONSENT_VERSION]: ALL_ADDED,
   [ACTIVITY_VERSION]: ACTIVITY_ADDED,
+  [MORE_VERSION]: MORE_ADDED,
 });
 
 /** The versions this app holds the words of, oldest first. */
@@ -68,6 +75,7 @@ export function addedSince(agreed: string | null, to: string = CONSENT_VERSION):
     groupSees: notIn(wanted.groupSees, had.groupSees),
     serversKeep: notIn(wanted.serversKeep, had.serversKeep),
     coachesRead: notIn(wanted.coachesRead, had.coachesRead),
+    stays: notIn(wanted.stays ?? [], had.stays ?? []),
   });
 }
 
@@ -81,10 +89,13 @@ export function coachesLine(companies: readonly string[]): string {
 }
 
 /** What stays on the phone, in the words of the version that added `added`. */
-const staysLines = (added: AddedLines): readonly string[] =>
-  HEALTH_LINES.groupSees.every((line) => added.groupSees.includes(line))
-    ? STAYS_SINCE_HEALTH
-    : STAYS_BEFORE_HEALTH;
+const staysLines = (added: AddedLines): readonly string[] => {
+  const health = HEALTH_LINES.groupSees.every((line) => added.groupSees.includes(line));
+  return Object.freeze([
+    ...(health ? STAYS_SINCE_HEALTH : STAYS_BEFORE_HEALTH),
+    ...(added.stays ?? []),
+  ]);
+};
 
 const withLines = (section: ConsentSection, added: readonly string[]): ConsentSection =>
   added.length === 0 ? section : Object.freeze({ ...section, lines: [...section.lines, ...added] });
@@ -116,6 +127,7 @@ export function addedSections(added: AddedLines): readonly ConsentSection[] {
       { heading: CONSENT_COPY.groupSees.heading, lines: added.groupSees },
       { heading: CONSENT_COPY.serversKeep.heading, lines: added.serversKeep },
       { heading: CONSENT_COPY.coachesHeading, lines: added.coachesRead },
+      { heading: CONSENT_COPY.staysHeading, lines: added.stays ?? [] },
     ].filter((section) => section.lines.length > 0),
   );
 }

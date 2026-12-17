@@ -54,6 +54,11 @@ export const MeSchema = z.object({
      * undefined from a server before it, which offers neither switch.
      */
     activity: z.boolean().optional().catch(undefined),
+    /**
+     * Agreed to the wording that names the week ahead ("2027-05", PRD-004 section 9); undefined
+     * from a server before it, which has none of what it names.
+     */
+    more: z.boolean().optional().catch(undefined),
   }),
   group: z.object({ id: z.string().min(1), name: z.string().min(1), role: RoleSchema }).nullable(),
   /**

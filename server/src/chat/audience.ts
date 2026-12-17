@@ -40,6 +40,8 @@ function lineFor(line: EventLine, audience: Audience): EventLine | null {
   if (line.type === 'round_up' || line.type === 'season') return line;
   // a photo is the server's own line: no coach sees it (PRD-002 US-209)
   if (line.type === 'photo') return null;
+  // nor anything of the group's goal: it never goes to Automatos (PRD-004 US-410)
+  if (line.type === 'goal_set' || line.type === 'goal_reached') return null;
   if (line.type === 'crown') {
     const holders = line.data.holders.filter((holder) => audience.scored.has(holder));
     return holders.length === 0 ? null : { ...line, data: { ...line.data, holders } };
@@ -48,9 +50,9 @@ function lineFor(line: EventLine, audience: Audience): EventLine | null {
 }
 
 /** Lines about a member's training: only of those who share check-ins. */
-const TRAINING: ReadonlySet<string> = new Set(['check_in', 'plan', 'challenge_done']);
+const TRAINING: ReadonlySet<string> = new Set(['check_in', 'plan', 'challenge_done', 'week_planned']);
 /** Lines with no member Automatos may be given. */
-const GROUP_LINES: ReadonlySet<string> = new Set(['challenge_set', 'challenge_done']);
+const GROUP_LINES: ReadonlySet<string> = new Set(['challenge_set', 'challenge_done', 'league', 'league_crown']);
 
 function memberLineFor(line: EventLine, audience: Audience): EventLine | null {
   if (line.memberId === null) return GROUP_LINES.has(line.type) ? line : null;

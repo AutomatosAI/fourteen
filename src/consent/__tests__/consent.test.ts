@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 import { API_ERROR_COPY } from '../../api/strings';
 import { fakeServer, refused } from '../../onboarding/__tests__/fake-server';
-import { agree, agreeRefusal, appIsBehind, wordingVersion } from '../consent';
-import { healthOffered, needsHealthConsent } from '../health';
+import { agree, agreeRefusal, appIsBehind, firstRunVersion, wordingVersion } from '../consent';
+import { healthOffered, moreOffered, needsHealthConsent, needsMoreConsent } from '../health';
 import { CONSENT_NOTES, CONSENT_VERSION } from '../strings';
 
 async function refusalOf(status: number, code: string) {
@@ -67,6 +67,14 @@ describe('agree', () => {
     expect(wordingVersion('2027-09')).toBe(CONSENT_VERSION);
     expect(wordingVersion(undefined)).toBe(CONSENT_VERSION);
   });
+
+  it('a new person agrees to the whole wording at the start when the server takes it', () => {
+    const consent = { agreed: false, version: null, current: '2027-03', photos: false };
+    expect(firstRunVersion({ ...consent, more: false })).toBe('2027-05');
+    expect(firstRunVersion(consent)).toBe('2027-03');
+    expect(firstRunVersion({ ...consent, current: '2027-02' })).toBe('2027-02');
+    expect(firstRunVersion(undefined)).toBe(CONSENT_VERSION);
+  });
 });
 
 describe('the health wording (PRD-003 section 8)', () => {
@@ -83,6 +91,13 @@ describe('the health wording (PRD-003 section 8)', () => {
     expect(healthOffered(consent({ health: true }))).toBe(true);
     expect(healthOffered(consent({}))).toBe(false);
     expect(healthOffered(consent({ health: false, current: '2027-02' }))).toBe(false);
+  });
+
+  it('the week ahead is offered by a server that names it, and asked for until agreed', () => {
+    expect(moreOffered(consent({}))).toBe(false);
+    expect(moreOffered(consent({ more: false }))).toBe(true);
+    expect(needsMoreConsent(consent({ more: false }))).toBe(true);
+    expect(needsMoreConsent(consent({ more: true }))).toBe(false);
   });
 
   it('is asked for until the person agreed to it', () => {

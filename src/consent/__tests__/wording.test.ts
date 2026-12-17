@@ -18,6 +18,8 @@ import {
   CONSENT_COPY,
   CONSENT_VERSION,
   HEALTH_LINES,
+  MORE_LINES,
+  MORE_VERSION,
   NOTHING_ADDED,
   PHOTO_LINES,
   PHOTOS_VERSION,
@@ -47,12 +49,15 @@ import {
  * before its release, for those two words.
  * '2027-04' added the steps and distance lines (a week's totals shared with a group, each by its own
  * switch) and nothing else.
+ * '2027-05' added the week ahead (PRD-004 section 9): the plan, big nights, dinners, programmes, leagues,
+ * the goal's figure, "training now", the weekly marks, and three lines on what stays on the phone.
  */
 const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
   '2027-01': 'f8cada4015b55a19af7e2231cf670954a310d2485dceb635a7dc519b35771839',
   '2027-02': 'd589370cdcf35ef9fa6a85c1c1a970ea2ac1a9735b65a154edc594320c712fa8',
   '2027-03': '25720f6060fc1c7e36b734454220a2ffdde777a31184d2e67bcfaabe6dcc49e3',
   '2027-04': 'd8e0a8ec2099ea8b5dc1438b7a4a2c83055f70343e881f8a154cf18ca31813cf',
+  '2027-05': '4a93857c10726d46faf91efa7713d1a808baa3fdb41e911bfe05e522071b9f71',
 });
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -63,6 +68,7 @@ describe('the wording and its version', () => {
     expect(PHOTOS_VERSION).toBe('2027-02');
     expect(BEFORE_PHOTOS_VERSION).toBe('2027-01');
     expect(ACTIVITY_VERSION).toBe('2027-04');
+    expect(MORE_VERSION).toBe('2027-05');
   });
 
   it('keeps every older version word for word: each is 2027-01 plus the lines it added', () => {
@@ -109,6 +115,30 @@ describe('the wording and its version', () => {
     expect(text).toContain('removes them');
     expect(addedSections(addedSince(ACTIVITY_VERSION))).toEqual([]);
     expect(addedSince(BEFORE_PHOTOS_VERSION, ACTIVITY_VERSION)).toEqual(addedFor(ACTIVITY_VERSION));
+  });
+
+  it('2027-05 only adds the week ahead to 2027-04, names no coach, and what stays on the phone', () => {
+    const sections = addedSections(addedSince(ACTIVITY_VERSION, MORE_VERSION));
+    expect(sections.map((section) => section.heading)).toEqual([
+      'Your group sees',
+      'Our servers keep',
+      'Stays on this phone',
+    ]);
+    expect(sections.flatMap((section) => section.lines)).toEqual([
+      ...MORE_LINES.groupSees,
+      ...MORE_LINES.serversKeep,
+      ...(MORE_LINES.stays ?? []),
+    ]);
+    const text = sections.flatMap((section) => section.lines).join('\n');
+    expect(text).toContain('They never see your name or your figures');
+    expect(text).toContain('Never what you drink or what it costs');
+    expect(text).toContain('only totals with no names. You can stop it in Settings');
+    expect(consentSections([], addedFor(MORE_VERSION) ?? undefined).at(-1)?.lines).toEqual([
+      'Your raw workouts from Health',
+      'Your weight in kilos',
+      ...(MORE_LINES.stays ?? []),
+    ]);
+    expect(addedSections(addedSince(MORE_VERSION, MORE_VERSION))).toEqual([]);
   });
 
   it('one who agreed before photos is asked for the photo lines and the health lines', () => {

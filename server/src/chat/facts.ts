@@ -9,6 +9,7 @@
 // Nothing here reads a person's memories, a private turn, a person's own targets or a number.
 
 import type { Banter } from './banter.js';
+import { isAheadLine, type AheadType } from './ahead-data.js';
 import { isEveryDayLine, type EveryDayType } from './event-data.js';
 import type { EventLine } from './events-store.js';
 import { BANTER_WORDS, EVENT_WORDS, FACT_WORDS, ROOM_CONTEXT_HEADING, nameAsData, namesInWords } from './words.js';
@@ -79,10 +80,27 @@ function everyDayWords(line: Extract<EventLine, Readonly<{ type: EveryDayType }>
   }
 }
 
-/** One event line in words: who and what, never minutes or counts. */
-export function eventWords(line: EventLine, displayNameOf: (memberId: string | null) => string): string {
-  const nameOf = (memberId: string | null): string => nameAsData(displayNameOf(memberId));
-  if (isEveryDayLine(line)) return everyDayWords(line, nameOf);
+/** A line of PRD-004 in words. The goal's lines never reach a coach (chat/audience.ts). */
+function aheadWords(line: Extract<EventLine, Readonly<{ type: AheadType }>>, nameOf: (memberId: string | null) => string): string {
+  switch (line.type) {
+    case 'week_planned':
+      return EVENT_WORDS.weekPlanned(nameOf(line.memberId));
+    case 'big_night':
+      return EVENT_WORDS.bigNight(nameOf(line.memberId), line.data.kind, line.data.date);
+    case 'league':
+      return EVENT_WORDS.league(nameAsData(line.data.team), nameAsData(line.data.league));
+    case 'league_crown':
+      return EVENT_WORDS.leagueCrown(line.data.teams.map(nameAsData));
+    case 'goal_set':
+    case 'goal_reached':
+      return '';
+  }
+}
+
+type FirstLine = Exclude<EventLine, Readonly<{ type: EveryDayType | AheadType }>>;
+
+/** A line of PRD-001's, a season's or a photo in words. */
+function firstWords(line: FirstLine, nameOf: (memberId: string | null) => string): string {
   switch (line.type) {
     case 'check_in':
       return EVENT_WORDS.checkIn(nameOf(line.memberId), line.data.type, line.data.source === 'manual');
@@ -102,6 +120,13 @@ export function eventWords(line: EventLine, displayNameOf: (memberId: string | n
       // never reached: audience.ts gives a coach no photo line
       return '';
   }
+}
+
+/** One event line in words: who and what, never minutes or counts. */
+export function eventWords(line: EventLine, displayNameOf: (memberId: string | null) => string): string {
+  const nameOf = (memberId: string | null): string => nameAsData(displayNameOf(memberId));
+  if (isEveryDayLine(line)) return everyDayWords(line, nameOf);
+  return isAheadLine(line) ? aheadWords(line, nameOf) : firstWords(line, nameOf);
 }
 
 const bullets = (lines: readonly string[]): string[] => lines.map((line) => `- ${line}`);

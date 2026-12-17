@@ -5,6 +5,9 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { refuseWithoutMoreConsent } from '../consent/more.js';
+import { createConsentStore } from '../consent/store.js';
+import type { PersonId } from '../people/ids.js';
 import { errorOf, harness, type Harness } from './support/harness.js';
 import { postMessage, pushedTo, putToken, tokenFor } from './support/actions.js';
 import { joined, signedUp, type Someone } from './support/people.js';
@@ -30,9 +33,9 @@ describe('the wording that names health figures (2027-03)', () => {
     const h = await harness(db, { tuning: { writeBurst: 20 } });
     const ana = await signedUp(h);
     expect((await agree(h, ana, '2027-02')).json()).toEqual({ agreed: true, version: '2027-02' });
-    expect(await consentOf(h, ana)).toEqual({ agreed: true, version: '2027-02', current: '2027-03', photos: true, health: false, activity: false });
+    expect(await consentOf(h, ana)).toEqual({ agreed: true, version: '2027-02', current: '2027-03', photos: true, health: false, activity: false, more: false });
     expect((await agree(h, ana, '2027-03')).json()).toEqual({ agreed: true, version: '2027-03' });
-    const now = { agreed: true, version: '2027-03', current: '2027-03', photos: true, health: true, activity: false };
+    const now = { agreed: true, version: '2027-03', current: '2027-03', photos: true, health: true, activity: false, more: false };
     expect(await consentOf(h, ana)).toEqual(now);
     for (const older of ['2027-01', '2027-02']) {
       expect((await agree(h, ana, older)).json()).toEqual({ agreed: true, version: older });
@@ -47,8 +50,28 @@ describe('the wording that names health figures (2027-03)', () => {
     const bo = await signedUp(h);
     expect(errorOf(await agree(h, bo, '2027-09')).code).toBe('consent_version_stale');
     expect((await agree(h, bo, '2027-01')).statusCode).toBe(200);
-    expect(await consentOf(h, bo)).toEqual({ agreed: true, version: '2027-01', current: '2027-03', photos: false, health: false, activity: false });
+    expect(await consentOf(h, bo)).toEqual({ agreed: true, version: '2027-01', current: '2027-03', photos: false, health: false, activity: false, more: false });
     expect(errorOf(await h.request({ method: 'GET', url: '/v1/today', headers: bo.headers })).code).toBe('no_group');
+  });
+});
+
+describe('the wording that names the week ahead (2027-05)', () => {
+  it('is taken, names everything before it, and leaves the current wording where it was', async () => {
+    const h = await harness(db);
+    const cy = await signedUp(h);
+    expect((await agree(h, cy, '2027-05')).json()).toEqual({ agreed: true, version: '2027-05' });
+    expect(await consentOf(h, cy)).toEqual({ agreed: true, version: '2027-05', current: '2027-03', photos: true, health: true, activity: true, more: true });
+  });
+
+  it('is what refuseWithoutMoreConsent asks for', async () => {
+    const h = await harness(db);
+    const di = await signedUp(h);
+    await agree(h, di, '2027-04');
+    const deps = { consents: createConsentStore(db) };
+    const id = di.id as PersonId;
+    await expect(refuseWithoutMoreConsent(deps, id)).rejects.toMatchObject({ status: 403, code: 'more_consent_required' });
+    await agree(h, di, '2027-05');
+    await expect(refuseWithoutMoreConsent(deps, id)).resolves.toBeUndefined();
   });
 });
 

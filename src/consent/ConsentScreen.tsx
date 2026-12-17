@@ -4,7 +4,7 @@
 // GET /v1/me and this call are all the app sends before then. Not now signs out through the one
 // clearing (nothing was sent but the address Clerk holds). An app whose wording is behind the
 // server's says so and does not offer Agree; against a server still on an older wording this app
-// knows, it shows and records that one (wordingVersion). The logic is consent.ts.
+// knows, it shows and records that one (firstRunVersion). The logic is consent.ts.
 
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -19,7 +19,7 @@ import { useMe, useRefreshPerson } from '../onboarding/use-me';
 import { useApiClient } from '../app-state/session';
 import { useTokens } from '../styles/theme';
 import { Button, Card, Text, useAnnounce } from '../ui';
-import { agree, agreeRefusal, appIsBehind, wordingVersion } from './consent';
+import { agree, agreeRefusal, appIsBehind, firstRunVersion } from './consent';
 import { CONSENT_COPY, CONSENT_NOTES } from './strings';
 import { addedFor, consentSections } from './wording';
 
@@ -105,7 +105,7 @@ function useAgree(version: string) {
 export function ConsentScreen() {
   const me = useMe();
   const signOut = useSignOut();
-  const version = wordingVersion(me.data?.consent.current);
+  const version = firstRunVersion(me.data?.consent);
   const { note, label, agreeNow, busy } = useAgree(version);
   const behind = me.data !== undefined && appIsBehind(me.data.consent.current);
   const footer = (

@@ -62,7 +62,7 @@ export async function setSharing(db: Db, memberId: string, change: SharingChange
     if (sharingOf(before).checkIns !== sharingOf(after).checkIns) {
       await tx.query(
         `UPDATE chat_events SET seq = ${NEXT_SEQ}
-          WHERE member_id = $1 AND type IN ('check_in', 'plan', 'challenge_done') AND removed_at IS NULL`,
+          WHERE member_id = $1 AND type IN ('check_in', 'plan', 'challenge_done', 'week_planned') AND removed_at IS NULL`,
         [memberId],
       );
     }

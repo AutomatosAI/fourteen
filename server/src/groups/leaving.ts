@@ -75,7 +75,7 @@ async function endMembership(tx: Queryable, memberId: string, groupId: string, a
   await tx.query(
     `UPDATE chat_events SET removed_at = $2, seq = ${NEXT_SEQ}
       WHERE member_id = $1 AND removed_at IS NULL
-        AND type IN ('check_in', 'pint', 'joined', 'book', 'plan', 'challenge_done', 'photo')`,
+        AND type IN ('check_in', 'pint', 'joined', 'book', 'plan', 'challenge_done', 'photo', 'week_planned', 'big_night')`,
     [memberId, at],
   );
   await tx.query('UPDATE members SET left_at = $2 WHERE id = $1', [memberId, at]);

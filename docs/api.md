@@ -10,7 +10,7 @@ Rules for every route under `/v1`:
 - An error is `{ "error": { "code", "message", "requestId" } }`, as `server/README.md` has it. `code` is what the app switches on; `message` is for a log, never shown.
 - A body that is not JSON, does not match its route, or has a field this page does not name is `400 invalid_request`.
 - A path that cannot be decoded (a broken `%`-escape, such as `/j/%ZZ`) is `400 invalid_request`.
-- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to a wording the server still takes (`2027-01`, `2027-02` or `2027-03`). The routes that take a photo ([Photos](#photos)) also need the wording that names photos (`2027-02` or later): `403 photos_consent_required` until then. The two things that carry a health figure ([Share as percent](#share-as-percent), [A coach and your week](#a-coach-and-your-week)) need the wording that names them (`2027-03`): `403 health_consent_required` until then. Steps and distance shared with a group ([Steps and distance shared](#steps-and-distance-shared)) need the wording that names them (`2027-04`): `403 activity_consent_required` until then.
+- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to a wording the server still takes (`2027-01`, `2027-02` or `2027-03`). The routes that take a photo ([Photos](#photos)) also need the wording that names photos (`2027-02` or later): `403 photos_consent_required` until then. The two things that carry a health figure ([Share as percent](#share-as-percent), [A coach and your week](#a-coach-and-your-week)) need the wording that names them (`2027-03`): `403 health_consent_required` until then. Steps and distance shared with a group ([Steps and distance shared](#steps-and-distance-shared)) need the wording that names them (`2027-04`): `403 activity_consent_required` until then. What the week ahead adds ([The wording `2027-05`](#the-wording-2027-05)) needs the wording that names it: `403 more_consent_required` until then.
 - A person may be in several groups. A route about one group takes `?group={groupId}` ([More than one group](#more-than-one-group)).
 - Times are ISO 8601 in UTC. Dates are `YYYY-MM-DD` in the group's time zone.
 - No request carries a weight in kilos (PRD-001 D11). One request carries the percent change, and only while the person shares it ([Share as percent](#share-as-percent)). No request carries a single reading of steps, distance, sleep or resting heart rate: steps and distance go only as one total a week, while the person shares it ([Steps and distance shared](#steps-and-distance-shared)).
@@ -33,7 +33,8 @@ The person for this session, made on their first call.
     "current": "2027-03",
     "photos": true,
     "health": true,
-    "activity": false
+    "activity": false,
+    "more": false
   },
   "group": { "id": "…", "name": "Sunday League", "role": "owner" },
   "groups": [{ "id": "…", "name": "Sunday League", "role": "owner", "mark": "…" }],
@@ -57,6 +58,12 @@ Body `{ "version": "2027-03" }`. Records that the person agreed to that wording 
 - `502 automatos_unavailable` when the server's record was kept and Automatos did not take it: the app offers "Try again", and the same call finishes it.
 - `503 automatos_busy` with `Retry-After` while another `POST /v1/consent` of the person is still recording the consent in Automatos: the server's record is kept, and the same call finishes it.
 - `400 invalid_request` when `version` is missing or not a string.
+
+#### The wording `2027-05`
+
+`2027-05` only adds to `2027-04`: the week plan, big nights, Chef's dinners and programmes the server keeps, "Count me in" a league, the goal's figure, "training now" and the weekly marks. `consent.more` is true when it is on record in both places. `consent.current` stays `2027-03`, for an older app. A new person on an app that holds it agrees to it at the start; a person already in is shown its lines once on Today, and again at the first thing that needs it.
+
+These answer `403 more_consent_required` without it: `PUT /v1/week-plan`, `PUT /v1/big-nights/{date}`, `POST /v1/dinners/drafts`, `PUT /v1/dinners/{week}`, `POST /v1/programmes/drafts`, `POST /v1/programmes`, `PUT /v1/me/league-count` with `on: true`, `PUT /v1/me/goal-share`, and `PUT /v1/me/sharing` that turns `tellOnStart` on. Reading, taking back, deleting and turning off never do. A person without it is in no weekly mark and no total.
 
 ### `PUT /v1/me/name`
 

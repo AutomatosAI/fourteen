@@ -1,5 +1,5 @@
 // Cheers as a reader sees them on the timeline (docs/api.md, "Cheers"): a line about a friend (a
-// check-in, a challenge done, a plan, a book line) carries `cheers: { count, you, by }`. A cheer by
+// check-in, a challenge done, a plan, a book line, a week planned, a big night) carries `cheers: { count, you, by }`. A cheer by
 // a person the reader blocked, or who blocked the reader, is not shown or counted to them. The
 // cheers are read for the page's lines after what the reader may see is decided (chat/visible.ts).
 
@@ -9,7 +9,7 @@ import type { View } from '../chat/visible.js';
 import type { PersonId } from '../people/ids.js';
 
 /** The line types a cheer can be on, when the line names a member. */
-export const CHEERED_TYPES: ReadonlySet<string> = new Set(['check_in', 'challenge_done', 'plan', 'book']);
+export const CHEERED_TYPES: ReadonlySet<string> = new Set(['check_in', 'challenge_done', 'plan', 'book', 'week_planned', 'big_night']);
 
 export type Cheers = Readonly<{ count: number; you: boolean; by: readonly MemberRef[] }>;
 
