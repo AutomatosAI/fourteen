@@ -5,7 +5,7 @@
 // (groups/room-work.ts), a warm-up for a group that waits (groups/warm-up.ts: the group's row lock),
 // a season's line (groups/season-lines.ts: the line's unique index), the week's challenge row
 // (challenges/week.ts); deleting old reports, old plans (plans/store.ts), drafts' receipts past a
-// day (drafts/receipts.ts), photos past their time (photos/jobs.ts) or the hashes of erased
+// day (drafts/receipts.ts), the dinners of old weeks (dinners/store.ts), photos past their time (photos/jobs.ts) or the hashes of erased
 // accounts past theirs (people/erased.ts), or shared percents and shared steps and distance past theirs (weight/store.ts, activity/store.ts), twice
 // deletes nothing more. One job's failure never stops the others.
 
@@ -39,6 +39,12 @@ export async function deleteOldPlans(deps: Pick<AppDeps, 'chat' | 'log'>, now: D
   if (deleted > 0) deps.log.info('plans.deleted', { count: deleted });
 }
 
+/** Deletes the dinners kept for a week that ended more than DINNERS_KEPT_DAYS ago (UTC, as for plans). */
+export async function deleteOldDinners(deps: Pick<AppDeps, 'chat' | 'log'>, now: Date): Promise<void> {
+  const deleted = await deps.chat.dinners.deleteOld(now.toISOString().slice(0, 10));
+  if (deleted > 0) deps.log.info('dinners.expired', { count: deleted });
+}
+
 /** Deletes the shared percents of a season the group has moved on from, or that ended 30 days ago. */
 export async function expireWeightShares(deps: Pick<AppDeps, 'weights' | 'log'>, now: Date): Promise<void> {
   const deleted = await deps.weights.expire(now);
@@ -61,6 +67,7 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['challenges', () => runChallenges(deps, now)],
     ['plans', () => deleteOldPlans(deps, now)],
     ['draft-receipts', () => deps.chat.receipts.deleteOld(now).then(() => undefined)],
+    ['dinners', () => deleteOldDinners(deps, now)],
     ['receipts', () => readReceipts(deps, now)],
     ['reports', () => deleteOldReports(deps, now)],
     ['erases', () => finishErases(deps, now)],

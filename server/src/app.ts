@@ -1,6 +1,6 @@
 // The Express app, built from its deps and never listening by itself (main.ts listens; the tests
 // inject requests). In order: a request id, one log line per request, the JSON body parser with
-// its limit, the limit on refused sign-ins in front of /v1, the open routes behind the per-address
+// its limit (a route that keeps a longer body reads it itself: http/json-body.ts), the limit on refused sign-ins in front of /v1, the open routes behind the per-address
 // limit (the health checks, the invite page, the legal pages and the two app-link files), the public
 // website behind a wider limit of its own (one view of it is some thirty files), the /v1
 // routes (routes/v1.ts) behind the sign-in check, the per-person limit, the guard that refuses a
@@ -10,11 +10,12 @@
 
 import express, { type RequestHandler } from 'express';
 
-import { BODY_LIMIT, tuningOf, type AppDeps } from './deps.js';
+import { tuningOf, type AppDeps } from './deps.js';
 import { addressLimit } from './http/address-limit.js';
 import { signedIn, tokenCheck } from './http/auth.js';
 import { consentGate } from './http/consent-gate.js';
 import { eraseGuard } from './http/erase-guard.js';
+import { jsonBody, longBody } from './http/json-body.js';
 import { errorHandler, unmatched } from './http/errors.js';
 import { personLimit } from './http/person-limit.js';
 import { refusalLimit } from './http/refusal-limit.js';
@@ -68,6 +69,7 @@ function chainOf(deps: AppDeps, limits: Limits, route: V1Route): RequestHandler[
     ...(route.gated ? [consentGate(deps)] : []),
     ...(route.takesCode === true ? [limits.wrongCodes] : []),
     ...(route.before ?? []),
+    ...(route.longBody === true ? [longBody()] : []),
     route.handler,
   ];
 }
@@ -83,7 +85,8 @@ export function createApp(deps: AppDeps): express.Express {
   app.set('etag', false);
   app.use(requestId(deps.newRequestId));
   app.use(requestLine(deps.log, deps.now));
-  app.use(express.json({ limit: BODY_LIMIT }));
+  const routes = v1Routes(deps);
+  app.use(jsonBody(routes));
 
   const limits = limitsOf(deps);
   // Refused sign-ins are limited per address in front of every /v1 route, unknown ones included.
@@ -98,7 +101,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.get('/.well-known/assetlinks.json', limits.open, assetLinks(deps.androidCertFingerprints));
   app.get('/.well-known/apple-app-site-association', limits.open, appleAppSiteAssociation);
   for (const file of siteFiles(deps.inviteLinkBase)) app.get(file.path, limits.site, sendSiteFile(file));
-  for (const route of v1Routes(deps)) mount(app, route, chainOf(deps, limits, route));
+  for (const route of routes) mount(app, route, chainOf(deps, limits, route));
 
   app.use(unmatched);
   app.use(errorHandler(deps.log));

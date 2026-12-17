@@ -17,7 +17,7 @@
 // - the person's row goes, and with it everything that hangs off it (ON DELETE CASCADE): consent,
 //   coach threads, leases and turns, memberships and what hangs off them, push tokens, the push log
 //   and tickets, blocks both ways and bans, their book (book_items), the receipts of their drafts
-//   (draft_receipts) and their cheers (and that a cheer of theirs was pushed). A report keeps
+//   (draft_receipts), the dinners and programmes they kept (dinner_weeks, programmes) and their cheers (and that a cheer of theirs was pushed). A report keeps
 //   its words; its reporter and author go (ON DELETE SET NULL).
 
 import { z } from 'zod';

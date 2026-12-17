@@ -13,6 +13,9 @@
 // and characters that draw nothing (zero-width spaces and joiners, soft hyphens, fillers) read both
 // ways, taken out and as a space, so "cal\u200Bories", "lift\u200B50kg" or "ｋｃａｌ" are found too.
 // The text kept is the text sent.
+//
+// Chef's dinners (dinners/content.ts) and Trainer's programmes (programmes/content.ts) are built of
+// these same recipes and workouts, with the same rules, so each one opens and saves as any does.
 
 import { createHash } from 'node:crypto';
 
@@ -28,14 +31,14 @@ const BODY_WORDS =
 /** A weight to lift, in a workout. */
 const LIFT_WEIGHT = /\d\s*(kg|kgs|kilos?|kilograms?|lbs?|pounds?)\b/iu;
 
-const line = (max: number) =>
+export const line = (max: number) =>
   z
     .string()
     .transform(oneLineOf)
     .refine((value) => isOneLine(value, max), { message: `must be 1 to ${max} characters on one line` });
 
 /** An optional line: null, absent or blank is null. */
-const maybeLine = (max: number) =>
+export const maybeLine = (max: number) =>
   z
     .string()
     .nullable()
@@ -44,8 +47,8 @@ const maybeLine = (max: number) =>
     .refine((value) => value === '' || isOneLine(value, max), { message: `must be null or 1 to ${max} characters on one line` })
     .transform((value) => (value === '' ? null : value));
 
-const int = (min: number, max: number) => z.number().int().min(min).max(max);
-const maybeInt = (min: number, max: number) =>
+export const int = (min: number, max: number) => z.number().int().min(min).max(max);
+export const maybeInt = (min: number, max: number) =>
   int(min, max)
     .nullable()
     .optional()
@@ -53,12 +56,12 @@ const maybeInt = (min: number, max: number) =>
 
 /** An object schema, strict (a person's body) or dropping extra fields (a model's draft). The two
  * differ only in that; their output is the same. */
-const objectOf =
+export const objectOf =
   (strict: boolean) =>
   <T extends z.core.$ZodLooseShape>(shape: T): z.ZodObject<T> =>
     strict ? z.strictObject(shape) : z.object(shape);
 
-type Make = ReturnType<typeof objectOf>;
+export type Make = ReturnType<typeof objectOf>;
 
 function workoutOf(object: Make) {
   const move = object({
@@ -110,7 +113,9 @@ export function textsOf(content: Content): string[] {
 
 /** The most a content may be, in bytes of the text the database keeps (book_items_content_size). */
 export const CONTENT_MAX_BYTES = 16_384;
-const TOO_LONG = `is too long to keep: at most ${CONTENT_MAX_BYTES} bytes`;
+const TOO_LONG = 'is too long to keep';
+/** The issue of a content over `max` bytes. */
+export const tooLongFor = (max: number): string => `${TOO_LONG}: at most ${max} bytes`;
 
 /** Characters that draw nothing. */
 const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
@@ -118,13 +123,16 @@ const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 /** A text as the R9 test reads it: compatibility forms folded, unseen characters out, and as spaces. */
 const readingsOf = (text: string): string[] => ['', ' '].map((seen) => text.normalize('NFKC').replace(UNSEEN, seen).normalize('NFKC'));
 
-/** Why the content breaks R9, or null. */
-export function r9Refusal(content: Content): string | null {
-  const texts = textsOf(content).flatMap(readingsOf);
-  if (texts.some((text) => BODY_WORDS.test(text))) return 'must not mention calories, weight loss or any body measure';
-  if (content.kind === 'workout' && texts.some((text) => LIFT_WEIGHT.test(text))) return 'must not give a weight to lift';
+/** Why these texts break R9, or null; `lifting` also refuses a weight to lift. */
+export function r9RefusalOf(texts: readonly string[], lifting: boolean): string | null {
+  const readings = texts.flatMap(readingsOf);
+  if (readings.some((text) => BODY_WORDS.test(text))) return 'must not mention calories, weight loss or any body measure';
+  if (lifting && readings.some((text) => LIFT_WEIGHT.test(text))) return 'must not give a weight to lift';
   return null;
 }
+
+/** Why the content breaks R9, or null. */
+export const r9Refusal = (content: Content): string | null => r9RefusalOf(textsOf(content), content.kind === 'workout');
 
 /** The value as Postgres prints a jsonb (`{"a": 1, "b": [1, 2]}`): keys in any order give the same
  * length, which is all the size check needs. */
@@ -137,10 +145,10 @@ function jsonbTextOf(value: unknown): string {
 }
 
 /** The content's size in bytes, as the database's check counts it. */
-export const contentBytesOf = (content: Content): number => Buffer.byteLength(jsonbTextOf(content), 'utf8');
+export const contentBytesOf = (content: object): number => Buffer.byteLength(jsonbTextOf(content), 'utf8');
 
 /** Whether a failed parse failed on the size alone among its problems. */
-export const isTooLong = (error: z.ZodError): boolean => error.issues.some((issue) => issue.message === TOO_LONG);
+export const isTooLong = (error: z.ZodError): boolean => error.issues.some((issue) => issue.message.startsWith(TOO_LONG));
 
 /** The same value with every object's keys in order, as JSON: one text for one content. */
 function canonicalOf(value: unknown): string {
@@ -154,7 +162,7 @@ function canonicalOf(value: unknown): string {
 
 /** A hash of the content as the schema leaves it (each text on one line, nulls filled in, extra
  * fields gone): a draft and the same content kept in the book hash alike. */
-export const contentHashOf = (content: Content): string => createHash('sha256').update(canonicalOf(content)).digest('hex');
+export const contentHashOf = (content: object): string => createHash('sha256').update(canonicalOf(content)).digest('hex');
 
 function contentOf(object: Make) {
   return z.discriminatedUnion('kind', [workoutOf(object), recipeOf(object)]);
@@ -171,7 +179,7 @@ const withRules = <S extends z.ZodType<Content>>(schema: S) =>
   schema.superRefine((content, context) => {
     const refusal = r9Refusal(content);
     if (refusal !== null) context.addIssue({ code: 'custom', message: refusal, path: [] });
-    if (contentBytesOf(content) > CONTENT_MAX_BYTES) context.addIssue({ code: 'custom', message: TOO_LONG, path: [] });
+    if (contentBytesOf(content) > CONTENT_MAX_BYTES) context.addIssue({ code: 'custom', message: tooLongFor(CONTENT_MAX_BYTES), path: [] });
   });
 
 /** A book item's content as a person sends it: strict. */
@@ -179,3 +187,8 @@ export const bookContent = withRules(strictContent);
 
 /** A coach's draft: the same rules, its extra fields dropped. */
 export const draftContent = withRules(looseContent);
+
+/** One workout or one recipe inside a longer content (a programme's session, a night's dinner), with
+ * every rule of its own, its size included: what fits here fits the book. */
+export const workoutIn = (strict: boolean) => withRules(workoutOf(objectOf(strict)));
+export const recipeIn = (strict: boolean) => withRules(recipeOf(objectOf(strict)));
