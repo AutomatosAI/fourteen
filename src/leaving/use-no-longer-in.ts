@@ -11,6 +11,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
+import { forgetGroupNights } from '../big-nights/use-nights';
 import { useChatClearing } from '../chat/use-chat';
 import { logger } from '../lib/logger';
 import { memoryStore } from '../lib/memory-store';
@@ -112,6 +113,7 @@ async function clearLost(
       groupId: group.id,
       othersLeft,
       forgetShare: forgetGroupShare,
+      forgetNights: forgetGroupNights,
       clearWidget: () => clearWidgetFor(group.id),
     });
     if (failed > 0) logger.warn('[leaving] a group the person is no longer in was not all cleared');

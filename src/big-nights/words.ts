@@ -2,11 +2,13 @@
 // group's line. Within the next six days a weekday is enough; further on it needs its date too. Once
 // the night has gone the line asks for nothing. Pure.
 
-import { addDays, longDate, weekdayName } from '../lib/calendar';
+import { addDays, longDate, shortDate, weekdayName } from '../lib/calendar';
 import type { BigNightKind } from './kinds';
-import { KIND_IN_LINE, NIGHT_LINE_COPY } from './strings';
+import type { BigNight } from './nights';
+import { BIG_NIGHT_COPY, KIND_IN_LINE, NIGHT_LINE_COPY } from './strings';
 
 const WEEKDAY_IS_ENOUGH = 6;
+const SATURDAY = 5;
 
 /** "tonight", "tomorrow", "on Saturday", "on Saturday 30 January". */
 export function nightWhen(date: string, today: string): string {
@@ -26,4 +28,26 @@ export function bigNightLine(
   return night.date < today
     ? NIGHT_LINE_COPY.gone(name, what, weekdayName(night.date))
     : NIGHT_LINE_COPY.ahead(name, what, nightWhen(night.date, today));
+}
+
+/** A night's pill: "Tonight", "Tomorrow", "Sat 23 Jan". */
+export function nightPill(date: string, today: string): string {
+  if (date === today) return BIG_NIGHT_COPY.tonight;
+  return date === addDays(today, 1) ? BIG_NIGHT_COPY.tomorrow : shortDate(date);
+}
+
+/** Who knows about a night: only the person, or the group told, by name when the phone has it. */
+export function toldWords(
+  night: BigNight,
+  groups: readonly Readonly<{ id: string; name: string }>[],
+) {
+  if (night.told === 'you') return BIG_NIGHT_COPY.onlyYou;
+  const name = groups.find((group) => group.id === night.groupId)?.name;
+  return name === undefined ? BIG_NIGHT_COPY.toldGroup : BIG_NIGHT_COPY.toldNamed(name);
+}
+
+/** The night a sheet opened on a week starts from: its Saturday, or tonight once that has gone. */
+export function startNight(week: string, today: string): string {
+  const saturday = addDays(week, SATURDAY);
+  return saturday >= today ? saturday : today;
 }

@@ -10,6 +10,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { queryKeys } from '../api/query-keys';
+import { forgetGroupNights } from '../big-nights/use-nights';
 import { nextAfterLeaving } from '../group/on-screen';
 import {
   forgetGroupOnPhone,
@@ -55,6 +56,7 @@ export function useLeaveGroup(options: LeaveOptions = {}) {
         groupId,
         othersLeft: next !== null,
         forgetShare: forgetGroupShare,
+        forgetNights: forgetGroupNights,
         clearWidget: () => clearWidgetFor(groupId),
       });
     },

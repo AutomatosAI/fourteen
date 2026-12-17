@@ -27,6 +27,48 @@ export const KIND_IN_LINE: Readonly<Record<BigNightKind, string>> = Object.freez
   other: 'a big night',
 });
 
+/** Marking one, the week's list, and Today. */
+export const BIG_NIGHT_COPY = Object.freeze({
+  /** On the week screen. */
+  title: 'Big nights',
+  lead: 'A night that will be hard? Mark it, and your week keeps the morning after clear.',
+  mark: 'Mark a big night',
+  onlyYou: 'Only you. It stays on this phone.',
+  toldNamed: (group: string) => `You told ${group}.`,
+  toldGroup: 'You told your group.',
+  remove: 'Take it back',
+  removeLabel: (kind: string, day: string) => `Take back: ${kind}, ${day}`,
+  removed: 'Taken back.',
+  /** The sheet. */
+  sheetTitle: 'Mark a big night',
+  when: 'When',
+  what: 'What is it?',
+  tonight: 'Tonight',
+  tomorrow: 'Tomorrow',
+  who: 'Who do you want to tell?',
+  justMe: 'Just me',
+  justMeNote: 'It stays on this phone. Nothing is sent.',
+  tellGroup: 'Tell the group',
+  tellNamed: (group: string) => `Tell ${group}`,
+  tellsWhich: (group: string) => `“Tell” goes to ${group}`,
+  tellNote: (line: string) => `They’ll see: “${line}”`,
+  neverMind: 'Never mind',
+  markedJustMe: 'Marked. Only you know.',
+  markedTold: 'Marked, and your group knows.',
+  dayClosed: 'That night can’t be marked now. Pick another.',
+  /** From the pint sheet. */
+  fromPint: 'Mark a big night ahead',
+  /** On the day (the PRD's words, fixed). */
+  tonightTitle: 'Big night tonight.',
+  tonightBody: 'Have a plan for what you’ll order instead.',
+  askChef: 'Ask Chef for a good alcohol-free drink',
+  /** The morning after: asked privately, and answered to nobody. */
+  afterTitle: 'You had a big night',
+  afterBody: 'How did it go?',
+  tellAuto: 'Tell Auto',
+  done: 'Done',
+});
+
 /** The group's line for a night told to it (event line `big_night`). */
 export const NIGHT_LINE_COPY = Object.freeze({
   tonight: 'tonight',

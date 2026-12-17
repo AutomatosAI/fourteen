@@ -1,5 +1,5 @@
-// What the week screen takes from Today: the day it is on the group's clock, and the days the person
-// has trained on this week, from the answer Today already holds. One read on an earlier day says
+// What the week screen takes from Today: the day it is on the group's clock, whether the person does
+// dry days, and the days they have trained on this week, from the answer Today already holds. One read on an earlier day says
 // neither: the phone's own date is used until a fresh one comes (week.ts). The clock ticks, so a
 // screen left open past midnight moves on.
 
@@ -12,5 +12,7 @@ export function useWeekDays() {
   const query = useToday();
   const read =
     query.data !== undefined && readOnSameDay(now, query.dataUpdatedAt) ? query.data : null;
-  return { now, today: todayFor(read?.date ?? null, now), trained: trainedDates(read) };
+  // a read from an earlier day still says whether the person does dry days
+  const doingDry = query.data?.dry.doing ?? false;
+  return { now, doingDry, today: todayFor(read?.date ?? null, now), trained: trainedDates(read) };
 }

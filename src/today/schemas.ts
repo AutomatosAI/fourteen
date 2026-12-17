@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 
+import { SentKindSchema } from '../big-nights/kinds';
 import { MemberRefSchema } from '../group/member-ref';
 import { GROUP_MOST } from '../group/schemas';
 import { PhotoRefSchema } from '../photos/schemas';
@@ -173,6 +174,8 @@ export const TodaySchema = z.object({
   challenge: ChallengeSchema.nullable().catch(null),
   challengesDone: CountSchema.nullable().catch(null),
   plans: PlansSchema.catch(NO_PLANS),
+  /** The person's own big night today, told to one of their groups (PRD-004 US-403); else null. */
+  bigNight: z.object({ kind: SentKindSchema }).nullable().catch(null),
 });
 export type Today = z.infer<typeof TodaySchema>;
 

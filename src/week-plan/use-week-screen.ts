@@ -2,10 +2,12 @@
 // With nothing planned a suggestion is asked for as it opens. "Use this plan" keeps it as it is;
 // "Change it" starts from the days on screen. Keeping needs the wording that names the week ahead
 // ("2027-05"): a person without it, or one the server says is without it, is shown the lines first,
-// then what they asked for carries on (src/consent/MoreFirst.tsx). Taking days out never needs it.
+// then what they asked for carries on (src/consent/MoreFirst.tsx). The suggestion keeps the mornings
+// after the person's big nights clear (src/big-nights/nights.ts avoidFor: dates only). Taking days out never needs it.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { avoidFor, type BigNight } from '../big-nights/nights';
 import { isMoreRefusal, useMoreFirst } from '../consent/MoreFirst';
 import { needsMoreConsent } from '../consent/health';
 import { useOneAtATime } from '../lib/one-at-a-time';
@@ -48,7 +50,11 @@ function useSaveWeek(week: string, today: string, done: () => void) {
   return { save, saving: keep.isPending, more };
 }
 
-export function useWeekScreen(week: string, today: string, avoid: readonly string[]) {
+/** The nights as one value that changes when any is marked or taken back (kept in memory only). */
+const eveningsKept = (nights: readonly BigNight[]) =>
+  nights.map((night) => `${night.date} ${night.told}`).join();
+
+export function useWeekScreen(week: string, today: string, nights: readonly BigNight[]) {
   const plan = useWeekPlan(week);
   const proposal = useProposal(week);
   const [changing, setChanging] = useState<readonly PlannedDay[] | null>(null);
@@ -59,11 +65,20 @@ export function useWeekScreen(week: string, today: string, avoid: readonly strin
   }, [reset]);
   const saving = useSaveWeek(week, today, done);
   const view = weekViewOf({ plan: plan.data, failed: plan.isError, changing, proposal });
-  const suggest = useCallback(() => mutate(avoid), [mutate, avoid]);
+  const clear = eveningsKept(nights);
+  const askedWith = useRef(clear);
+  const suggest = useCallback(() => {
+    askedWith.current = clear;
+    mutate(avoidFor(week, nights));
+  }, [mutate, week, nights, clear]);
   const atOnce = asksAtOnce(view, plan);
   useEffect(() => {
     if (atOnce) suggest();
   }, [atOnce, suggest]);
+  useEffect(() => {
+    // a night marked or taken back while a suggestion is on screen: set out again around it
+    if (view.kind === 'suggested' && askedWith.current !== clear) suggest();
+  }, [view.kind, clear, suggest]);
   return {
     plan,
     view,
