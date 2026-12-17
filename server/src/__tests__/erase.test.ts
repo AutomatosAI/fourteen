@@ -11,10 +11,11 @@ import { json } from '../automatos/__tests__/support/fake-core.js';
 import { WORKOUT } from '../book/__tests__/support/fixtures.js';
 import type { ClerkUserId } from '../clerk/index.js';
 import { ACTIVITY_CONSENT_VERSION, CURRENT_CONSENT_VERSION } from '../consent/store.js';
+import { dinnersFor, PROGRAMME } from '../drafts/__tests__/support/ahead.js';
 import { clerkHashOf, ERASED_KEPT_MS } from '../people/erased.js';
 import { bearer, errorOf, harness, type Harness } from './support/harness.js';
 import { block, deleteAll, memberIdOf, postMessage, putToken, report, timeline, tokenFor } from './support/actions.js';
-import type { Someone } from './support/people.js';
+import { agreedToMore, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { answerDry, checkIn, joinsNow, seasonGroup, setClock, setTargets } from './support/season.js';
 import { postPhotoLine, uploaded } from '../photos/__tests__/support/photo-calls.js';
@@ -41,6 +42,7 @@ const KNOWN_TABLES = [
   'coach_threads',
   'coach_turns',
   'consents',
+  'dinner_weeks',
   'draft_receipts',
   'dry_days',
   'erased_accounts',
@@ -55,6 +57,7 @@ const KNOWN_TABLES = [
   'photo_uploads',
   'photos',
   'pint_presses',
+  'programmes',
   'push_days',
   'push_tickets',
   'push_tokens',
@@ -116,6 +119,7 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   await h.request({ method: 'POST', url: '/v1/pint', headers: ana.headers, payload: { tell: 'group' } });
   await h.request({ method: 'POST', url: '/v1/coaches/trainer/turns', headers: ana.headers, payload: { text: 'Knees?' } });
   await everyDayOfAna(h, sam, ana);
+  await weekAheadOfAna(h, ana);
   const anaPost = (await postMessage(h, ana, { text: ANA_WORDS })).json<{ item: { id: string } }>().item;
   const samPost = (await postMessage(h, sam, { text: 'Good effort all.', replyTo: anaPost.id })).json<{ item: { id: string } }>().item;
   expect((await block(h, ana, bobMember)).statusCode).toBe(204);
@@ -136,6 +140,15 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   await h.roundUps();
   await h.idle();
   return { sam, bob, ana, anaMember };
+}
+
+/** Ana's week ahead: the dinners and the programme she kept. */
+async function weekAheadOfAna(h: Harness, ana: Someone): Promise<void> {
+  await agreedToMore(h, ana);
+  const dinners = { method: 'PUT', url: '/v1/dinners/2027-01-04', payload: { content: dinnersFor('mon', 'tue'), by: null } } as const;
+  expect((await h.request({ ...dinners, headers: ana.headers })).statusCode).toBe(200);
+  const programme = { method: 'POST', url: '/v1/programmes', payload: { content: PROGRAMME, by: null } } as const;
+  expect((await h.request({ ...programme, headers: ana.headers })).statusCode).toBe(201);
 }
 
 /** Ana's part B: a draft (its conversation never kept here, erased in Automatos by her id), a
