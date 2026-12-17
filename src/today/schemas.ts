@@ -173,6 +173,8 @@ export const TodaySchema = z.object({
   challenge: ChallengeSchema.nullable().catch(null),
   challengesDone: CountSchema.nullable().catch(null),
   plans: PlansSchema.catch(NO_PLANS),
+  /** The others who started a workout in the last 90 minutes (PRD-004 US-413); [] when not sent. */
+  trainingNow: z.array(MemberRefSchema).max(GROUP_MOST).catch([]),
 });
 export type Today = z.infer<typeof TodaySchema>;
 

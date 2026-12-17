@@ -3,7 +3,8 @@
 // else is ignored) against the person's current group. A push for that group opens the group chat
 // at its item, or at the newest page when it names none; a push for a group the person is no
 // longer in (they left, were removed, or are in none) goes nowhere. The week's challenge and a
-// friend's plan (PRD-002) open Today instead, where the challenge and "Training tomorrow?" are; a
+// friend's plan (PRD-002), and a friend training now (PRD-004), open Today instead, where the
+// challenge, "Training tomorrow?" and "Training now" are; a
 // cheer opens the chat at the line cheered. With several groups (PRD-003 US-301) a push is about
 // one of them (tapGroup): the app puts that group on screen first, then opens it; a push for a
 // group the person is not in goes nowhere. Pure: usePushTaps (use-push.ts)

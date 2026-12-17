@@ -57,7 +57,8 @@ import { deleteAll } from '../../erase/api';
 import { leaveGroup, removeMember } from '../../leaving/api';
 import { registerPushToken, saveNotifications, unregisterPushToken } from '../../push/api';
 import { sendReport } from '../../reports/api';
-import { saveSharing } from '../../sharing/api';
+import { saveSharing, saveTellOnStart } from '../../sharing/api';
+import { tellTrainingNow } from '../../training-now/tell';
 import { saveCounting } from '../../counting/api';
 import { deleteActivityShare, putActivityShare } from '../../activity-share/api';
 import { deleteWeightShare, putWeightShare } from '../../weight-share/api';
@@ -195,6 +196,7 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       friendsCheckIns: false,
       quietHours: { from: '22:00', to: '07:00' },
       muted: true,
+      friendsTrainingNow: false,
     }),
   (client) => saveSharing(client, { checkIns: false, dryDays: true, tellOnCheckIn: false }),
   // PRD-003: Step back, Share as percent and the week
@@ -277,6 +279,9 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       note: 'Bad knee, go easy on the lunges.',
     }),
   (client) => keepProgramme(client, PROGRAMME),
+  // PRD-004 US-413: a start told to the group carries nothing at all
+  (client) => tellTrainingNow(client),
+  (client) => saveTellOnStart(client, { checkIns: true, dryDays: true, tellOnCheckIn: true }, true),
 ];
 
 async function sendEveryCall() {

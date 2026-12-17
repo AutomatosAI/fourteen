@@ -50,11 +50,15 @@ export function bookWithout(data: unknown, memberId: string): unknown {
   return { ...data, group: data.group.filter((item) => item.addedBy?.memberId !== memberId) };
 }
 
-/** Today without the member's plans. */
+/** Today without the member's plans, or them training now. */
 export function todayWithout(data: unknown, memberId: string): unknown {
   if (!isToday(data)) return data;
   const keep = (list: Plans['today']) => list.filter((plan) => plan.member.memberId !== memberId);
-  return { ...data, plans: { today: keep(data.plans.today), tomorrow: keep(data.plans.tomorrow) } };
+  return {
+    ...data,
+    plans: { today: keep(data.plans.today), tomorrow: keep(data.plans.tomorrow) },
+    trainingNow: data.trainingNow.filter((member) => member.memberId !== memberId),
+  };
 }
 
 function itemWithoutCheer(item: ChatItem, memberId: string): ChatItem {

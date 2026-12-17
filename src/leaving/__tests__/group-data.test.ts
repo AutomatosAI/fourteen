@@ -35,6 +35,7 @@ const TODAY = TodaySchema.parse({
       { member: BOB, part: 'midday', type: null },
     ],
   },
+  trainingNow: [BOB, ANA],
 });
 const CHAT = PageSchema.parse(
   page([{ ...checkIn('e-1', 1), cheers: { count: 3, you: true, by: [SAM, BOB, ANA] } }]),
@@ -192,6 +193,7 @@ describe('a block', () => {
     const today = queryClient.getQueryData<typeof TODAY>(queryKeys.today());
     expect(today?.plans.today).toEqual([]);
     expect(today?.plans.tomorrow.map((plan) => plan.member.memberId)).toEqual(['m-ana']);
+    expect(today?.trainingNow).toEqual([ANA]);
     const chat = queryClient.getQueryData<typeof CHAT>(queryKeys.chat());
     const line = chat?.items[0];
     expect(line?.kind === 'event' ? line.cheers : null).toEqual({

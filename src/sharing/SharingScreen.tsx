@@ -1,7 +1,8 @@
 // What the group sees (US-117), pushed on Me's stack from Settings: three switches on GET and PUT
 // /v1/me/sharing. "Check-ins" and "Dry days" each show what a friend sees under them (preview.ts);
 // while either is off, the line that the person is off the score board and cannot hold the crown.
-// "Tell the group when I check in" sends nothing while Check-ins is off, and says so. While the
+// "Tell the group when I check in" sends nothing while Check-ins is off, and says so; so does "Tell
+// the group when I start a workout" (PRD-004 US-413, TellOnStart.tsx), off until turned on. While the
 // person has stepped back (US-302) the switches are kept as they are, and every preview and the
 // score board line say what the group really sees: nothing (seenSwitches).
 // Each group has its own switches (PRD-003 US-301): with several, the switcher under the title
@@ -22,6 +23,7 @@ import { useSaveSharing, useSharing } from './use-sharing';
 import { checkInPreview, dryDaysPreview, scoreBoardNote, type PreviewInput } from './preview';
 import { seenSwitches, type Sharing } from './schemas';
 import { SHARING_COPY } from './strings';
+import { TellOnStart } from './TellOnStart';
 
 const LINE_LEVEL = 4;
 
@@ -87,6 +89,7 @@ function Switches({ sharing }: { readonly sharing: Sharing }) {
           onChange={(tellOnCheckIn) => change({ tellOnCheckIn })}
         />
       </Card>
+      <TellOnStart sharing={sharing} />
       <ActivityShareCard />
     </View>
   );
