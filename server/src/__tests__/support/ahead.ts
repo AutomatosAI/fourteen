@@ -20,11 +20,17 @@ export const ROOMY = { tuning: { writeBurst: 300, personBurst: 300 } };
 /** A day of a week, in the evening with no kind of session unless given. */
 export const on = (date: string, part = 'evening', type: string | null = null): Day => ({ date, part, type });
 
-/** Sam, Bob and Ana in Sunday League (Lisbon) at `at`, each with a token and the newest wording agreed. */
+const MINUTE_MS = 60_000;
+
+/** Sam, Bob and Ana in Sunday League (Lisbon) at `at`, joined a minute apart so the group's order is
+ * theirs, each with a token and the newest wording agreed. */
 export async function three(h: Harness, at = '2027-01-12T10:00:00Z'): Promise<Three> {
-  setClock(h, at);
+  const before = (minutes: number): void => setClock(h, new Date(Date.parse(at) - minutes * MINUTE_MS).toISOString());
+  before(2);
   const { sam } = await seasonGroup(h);
+  before(1);
   const bob = await joinsNow(h, sam, 'Bob');
+  before(0);
   const ana = await joinsNow(h, sam, 'Ana');
   for (const [who, token] of [[sam, SAM], [bob, BOB], [ana, ANA]] as const) {
     expect((await putToken(h, who, token)).statusCode).toBe(204);

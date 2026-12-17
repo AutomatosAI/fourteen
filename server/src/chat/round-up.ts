@@ -41,7 +41,7 @@ import { ROUND_UP_INSTRUCTION } from './words.js';
 import { pushLater } from '../push/send.js';
 import { whileAnswering } from '../live/announce.js';
 
-export type RoundUpDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'push' | 'later'> &
+export type RoundUpDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'push' | 'later' | 'safety'> &
   Readonly<{ now: () => Date }>;
 
 async function writeCrowns(deps: RoundUpDeps, groupId: string, input: GroupInput, now: Date): Promise<void> {
