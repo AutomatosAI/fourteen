@@ -13,7 +13,9 @@
 -- league_counts: a member who said "Count me in" for their group's team; a new league asks again. It
 --   goes with leaving the group, with the group leaving the league, and with delete all.
 -- league_crowns: a league week whose crown has been given (or had none to give): the job's claim, so
---   two servers give it once. No score is kept anywhere: each is worked out from the days.
+--   two servers give it once. winners: each team that took it, with its name as the line said it,
+--   so a team taken out goes from the lines under that name. No score is kept anywhere: each is
+--   worked out from the days.
 --
 -- group_goals: what the group saves towards, one a season: a title, its money sign and, when the
 --   owner set one, the figure to reach. reached_at: the total has reached it once and the line is
@@ -72,6 +74,7 @@ CREATE TABLE league_crowns (
   league_id    uuid NOT NULL REFERENCES leagues (id) ON DELETE CASCADE,
   week_monday  date NOT NULL CONSTRAINT league_crowns_week_is_monday CHECK (extract(isodow FROM week_monday) = 1),
   given_at     timestamptz NOT NULL,
+  winners      jsonb NOT NULL DEFAULT '{}' CONSTRAINT league_crowns_winners_is_object CHECK (jsonb_typeof(winners) = 'object'),
   PRIMARY KEY (league_id, week_monday)
 );
 

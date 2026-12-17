@@ -61,8 +61,14 @@ export function giveCrown(db: Db, { leagueId, week, teams: winners, at }: CrownA
     if (claimed.rows.length === 0) return null;
     await lockGroups(tx, null, (await teamsOf(tx, leagueId)).map((team) => team.groupId));
     const teams = await teamsOf(tx, leagueId);
-    const names = teams.filter((team) => winners.includes(team.teamId)).map((team) => team.name);
+    const won = teams.filter((team) => winners.includes(team.teamId));
+    const names = won.map((team) => team.name);
     if (names.length === 0) return [];
+    await tx.query('UPDATE league_crowns SET winners = $3 WHERE league_id = $1 AND week_monday = $2', [
+      leagueId,
+      week,
+      JSON.stringify(Object.fromEntries(won.map((team) => [team.teamId, team.name]))),
+    ]);
     await lockEveryLine(tx, teams.map((team) => team.groupId));
     const crowned: Crowned[] = [];
     for (const team of teams) {

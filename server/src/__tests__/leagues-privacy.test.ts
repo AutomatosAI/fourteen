@@ -70,13 +70,14 @@ describe('what another group is told', () => {
     }
   });
 
-  it("is the same for a member of any team, but for which is theirs and the maker's code", async () => {
+  it("is the same for a member of any team, but for which is theirs, and the maker's code and say", async () => {
     const h = await start();
     const groups = await playing(h);
     const seen = await Promise.all(
       everyone(groups).map(async (who) => {
         const league = await leagueSeen(h, who);
-        return JSON.stringify({ ...league, code: null, teams: league.teams.map((team) => ({ ...team, you: false })) });
+        expect(league.runs).toBe(who === groups.lisbon.owner);
+        return JSON.stringify({ ...league, runs: false, code: null, teams: league.teams.map((team) => ({ ...team, you: false })) });
       }),
     );
     expect(new Set(seen).size).toBe(1);

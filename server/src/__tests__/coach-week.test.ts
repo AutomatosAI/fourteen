@@ -32,8 +32,10 @@ const lastChatBody = (h: Harness): Record<string, unknown> | undefined =>
     .filter((call) => call.url.endsWith('/api/chat'))
     .at(-1)?.body as Record<string, unknown> | undefined;
 
+/** A person's id is random and can hold "37" by chance, so ids are taken out first. */
 function expectNoFigure(h: Harness, answers: readonly string[]): void {
-  for (const text of [...h.logs, ...answers]) for (const figure of FIGURES) expect(text).not.toContain(figure);
+  const said = [...h.logs, ...answers].map((text) => text.replace(/fourteen:[\w-]+/g, ''));
+  for (const text of said) for (const figure of FIGURES) expect(text).not.toContain(figure);
 }
 
 describe('a private turn with the week', () => {

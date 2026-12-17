@@ -16,6 +16,8 @@ import type { Queryable } from '../people/db.js';
 import type { League, Team } from './read.js';
 
 const IdRow = z.object({ id: z.string() });
+/** A week's crown: each team that took it, by its id, with its name in the line. */
+const CrownRow = z.object({ week: z.string(), winners: z.record(z.string(), z.string()) });
 
 /** "{team} joined {league}", in each of the groups' timelines. */
 export async function joinedLines(tx: Queryable, groupIds: readonly string[], data: Readonly<{ league: string; team: string }>, at: Date): Promise<void> {
@@ -49,17 +51,24 @@ export async function forgetTeam(tx: Queryable, league: League, gone: Team, left
         AND created_at = $3 AND data->>'league' = $4 AND data->>'team' = $5`,
     [groupIds, at, gone.joinedAt, league.name, gone.joinedAs],
   );
-  // Another team of the same name keeps the crowns they can no longer be told apart on.
-  if (left.some((team) => team.name === gone.name)) return;
-  const crowns = `group_id = ANY($1::uuid[]) AND type = 'league_crown' AND removed_at IS NULL
-        AND week_monday >= $2::date AND data->'teams' ? $3`;
-  const params = [groupIds, league.firstMonday, gone.name];
-  await tx.query(
-    `UPDATE chat_events SET removed_at = $4, seq = ${NEXT_SEQ} WHERE ${crowns} AND data->'teams' = jsonb_build_array($3::text)`,
-    [...params, at],
+  const won = await tx.query(
+    'SELECT week_monday::text AS week, winners FROM league_crowns WHERE league_id = $1 AND winners ? $2 ORDER BY week_monday',
+    [league.id, gone.teamId],
   );
-  await tx.query(
-    `UPDATE chat_events SET data = jsonb_set(data, '{teams}', (data->'teams') - $3::text), seq = ${NEXT_SEQ} WHERE ${crowns}`,
-    params,
-  );
+  for (const row of won.rows) await offTheCrown(tx, league.id, groupIds, gone.teamId, CrownRow.parse(row), at);
+}
+
+/** One week's crown without a team that took it, by the name it had then: the line may be the only place that says it. */
+async function offTheCrown(tx: Queryable, leagueId: string, groupIds: readonly string[], teamId: string, crown: z.infer<typeof CrownRow>, at: Date): Promise<void> {
+  const { [teamId]: name, ...others } = crown.winners;
+  await tx.query('UPDATE league_crowns SET winners = $3 WHERE league_id = $1 AND week_monday = $2', [leagueId, crown.week, JSON.stringify(others)]);
+  const names = Object.values(others);
+  // two winners of one name read the same: the other keeps it
+  if (name === undefined || names.includes(name)) return;
+  const line = `group_id = ANY($1::uuid[]) AND type = 'league_crown' AND removed_at IS NULL AND week_monday = $2::date AND data->'teams' ? $3`;
+  if (names.length === 0) {
+    await tx.query(`UPDATE chat_events SET removed_at = $4, seq = ${NEXT_SEQ} WHERE ${line}`, [groupIds, crown.week, name, at]);
+    return;
+  }
+  await tx.query(`UPDATE chat_events SET data = jsonb_set(data, '{teams}', (data->'teams') - $3::text), seq = ${NEXT_SEQ} WHERE ${line}`, [groupIds, crown.week, name]);
 }

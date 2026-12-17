@@ -170,6 +170,23 @@ describe('the crown job', () => {
     expect(await crownsSeen(h, third.member)).toEqual([{ week: WEEK, teams: ['Lisbon Lads'] }]);
     expect(JSON.stringify(await timeline(h, third.member))).not.toContain('Madrid');
   });
+
+  it('takes the name a crown was given under off it, when the group has been renamed since', async () => {
+    const h = await start();
+    const groups = await rivals(h);
+    const { lisbon, madrid } = groups;
+    await inOneLeague(h, groups);
+    await dayOf(h, everyone(groups), '2027-01-05');
+    await jobsAt(h, FINAL);
+    expect((await crownsSeen(h, lisbon.member)).flatMap((crown) => crown?.teams)).toContain('Madrid Mornings');
+    const renamed = await h.request({ method: 'PATCH', url: '/v1/groups/current', headers: madrid.owner.headers, payload: { name: 'Nice Now' } });
+    expect(renamed.statusCode).toBe(200);
+    const { teamId } = teamOf(await leagueSeen(h, lisbon.owner), 'Nice Now');
+    expect((await call(h, lisbon.owner, 'DELETE', `/v1/leagues/current/teams/${teamId}`)).statusCode).toBe(204);
+    expect(JSON.stringify(await timeline(h, lisbon.member))).not.toMatch(/Madrid|Nice Now/);
+    expect((await crownsSeen(h, lisbon.member)).flatMap((crown) => crown?.teams)).toEqual(['Lisbon Lads']);
+    expect(JSON.stringify((await db.query('SELECT winners FROM league_crowns')).rows)).not.toContain('Madrid');
+  });
 });
 
 describe("the round-up's fact", () => {
