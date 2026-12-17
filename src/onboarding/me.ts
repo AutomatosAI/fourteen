@@ -73,6 +73,11 @@ export const MeSchema = z.object({
   targets: TargetsSchema.nullable(),
   /** What the server offers beyond the base (US-209): absent from a server before photos = off. */
   capabilities: CapabilitiesSchema,
+  /**
+   * Whether the person is in Fourteen's weekly totals (PRD-004 US-417, src/counting); undefined from
+   * a server that counts nobody, which offers no switch.
+   */
+  counting: z.boolean().optional().catch(undefined),
   /** The other app the offer card names (PRD-003 US-306); absent or broken = none. */
   offer: OfferSchema,
 });

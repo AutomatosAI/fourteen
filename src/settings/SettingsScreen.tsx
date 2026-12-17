@@ -1,7 +1,7 @@
 // Settings (PRD-001 §4.7, C-18), pushed on Me's stack: Appearance (System, Light or Dark),
 // Notifications (the daily dry question and its time, src/reminders; friends' check-ins and quiet
 // hours, src/push), Health (reading workouts, src/health), Privacy (What the group sees,
-// src/sharing; Blocked people while there are any, src/blocks), Account with Sign out (app standard
+// src/sharing; the counting switch, src/counting; Blocked people while there are any, src/blocks), Account with Sign out (app standard
 // 8.4: the one clearing, src/session/leave.ts), About (the version, "Powered by Automatos AI" and
 // the licence list), and last the destructive row "Delete all my data" (US-119, src/erase). The
 // template's server section, style picker, voice, suggestions, readiness, Privacy & legal and
