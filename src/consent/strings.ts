@@ -162,7 +162,9 @@ export const MORE_LINES: AddedLines = Object.freeze({
     'If you add your money kept to a group’s goal: that one figure, while you add it. Never what you drink or what it costs',
     'Each week, whether you opened Fourteen, checked in by hand, answered the dry question and talked to a coach. After the week we keep only totals with no names. You can stop it in Settings',
   ]),
-  coachesRead: Object.freeze([]),
+  coachesRead: Object.freeze([
+    'The days your group can see you plan to train, and a big night you tell them about, by the day’s name: in Auto’s Sunday round-up, and when someone asks a coach in Group. They go through Automatos AI. Never your goal’s figure, and never a big night you keep to yourself',
+  ]),
   stays: Object.freeze([
     'A big night you keep to yourself',
     'Your shopping list’s ticks',

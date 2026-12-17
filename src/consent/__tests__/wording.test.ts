@@ -57,7 +57,7 @@ const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
   '2027-02': 'd589370cdcf35ef9fa6a85c1c1a970ea2ac1a9735b65a154edc594320c712fa8',
   '2027-03': '25720f6060fc1c7e36b734454220a2ffdde777a31184d2e67bcfaabe6dcc49e3',
   '2027-04': 'd8e0a8ec2099ea8b5dc1438b7a4a2c83055f70343e881f8a154cf18ca31813cf',
-  '2027-05': '4a93857c10726d46faf91efa7713d1a808baa3fdb41e911bfe05e522071b9f71',
+  '2027-05': '8e916e655ef4d8923754a8e54cd93b4488ccbf1bbc46b17fbf9a19ebb48e629d',
 });
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -117,16 +117,18 @@ describe('the wording and its version', () => {
     expect(addedSince(BEFORE_PHOTOS_VERSION, ACTIVITY_VERSION)).toEqual(addedFor(ACTIVITY_VERSION));
   });
 
-  it('2027-05 only adds the week ahead to 2027-04, names no coach, and what stays on the phone', () => {
+  it('2027-05 only adds the week ahead to 2027-04: what the coaches are told of it, and what stays on the phone', () => {
     const sections = addedSections(addedSince(ACTIVITY_VERSION, MORE_VERSION));
     expect(sections.map((section) => section.heading)).toEqual([
       'Your group sees',
       'Our servers keep',
+      'The coaches read',
       'Stays on this phone',
     ]);
     expect(sections.flatMap((section) => section.lines)).toEqual([
       ...MORE_LINES.groupSees,
       ...MORE_LINES.serversKeep,
+      ...MORE_LINES.coachesRead,
       ...(MORE_LINES.stays ?? []),
     ]);
     const text = sections.flatMap((section) => section.lines).join('\n');
