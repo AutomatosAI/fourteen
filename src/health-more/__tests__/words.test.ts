@@ -42,6 +42,7 @@ describe('figures in words', () => {
         metres: 5230,
         recent: true,
         weeks: [],
+        days: { days: [], values: [] },
       }),
     ).toEqual(['Run, Tuesday: 5.2 km']);
     expect(

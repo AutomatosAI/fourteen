@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import type { Period } from '../charts/periods';
 import type { HealthSource, MoreKind } from '../health/types';
 import { useTokens } from '../styles/theme';
 import { Button, Text, useToast } from '../ui';
@@ -55,11 +56,12 @@ function Calm({ words }: { readonly words: string }) {
 
 function Body(props: {
   readonly kind: MoreKind;
+  readonly period: Period;
   readonly reading: Reading;
   readonly store: string;
   readonly source: HealthSource;
 }) {
-  const { kind, reading, store, source } = props;
+  const { kind, period, reading, store, source } = props;
   if (reading.state === 'ask') return <AskRow kind={kind} store={store} />;
   if (reading.state === 'reading') return <Calm words={MORE_COPY.reading} />;
   if (reading.state === 'refused') return <Calm words={MORE_COPY.refused(store)} />;
@@ -68,7 +70,7 @@ function Body(props: {
     const hint = source === 'apple' ? ` ${MORE_COPY.appleHint}` : '';
     return <Calm words={`${KIND_COPY[kind].none(store)}${hint}`} />;
   }
-  const chart = reading.state === 'found' ? chartOf(reading.found) : null;
+  const chart = reading.state === 'found' ? chartOf(reading.found, period) : null;
   return (
     <>
       {lines.map((line) => (
@@ -76,13 +78,14 @@ function Body(props: {
           {line}
         </Text>
       ))}
-      {chart === null ? null : <KindChart kind={kind} chart={chart} />}
+      {chart === null ? null : <KindChart key={period} kind={kind} chart={chart} />}
     </>
   );
 }
 
 export function KindRow(props: {
   readonly kind: MoreKind;
+  readonly period: Period;
   readonly reading: Reading;
   readonly store: string;
   readonly source: HealthSource;
