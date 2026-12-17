@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { LEGS, PUSH } from '../../programmes/__tests__/fixtures';
 import { memoryStorage } from '../../storage/encrypted-storage';
 import { PLAYER_STORAGE_KEY, readPlayer, writePlayer } from '../kept';
-import { playerReducer, startPlayer, type Player } from '../player';
+import { clockEnds, playerReducer, startPlayer, type Player } from '../player';
 import { isHit, moveResults } from '../results';
 import { stepsOf } from '../steps';
 
@@ -18,17 +18,16 @@ const PROGRAMME_SESSION = { id: 'p-1', session: 0, weeks: 4 };
 const start = (workout = PUSH) =>
   startPlayer({ itemId: null, type: 'strength', workout, now: T0, programme: PROGRAMME_SESSION });
 
-/** Every step by its button: Done on reps, the clock on a rest or a timed move, Skip where named. */
+/** Every step in turn: Skip where named, a clock run to its end, Done on a move in reps. */
 function walk(player: Player, skips: readonly number[] = []): Player {
   return stepsOf(player.workout).reduce((was, _step, index) => {
-    const now = T0 + (index + 1) * 60_000;
+    const ends = clockEnds(was);
     if (skips.includes(index)) {
-      return playerReducer(was, { type: 'skip', now: (was.clock ?? now) + 1, step: index });
+      return playerReducer(was, { type: 'skip', now: was.touchedAt + 1, step: index });
     }
-    const ticked = playerReducer(was, { type: 'tick', now });
-    return ticked.index === index
-      ? playerReducer(ticked, { type: 'done', now, step: index })
-      : ticked;
+    return ends === null
+      ? playerReducer(was, { type: 'done', now: (was.clock ?? was.touchedAt) + 1, step: index })
+      : playerReducer(was, { type: 'tick', now: ends });
   }, player);
 }
 
