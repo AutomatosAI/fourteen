@@ -1,6 +1,6 @@
 // The leaving (leave.ts) wired to the app: its one query cache and persister, the session's provider
-// (Clerk, src/auth/AuthRoot.tsx), the keychain's key registry, the encrypted store, the daily
-// question the phone has scheduled (src/reminders/native.ts), the phone's push token
+// (Clerk, src/auth/AuthRoot.tsx), the keychain's key registry, the encrypted store, the
+// reminders the phone has scheduled (src/reminders/native.ts), the phone's push token
 // (src/push/native.ts), a photo's preview files left in the cache (src/photos/files.ts) and the
 // home-screen widgets' note (src/widgets/shelf.ts). Settings'
 // Sign out calls signOut(); the gate calls endSession() when the session is no longer accepted.
@@ -13,7 +13,7 @@ import type { AuthProvider } from '../auth/providers/types';
 import { secureKeys } from '../lib/secure-store';
 import { dropAllPreviews } from '../photos/files';
 import { appPushRegistration } from '../push/native';
-import { cancelReminder } from '../reminders/native';
+import { cancelAllReminders } from '../reminders/native';
 import { appStorage, isStoragePersistent } from '../storage/mmkv';
 import { appWidgets } from '../widgets/shelf';
 import { createLeave, type Leave } from './leave';
@@ -31,7 +31,7 @@ export function leaveFor(provider: AuthProvider): Leave {
     keys: secureKeys,
     storage: appStorage,
     storagePersistent: isStoragePersistent,
-    cancelScheduled: cancelReminder,
+    cancelScheduled: cancelAllReminders,
     unregisterPush: appPushRegistration.unregister,
     pushStays: appPushRegistration.stayed,
     deleteFiles: dropAllPreviews,

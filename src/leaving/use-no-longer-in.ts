@@ -17,7 +17,7 @@ import { logger } from '../lib/logger';
 import { memoryStore } from '../lib/memory-store';
 import { keptEntry } from '../lib/use-kept';
 import type { Me } from '../onboarding/me';
-import { cancelReminder } from '../reminders/native';
+import { cancelAllReminders } from '../reminders/native';
 import { currentGeneration } from '../session/generation';
 import { appStorage } from '../storage/mmkv';
 import { forgetGroupShare } from '../weight/use-weight';
@@ -108,7 +108,7 @@ async function clearLost(
     const failed = await clearGroupFromPhone({
       queryClient: ports.queryClient,
       storage: appStorage,
-      cancelReminder,
+      cancelReminder: cancelAllReminders,
       alsoClear: ports.chatClearing(group.id),
       groupId: group.id,
       othersLeft,

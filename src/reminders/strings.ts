@@ -45,3 +45,16 @@ export const REMINDER_COPY = Object.freeze({
   allowAllDetail: 'For the Dry today? question and news from your group.',
   done: 'Done',
 });
+
+/** The reminder on a day the person plans to train (PRD-004 US-405): it names nobody. */
+export const TRAINING_REMINDER_COPY = Object.freeze({
+  words: Object.freeze({
+    morning: 'Training this morning.',
+    midday: 'Training at midday.',
+    evening: 'Training this evening.',
+  }),
+  /** Android's name for the notification channel. */
+  channel: 'Training today',
+  switchTitle: 'Remind me on the day',
+  switchDetail: 'A notification on this phone. Nothing is sent to anyone.',
+});

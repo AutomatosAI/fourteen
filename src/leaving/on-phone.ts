@@ -27,6 +27,7 @@ export type ClearStep = () => void | Promise<void>;
 export type GroupClearDeps = Readonly<{
   queryClient: GroupCache;
   storage: () => Pick<KeyValueStorage, 'removeItem'>;
+  /** Every reminder the phone holds: the daily question, and the training days' (PRD-004). */
   cancelReminder: () => Promise<void>;
   /** The other features' stores of the group (the chat): each cleared in turn. */
   alsoClear?: readonly ClearStep[];
@@ -67,7 +68,7 @@ export async function clearGroupFromPhone(deps: GroupClearDeps): Promise<number>
     : [
         ['the waiting dry answers', () => deps.storage().removeItem(OUTBOX_STORAGE_KEY)],
         ['the big nights', () => deps.storage().removeItem(BIG_NIGHTS_STORAGE_KEY)],
-        ['the daily question', deps.cancelReminder],
+        ['the reminders', deps.cancelReminder],
       ];
   const { forgetShare, forgetNights, groupId } = deps;
   const nights: readonly (readonly [string, ClearStep])[] =
