@@ -1,6 +1,6 @@
 // Your week ahead (PRD-004 US-401 to US-404; routes.week), on Today's stack: this week's or the
 // next one's. The person's own days, suggested, changed and kept; a programme's next session, when
-// they follow one; Chef's dinners for the week. A server without the week ahead (no `consent.more`)
+// they follow one; Chef's dinners for the week; then the group's week, who is in and when. A server without the week ahead (no `consent.more`)
 // has no such screen: it gives way to Today. What the phone holds stays on screen after a failed
 // refresh, said so, and nothing is changed from it.
 
@@ -17,6 +17,7 @@ import { FlowScreen } from '../onboarding/FlowScreen';
 import { useTokens } from '../styles/theme';
 import { DayStates } from '../today/DayStates';
 import { OutOfDateNote, SegmentedControl } from '../ui';
+import { GroupWeek } from './GroupWeek';
 import { WEEK_PLAN_COPY, WEEK_WORDING_COPY } from './strings';
 import { useWeekDays } from './use-week-days';
 import { useWeekOffered } from './use-week-plan';
@@ -44,6 +45,15 @@ function WeekBody({ week, today, trained }: WeekBodyProps) {
       )}
       {/* US-411: a programme's next session goes here, under the days and over the dinners. */}
       <DinnersCard week={week} />
+      {plan.data === undefined ? null : (
+        <GroupWeek
+          week={week}
+          today={today}
+          plan={plan.data}
+          more={screen.more}
+          canChange={screen.canChange}
+        />
+      )}
       <MoreFirstSheet more={screen.more} words={WEEK_WORDING_COPY} />
     </View>
   );

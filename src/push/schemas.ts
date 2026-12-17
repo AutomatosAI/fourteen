@@ -37,6 +37,7 @@ export const PUSH_KINDS = [
   'challenge_set',
   'cheer',
   'plan',
+  'big_night',
 ] as const;
 
 /** The kinds a tap opens Today for (PRD-002: the week's challenge, who's training). */

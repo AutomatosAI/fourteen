@@ -1,7 +1,8 @@
 // The group chat's answers (docs/api.md, The group chat), read with zod. An item this version
 // cannot read (a new event type, a broken field) is dropped, never the whole page. Every-day
 // lines (PRD-002): `challenge_set`, `challenge_done`, `plan` and `book` (its title screened as a
-// coach's words are, since a coach may have written it), each with its `cheers` when it takes them. A coach's words
+// coach's words are, since a coach may have written it), each with its `cheers` when it takes them; and PRD-004's
+// `week_planned` and `big_night`. A coach's words
 // are screened as they are parsed (src/safety/screen.ts screenReply, whole: the message is
 // complete): one that trips keeps no text at all and is marked held, so no unscreened coach text
 // exists past this file, in memory or in the persisted cache. A photo (US-209) is named, never
@@ -15,6 +16,7 @@
 
 import { z } from 'zod';
 
+import { SentKindSchema } from '../big-nights/kinds';
 import { screenedLine } from '../book/screen-content';
 import { CheersSchema } from '../cheers/schemas';
 import { COACHES, CoachSchema, coachOf } from '../coaches/coaches';
@@ -200,6 +202,9 @@ export const EventSchema = z.discriminatedUnion('type', [
   ),
   /** A season the owner added has begun. An older build drops a line it cannot read (itemOf). */
   Event('season', z.object({ startsOn: Day, endsOn: Day })),
+  // PRD-004: a week planned (never how many days of it), and a big night told to this group
+  Event('week_planned', z.object({ member: MemberRefSchema, week: Day })),
+  Event('big_night', z.object({ member: MemberRefSchema, date: Day, kind: SentKindSchema })),
 ]);
 export type ChatEvent = z.infer<typeof EventSchema>;
 

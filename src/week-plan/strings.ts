@@ -59,3 +59,24 @@ export const WEEK_WORDING_COPY: AddedLinesCopy = Object.freeze({
   agree: 'Agree and carry on',
   notNow: 'Not now',
 });
+
+/** The group's week (US-402). It never says that somebody is left out. */
+export const TOGETHER_COPY = Object.freeze({
+  title: 'The group’s week',
+  strip: 'The group’s week by day',
+  you: 'You',
+  nobody: 'Nobody has said yet.',
+  nobodyDay: 'nobody yet',
+  gone: 'gone by',
+  together: 'In together',
+  /** "Sam and Bob, in together"; "Sam". */
+  dayIn: (names: string, together: boolean) => (together ? `${names}, in together` : names),
+  meToo: 'Me too',
+  meTooLabel: (names: string, day: string) => `Me too, with ${names} on ${day}`,
+  youreIn: 'You’re in.',
+});
+
+/** The chat's line for a week kept (event line `week_planned`): never how many days of it. */
+export const WEEK_LINE_COPY = Object.freeze({
+  planned: (name: string) => `${name} has planned their week.`,
+});

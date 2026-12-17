@@ -4,8 +4,9 @@
 // removed: the same line, naming nobody who removed anyone), a crown, a new season begun (its
 // dates, PRD-002 US-201), the week's challenge set and done, a plan ("Bob is in for a run tomorrow
 // morning.", said against the phone's date today) and a workout or recipe added to the group's
-// book. The round-up is a card (RoundUpCard.tsx), not a line. Pure.
+// book; and a week planned or a big night told to the group (PRD-004). The round-up is a card (RoundUpCard.tsx), not a line. Pure.
 
+import { bigNightLine } from '../big-nights/words';
 import { BOOK_LINE_COPY } from '../book/strings';
 import { CHALLENGE_LINE_COPY, CHALLENGE_NAME } from '../challenge/strings';
 import { seasonLabel } from '../group/season';
@@ -13,6 +14,7 @@ import { localDateOf } from '../lib/local-day';
 import { listInWords } from '../lib/words';
 import { planLine } from '../plans/words';
 import { CHECK_IN_COPY } from '../today/strings';
+import { WEEK_LINE_COPY } from '../week-plan/strings';
 import type { ChatEvent } from './schemas';
 import { EVENT_COPY } from './strings';
 
@@ -46,6 +48,10 @@ function everyDayWords(event: ChatEvent, today: string): string | null {
         ? BOOK_LINE_COPY.addedKind(member.displayName, kind)
         : BOOK_LINE_COPY.added(member.displayName, title);
     }
+    case 'week_planned':
+      return WEEK_LINE_COPY.planned(event.data.member.displayName);
+    case 'big_night':
+      return bigNightLine(event.data.member.displayName, event.data, today);
     default:
       return null;
   }

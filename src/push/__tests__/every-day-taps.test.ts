@@ -24,6 +24,13 @@ describe('the every-day pushes', () => {
     });
   });
 
+  it('open the chat at a friend’s big night, so a tap can back them (PRD-004 US-403)', () => {
+    expect(tapTarget({ kind: 'big_night', groupId: GROUP, id: 'e-7' }, GROUP)).toEqual({
+      kind: 'chat_item',
+      itemId: 'e-7',
+    });
+  });
+
   it('ignore a kind this version does not know', () => {
     expect(pushDataOf({ kind: 'photo', groupId: GROUP })).toBeNull();
   });
