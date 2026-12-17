@@ -139,7 +139,7 @@ src/league/           leagues between groups: the League view on Boards, its cod
 src/goal/             the group's goal: a tally of money kept; one figure worked out on the phone, never a payment
 src/counting/         "Count me in Fourteen's totals" in Settings: the switch over the server's weekly marks
 src/cheers/           cheers on a friend's event line in the group chat
-src/drinks/           drinks not had and money kept, private: kept in the encrypted store only
+src/drinks/           drinks not had and money kept, private: kept in the encrypted store only (the goal is sent one figure, if the person adds it)
 src/safety/           the safety gate: checkBeforeSend, checkBeforeShow, the phrase lists and help content as data (docs/safety.md)
 src/way-out/          the card under Auto's reply (PRD-003 US-306): step back, or the other app; its phrase lists as data, kept on the phone only
 src/app-state/        the signed-in gate, the session's client, the persisted cache
@@ -156,7 +156,7 @@ src/weight/           weight, private: kept in the encrypted store only, the per
 src/weight-share/     Share as percent (US-303): the percent alone is sent, with its own consent; never kilos, never a coach
 src/activity-share/   steps and distance shared with a group: one total a week, its own consent (2027-04); never scored, never a coach
 src/coach-week/       Let coaches see my week (US-305): the week's averages with a private turn, with its own consent; never weight
-src/reminders/        the daily dry question, a local notification (expo-notifications), its time in Settings
+src/reminders/        the daily dry question and the planned days' reminders, local notifications (expo-notifications), in Settings
 src/push/             push: the token sent with permission, a tap opening the chat, mute and the settings
 src/sharing/          what the group sees: the sharing switches, the preview and the "Who sees this" lines
 src/leaving/          leaving a group, removing a person, and the phone told it is no longer in one

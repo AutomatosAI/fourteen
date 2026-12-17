@@ -24,6 +24,7 @@ import { appStorage } from '../storage/mmkv';
 import { forgetGroupShare } from '../weight/use-weight';
 import { clearWidgetFor } from '../widgets/use-widget-note';
 import { leaveGroup, removeMember } from './api';
+import { groupSteps } from './group-steps';
 import { clearGroupFromPhone, type ClearStep } from './on-phone';
 import { markLeftHere } from './use-no-longer-in';
 
@@ -52,7 +53,7 @@ export function useLeaveGroup(options: LeaveOptions = {}) {
         queryClient,
         storage: appStorage,
         cancelReminder: cancelAllReminders,
-        alsoClear: options.alsoClear?.(groupId),
+        alsoClear: [...(options.alsoClear?.(groupId) ?? []), ...groupSteps(groupId)],
         groupId,
         othersLeft: next !== null,
         forgetShare: forgetGroupShare,

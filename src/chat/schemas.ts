@@ -21,6 +21,7 @@ import { screenedLine } from '../book/screen-content';
 import { CheersSchema } from '../cheers/schemas';
 import { COACHES, CoachSchema, coachOf } from '../coaches/coaches';
 import { MemberRefSchema, type MemberRef } from '../group/member-ref';
+import { TEAMS_MOST } from '../league/schemas';
 import { CAPTION_MOST, PhotoRefSchema } from '../photos/schemas';
 import { screenReply } from '../safety/screen';
 import { TITLE_MOST } from '../book/content';
@@ -30,6 +31,7 @@ import { ChallengeKindSchema, CheckInTypeSchema, PlanPartSchema } from '../today
 const ID_MOST = 200;
 const TEXT_MOST = 20_000;
 const PEOPLE_MOST = 20;
+const NAME_MOST = 200;
 /** A page holds at most 100 (docs/api.md `limit`); a poll that says `more` asks again. */
 const ITEMS_MOST = 100;
 /** The ids a poll names as taken back: bounded, so a broken answer cannot grow without end. */
@@ -128,6 +130,9 @@ const BookTitle = z
     charactersOf(title) <= TITLE_MOST && isShownLine(title) ? screenedLine(title) : null,
   );
 
+/** A league's or a team's name, or a goal's title, read as a member's name is (src/group/member-ref.ts). */
+const SharedName = z.string().min(1).max(NAME_MOST);
+
 export const RoundUpPersonSchema = z.object({
   member: MemberRefSchema,
   rank: z.number().int().min(1),
@@ -205,6 +210,12 @@ export const EventSchema = z.discriminatedUnion('type', [
   // PRD-004: a week planned (never how many days of it), and a big night told to this group
   Event('week_planned', z.object({ member: MemberRefSchema, week: Day })),
   Event('big_night', z.object({ member: MemberRefSchema, date: Day, kind: SentKindSchema })),
+  /** PRD-004: a team in the league, and a league week's crown. Their names are people's own words. */
+  Event('league', z.object({ league: SharedName, team: SharedName })),
+  /** The group's goal named, and reached: its title, never an amount. */
+  Event('goal_set', z.object({ title: SharedName })),
+  Event('goal_reached', z.object({ title: SharedName })),
+  Event('league_crown', z.object({ week: Day, teams: z.array(SharedName).min(1).max(TEAMS_MOST) })),
 ]);
 export type ChatEvent = z.infer<typeof EventSchema>;
 

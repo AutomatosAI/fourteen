@@ -4,7 +4,8 @@
 // server before it, which offers no Step back) and `weight` (what the person shares of their weight
 // in this group, US-303: the figure the board counts, or null; never sent back in a PUT). `steps`
 // and `distance` (whether the person shares that week's total with the group, src/activity-share)
-// are read the same way: undefined from a server before them, never sent back in a PUT.
+// are read the same way: undefined from a server before them, never sent back in a PUT. So are
+// `league` ("Count me in", src/league) and `goal` (the money kept is in the group's total, src/goal).
 
 import { z } from 'zod';
 
@@ -26,6 +27,8 @@ export const SharingSchema = z.object({
   distance: z.boolean().optional().catch(undefined),
   /** Tell the group when I start a workout (PRD-004 US-413): undefined from a server before it. */
   tellOnStart: z.boolean().optional().catch(undefined),
+  league: z.boolean().optional().catch(undefined),
+  goal: z.boolean().optional().catch(undefined),
 });
 export type Sharing = z.infer<typeof SharingSchema>;
 
@@ -35,7 +38,7 @@ export const SHARING_FIRST: Sharing = Object.freeze({
   tellOnCheckIn: true,
 });
 
-/** What a PUT carries: the three switches, and Step back when the server named it. Never weight, steps or distance. */
+/** What a PUT carries: the three switches, and Step back when the server named it. Never weight, steps, distance, the league or the goal. */
 export function sharingBody(sharing: Sharing): Readonly<Record<string, boolean>> {
   const { checkIns, dryDays, tellOnCheckIn, steppedBack } = sharing;
   const switches = { checkIns, dryDays, tellOnCheckIn };

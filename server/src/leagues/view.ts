@@ -1,6 +1,6 @@
 // A league as a member of one of its teams sees it (docs/api.md, GET /v1/leagues/current). The same
-// answer for a member of any team, but for `you` and, for the owner of the group that runs it, the
-// code while it still works.
+// answer for a member of any team, but for `you`, `runs` (the owner of the group that runs it) and, for
+// that owner, the code while it still works.
 //
 // Another group is its name, its weeks, its total, its rank and its crowns under the team's own id,
 // and nothing else: no group's id, no member, no number of people who count, no reason why a week
@@ -15,6 +15,8 @@ export type LeagueView = Readonly<{
   weeks: number;
   firstWeek: string;
   state: LeagueState;
+  /** Whether the viewer owns the group that runs the league: they alone may take a team out. */
+  runs: boolean;
   code: string | null;
   teams: readonly Readonly<{
     teamId: string;
@@ -31,10 +33,15 @@ export type LeagueView = Readonly<{
 /** The viewer: whether they own their group, and when they look. */
 export type LeagueViewer = Readonly<{ owner: boolean; now: Date }>;
 
+/** Whether the viewer owns the group that runs the league. */
+const runsIt = ({ teams, teamId }: Held, { owner }: LeagueViewer): boolean => owner && keeperOf(teams)?.teamId === teamId;
+
 /** The code, for the owner of the group that runs the league, while another team could join by it. */
-function codeFor({ league, teams, teamId }: Held, { owner, now }: LeagueViewer): string | null {
+function codeFor(held: Held, viewer: LeagueViewer): string | null {
+  const { league, teams } = held;
+  const { now } = viewer;
   const works = now < league.codeExpiresAt && !weekFinal(league.firstMonday, zonesOf(teams), now);
-  return owner && works && keeperOf(teams)?.teamId === teamId ? league.code : null;
+  return works && runsIt(held, viewer) ? league.code : null;
 }
 
 export function leagueViewOf(held: Held, table: LeagueTable, viewer: LeagueViewer): LeagueView {
@@ -45,6 +52,7 @@ export function leagueViewOf(held: Held, table: LeagueTable, viewer: LeagueViewe
     weeks: league.weeks,
     firstWeek: league.firstMonday,
     state: table.state,
+    runs: runsIt(held, viewer),
     code: codeFor(held, viewer),
     teams: table.teams.map((team) => ({
       teamId: team.teamId,

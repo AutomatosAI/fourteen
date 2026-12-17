@@ -148,8 +148,8 @@ Fourteen is not medical advice and sells nothing. It is for adults, 18 and over,
 - **Camera.** "Take a photo" asks for the camera permission at that moment. "Choose one" opens
   Android's photo picker and asks for nothing (`READ_MEDIA_IMAGES` is blocked).
 - **Notifications** need Android 13's permission; the app asks in its own words first. Group pushes
-  on Android also need the Firebase credentials still owed (TEMPLATE.md); the daily question is
-  local and works without them.
+  on Android also need the Firebase credentials still owed (TEMPLATE.md); the daily question
+  and the reminders of planned days are local and work without them.
 
 ## Risks to know before Apple's review
 

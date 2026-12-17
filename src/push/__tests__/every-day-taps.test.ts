@@ -31,6 +31,12 @@ describe('the every-day pushes', () => {
     });
   });
 
+  it('open the League view for the league crown, of the group it is about', () => {
+    const crown = { kind: 'league_crown', groupId: GROUP, id: 'e-3' };
+    expect(tapTarget(crown, GROUP)).toEqual({ kind: 'league' });
+    expect(tapTarget(crown, 'g-other')).toEqual({ kind: 'nowhere' });
+  });
+
   it('ignore a kind this version does not know', () => {
     expect(pushDataOf({ kind: 'photo', groupId: GROUP })).toBeNull();
   });

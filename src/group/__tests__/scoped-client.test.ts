@@ -35,6 +35,8 @@ const NAMED: readonly string[] = [
   'GET /v1/week-plan',
   'POST /v1/week-plan/proposal',
   'PUT /v1/big-nights/{date}',
+  '/v1/me/league-count',
+  '/v1/me/goal-share',
 ];
 
 /** What goes to every group (docs/api.md, "What goes to every group"): never a group. */
@@ -57,6 +59,7 @@ function named(route: ManifestRoute): boolean {
   if (route.path === '/v1/groups/current' || route.path.startsWith('/v1/groups/current/')) {
     return true;
   }
+  if (route.path === '/v1/leagues' || route.path.startsWith('/v1/leagues/')) return true;
   return NAMED.some((entry) => {
     const [method, at] = entry.includes(' ') ? entry.split(' ') : [null, entry];
     return at === route.path && (method === null || method === route.method);
@@ -71,6 +74,7 @@ describe('the routes about one group', () => {
       .find((each) => each.startsWith('**Which group a route means.**'));
     for (const entry of NAMED) expect(line, entry).toContain(`\`${entry}\``);
     expect(line).toContain('everything under `/v1/groups/current`');
+    expect(line).toContain('everything under `/v1/leagues`');
   });
 
   it.each(MANIFEST.map((route) => [`${route.method} ${route.path}`, route] as const))(

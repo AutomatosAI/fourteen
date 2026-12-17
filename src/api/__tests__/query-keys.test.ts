@@ -32,6 +32,7 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   dinners: queryKeys.dinners('2027-01-18'),
   programmes: queryKeys.programmes(),
   weekPlan: queryKeys.weekPlan('2027-01-18'),
+  league: queryKeys.league(),
 };
 
 describe('query keys', () => {
@@ -134,6 +135,7 @@ describe('the keys about one group', () => {
     blocks: queryKeys.blocks(GROUP),
     book: queryKeys.book(GROUP),
     weekPlan: queryKeys.weekPlan('2027-01-18', GROUP),
+    league: queryKeys.league(GROUP),
   };
 
   it('are these families: every one about a group, and not the person’s own', () => {

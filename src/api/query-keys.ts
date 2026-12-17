@@ -53,6 +53,8 @@ export const queryKeys = Object.freeze({
   programmes: () => ['programmes'] as const,
   /** GET /v1/week-plan: the person's week and the group's, by its Monday (src/week-plan). */
   weekPlan: (week: string, groupId?: string) => withGroup(['week-plan', week], groupId),
+  /** GET /v1/leagues/current: the league the group plays, or that it plays none (src/league). */
+  league: (groupId?: string) => withGroup(['league'], groupId),
 });
 
 type Segment = string;
@@ -73,7 +75,8 @@ export type KeyFamilyName =
   | 'moves'
   | 'dinners'
   | 'programmes'
-  | 'weekPlan';
+  | 'weekPlan'
+  | 'league';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -101,7 +104,8 @@ type KeyFamily = {
  * ticked on it is never in this cache, src/dinners/ticks.ts), and the person's programmes, screened the
  * same way (src/programmes/schemas.ts): never where they are in one. So is
  * the week plan, to see who is in with no signal; a big night kept as "Just me" is never in it
- * (src/big-nights/nights.ts).
+ * (src/big-nights/nights.ts). The league's table is kept as the boards are; its
+ * code is only shown from an answer read since the app opened (src/league/LeagueView.tsx).
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -120,6 +124,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   dinners: { pattern: ['dinners'], persist: true },
   programmes: { pattern: ['programmes'], persist: true },
   weekPlan: { pattern: ['week-plan'], persist: true },
+  league: { pattern: ['league'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];
@@ -140,6 +145,7 @@ export const GROUP_SCOPED_FAMILIES: readonly KeyFamilyName[] = Object.freeze([
   'blocks',
   'book',
   'weekPlan',
+  'league',
 ]);
 
 /** The group a group-scoped key names (its last segment), or null for any other key. */

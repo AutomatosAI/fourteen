@@ -28,7 +28,7 @@ export const NOTIFICATIONS_FIRST: Notifications = Object.freeze({
   muted: false,
 });
 
-/** Every kind the server pushes (docs/api.md, What is pushed; PRD-002 adds the last three). */
+/** Every kind the server pushes (docs/api.md, What is pushed; PRD-002 added three, PRD-004 the last). */
 export const PUSH_KINDS = [
   'mention',
   'message',
@@ -41,10 +41,13 @@ export const PUSH_KINDS = [
   'plan',
   'training_now',
   'big_night',
+  'league_crown',
 ] as const;
 
 /** The kinds a tap opens Today for (PRD-002: the week's challenge, who's training; PRD-004: now). */
 export const TODAY_KINDS: readonly PushKind[] = ['challenge_set', 'plan', 'training_now'];
+/** The kinds a tap opens the League view on Boards for (PRD-004: the league crown). */
+export const LEAGUE_KINDS: readonly PushKind[] = ['league_crown'];
 
 /** A push's `data`: its kind, the group it is about and, where there is one, the timeline item. */
 export const PushDataSchema = z.object({

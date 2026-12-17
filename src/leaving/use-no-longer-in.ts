@@ -34,6 +34,7 @@ import {
   type GroupLost,
   type GroupNotice,
 } from './no-longer-in';
+import { groupSteps } from './group-steps';
 import { clearGroupFromPhone, type ClearStep } from './on-phone';
 import { LEAVING_COPY } from './strings';
 
@@ -109,7 +110,7 @@ async function clearLost(
       queryClient: ports.queryClient,
       storage: appStorage,
       cancelReminder: cancelAllReminders,
-      alsoClear: ports.chatClearing(group.id),
+      alsoClear: [...ports.chatClearing(group.id), ...groupSteps(group.id)],
       groupId: group.id,
       othersLeft,
       forgetShare: forgetGroupShare,

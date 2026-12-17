@@ -1167,6 +1167,7 @@ Another group's owner joins by the code. `{ "code": "K7M2QX" }`, typed in any ca
     "weeks": 4,
     "firstWeek": "2027-01-04",
     "state": "running",
+    "runs": true,
     "code": "K7M2QX",
     "teams": [
       {
@@ -1199,13 +1200,14 @@ Another group's owner joins by the code. `{ "code": "K7M2QX" }`, typed in any ca
 }
 ```
 
-`{ "league": null }` for a group in none. The answer is the same for a member of any team, but for `you` and `code`.
+`{ "league": null }` for a group in none. The answer is the same for a member of any team, but for `you`, `runs` and `code`.
 
 - A week is named by its Monday. `firstWeek` is the first one's; `weeks` beside it is how many there are. A team's `weeks` are the league's weeks begun so far on any team's clock, the same ones for every team.
 - `state`: `before` until the first Monday has come on any team's clock; `ended` once the last week is final; else `running`. A league that has ended stays here until the group leaves it, or begins or joins another; the other teams keep the old table with the group in it.
 - `teams` are in order of `rank`; equal totals share a rank, the next rank skips (1, 1, 3), and a shared rank is in name order. `total` is the sum of the scores shown, a `null` adding 0.
 - `crowns` holds each final week that gave one, with the `teamId`s of the teams that took it; a team's `crowns` is how many it has.
-- `code` is for the owner of the group that runs the league, while another team could still join by it; `null` for everyone else, once its 7 days are up, and once the first week is final. Taking a team out changes it, with the same 7 days; there is no other way to a second code.
+- `runs` is `true` for the owner of the group that runs the league, the only one who may take a team out; `false` for everyone else.
+- `code` is for that owner, while another team could still join by it; `null` for everyone else, once its 7 days are up, and once the first week is final. Taking a team out changes it, with the same 7 days; there is no other way to a second code.
 
 **A team's week score** is the mean of its counted members' week scores, each first put on a scale of 14 (`score` ÷ `outOf` × 14, from [the week score](#the-week-score-the-boards-and-the-crown)), to one decimal. A member counts who has said "Count me in" (below), is on their group's score board (both sharing switches on, not stepped back) and has days in the week. With fewer than two counted, the score is `null`. It is worked out live from the days: a member who stops counting, turns a switch off, steps back or leaves is out of it at once, past weeks included, and one who says "Count me in" is in it, past weeks included.
 

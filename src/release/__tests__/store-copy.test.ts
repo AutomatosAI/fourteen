@@ -37,7 +37,8 @@ describe('the copy the audit reads', () => {
     ['about', 'api', 'app-state', 'auth', 'places', 'settings', 'styles', 'ui']
       .map((folder) => `src/${folder}/strings.ts`)
       .forEach((module) => expect(modules).toContain(module));
-    modules.forEach((module) => expect(copyFiles()).toContain(module));
+    const files = copyFiles(); // read once: each read walks the whole tree
+    modules.forEach((module) => expect(files).toContain(module));
   });
 
   // Fourteen has no platform copy pair yet (the template's was Face ID's step-up, gone with it);

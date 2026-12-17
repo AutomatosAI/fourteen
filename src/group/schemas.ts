@@ -4,6 +4,7 @@
 
 import { z } from 'zod';
 
+import { GoalSchema } from '../goal/schemas';
 import { isInviteCode } from './invite-code';
 
 /** A group holds up to 20 people (R10). */
@@ -103,6 +104,11 @@ export const GroupSchema = z.object({
    * member, and null for everyone else (docs/api.md, Leaving a group).
    */
   nextOwner: z.string().min(1).nullable().optional(),
+  /**
+   * What the group is saving towards this season (src/goal); null for none. Absent from a server
+   * before goals, and then nothing of one is shown.
+   */
+  goal: GoalSchema.nullable().optional().catch(undefined),
 });
 export type Group = z.infer<typeof GroupSchema>;
 

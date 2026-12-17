@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import type { Seen } from '../../today/WhoSees';
 import type { Sharing } from '../schemas';
 import { FIGURES, whoSees, type Figure } from '../who-sees';
 
@@ -23,7 +24,7 @@ const SETTINGS: readonly Switches[] = [
   { checkIns: false, dryDays: false },
 ];
 
-const always = (seen: 'group' | 'you') => () => seen;
+const always = (seen: Seen) => () => seen;
 const whileCheckIns = (s: Switches) => (s.checkIns ? 'group' : 'you');
 const whileDryDays = (s: Switches) => (s.dryDays ? 'group' : 'you');
 const whileBoth = (s: Switches) => (s.checkIns && s.dryDays ? 'group' : 'you');
@@ -125,6 +126,16 @@ const TABLE: readonly Readonly<{
     figures: ['weekPlan.proposal'],
     seen: always('you'),
   },
+  {
+    row: 'GET /v1/leagues/current the teams’ figures: every group in the league',
+    figures: ['league.teams'],
+    seen: always('league'),
+  },
+  {
+    row: 'GET /v1/groups/current goal.total, goal.adding: the group, in the total',
+    figures: ['group.goal'],
+    seen: always('total'),
+  },
 ];
 
 describe('who sees each figure about the person', () => {
@@ -147,7 +158,9 @@ describe('who sees each figure about the person', () => {
       const fixed = TABLE.find((row) => row.figures.includes(figure));
       const yours = fixed?.seen({ checkIns: false, dryDays: false }) === 'you';
       const ever = fixed?.most ?? fixed?.seen({ checkIns: true, dryDays: true });
-      expect(whoSees(figure, undefined)).toBe(yours && ever === 'you' ? 'you' : 'group');
+      // what is never one person's own figure is named for what it is, switches read or not
+      const named = ever === 'league' || ever === 'total' ? ever : 'group';
+      expect(whoSees(figure, undefined)).toBe(yours && ever === 'you' ? 'you' : named);
     }
   });
 

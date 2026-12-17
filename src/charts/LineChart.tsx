@@ -22,6 +22,9 @@ import { pickHandlers, type Pick } from './use-pick';
 const STRONG = 3;
 const QUIET = 1.5;
 const QUIET_OPACITY = 0.55;
+/** Up to this many lines, the others are drawn clearly, with their points; past it they would crowd. */
+const FEW = 8;
+const QUIET_OF_FEW = 2;
 const DOT = 3.5;
 const CROWN = 16;
 const BAND_OPACITY = 0.16;
@@ -96,6 +99,10 @@ function Lines({
   readonly lines: readonly ChartLine[];
 }) {
   const ordered = [...lines].sort((a, b) => Number(a.strong) - Number(b.strong));
+  const few = lines.length <= FEW;
+  const quiet = few
+    ? { width: QUIET_OF_FEW, opacity: 1 }
+    : { width: QUIET, opacity: QUIET_OPACITY };
   return (
     <>
       {ordered
@@ -117,8 +124,8 @@ function Lines({
             key={line.key}
             d={drawn.d}
             stroke={line.colour}
-            strokeWidth={line.strong ? STRONG : QUIET}
-            strokeOpacity={line.strong ? 1 : QUIET_OPACITY}
+            strokeWidth={line.strong ? STRONG : quiet.width}
+            strokeOpacity={line.strong ? 1 : quiet.opacity}
             strokeLinecap="round"
             strokeLinejoin="round"
             fill="none"
@@ -126,7 +133,7 @@ function Lines({
         );
       })}
       {ordered
-        .filter((line) => line.strong || model.xs.length === 1)
+        .filter((line) => line.strong || few || model.xs.length === 1)
         .map((line) => (
           <Dots key={`${line.key}-dots`} model={model} line={line} />
         ))}

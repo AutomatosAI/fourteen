@@ -4,12 +4,16 @@
 // removed: the same line, naming nobody who removed anyone), a crown, a new season begun (its
 // dates, PRD-002 US-201), the week's challenge set and done, a plan ("Bob is in for a run tomorrow
 // morning.", said against the phone's date today) and a workout or recipe added to the group's
-// book; and a week planned or a big night told to the group (PRD-004). The round-up is a card (RoundUpCard.tsx), not a line. Pure.
+// book; a week planned or a big night told to the group; a team in the league, a week's league crown
+// and the goal's (PRD-004). The round-up is a card (RoundUpCard.tsx), not a line. Pure.
 
 import { bigNightLine } from '../big-nights/words';
 import { BOOK_LINE_COPY } from '../book/strings';
 import { CHALLENGE_LINE_COPY, CHALLENGE_NAME } from '../challenge/strings';
+import { GOAL_LINE_COPY } from '../goal/strings';
 import { seasonLabel } from '../group/season';
+import { LEAGUE_LINE_COPY } from '../league/strings';
+import { dayAndMonth } from '../lib/calendar';
 import { localDateOf } from '../lib/local-day';
 import { listInWords } from '../lib/words';
 import { planLine } from '../plans/words';
@@ -52,6 +56,25 @@ function everyDayWords(event: ChatEvent, today: string): string | null {
       return WEEK_LINE_COPY.planned(event.data.member.displayName);
     case 'big_night':
       return bigNightLine(event.data.member.displayName, event.data, today);
+    default:
+      return weekAheadWords(event);
+  }
+}
+
+/** The lines of PRD-004: the league's, whose weeks are named by their Monday, and the goal's. */
+function weekAheadWords(event: ChatEvent): string | null {
+  switch (event.type) {
+    case 'league':
+      return LEAGUE_LINE_COPY.joined(event.data.team, event.data.league);
+    case 'league_crown': {
+      const { teams, week } = event.data;
+      const say = teams.length === 1 ? LEAGUE_LINE_COPY.crownOne : LEAGUE_LINE_COPY.crownShared;
+      return say(listInWords(teams), dayAndMonth(week));
+    }
+    case 'goal_set':
+      return GOAL_LINE_COPY.set(event.data.title);
+    case 'goal_reached':
+      return GOAL_LINE_COPY.reached(event.data.title);
     default:
       return null;
   }

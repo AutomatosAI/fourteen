@@ -57,6 +57,8 @@ import { createApiClient, type ApiClient } from '../client';
 import { fakeTransport, reply, SERVER } from './fake-transport';
 import { block, unblock } from '../../blocks/api';
 import { deleteAll } from '../../erase/api';
+import { deleteGoalShare, putGoalShare, removeGoal, saveGoal } from '../../goal/api';
+import { countInLeague, joinLeague, leaveLeague, startLeague, takeTeamOut } from '../../league/api';
 import { leaveGroup, removeMember } from '../../leaving/api';
 import { registerPushToken, saveNotifications, unregisterPushToken } from '../../push/api';
 import { sendReport } from '../../reports/api';
@@ -309,6 +311,24 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   // PRD-004 US-403: a big night told to a group, and taken back. One kept as "Just me" has no call.
   (client) => tellBigNight(client, '2027-01-23', 'night_out'),
   (client) => takeBackBigNight(client, '2027-01-23'),
+  // PRD-004 US-408: a league, counting in it, and a report of a team's name
+  (client) => startLeague(client, { name: 'Office Cup', weeks: 4, starts: 'this_week' }),
+  (client) => joinLeague(client, 'K7M2QX'),
+  (client) => leaveLeague(client),
+  (client) => takeTeamOut(client, 't-2'),
+  (client) => countInLeague(client, true),
+  (client) =>
+    sendReport(client, {
+      target: { kind: 'team', teamId: 't-2' },
+      reason: 'offensive',
+      note: 'That name.',
+    }),
+  // PRD-004 US-410: the group's goal, and the one figure a person adds to it
+  (client) => saveGoal(client, { title: 'Porto trip', currency: '€', target: 500 }),
+  (client) => removeGoal(client),
+  (client) => putGoalShare(client, { amount: 54, currency: '€' }),
+  (client) => putGoalShare(client, { amount: 54, currency: '€' }, { start: true }),
+  (client) => deleteGoalShare(client),
 ];
 
 async function sendEveryCall() {
@@ -424,6 +444,28 @@ describe('what a request body may carry', () => {
     const keys = (await sendEveryCall()).bodies().flatMap((body) => keysOf(body));
     expect(keys.map((each) => each.key)).toContain('extraRoundAt');
     expect(keys.filter((each) => PHONE_ONLY_KEYS.has(each.key))).toEqual([]);
+  });
+
+  it('no body names how many drinks or what one costs; the money kept goes to the goal alone', async () => {
+    const server = await sendEveryCall();
+    const calls = server.calls();
+    const keyed = server
+      .bodies()
+      .map((body, index) => ({ call: calls[index], keys: keysOf(body) }));
+    const named = keyed.filter((each) =>
+      each.keys.some(({ key }) => /drink|cost|price|usual|perweek|kept/i.test(key)),
+    );
+    expect(named).toEqual([]);
+    // an ingredient's amount sits inside a recipe; the money is a body's own
+    const money = keyed.filter((each) => each.keys.some(({ at }) => at === 'amount'));
+    expect(money.map((each) => each.call)).toEqual([
+      'PUT /v1/me/goal-share',
+      'PUT /v1/me/goal-share',
+    ]);
+    expect(money.map((each) => each.keys.map(({ at }) => at))).toEqual([
+      ['amount', 'currency'],
+      ['amount', 'currency', 'start'],
+    ]);
   });
 
   it('no query string the app sends names a weight, kilos, percent, place or route', async () => {

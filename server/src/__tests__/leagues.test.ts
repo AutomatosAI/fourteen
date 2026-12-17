@@ -49,6 +49,7 @@ describe('POST /v1/leagues', () => {
       weeks: 4,
       firstWeek: '2027-01-04',
       state: 'running',
+      runs: true,
       code: league.code,
       teams: [{ teamId, name: 'Lisbon Lads', you: true, total: 0, rank: 1, crowns: 0, weeks: [{ week: '2027-01-04', score: null }] }],
       crowns: [],
@@ -192,11 +193,11 @@ describe('leaving a league', () => {
     const groups = await rivals(h);
     const code = await inOneLeague(h, groups);
     const { lisbon, madrid } = groups;
-    expect((await leagueSeen(h, madrid.owner)).code).toBeNull();
+    expect(await leagueSeen(h, madrid.owner)).toMatchObject({ runs: false, code: null });
     for (const who of [lisbon.member, lisbon.owner]) await call(h, who, 'POST', '/v1/groups/current/leave');
     const left = await leagueSeen(h, madrid.owner);
-    expect(left).toMatchObject({ code, teams: [{ name: 'Madrid Mornings', you: true }] });
-    expect((await leagueSeen(h, madrid.member)).code).toBeNull();
+    expect(left).toMatchObject({ runs: true, code, teams: [{ name: 'Madrid Mornings', you: true }] });
+    expect(await leagueSeen(h, madrid.member)).toMatchObject({ runs: false, code: null });
   });
 
   it('shows the code and gives the say to whoever owns the group now', async () => {

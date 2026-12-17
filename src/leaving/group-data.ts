@@ -116,6 +116,8 @@ export const GROUP_DATA: Readonly<Record<KeyFamilyName, GroupDataRule>> = Object
   programmes: KEEP,
   /** The person's days go to every group, but they are read with one group's week: that goes. */
   weekPlan: { leave: 'remove', block: weekWithout },
+  /** The league is the group's: another member's name is never in it, so a block changes nothing. */
+  league: REMOVE,
 });
 
 const NAMES = Object.keys(GROUP_DATA) as readonly KeyFamilyName[];

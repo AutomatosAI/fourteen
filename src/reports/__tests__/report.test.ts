@@ -39,6 +39,14 @@ describe('what a report sends', () => {
     });
   });
 
+  it('a team’s name in the league: its own id in the league, as type team', () => {
+    const target = { kind: 'team', teamId: 't-2' } as const;
+    expect(reportBody({ target, reason: 'offensive', note: '' })).toEqual({
+      target: { type: 'team', id: 't-2' },
+      reason: 'offensive',
+    });
+  });
+
   it('201 and 200 both answer the report’s id', async () => {
     for (const status of [201, 200]) {
       const server = fakeServer({ 'POST /v1/reports': { status, body: { reportId: 'rep-1' } } });

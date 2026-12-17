@@ -64,11 +64,16 @@ export const FIGURES = [
   'weekPlan.days',
   /** POST /v1/week-plan/proposal `days`: suggested, kept nowhere. */
   'weekPlan.proposal',
+  /** GET /v1/leagues/current: the teams' figures (PRD-004 US-408). */
+  'league.teams',
+  /** GET /v1/groups/current `goal.total`, `goal.adding` (US-410). */
+  'group.goal',
 ] as const;
 export type Figure = (typeof FIGURES)[number];
 
 /** Who sees a figure, given the switches: the same for every reading of the table. */
-type Rule = 'you' | 'group' | 'checkIns' | 'dryDays' | 'both' | 'weight';
+type Fixed = 'you' | 'group' | 'league' | 'total';
+type Rule = Fixed | 'checkIns' | 'dryDays' | 'both' | 'weight';
 
 const RULES: Readonly<Record<Figure, Rule>> = Object.freeze({
   'today.dry.answers': 'you',
@@ -97,7 +102,12 @@ const RULES: Readonly<Record<Figure, Rule>> = Object.freeze({
   'boards.weight': 'weight',
   'weekPlan.days': 'checkIns',
   'weekPlan.proposal': 'you',
+  'league.teams': 'league',
+  'group.goal': 'total',
 });
+
+const FIXED: readonly Rule[] = ['you', 'group', 'league', 'total'];
+const isFixed = (rule: Rule): rule is Fixed => FIXED.includes(rule);
 
 const seen = (shown: boolean): Seen => (shown ? 'group' : 'you');
 
@@ -105,6 +115,8 @@ const seen = (shown: boolean): Seen => (shown ? 'group' : 'you');
 const SEEN_BY: Readonly<Record<Rule, (sharing: Sharing) => Seen>> = {
   you: () => 'you',
   group: () => 'group',
+  league: () => 'league',
+  total: () => 'total',
   checkIns: (sharing) => seen(sharing.checkIns),
   dryDays: (sharing) => seen(sharing.dryDays),
   both: (sharing) => seen(sharing.checkIns && sharing.dryDays),
@@ -112,11 +124,12 @@ const SEEN_BY: Readonly<Record<Rule, (sharing: Sharing) => Seen>> = {
 };
 
 /**
- * The label for a figure: 'group' ("The group sees this") or 'you' ("Only you"). `sharing` is the
+ * The label for a figure: 'group' ("The group sees this"), 'you' ("Only you"), or, for a figure that
+ * is never one person's, 'league' or 'total' (the words say what is seen). `sharing` is the
  * person's switches, or undefined while they are not read yet.
  */
 export function whoSees(figure: Figure, sharing: Sharing | undefined): Seen {
   const rule = RULES[figure];
-  if (rule === 'you' || rule === 'group') return rule;
+  if (isFixed(rule)) return rule;
   return sharing === undefined ? 'group' : SEEN_BY[rule](seenSwitches(sharing));
 }

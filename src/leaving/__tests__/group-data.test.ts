@@ -77,6 +77,7 @@ const SAMPLES: Readonly<
   dinners: { key: queryKeys.dinners('2027-01-18'), data: { kind: 'none' } },
   programmes: { key: queryKeys.programmes(), data: [] },
   weekPlan: { key: queryKeys.weekPlan('2027-01-18'), data: WEEK_PLAN },
+  league: { key: queryKeys.league(), data: { id: 'l-1', teams: [] } },
 };
 
 const NAMES = Object.keys(KEY_FAMILIES) as KeyFamilyName[];
@@ -139,6 +140,7 @@ describe('leaving, a removal or a change of group', () => {
       'chat',
       'book',
       'weekPlan',
+      'league',
     ];
     for (const name of groupish) expect(GROUP_DATA[name].leave, name).not.toBe('keep');
   });

@@ -7,13 +7,16 @@
 // score board line say what the group really sees: nothing (seenSwitches).
 // Each group has its own switches (PRD-003 US-301): with several, the switcher under the title
 // names the group they are for and changes it (src/group/GroupSwitcher.tsx). Under them, steps and
-// distance shared with the group, each off until turned on (src/activity-share).
+// distance shared with the group, each off until turned on (src/activity-share), and counting in the
+// league the group plays (src/league) and adding the money kept to its goal (src/goal).
 
 import { View } from 'react-native';
 
 import { ActivityShareCard } from '../activity-share/ActivityShareCard';
+import { GoalShareCard } from '../goal/GoalShareCard';
 import { GroupSwitcher } from '../group/GroupSwitcher';
 import { useGroupClient } from '../group/use-on-screen';
+import { CountSwitchCard } from '../league/CountMeIn';
 import { routes } from '../navigation/routes';
 import { useMe } from '../onboarding/use-me';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
@@ -92,6 +95,8 @@ function Switches({ sharing }: { readonly sharing: Sharing }) {
       </Card>
       <TellOnStart sharing={sharing} />
       <ActivityShareCard />
+      <CountSwitchCard />
+      <GoalShareCard sharing={sharing} />
     </View>
   );
 }
