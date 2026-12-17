@@ -173,8 +173,9 @@ oldest), and everything ends on SIGTERM. The stream says nothing a member could 
 with the poll: `changed` carries no id or word, and the app reads the timeline as before.
 
 **The consent gate** (`src/http/consent-gate.ts`): every gated route answers 403
-`consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01`, `2027-02`
-the current `2027-03`, and `2027-04`, which only adds the lines on steps and distance shared, in
+`consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01`, `2027-02`,
+the current `2027-03`, and the two that only add lines, `2027-04` on steps and distance shared and
+`2027-05` on the week ahead, in
 `src/consent/store.ts`) is on record here AND Automatos has taken the
 record. The routes marked "photos" also need `PHOTOS_CONSENT_VERSION` (`2027-02` or later, the
 wording that names photos) on record in both places: 403 `photos_consent_required`
@@ -182,9 +183,10 @@ wording that names photos) on record in both places: 403 `photos_consent_require
 carry a health figure (a shared percent, a coach turn with the week) need `HEALTH_CONSENT_VERSION`
 (`2027-03`): 403 `health_consent_required` (`src/consent/health.ts`). Steps and distance shared
 need `ACTIVITY_CONSENT_VERSION` (`2027-04`): 403 `activity_consent_required`
-(`src/consent/activity.ts`). `CURRENT_CONSENT_VERSION` stays `2027-03` while `2027-04` only adds to
-it: an app that reads `consent.current` and knows `2027-03` carries on, and `/v1/me` says whether
-the person agreed to the new lines (`consent.activity`). An older wording sent after a
+(`src/consent/activity.ts`). What PRD-004 keeps needs `2027-05`: 403 `more_consent_required`
+(`src/consent/more.ts`; docs/api.md lists the routes), and the weekly marks skip a person without it.
+`CURRENT_CONSENT_VERSION` stays `2027-03` while the later two only add to it: an app that reads `consent.current` and knows `2027-03` carries on, and `/v1/me` says whether
+the person agreed to the new lines (`consent.activity`, `consent.more`). An older wording sent after a
 newer one changes nothing: the later one stays on record. Pushes and the round-up reach every
 member who agreed to a wording the gate takes, not only the current one. `src/routes/v1.ts` is
 the one table of `/v1` routes, each marked gated or open; `src/__tests__/consent-gate.test.ts`

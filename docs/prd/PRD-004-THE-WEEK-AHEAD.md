@@ -1,12 +1,12 @@
 # PRD-004: The week ahead
 
-| Field    | Value                                                                                                                                                                                                                                              |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status   | Written on Gerard's picks: four main features and four that ride along. Not built                                                                                                                                                                  |
-| Extends  | [PRD-001](PRD-001-FOURTEEN.md), [PRD-002](PRD-002-EVERY-DAY.md) and [PRD-003](PRD-003-THE-FULL-APP.md). Their decisions and rules stand. Where this page changes one, section 9 says so                                                            |
-| Contract | Each story's routes are below. The build moves them into [docs/api.md](../api.md), which is the page the app and the server are held to                                                                                                            |
-| Delivery | One branch, one pull request, one merge. The server deploys on the merge; the app's part reaches phones **over the air**. The one native change (section 10) is two lines of the privacy manifest, which ride the next build. No new native module |
-| Needs    | No change in Automatos (section 8). Two persona changes. Section 17 lists what Gerard still has to choose                                                                                                                                          |
+| Field    | Value                                                                                                                                                                                                                                                                                                    |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status   | Written on Gerard's picks: four main features and four that ride along. Built on `feat/week-ahead` (17 Dec 2026), but for the pictures of the moves (US-414), whose list is empty until section 16's first line is settled, and the privacy manifest (section 10), which waits for the next native build |
+| Extends  | [PRD-001](PRD-001-FOURTEEN.md), [PRD-002](PRD-002-EVERY-DAY.md) and [PRD-003](PRD-003-THE-FULL-APP.md). Their decisions and rules stand. Where this page changes one, section 9 says so                                                                                                                  |
+| Contract | Each story's routes are below. The build moves them into [docs/api.md](../api.md), which is the page the app and the server are held to                                                                                                                                                                  |
+| Delivery | One branch, one pull request, one merge. The server deploys on the merge; the app's part reaches phones **over the air**. The one native change (section 10) is two lines of the privacy manifest, which ride the next build. No new native module                                                       |
+| Needs    | No change in Automatos (section 8). Two persona changes. Section 17 lists what Gerard still has to choose                                                                                                                                                                                                |
 
 ## 1. What this adds
 
@@ -527,7 +527,7 @@ Each is my call until Gerard says otherwise.
 
 ## 16. Not checked
 
-- wger's terms of service page (https://wger.de/en/software/terms-of-service) was behind a browser check when read and could not be read. The licences above come from wger's README, its API documentation and its own licence list. To be read in a browser before the first picture is fetched.
+- wger's terms of service page (https://wger.de/en/software/terms-of-service) was behind a browser check when read and could not be read. The licences above come from wger's README, its API documentation and its own licence list. To be read in a browser before the first picture is fetched. wger's `robots.txt` also refuses crawlers the path its API is on, while its README and API documentation offer it to other applications: Gerard decides before the list is filled.
 - Apple's rule 5.1.3 on health and fitness data used for analysis, and Health Connect's policy on the same: from memory, not read today. Decision 4 is the careful choice until they are read.
 - Whether Play files a goal's money-kept figure under "Other financial info": its help page was not read today.
 - That a PNG from the share sheet posts as a story on Instagram on both phones: a device check.
