@@ -59,6 +59,7 @@ import { CHAT_COPY } from './strings';
 import { AddPhotoSheet } from '../photos/AddPhotoSheet';
 import { PhotoDraftCard } from '../photos/PhotoDraftCard';
 import { useChat, type Chat } from './use-chat';
+import { useLineRefresh } from './use-line-refresh';
 import { useDraft } from './use-draft';
 import { usePhotoBox, type PhotoBox } from './use-photo-box';
 
@@ -157,6 +158,7 @@ function GroupChat({ group, groupRead, tap }: GroupChatProps) {
   const focus = useTapFocus(tap, chat.readNow);
   useShownToPushes(group.id, chat);
   useChatSeen(group.id, chat.onScreen);
+  useLineRefresh(group.id, chat.timeline.items);
   useAnnounce(box.refusal?.words, box.refusal !== null);
   const send = () => {
     focus.clear();
