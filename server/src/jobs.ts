@@ -4,11 +4,13 @@
 // row (push/jobs.ts), an erase's claim (people/erase.ts), an owed room call's claim
 // (groups/room-work.ts), a warm-up for a group that waits (groups/warm-up.ts: the group's row lock),
 // a season's line (groups/season-lines.ts: the line's unique index), the week's challenge row
-// (challenges/week.ts); deleting old reports, old plans (plans/store.ts), drafts' receipts past a
+// (challenges/week.ts), a week plan's day (plans/week-job.ts: the row deleted), a big night's push
+// (big-nights/jobs.ts: pushed_at); deleting old reports, big nights two days past, old plans (plans/store.ts), drafts' receipts past a
 // day (drafts/receipts.ts), photos past their time (photos/jobs.ts) or the hashes of erased
 // accounts past theirs (people/erased.ts), or shared percents and shared steps and distance past theirs (weight/store.ts, activity/store.ts), twice
 // deletes nothing more. One job's failure never stops the others.
 
+import { forgetBigNights, pushBigNights } from './big-nights/jobs.js';
 import { runChallenges } from './challenges/week.js';
 import { expirePhotos } from './photos/jobs.js';
 import { runRoundUps } from './chat/round-up.js';
@@ -19,6 +21,7 @@ import { writeSeasonLines } from './groups/season-lines.js';
 import { startWarmUps } from './groups/warm-up.js';
 import { finishErases } from './people/erase.js';
 import { PLANS_KEPT_DAYS } from './plans/store.js';
+import { turnWeekPlans } from './plans/week-job.js';
 import { pushTrainedToday, readReceipts } from './push/jobs.js';
 
 /** How often main.ts runs them. */
@@ -60,6 +63,9 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['trained-today', () => pushTrainedToday(deps, now)],
     ['challenges', () => runChallenges(deps, now)],
     ['plans', () => deleteOldPlans(deps, now)],
+    ['week-plans', () => turnWeekPlans(deps, now)],
+    ['big-nights', () => pushBigNights(deps, now)],
+    ['big-nights-gone', () => forgetBigNights(deps, now)],
     ['draft-receipts', () => deps.chat.receipts.deleteOld(now).then(() => undefined)],
     ['receipts', () => readReceipts(deps, now)],
     ['reports', () => deleteOldReports(deps, now)],

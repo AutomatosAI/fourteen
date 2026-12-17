@@ -5,7 +5,10 @@
 //
 // A write takes the group's lines, then the member's row (the order leaving takes them), and writes
 // only while the membership has not ended. One plan goes to each of a person's groups that takes it
-// (docs/api.md, "More than one group"), in one transaction, the groups in id order (inEveryGroup). Plans older than PLANS_KEPT_DAYS are deleted by the jobs:
+// (docs/api.md, "More than one group"), in one transaction, the groups in id order (inEveryGroup). A
+// plan written or taken back for a day takes the place of that day's row in the week plan
+// (plans/week-store.ts), so a day taken back never comes back at noon; the week's last day taken back
+// takes its `week_planned` line too. Plans older than PLANS_KEPT_DAYS are deleted by the jobs:
 // each becomes a tombstone (a removed line with no member, day or data, as delete all leaves), so a
 // poll can still say it went, and its cheers go.
 
@@ -17,6 +20,7 @@ import { COLUMNS, lineOf, lockLines, NEXT_SEQ, type EventLine } from '../chat/ev
 import type { PlanData } from '../chat/event-data.js';
 import { inEveryGroup, lockCurrent, type GroupTarget } from '../groups/current-member.js';
 import type { Db, Queryable } from '../people/db.js';
+import { weekLineBackIn } from './week-line.js';
 
 export const PLANS_KEPT_DAYS = 7;
 
@@ -46,8 +50,11 @@ const HeldRow = z.object({ id: z.string(), removed: z.boolean() });
 const IdRow = z.object({ id: z.string() });
 const GroupRow = z.object({ group_id: z.string() });
 
+const WAITING_GONE = 'DELETE FROM week_plans WHERE member_id = $1 AND day = $2';
+
 /** Inside a transaction holding the group's lines and the member's row: the plan written. */
-async function putIn(tx: Queryable, groupId: string, memberId: string, data: PlanData, at: Date): Promise<PlanWritten> {
+export async function putIn(tx: Queryable, groupId: string, memberId: string, data: PlanData, at: Date): Promise<PlanWritten> {
+  await tx.query(WAITING_GONE, [memberId, data.date]);
   const found = await tx.query(
     `SELECT id, (removed_at IS NOT NULL) AS removed FROM chat_events WHERE member_id = $1 AND day = $2 AND type = 'plan'`,
     [memberId, data.date],
@@ -78,8 +85,9 @@ async function put(db: Db, groupId: string, memberId: string, data: PlanData, at
   });
 }
 
-/** Inside a transaction holding the group's lines: the plan taken back, its cheers with it. */
-async function removeIn(tx: Queryable, memberId: string, day: string, at: Date): Promise<void> {
+/** Inside a transaction holding the group's lines: the day's plan, or its row in the week plan, taken
+ * back, its cheers with it, and the week's line when it was the week's last day. */
+export async function removeIn(tx: Queryable, memberId: string, day: string, at: Date): Promise<void> {
   const taken = await tx.query(
     `UPDATE chat_events SET removed_at = $3, seq = ${NEXT_SEQ}
       WHERE member_id = $1 AND day = $2 AND type = 'plan' AND removed_at IS NULL RETURNING id`,
@@ -87,6 +95,8 @@ async function removeIn(tx: Queryable, memberId: string, day: string, at: Date):
   );
   const ids = taken.rows.map((row) => IdRow.parse(row).id);
   if (ids.length > 0) await tx.query('DELETE FROM cheers WHERE event_id = ANY($1::uuid[])', [ids]);
+  await tx.query(WAITING_GONE, [memberId, day]);
+  await weekLineBackIn(tx, memberId, day, at);
 }
 
 async function remove(db: Db, groupId: string, memberId: string, day: string, at: Date): Promise<void> {

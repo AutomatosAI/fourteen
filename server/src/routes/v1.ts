@@ -34,12 +34,14 @@ import { postReport } from './reports.js';
 import { deleteBookItem, deleteBookShare, getBook, postBook, postBookCopy, putBookShare } from './book.js';
 import { postChallengeSwap } from './challenge.js';
 import { deleteCheer, putCheer } from './cheers.js';
+import { deleteBigNight, putBigNight } from './big-nights.js';
 import { postRecipeDraft, postWorkoutDraft } from './drafts.js';
 import { deletePlan, putPlan } from './plans.js';
 import { getNotifications, getSharing, putNotifications, putSharing } from './switches.js';
 import { photosConsent } from '../photos/consent.js';
 import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPhoto } from '../photos/routes.js';
 import { postPhoto } from '../photos/upload.js';
+import { deleteWeekPlanDay, getWeekPlan, postWeekProposal, putWeekPlan } from './week-plan.js';
 import { getBoards, getMyDays, getToday } from './today.js';
 import { deleteWeightShare, putWeightShare } from './weight-share.js';
 import { deleteActivityShare, putActivityShare } from './activity-share.js';
@@ -124,6 +126,19 @@ function everyDayRoutes(deps: AppDeps): readonly V1Route[] {
   ];
 }
 
+/** PRD-004's week: the week plan and big nights told to a group, the writes behind the write limit. */
+function weekRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'POST', path: '/v1/week-plan/proposal', gated: true, handler: postWeekProposal(deps) },
+    { method: 'GET', path: '/v1/week-plan', gated: true, handler: getWeekPlan(deps) },
+    { method: 'PUT', path: '/v1/week-plan', gated: true, before: writes, handler: putWeekPlan(deps) },
+    { method: 'DELETE', path: '/v1/week-plan/days/:date', gated: true, before: writes, handler: deleteWeekPlanDay(deps) },
+    { method: 'PUT', path: '/v1/big-nights/:date', gated: true, before: writes, handler: putBigNight(deps) },
+    { method: 'DELETE', path: '/v1/big-nights/:date', gated: true, before: writes, handler: deleteBigNight(deps) },
+  ];
+}
+
 /** Photos (photos/): behind the photos' own consent too; the writes behind the write limit. */
 function photoRoutes(deps: AppDeps, chat: AppDeps & Readonly<{ reads: ReturnType<typeof sharedReads> }>): readonly V1Route[] {
   const consent = photosConsent(deps);
@@ -177,6 +192,7 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'DELETE', path: '/v1/pint/follow-up', gated: true, handler: deletePintFollowUp(deps) },
     ...sliceDRoutes(deps),
     ...everyDayRoutes(deps),
+    ...weekRoutes(deps),
     ...photoRoutes(deps, chat),
     ...weightShareRoutes(deps),
   ];

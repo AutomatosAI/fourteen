@@ -5,8 +5,9 @@
 // GET /v1/today       everything the Today place shows, with the pint button's follow-up, the
 //                     count of the last seven days' presses (only the person's), the week's
 //                     challenge, the challenges done this season and who is in today and
-//                     tomorrow (challenges/view.ts, plans/view.ts), and the picture on the person's
-//                     check-in of today (photos/).
+//                     tomorrow (challenges/view.ts, plans/view.ts), the picture on the person's
+//                     check-in of today (photos/), and their own big night today, when they told a
+//                     group (big-nights/).
 // GET /v1/me/days     the person's own days, from a date to a date (at most 92 days).
 // GET /v1/boards      every board, the crowns, the season's end, the weight board (weight/board.ts:
 //                     the shared percents' figures that count, never a score), the season week by
@@ -80,6 +81,12 @@ export async function groupInputOf(
   };
 }
 
+/** The person's own told night today, whichever of their groups they told; only they read it here. */
+async function bigNightOf(deps: TodayDeps, person: Person, today: string): Promise<Readonly<{ kind: string }> | null> {
+  const kind = await deps.chat.bigNights.nightOn(person.id, today);
+  return kind === null ? null : { kind };
+}
+
 /** Today's answer for the person in the group the ask means (GET /v1/today, and the challenge swap's
  * answer), with what is the person's own from all their groups (today-several.ts). */
 export async function todayAnswerOf(deps: TodayDeps, person: Person, ask: GroupAsk): Promise<Readonly<Record<string, unknown>>> {
@@ -97,6 +104,7 @@ export async function todayAnswerOf(deps: TodayDeps, person: Person, ask: GroupA
     challenge: await challengeTodayOf(deps, state, input, viewer),
     challengesDone: await challengesDoneOf(deps, state, input, viewer),
     plans: own.plans,
+    bigNight: await bigNightOf(deps, person, today),
   };
 }
 

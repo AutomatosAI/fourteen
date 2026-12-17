@@ -14,7 +14,7 @@ import { ACTIVITY_CONSENT_VERSION, CURRENT_CONSENT_VERSION } from '../consent/st
 import { clerkHashOf, ERASED_KEPT_MS } from '../people/erased.js';
 import { bearer, errorOf, harness, type Harness } from './support/harness.js';
 import { block, deleteAll, memberIdOf, postMessage, putToken, report, timeline, tokenFor } from './support/actions.js';
-import type { Someone } from './support/people.js';
+import { agreedToMore, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { answerDry, checkIn, joinsNow, seasonGroup, setClock, setTargets } from './support/season.js';
 import { postPhotoLine, uploaded } from '../photos/__tests__/support/photo-calls.js';
@@ -30,6 +30,7 @@ afterAll(() => db.close());
 const KNOWN_TABLES = [
   'activity_shares',
   'activity_weeks',
+  'big_nights',
   'blocks',
   'book_items',
   'book_shares',
@@ -67,6 +68,7 @@ const KNOWN_TABLES = [
   'round_up_asks',
   'seasons',
   'turn_leases',
+  'week_plans',
   'weight_shares',
 ];
 
@@ -96,7 +98,8 @@ type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: str
 /** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, her week's steps shared, a dry answer, check-ins, a pint, a token, a
  * message, a photo line and an unused photo, a coach thread, a workout drafted, kept and shared
  * (Sam saves a copy), cheers both ways, a plan, blocks both ways, a report made and two about her
- * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown. */
+ * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown; then her week
+ * planned (a day of it later than tomorrow, so it waits) and a big night told to the group. */
 async function aWeekOfAna(h: Harness): Promise<World> {
   setClock(h, '2027-01-04T06:00:00Z');
   const { sam } = await seasonGroup(h);
@@ -134,8 +137,16 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   await h.roundUps();
   setClock(h, '2027-01-11T12:00:00Z');
   await h.roundUps();
+  await theWeekAheadOfAna(h, ana);
   await h.idle();
   return { sam, bob, ana, anaMember };
+}
+
+async function theWeekAheadOfAna(h: Harness, ana: Someone): Promise<void> {
+  await agreedToMore(h, ana);
+  const week = { week: '2027-01-11', days: [{ date: '2027-01-15', part: 'evening', type: 'run' }] };
+  expect((await h.request({ method: 'PUT', url: '/v1/week-plan', headers: ana.headers, payload: week })).statusCode).toBe(200);
+  expect((await h.request({ method: 'PUT', url: '/v1/big-nights/2027-01-16', headers: ana.headers, payload: { kind: 'wedding' } })).statusCode).toBe(204);
 }
 
 /** Ana's part B: a draft (its conversation never kept here, erased in Automatos by her id), a
