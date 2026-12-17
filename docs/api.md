@@ -43,11 +43,12 @@ The person for this session, made on their first call.
     "chefPhotos": false,
     "coaches": ["auto", "trainer", "chef", "physio", "sleep"]
   },
-  "offer": null
+  "offer": null,
+  "counting": true
 }
 ```
 
-`displayName` is `null` until set. `consent.agreed` is true only when a wording the server still takes (`2027-01`, `2027-02` or `2027-03`) is on record on the server **and** in Automatos. `consent.photos` is true when a wording that names photos (`2027-02` or later) is on record in both places: a person who agreed only to `2027-01` uses everything as before, and is asked for the new wording before their first photo. `consent.health` is the same for the wording that names the weight percent and the week's averages (`2027-03`): a person without it is asked before either switch is turned on. `consent.activity` is the same for the wording that names steps and distance shared with a group (`2027-04`): a person without it is asked before either of those switches is turned on. `consent.current` stays `2027-03` while `2027-04` only adds to it, so an app that knows `2027-03` and not `2027-04` carries on as before. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `groups` are the person's current groups, the one joined first first, `[]` when in none; `mark` is opaque and changes when something new shows to the person on that group's timeline, for the dot beside a group with news (the phone keeps the last one it saw). It does not change for what the person did themselves, nor for a check-in, a plan or a challenge done of a member who keeps their check-ins private or has stepped back: the timeline does not show it, so nothing says when they trained. A line a [block](#block) hides does not change it either. `group` is the first of them without its `mark`, `null` when the person is in none: an app older than `groups` reads it as before. `targets` is the person's latest targets (`PUT /v1/me/targets`), the same in every group of theirs, or `null` until set or while in no group. `capabilities.chefPhotos` is the server setting `COACH_PHOTOS` (off unless set): while it is false the app offers no photo to a coach. `capabilities.coaches` are the coaches this server has, in this order: `auto`, `trainer` and `chef` always, `physio` and `sleep` each when its agent is set; the app shows no other. `offer` is the app the [offer card](#the-offer) names, or `null`. An app older than a field ignores it.
+`displayName` is `null` until set. `consent.agreed` is true only when a wording the server still takes (`2027-01`, `2027-02` or `2027-03`) is on record on the server **and** in Automatos. `consent.photos` is true when a wording that names photos (`2027-02` or later) is on record in both places: a person who agreed only to `2027-01` uses everything as before, and is asked for the new wording before their first photo. `consent.health` is the same for the wording that names the weight percent and the week's averages (`2027-03`): a person without it is asked before either switch is turned on. `consent.activity` is the same for the wording that names steps and distance shared with a group (`2027-04`): a person without it is asked before either of those switches is turned on. `consent.current` stays `2027-03` while `2027-04` only adds to it, so an app that knows `2027-03` and not `2027-04` carries on as before. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `groups` are the person's current groups, the one joined first first, `[]` when in none; `mark` is opaque and changes when something new shows to the person on that group's timeline, for the dot beside a group with news (the phone keeps the last one it saw). It does not change for what the person did themselves, nor for a check-in, a plan or a challenge done of a member who keeps their check-ins private or has stepped back: the timeline does not show it, so nothing says when they trained. A line a [block](#block) hides does not change it either. `group` is the first of them without its `mark`, `null` when the person is in none: an app older than `groups` reads it as before. `targets` is the person's latest targets (`PUT /v1/me/targets`), the same in every group of theirs, or `null` until set or while in no group. `capabilities.chefPhotos` is the server setting `COACH_PHOTOS` (off unless set): while it is false the app offers no photo to a coach. `capabilities.coaches` are the coaches this server has, in this order: `auto`, `trainer` and `chef` always, `physio` and `sleep` each when its agent is set; the app shows no other. `offer` is the app the [offer card](#the-offer) names, or `null`. `counting` is the person's own "Count me in Fourteen's totals" ([The weekly counts](#the-weekly-counts)), `true` until they turn it off, whichever wording they agreed to. An app older than a field ignores it.
 
 ### `POST /v1/consent`
 
@@ -64,6 +65,10 @@ Body `{ "version": "2027-03" }`. Records that the person agreed to that wording 
 `2027-05` only adds to `2027-04`: the week plan, big nights, Chef's dinners and programmes the server keeps, "Count me in" a league, the goal's figure, "training now" and the weekly marks. `consent.more` is true when it is on record in both places. `consent.current` stays `2027-03`, for an older app. A new person on an app that holds it agrees to it at the start; a person already in is shown its lines once on Today, and again at the first thing that needs it.
 
 These answer `403 more_consent_required` without it: `PUT /v1/week-plan`, `PUT /v1/big-nights/{date}`, `POST /v1/dinners/drafts`, `PUT /v1/dinners/{week}`, `POST /v1/programmes/drafts`, `POST /v1/programmes`, `PUT /v1/me/league-count` with `on: true`, `PUT /v1/me/goal-share`, and `PUT /v1/me/sharing` that turns `tellOnStart` on. Reading, taking back, deleting and turning off never do. A person without it is in no weekly mark and no total.
+
+### `PUT /v1/me/counting`
+
+Body `{ "on": false }`. "Count me in Fourteen's totals", for the person, in every group. `204`, also when it was already so. Any agreement will do: it does not need `2027-05`. `GET /v1/me` says how it stands (`counting`). What it counts, and what turning it off deletes, is [The weekly counts](#the-weekly-counts).
 
 ### `PUT /v1/me/name`
 
@@ -330,7 +335,8 @@ Everything the Today place shows, worked out by the server.
       }
     ],
     "tomorrow": []
-  }
+  },
+  "trainingNow": [{ "memberId": "…", "displayName": "Bob", "you": false }]
 }
 ```
 
@@ -351,6 +357,7 @@ Everything the Today place shows, worked out by the server.
 - `pint` carries the follow-up, when one is waiting ([The next morning](#the-next-morning)), and the count of presses.
 - `challenge` is the current week's challenge, `null` when the week has none (yet); `challengesDone` counts the person's this season ([The week's challenge](#the-weeks-challenge)).
 - `plans` is who is in today and tomorrow on the group's clock, in the order the plans were made ([Plans](#plans)).
+- `trainingNow` is who else in this group started a workout in the last 90 minutes, the earliest start first, `[]` for nobody ([Training now](#training-now)).
 
 ### `GET /v1/me/days?from=2027-01-01&to=2027-01-31`
 
@@ -928,17 +935,32 @@ The line carries `"cheers": { "count", "you", "by": [member] }`, oldest cheer fi
 - The first plan of tomorrow in the group, by a member who shares check-ins, is pushed to the others (`plan`). A later plan, a change or a plan taken back and made again pushes nothing.
 - A plan's line goes when the plan is taken back. Plans for days more than 7 days ago are deleted, their lines with them (a poll lists them in `gone`).
 
+## Training now
+
+### `POST /v1/training-now`
+
+The person has started the player. No body (an empty object is taken; anything in it is `400 invalid_request`), and no group: a `?group=` is not read. `204` always, whoever was told, so the app shows nothing and waits for nothing: in no group, with the switch off in every one, or offline a moment before, the workout is the same.
+
+It is told in each of the person's groups where they turned `tellOnStart` on and share `checkIns` ([What the group sees](#what-the-group-sees)), and have not stepped back. There:
+
+- **Today.** The others' `GET /v1/today` lists them in `trainingNow` for 90 minutes. Never the person's own: `you` is always `false`. Nobody whom the person blocked, or who blocked them, is shown it.
+- **The push.** The others get `training_now`, "{Name} is training now. Join in?" ([What is pushed](#what-is-pushed)): once however many groups they share, and at most once a person starting in any 3 hours, across all their groups. A start inside the 3 hours begins Today's 90 minutes again and pushes nobody.
+- There is no line on the timeline, and nothing says when the person started or what they are doing.
+
+Turning `tellOnStart` or `checkIns` off, stepping back, leaving and deleting everything take the person out of `trainingNow` at once. The server keeps a start for 2 hours, then deletes it. Finishing or stopping the workout sends nothing: the 90 minutes are the end of it.
+
 ## What the group sees
 
 ### `GET /v1/me/sharing`, `PUT /v1/me/sharing`
 
-The person's switches in their current group, kept on their membership: `{ "checkIns": true, "dryDays": true, "tellOnCheckIn": true, "steppedBack": false, "weight": null, "steps": false, "distance": false }`. The first three are `true` when they join, and `PUT` takes all three; `steppedBack` ([Step back](#step-back)) may be left out, and then stays as it is. `weight` is what they share ([Share as percent](#share-as-percent)), `{ "counts": -1.6 }` or `null`; a `PUT` that carries it is `400 invalid_request`. `steps` and `distance` say whether the person shares that week's total ([Steps and distance shared](#steps-and-distance-shared)); they are changed only by those routes, and a `PUT` that carries either is `400 invalid_request`. The answer is the same shape. `404 no_group`. A new membership starts as if new.
+The person's switches in their current group, kept on their membership: `{ "checkIns": true, "dryDays": true, "tellOnCheckIn": true, "tellOnStart": false, "steppedBack": false, "weight": null, "steps": false, "distance": false }`. The first three are `true` when they join, and `PUT` takes all three; `tellOnStart` is `false` when they join. `tellOnStart` and `steppedBack` ([Step back](#step-back)) may be left out of a `PUT`, and then each stays as it is: an app that does not know one changes nothing about it. `weight` is what they share ([Share as percent](#share-as-percent)), `{ "counts": -1.6 }` or `null`; a `PUT` that carries it is `400 invalid_request`. `steps` and `distance` say whether the person shares that week's total ([Steps and distance shared](#steps-and-distance-shared)); they are changed only by those routes, and a `PUT` that carries either is `400 invalid_request`. The answer is the same shape. `404 no_group`. A new membership starts as if new.
 
 - `checkIns` off: the person's check-in, plan and challenge-done lines are on nobody else's timeline, in no push and in nothing sent to Automatos; their plans are in nobody else's Today, they are in no one else's `doneBy`, and `everyone_trains` does not count them. They are on no sessions board, not counted in the group's sessions bar, and other members read their `trained` in Today as `null`.
 - `dryDays` off: the person is on no dry-days board, not counted in the group's dry-days bar, and their dry days are in nothing sent to Automatos.
 - Either one off takes the person off the score boards (the score is the two together): no rank, no crown, not most improved, not last place, and not in the week table Automatos is given. The crown goes to the highest score among the people on the score board. It is worked out live: switching back on puts them back, past weeks included.
 - In the timeline's `crown` and `round_up` lines, only the members on the score board now are named, for every reader: a crown whose holders are all off it is not shown. When a member goes on or off the score board those lines come again in the next poll (or in `gone`).
 - `tellOnCheckIn` off: no `check_in` push when they check in. The line is still on the timeline.
+- `tellOnStart` on ("Tell the group when I start a workout"): the group is told when they start the player ([Training now](#training-now)), while `checkIns` is on too. It is off until the person turns it on. A `PUT` that turns it on (`true` where it was `false`) without the wording that names it ([The wording `2027-05`](#the-wording-2027-05)) is `403 more_consent_required`, and changes nothing else it carried. Turning it off, and a `true` where it was already on, never need it.
 - A pint line is chosen at each press (`tell`), so no switch covers it.
 - The person's own timeline, Today and month are unchanged: their own figures are theirs.
 
@@ -949,7 +971,8 @@ In `GET /v1/boards` such a person is still in `people`, with `"onScoreBoard": fa
 `steppedBack` takes the person out of the group's race and leaves them in its chat. While it is `true`, in that group:
 
 - To everyone else it is exactly as if `checkIns` and `dryDays` were both off: every answer another member can read, every line and every word given to a coach or the round-up is the same for the two. Nothing anywhere says that a person stepped back or came back. They are not on the weight board either. The group's targets do not move.
-- The race's pushes do not reach them: `check_in`, `plan`, `challenge_set` and `trained_today`. `mention`, `message`, `pint`, `round_up` and `cheer` do.
+- The group is not told when they start a workout, whatever `tellOnStart` says.
+- The race's pushes do not reach them: `check_in`, `plan`, `challenge_set`, `trained_today` and `training_now`. `mention`, `message`, `pint`, `round_up` and `cheer` do.
 - Their own Today, month and streak are unchanged.
 
 Their own switches and their shared percent are kept as they left them and hold again when they come back, past weeks included. The crown goes to the next person at once, as with the switches.
@@ -1006,7 +1029,7 @@ Kilos are never sent, so they are never in this table.
 
 ## Push
 
-The server pushes through Expo's push service. A push's title is the group's name. Its body is fixed words filled only with display names and facts the group already sees: never a message's text, a score, a count of dry days or any private number. Its `data` is `{ "kind", "groupId", "id" }`: `id` is the timeline item's `id` where there is one (a message, or the check-in, pint, plan, challenge or cheered line), and is left out otherwise. An old app build reads a `kind` it does not know as a push with nowhere to open: the phone shows it, and a tap opens the app as it is. The app opens the group chat at that item.
+The server pushes through Expo's push service. A push's title is the group's name. Its body is fixed words filled only with display names and facts the group already sees: never a message's text, a score, a count of dry days or any private number. Its `data` is `{ "kind", "groupId", "id" }`: `id` is the timeline item's `id` where there is one (a message, or the check-in, pint, plan, challenge or cheered line), and is left out otherwise (a `training_now` has none: the app opens Today). An old app build reads a `kind` it does not know as a push with nowhere to open: the phone shows it, and a tap opens the app as it is. The app opens the group chat at that item.
 
 ### `PUT /v1/me/push-token`, `DELETE /v1/me/push-token`
 
@@ -1019,14 +1042,20 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 ### `GET /v1/me/notifications`, `PUT /v1/me/notifications`
 
 ```json
-{ "friendsCheckIns": true, "quietHours": { "from": "22:00", "to": "07:00" }, "muted": false }
+{
+  "friendsCheckIns": true,
+  "friendsTrainingNow": true,
+  "quietHours": { "from": "22:00", "to": "07:00" },
+  "muted": false
+}
 ```
 
 - `friendsCheckIns`: whether other members' check-ins are pushed to the person. Kept on the person.
+- `friendsTrainingNow`: whether other members' starts are ([Training now](#training-now)). Kept on the person. It changes the push only, not Today's `trainingNow`.
 - `quietHours`: `HH:MM` to `HH:MM` on the group's clock (the server knows no phone's time zone, and none is sent), or `null` for none. `from` and `to` differ. A window may cross midnight. Kept on the person.
 - `muted`: the mute of the person's current group, kept on the membership: no push of any kind from that group. Everything still shows in the app. With no group, `GET` answers `false` and a `PUT` with `true` is `404 no_group`.
 
-`PUT` takes all three and answers the same shape. Defaults: `true`, 22:00 to 07:00, `false`. The daily dry question is a notification the phone makes itself; the server takes no setting for it.
+`PUT` takes all four and answers the same shape, as it is then. `friendsTrainingNow` may be left out, and then stays as it is: an older app's `PUT` changes nothing about it. Defaults: `true`, `true`, 22:00 to 07:00, `false`. The daily dry question is a notification the phone makes itself; the server takes no setting for it.
 
 ### What is pushed
 
@@ -1041,13 +1070,14 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 | `challenge_set` | "This week's challenge is up."                                                                             | every member, when the week's challenge is set (not on a swap)                                                                                                                                               |
 | `cheer`         | "{Name} cheered you on."                                                                                   | the one whose line was cheered, once a cheerer and line ever, at most one `cheer` push in any 60 minutes                                                                                                     |
 | `plan`          | "{Name} is training tomorrow. Are you in?"                                                                 | every other member, for the first plan of tomorrow in the group, by a member who shares check-ins                                                                                                            |
+| `training_now`  | "{Name} is training now. Join in?"                                                                         | every other member with `friendsTrainingNow` on, when a member who tells the group starts a workout, at most once a person starting in any 3 hours                                                           |
 
 `{type}` is the check-in's type in words (`run` is "a run", as the app says it); a coach is named "Auto", "Trainer" or "Chef".
 
 - A person mentioned gets `mention`, not also `message`. Nobody is pushed about their own post, check-in or press, and the one whose mention started a coach's reply gets no push for that reply.
 - `muted` stops every kind for that group.
-- Nothing about a person is pushed to someone who blocked them, and a mention by a blocked person pushes nothing to the blocker. A `cheer` or a `plan` is not pushed to someone the person blocked either.
-- One thing a person does (a check-in, a plan) is pushed to another once, however many groups they share: through the one the receiver joined first. It does not go through a group where the one who did it does not share check-ins, or that the receiver has muted or stepped back from: the next shared group is tried.
+- Nothing about a person is pushed to someone who blocked them, and a mention by a blocked person pushes nothing to the blocker. A `cheer`, a `plan` or a `training_now` is not pushed to someone the person blocked either.
+- One thing a person does (a check-in, a plan, a start) is pushed to another once, however many groups they share: through the one the receiver joined first. It does not go through a group where the one who did it does not share check-ins (or, for a start, does not tell the group), or that the receiver has muted or stepped back from: the next shared group is tried.
 - Nothing is pushed to, or about, a person who has not agreed to a wording the server still takes or whose delete-all has begun.
 - **Quiet hours:** a push that falls in them is not sent and not kept for later: the timeline has it.
 - **The cap:** at most 12 pushes reach a person in a day, across their groups (the day on the clock of the group the push is about). Past that nothing is sent that day. A push held back by quiet hours, the mute, a block, the 15 minutes or the 60 minutes does not count.
@@ -1070,7 +1100,7 @@ The owner removes a current member. `204`. `403 owner_only`. `404 member_not_fou
 
 Both do the same to the membership:
 
-- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses, shared percent and shared steps and distance (the switches and every week's total) are deleted. Its check-in, pint, joined, plan, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
+- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses, shared percent, shared steps and distance (the switches and every week's total), "training now" and weekly marks ([The weekly counts](#the-weekly-counts)) are deleted. Its check-in, pint, joined, plan, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
 - The person is taken out of the group's room in Automatos at once. If that call fails, the server keeps it owed and tries it again, further apart each time, until Automatos takes it; the next post or round-up puts it right too.
 - What they wrote in the group chat stays, under the name they had (delete all is what removes the words).
 - One `left` line says they are no longer in the group. Leaving and being removed write the same line, and it names nobody who removed anyone.
@@ -1090,13 +1120,34 @@ Open before consent and with no group. `204` when everything is deleted. The ste
 1. The server marks that the delete has begun. From then on every other route answers the person `409 erase_in_progress` (the app shows "Deleting your data" and offers the same call again), and nothing is pushed to them or about them.
 2. Automatos erases the person: their memories, their private conversations (a draft's conversation, whose id the server never keeps, included: Automatos erases by person), the words of their messages in the group chat (each message shows `removed`), their place in the room and their consent record. `502 automatos_unavailable` or `503 automatos_busy` when it could not. While a request of the person's that began before step 1 is still running (a coach turn, a group post, a pint button's turn, a forget-all or a `POST /v1/consent`), this step waits: the call answers `503 automatos_busy` with `Retry-After` (at most 5 seconds) and erases nothing yet, because that request could still write a memory, a conversation or a consent record in Automatos after the erase, and it would stay. The same call carries on once it has finished, and so does the server's own job (below).
 3. Their Clerk account is deleted. `502 server_error` when Clerk could not be reached.
-4. The server deletes its own record: each of their memberships as leaving does (so a group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
+4. The server deletes its own record: each of their memberships as leaving does (so a group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing, notification and counting settings, when they last started a workout, their weekly marks, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
 
 **What delete all leaves.** A report keeps the words (and the picture) it was made about until the report's own time is up (90 days unless the server is set otherwise). If the person made a report, it stays with no reporter. If a report is about a message they wrote, their id goes from it and the words they wrote stay in it until then. Nothing else of theirs is kept by the server, apart from the hash above for its hour: each of their event lines stays only as an empty row with no member and no data, so a poll can drop it. What other members, or a coach, wrote in the group chat stays as it was, even where it names them.
+
+A week's [totals](#the-weekly-counts) that counted the person stay as they are: they hold numbers of people, with no person or group in them, so there is nothing of the person's in them to find or take out.
 
 After the `204`, a session token made before the delete (on this phone or another one signed into the account) is answered `401 unauthorized` on every route, and makes nothing. For that, the server keeps a one-way hash of the Clerk account's id (never the id) for an hour and two minutes, the longest such a token can still be accepted, then deletes it. A Clerk-only delete (a Clerk account the server never saw) keeps the same.
 
 If step 3 has run (the Clerk account is gone, so the phone can no longer call), the server finishes step 4 itself within a few minutes. A delete that has begun and is not finished is also finished by the server itself after 10 minutes. The phone clears itself after the `204`.
+
+## The weekly counts
+
+What the server counts of how the app is used: no route reads it, and no part of it is shown to anyone in the app. Whoever runs the server reads the totals from its shell (`server/README.md`, "The weekly counts"). There is no analytics kit, in the app or on the server, and the app sends nothing for it: each mark is made by a call the app makes anyway.
+
+**A mark** is yes or no, for one membership and one week (the group's own Monday to Sunday), in the week the call came in:
+
+| Mark         | Set by                                                                                                                                        | In                                                                                                  |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Opened       | `GET /v1/today`                                                                                                                               | every group of the person's                                                                         |
+| Checked in   | `POST /v1/check-ins` with `"source": "manual"` (by hand, or from the player's finish). One read from Apple Health or Health Connect sets none | the groups that took it                                                                             |
+| Dry answer   | `PUT /v1/dry-days/{date}`: that it was answered, never what                                                                                   | the groups that took it                                                                             |
+| Used a coach | a coach's turn, a draft, a pint press that is kept, or a post in the group chat that mentions a coach                                         | every group of the person's; a press and a post in the group chat, the group they were made in only |
+
+No mark holds a time, an answer, a check-in's day, type or minutes, or a word. Taking a check-in back does not take its mark back. A mark never holds up the call it rides on and never makes it fail.
+
+**Who is counted.** A person who agreed to the wording that names this ([The wording `2027-05`](#the-wording-2027-05)) and has not turned `counting` off ([`PUT /v1/me/counting`](#put-v1mecounting)). Nobody else has a mark or is in a total. Turning it off deletes every mark the person has, the running week's and any not yet added to the totals. Turned on again, the person is counted from the week they turned it on.
+
+**After the week.** When a group's week is final (noon on the Monday after it, on the group's clock), its marks are added into totals and deleted. A total is kept for each week the groups were started in, size of group (1, 2 to 4, 5 to 9, 10 to 20) and number of weeks since: how many groups, how many people were counted and how many of those had each mark. It names no group and no person. Leaving and delete all before then delete the marks, and the person is in no total of that week; a group that is gone by then is in none. Totals are kept for two years from the end of their week.
 
 ## Block
 
