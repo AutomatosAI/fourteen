@@ -47,8 +47,8 @@ describe('who it reaches', () => {
 
   it('a coach is given no goal, and no week plan of a person who keeps check-ins private', () => {
     const all = [planned, night, joined, crown, goal, reached];
-    expect(linesForAutomatos(all, audience())).toEqual([planned, night, joined, crown]);
-    expect(linesForAutomatos(all, audience({ checkIns: new Set() }))).toEqual([night, joined, crown]);
+    expect(linesForAutomatos(all, audience(), new Set())).toEqual([planned, night, joined, crown]);
+    expect(linesForAutomatos(all, audience({ checkIns: new Set() }), new Set())).toEqual([night, joined, crown]);
   });
 });
 

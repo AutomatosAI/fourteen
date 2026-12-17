@@ -15,6 +15,12 @@
 // - the week's averages: passed on with one private message and kept nowhere here (US-305);
 // - steps and distance shared: one total a week a kind, gone when sharing stops, on leaving, on
 //   delete all and 30 days after its season ends (activity/store.ts); never scored, never sent on;
+// - the week ahead (PRD-004): a week plan's days go at noon the day before or once gone by
+//   (plans/week-job.ts), a told big night two days after its date (big-nights/jobs.ts), the week's
+//   dinners 14 days after their week (dinners/store.ts), a start of a workout after 2 hours
+//   (training/store.ts), a goal and its figures 30 days after the season or their last change
+//   (goals/store.ts), the weekly marks when the week is counted and the totals after two years
+//   (usage/); which facts Auto is given are chat/ahead-facts.ts and leagues/words.ts;
 // - the alcohol line and the group rules are the app's, word for word (src/welcome/strings.ts).
 
 export interface LegalSection {
@@ -65,7 +71,12 @@ export const PRIVACY: LegalPage = {
         'If you share your weight as a percent with a group: the figure its board shows and the week before’s, only while you share it. Never your weight itself.',
         'If you share your steps or your distance with a group: one total a week (your steps, or the kilometres of your sessions), only while you share it. Never a single day or session.',
         'Your settings for each group: what it sees, whether you have stepped back from its boards, and whether it is muted.',
-        "The workouts and recipes in your book, the ones you share with a group, the days you say you plan to train, and your cheers.",
+        "The workouts and recipes in your book, the ones you share with a group, the dinners Chef plans for your week and the programmes Trainer writes, if you keep them, the days you say you plan to train, and your cheers.",
+        'A big night ahead, only if you choose to tell a group about it: its date and what kind of night it is.',
+        'That you started a workout, if you switch on telling a group: for two hours.',
+        'Whether you count for your group’s team in a league, if you say “Count me in”.',
+        'If you add the money you kept to a group’s goal: that one figure, only while you add it. Never how many drinks you did not have or what one costs.',
+        'Each week, yes or no to four things: whether you opened Fourteen, checked in by hand, answered the dry question and talked to a coach. Once the week is counted we keep only totals, with no names and no groups in them. Settings has the switch that stops it.',
         'Photos you add to a group, to a check-in or for a coach. We take out the hidden details a photo can carry, such as where and when it was taken, before we keep it.',
         'What the coaches remember from your private chats. You can read it and make them forget it in the app.',
         'A press of the pint button, with a line in a group only if you choose to tell them.',
@@ -76,9 +87,9 @@ export const PRIVACY: LegalPage = {
     {
       heading: 'Why, and your consent',
       lines: [
-        'We use it to run Fourteen for you and your group, and for nothing else. We do not sell it, show ads or track you across other apps.',
+        'We use it to run Fourteen for you and your group, and the weekly totals above to see whether Fourteen works. We use it for nothing else. We do not sell it, show ads or track you across other apps.',
         'Dry days and training say something about your health, so we ask for your consent after you sign in, before any of your answers, check-ins or chats are kept. You can withdraw it at any time by deleting your data in Settings.',
-        'Some things are asked for on their own, and stay off until you turn them on: sharing your weight with a group as a percent, sharing your steps or your distance with a group, and letting the coaches see your week. You can turn each off again at any time.',
+        'Some things are asked for on their own, and stay off until you turn them on: sharing your weight with a group as a percent, sharing your steps or your distance with a group, letting the coaches see your week, telling a group when you start a workout, counting for your group’s team in a league, and adding the money you kept to a group’s goal. You can turn each off again at any time.',
       ],
     },
     {
@@ -86,7 +97,9 @@ export const PRIVACY: LegalPage = {
       lines: [
         'Your weight in kilos. It is never sent to us. If you choose to share it with a group as a percent, your phone works out the change since the season began and sends only that.',
         'Your steps, the distance of a session, your hours asleep and your resting heart rate, if you choose to see them. Fourteen asks for each one on its own, reads it on your phone and shows it only to you. None of it is sent to us unless you let the coaches see your week, and then only as averages, or you share your steps or your distance with a group, and then only that week’s total. Your hours asleep and your resting heart rate are never shared with a group.',
-        'The kilos you lifted, the drinks you did not have and the money you kept.',
+        'The kilos you lifted, how far you have stepped up a programme, the drinks you did not have and what one costs. The money you kept too, unless you add it to a group’s goal, and then only that one figure is sent.',
+        'A big night you keep to yourself. If you ask for a plan of a week with one in it, your phone sends its date and nothing else, so the plan can leave the next morning free, and we do not keep it.',
+        'What you tick on a shopping list, and the reminders of the days you plan to train.',
         'Your workouts as Apple Health or Health Connect holds them. Fourteen reads the kind, the length and the time to make a check-in, and sends only that.',
         'What a home-screen widget shows, if you add one: your group, its week and your sessions, as the app last read them. Anyone who can see your home screen can see it.',
         "What your phone's app store says about your age, where it can say. Fourteen reads it once before you sign up, goes no further if it says you are under 18, and never sends it to us.",
@@ -99,6 +112,9 @@ export const PRIVACY: LegalPage = {
         'A check-in, a dry day and a plan to train count in each group you are in. What you post and your photos go only to the group you choose. No group is told that you are in another.',
         "If you share your weight as a percent, the group's board shows the change since the season began, at most 1% a week of it.",
         "If you share your steps or your distance, the group's Steps or Distance board shows your week's total. It never counts towards the score or the crown, and the coaches never get it.",
+        'The days you plan to train, while you share your check-ins, so your group can see who is in together. A big night you tell it about. That you are training now, if you switched that on.',
+        'If you add the money you kept to your group’s goal: the total, and how many add to it. If only you add to it, the total is your figure.',
+        'If your group is in a league, the other groups see your group’s name, its team score each week and its crowns. They never see your name or your figures. Your score counts in the team’s average only if you say “Count me in”.',
         'If you step back from a group, you are off its boards and still in its chat, and the app tells nobody.',
         'Your group never sees your private chats with the coaches.',
       ],
@@ -109,8 +125,9 @@ export const PRIVACY: LegalPage = {
         'The Automatos AI platform runs the coaches, the group chat and what the coaches remember.',
         "Anthropic: its models write the coaches' replies, so it receives what you say to them. A press of the pint button is sent to Auto as a message from you, saying you are thinking about having a drink.",
         'If you let the coaches see your week, your averages for the last seven days (sessions and minutes, hours asleep, resting heart rate and steps) go to Automatos AI and Anthropic with each private message to Auto, Trainer, Physio or Sleep, for that one reply. We do not keep them. What a coach says back is kept, as every reply is, and may mention one. Your weight never goes, and Chef and your group never get any of it.',
-        'A photo you send a coach (a food photo for Chef, or one with a group post that asks a coach) goes to Automatos AI and Anthropic with that one message, so the coach can see it. Automatos AI does not keep it. Any other photo you post to your group, and any you add to a check-in, is never sent to a coach.',
-        'When someone asks a coach something in the group, and for the Sunday round-up, Anthropic also receives the recent group chat, the names the group sees, the latest check-ins and who leads, holds the crown or met their target that week.',
+        'A photo you send a coach (a food photo for Chef, one of what is in your kitchen for a recipe, or one with a group post that asks a coach) goes to Automatos AI and Anthropic with that one message, so the coach can see it. Automatos AI does not keep it. Any other photo you post to your group, and any you add to a check-in, is never sent to a coach.',
+        'When you ask Trainer or Chef for a workout, a programme, a recipe or a week of dinners, Automatos AI and Anthropic receive what you chose and typed on that form.',
+        'When someone asks a coach something in the group, and for the Sunday round-up, Anthropic also receives the recent group chat, the names the group sees, the latest check-ins, who leads, holds the crown or met their target that week, who plans to train on which day, the big nights told to that group, and how your group stands in its league, with the name of another group in it. Never the goal’s figures.',
         'OpenRouter and Google: models that pick out, and later look up, what is worth remembering from your private chats, so they receive those words.',
         'Clerk: sign-in. Railway: the servers and databases.',
         'Expo: app updates, which send it a random number made on this phone and not your account; and, with Apple or Google, notifications, if you allow them.',
@@ -123,6 +140,10 @@ export const PRIVACY: LegalPage = {
         'What you write in the group, your private chats and what the coaches remember: up to 90 days.',
         'Your account, your targets, your dry days, your check-ins and your scores: until you delete your data.',
         'Your workouts and recipes: until you delete them or your data. The days you plan to train: about a week after the day.',
+        'A big night you told a group about: two days after it. The week’s dinners: two weeks after their week. A programme: until you delete it or your data.',
+        'The figure you add to a goal: until you stop adding it, leave the group or delete your data, and at most until 30 days after the season ends, or after the goal last changed if that is later.',
+        '“Count me in” a league: until you turn it off, your group leaves the league, or you leave the group or delete your data.',
+        'What we count of your week: about eight days. The totals with no names in them: two years.',
         'A weight percent you share: until you stop sharing it, leave the group or delete your data, and at most until 30 days after the season ends.',
         'The week’s steps or distance you share: until you stop sharing it, leave the group or delete your data, and at most until 30 days after the season ends.',
         'Your photos: up to 90 days, kept privately. You can delete one at any time, and the ones in a group go when you leave it. They all go when you leave your last group or delete your data, the ones you sent Chef too. A photo you never use is deleted within a day. If someone reported a photo, a copy of it stays with the report for up to 90 days, even after the photo is deleted.',

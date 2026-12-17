@@ -36,7 +36,7 @@ export type View = Readonly<{
 }>;
 
 /** PRD-002's and PRD-004's lines about a member: none shows between two people when one blocked the other. */
-const EVERY_DAY_LINES: ReadonlySet<string> = new Set(['book', 'plan', 'challenge_done', 'week_planned', 'big_night']);
+export const EVERY_DAY_LINES: ReadonlySet<string> = new Set(['book', 'plan', 'challenge_done', 'week_planned', 'big_night']);
 /** Lines about a member's training: none shows to others while the member does not share check-ins
  * (the database's chat_line_shown names the same four: migrations' fourteen-week-ahead-lines). */
 const TRAINING_LINES: ReadonlySet<string> = new Set(['check_in', 'plan', 'challenge_done', 'week_planned']);

@@ -63,7 +63,12 @@ describe('what it says', () => {
     addedSections(addedSince(version, MORE_VERSION)).flatMap((section) => section.lines);
 
   it('the added lines word for word, and the ones before them to a person further back', () => {
-    const own = [...MORE_LINES.groupSees, ...MORE_LINES.serversKeep, ...(MORE_LINES.stays ?? [])];
+    const own = [
+      ...MORE_LINES.groupSees,
+      ...MORE_LINES.serversKeep,
+      ...(MORE_LINES.stays ?? []),
+      ...MORE_LINES.coachesRead,
+    ];
     expect([...shown(ACTIVITY_VERSION)].sort()).toEqual([...own].sort());
     expect(shown(CONSENT_VERSION)).toEqual(expect.arrayContaining([...own]));
     expect(shown(CONSENT_VERSION)).toContain(ACTIVITY_LINES.groupSees[0]);

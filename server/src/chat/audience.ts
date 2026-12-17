@@ -5,6 +5,10 @@
 // - A member is named only while they are a current member who has agreed to a wording the gate takes.
 // - Their check-in, plan and challenge-done lines only while they share check-ins (a book line names
 //   no title: chat/words.ts).
+// - A line the timeline hides between two people when one blocked the other (chat/visible.ts
+//   EVERY_DAY_LINES) never for a member in a block with another current member: a coach answers in
+//   the room, so everyone reads what it was given. The round-up's week ahead has the same rule
+//   (chat/ahead-facts.ts).
 // - The week's table (and a crown's holders) only those on the score board: sharing both check-ins
 //   and dry days.
 
@@ -12,6 +16,7 @@ import type { AppDeps } from '../deps.js';
 import { onScoreBoardOf, sharingOf } from '../groups/sharing.js';
 import type { GroupState } from '../groups/store.js';
 import type { EventLine } from './events-store.js';
+import { EVERY_DAY_LINES } from './visible.js';
 
 export type Audience = Readonly<{
   /** Current members who have agreed to a wording the gate takes. */
@@ -60,9 +65,11 @@ function memberLineFor(line: EventLine, audience: Audience): EventLine | null {
   return named.has(line.memberId) ? line : null;
 }
 
-/** The lines Automatos may be given, in the order they came. */
-export function linesForAutomatos(lines: readonly EventLine[], audience: Audience): EventLine[] {
+/** The lines Automatos may be given, in the order they came. `inBlock` are the members in a block
+ * with another current member (safety/blocks-store.ts blockedPairsIn). */
+export function linesForAutomatos(lines: readonly EventLine[], audience: Audience, inBlock: ReadonlySet<string>): EventLine[] {
   return lines.flatMap((line) => {
+    if (line.memberId !== null && EVERY_DAY_LINES.has(line.type) && inBlock.has(line.memberId)) return [];
     const kept = lineFor(line, audience);
     return kept === null ? [] : [kept];
   });

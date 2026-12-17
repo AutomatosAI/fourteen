@@ -69,7 +69,8 @@ async function contextFor(deps: ChatDeps, group: InGroup, at: Date): Promise<str
   const input = await groupInputOf(deps, group.state, at);
   const audience = await audienceOf(deps, group.state);
   const newest = await deps.chat.events.eventLinesOf(group.reader.groupId, { kind: 'newest', limit: CONTEXT_LINES_READ });
-  const lines = linesForAutomatos([...newest].reverse(), audience).slice(-CONTEXT_EVENT_LINES);
+  const inBlock = await deps.safety.blocks.blockedPairsIn(group.state.id);
+  const lines = linesForAutomatos([...newest].reverse(), audience, inBlock).slice(-CONTEXT_EVENT_LINES);
   const nameOf = (memberId: string | null): string => group.reader.roster.member(memberId).displayName;
   return roomContextOf(group.state.banter, weekTableOf(input, inTableFor(audience)), lines, nameOf);
 }
