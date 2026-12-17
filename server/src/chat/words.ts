@@ -78,6 +78,8 @@ export const FACT_WORDS = {
     onCourse ? "The group's training total is on course." : "The group's training total is behind.",
   dryBar: (onCourse: boolean): string =>
     onCourse ? "The group's dry days total is on course." : "The group's dry days total is behind.",
+  aheadHeading: 'The week ahead:',
+  inTogether: (names: string, day: string): string => `${names} are in on ${day}.`,
   eventsHeading: 'Recent events in the group, oldest first:',
   noEvents: 'Nothing has happened in the group yet.',
 } as const;

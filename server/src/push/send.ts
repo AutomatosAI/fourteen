@@ -119,12 +119,17 @@ async function sendPlan(deps: PushDeps, plan: GroupPlan, at: Date): Promise<void
 /**
  * One act kept in several groups (a check-in, a plan: docs/api.md, "More than one group"): each
  * other person is pushed once, from the first group in the order given that would push them (its
- * mute, blocks and words), and then only outside their quiet hours on that group's clock.
+ * mute, blocks and words), and then only outside their quiet hours on that group's clock. `told` is
+ * the same act in groups it was sent for before: who those would push is passed over, and nothing is
+ * sent for them again.
  */
-export async function sendPushOnce(deps: PushDeps, events: readonly PushEvent[]): Promise<void> {
+export async function sendPushOnce(deps: PushDeps, events: readonly PushEvent[], told: readonly PushEvent[] = []): Promise<void> {
+  if (events.length === 0) return;
   const at = deps.now();
-  const plans = await Promise.all(events.map((event) => groupPlanOf(deps, event, at)));
-  for (const plan of firstOnly(plans.filter((one): one is GroupPlan => one !== null))) await sendPlan(deps, plan, at);
+  const plans = await Promise.all([...told, ...events].map((event) => groupPlanOf(deps, event, at)));
+  for (const plan of firstOnly(plans.filter((one): one is GroupPlan => one !== null))) {
+    if (!told.includes(plan.event)) await sendPlan(deps, plan, at);
+  }
 }
 
 /** Sends the event's pushes now. */
@@ -133,9 +138,9 @@ export async function sendPush(deps: PushDeps, event: PushEvent): Promise<void> 
 }
 
 /** Sends one act's pushes, kept in several groups, after the route has answered. */
-export function pushOnceLater(deps: PushDeps, events: readonly PushEvent[]): void {
+export function pushOnceLater(deps: PushDeps, events: readonly PushEvent[], told: readonly PushEvent[] = []): void {
   if (events.length === 0) return;
-  deps.later.run('push', () => sendPushOnce(deps, events));
+  deps.later.run('push', () => sendPushOnce(deps, events, told));
 }
 
 /** Sends the event's pushes after the route has answered. */

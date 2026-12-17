@@ -10,7 +10,7 @@
 // - not to a person who has not agreed to a wording the gate takes, or whose delete-all has begun;
 // - not from a group the person muted (every kind);
 // - nothing about a person to someone who blocked them (a blocked person's mention included), and a
-//   cheer, a plan or a start not to someone the person blocked either (they cannot see it);
+//   cheer, a plan, a start or a big night not to someone the person blocked either (they cannot see it);
 // - not in the person's quiet hours, on the group's clock.
 // None of these counts towards the day's cap.
 
@@ -32,7 +32,8 @@ export type PushEvent =
   | Readonly<{ kind: 'challenge_set'; groupId: string; itemId: string }>
   | Readonly<{ kind: 'cheer'; groupId: string; by: PersonId; to: PersonId; itemId: string }>
   | Readonly<{ kind: 'plan'; groupId: string; by: PersonId; itemId: string }>
-  | Readonly<{ kind: 'training_now'; groupId: string; by: PersonId }>;
+  | Readonly<{ kind: 'training_now'; groupId: string; by: PersonId }>
+  | Readonly<{ kind: 'big_night'; groupId: string; by: PersonId; itemId: string }>;
 
 export type Planned = Readonly<{ personId: PersonId; kind: PushKind; body: string }>;
 
@@ -45,6 +46,7 @@ export function aboutOf(event: PushEvent): PersonId | null {
     case 'cheer':
     case 'plan':
     case 'training_now':
+    case 'big_night':
       return event.by;
     default:
       return null;
@@ -108,18 +110,42 @@ function trainingNowPlan(event: Extract<PushEvent, { kind: 'training_now' }>, st
     .map((listener) => ({ personId: listener.personId, kind: 'training_now', body }));
 }
 
+/** A told big night goes to the others, whatever the one it is about shares: telling is their choice
+ * each time, as a pint press is. Not to someone they blocked, who cannot see the line. */
+function bigNightPlan(event: Extract<PushEvent, { kind: 'big_night' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
+  const body = PUSH_WORDS.bigNight(nameOf(state, event.by));
+  return others(listeners, event.by)
+    .filter((listener) => !listener.blockedByAbout)
+    .map((listener) => ({ personId: listener.personId, kind: 'big_night', body }));
+}
+
+/** PRD-004's pushes. */
+type AheadPush = Extract<PushEvent, { kind: 'big_night' | 'training_now' }>;
+
+const isAheadPush = (event: PushEvent): event is AheadPush =>
+  event.kind === 'big_night' || event.kind === 'training_now';
+
+function aheadPushesOf(event: AheadPush, state: GroupState, listeners: readonly Listener[]): Planned[] {
+  switch (event.kind) {
+    case 'big_night':
+      return bigNightPlan(event, state, listeners);
+    case 'training_now':
+      return trainingNowPlan(event, state, listeners);
+  }
+}
+
 /** The race's pushes: none reaches a member who stepped back in the group (docs/api.md, "Step
- * back"). Mentions, messages, the pint, the round-up and cheers still do. */
+ * back"). Mentions, messages, the pint, big nights, the round-up and cheers still do. */
 export const RACE_KINDS: ReadonlySet<PushKind> = new Set<PushKind>(['check_in', 'plan', 'challenge_set', 'trained_today', 'training_now']);
 
 /** Each push the event makes, before the gates; the race's pushes not to a member who stepped back. */
 export function planOf(event: PushEvent, state: GroupState, listeners: readonly Listener[]): Planned[] {
   const steppedBack = new Set(state.members.filter((member) => member.steppedBack).map((member) => member.personId));
-  const planned = event.kind === 'training_now' ? trainingNowPlan(event, state, listeners) : pushesOf(event, state, listeners);
-  return planned.filter((push) => !(RACE_KINDS.has(push.kind) && steppedBack.has(push.personId)));
+  const pushes = isAheadPush(event) ? aheadPushesOf(event, state, listeners) : pushesOf(event, state, listeners);
+  return pushes.filter((push) => !(RACE_KINDS.has(push.kind) && steppedBack.has(push.personId)));
 }
 
-function pushesOf(event: Exclude<PushEvent, { kind: 'training_now' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
+function pushesOf(event: Exclude<PushEvent, AheadPush>, state: GroupState, listeners: readonly Listener[]): Planned[] {
   switch (event.kind) {
     case 'post':
       return postPlan(event, state, listeners);

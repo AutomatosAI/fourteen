@@ -4,7 +4,8 @@
 //
 // - For a turn a member starts by mentioning a coach: the week's board as the group sees it, the last
 //   event lines (who and what: never minutes or counts), and the banter level.
-// - For the Sunday round-up: the week's table as the round_up line keeps it, and the banter level.
+// - For the Sunday round-up: the week's table as the round_up line keeps it, the week ahead
+//   (ahead-facts.ts) and the banter level.
 //
 // Nothing here reads a person's memories, a private turn, a person's own targets or a number.
 
@@ -149,7 +150,9 @@ export function roomContextOf(
   ].join('\n');
 }
 
-/** The context for the Sunday round-up. */
-export function roundUpContextOf(banter: Banter, table: FactTable): string {
-  return [ROOM_CONTEXT_HEADING, BANTER_WORDS[banter], FACT_WORDS.weekHeading, ...bullets(tableWords(table))].join('\n');
+/** The context for the Sunday round-up. `ahead` are the week ahead's facts, already in words; none is
+ * said of a week with nothing in it. */
+export function roundUpContextOf(banter: Banter, table: FactTable, ahead: readonly string[] = []): string {
+  const next = ahead.length === 0 ? [] : [FACT_WORDS.aheadHeading, ...bullets(ahead)];
+  return [ROOM_CONTEXT_HEADING, BANTER_WORDS[banter], FACT_WORDS.weekHeading, ...bullets(tableWords(table)), ...next].join('\n');
 }

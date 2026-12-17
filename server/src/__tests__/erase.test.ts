@@ -31,6 +31,7 @@ afterAll(() => db.close());
 const KNOWN_TABLES = [
   'activity_shares',
   'activity_weeks',
+  'big_nights',
   'blocks',
   'book_items',
   'book_shares',
@@ -76,6 +77,7 @@ const KNOWN_TABLES = [
   'turn_leases',
   'usage_marks',
   'usage_totals',
+  'week_plans',
   'weight_shares',
 ];
 
@@ -105,7 +107,8 @@ type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: str
 /** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, her week's steps shared, a workout started with the group told, her week's marks, a dry answer, check-ins, a pint, a token, a
  * message, a photo line and an unused photo, a coach thread, a workout drafted, kept and shared
  * (Sam saves a copy), cheers both ways, a plan, blocks both ways, a report made and two about her
- * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown. */
+ * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown; then her week
+ * planned (a day of it later than tomorrow, so it waits) and a big night told to the group. */
 async function aWeekOfAna(h: Harness): Promise<World> {
   setClock(h, '2027-01-04T06:00:00Z');
   const { sam } = await seasonGroup(h);
@@ -128,7 +131,7 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   await h.request({ method: 'POST', url: '/v1/pint', headers: ana.headers, payload: { tell: 'group' } });
   await h.request({ method: 'POST', url: '/v1/coaches/trainer/turns', headers: ana.headers, payload: { text: 'Knees?' } });
   await everyDayOfAna(h, sam, ana);
-  await weekAheadOfAna(h, ana);
+  await keptOfAna(h, ana);
   const anaPost = (await postMessage(h, ana, { text: ANA_WORDS })).json<{ item: { id: string } }>().item;
   const samPost = (await postMessage(h, sam, { text: 'Good effort all.', replyTo: anaPost.id })).json<{ item: { id: string } }>().item;
   expect((await block(h, ana, bobMember)).statusCode).toBe(204);
@@ -147,17 +150,26 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   await h.roundUps();
   setClock(h, '2027-01-11T12:00:00Z');
   await h.roundUps();
+  await theWeekAheadOfAna(h, ana);
   await h.idle();
   return { sam, bob, ana, anaMember };
 }
 
-/** Ana's week ahead: the dinners and the programme she kept. */
-async function weekAheadOfAna(h: Harness, ana: Someone): Promise<void> {
+/** What Ana's coaches drafted and she kept: the week's dinners and a programme. */
+async function keptOfAna(h: Harness, ana: Someone): Promise<void> {
   await agreedToMore(h, ana);
   const dinners = { method: 'PUT', url: '/v1/dinners/2027-01-04', payload: { content: dinnersFor('mon', 'tue'), by: null } } as const;
   expect((await h.request({ ...dinners, headers: ana.headers })).statusCode).toBe(200);
   const programme = { method: 'POST', url: '/v1/programmes', payload: { content: PROGRAMME, by: null } } as const;
   expect((await h.request({ ...programme, headers: ana.headers })).statusCode).toBe(201);
+}
+
+/** Ana's week ahead: a day still waiting, and a big night told. */
+async function theWeekAheadOfAna(h: Harness, ana: Someone): Promise<void> {
+  await agreedToMore(h, ana);
+  const week = { week: '2027-01-11', days: [{ date: '2027-01-15', part: 'evening', type: 'run' }] };
+  expect((await h.request({ method: 'PUT', url: '/v1/week-plan', headers: ana.headers, payload: week })).statusCode).toBe(200);
+  expect((await h.request({ method: 'PUT', url: '/v1/big-nights/2027-01-16', headers: ana.headers, payload: { kind: 'wedding' } })).statusCode).toBe(204);
 }
 
 /** Ana's part B: a draft (its conversation never kept here, erased in Automatos by her id), a

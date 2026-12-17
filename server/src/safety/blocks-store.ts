@@ -28,6 +28,9 @@ export interface BlockStore {
   /** Every membership in the group of a person the person blocked or who blocked them: what
    * PRD-002 adds (plans, cheers, the book, the challenge) shows nothing of either to the other. */
   apartIn(personId: PersonId, groupId: string): Promise<ReadonlySet<string>>;
+  /** Every current member of the group in a block, either way, with another current member of it: who
+   * words to the whole room leave out of what one of the two may not see (chat/ahead-facts.ts). */
+  blockedPairsIn(groupId: string): Promise<ReadonlySet<string>>;
   /** A message the server posted into the group's room for a member. */
   recordPost(messageId: string, groupId: string, memberId: string, at: Date): Promise<void>;
 }
@@ -54,6 +57,18 @@ async function apartIn(db: Db, personId: PersonId, groupId: string): Promise<Rea
         AND EXISTS (SELECT 1 FROM blocks b
                      WHERE (b.blocker_id = $1 AND b.blocked_id = m.person_id) OR (b.blocked_id = $1 AND b.blocker_id = m.person_id))`,
     [personId, groupId],
+  );
+  return new Set(result.rows.map((row) => IdRow.parse(row).id));
+}
+
+async function blockedPairsIn(db: Db, groupId: string): Promise<ReadonlySet<string>> {
+  const result = await db.query(
+    `SELECT DISTINCT one.id
+       FROM blocks b
+       JOIN members blocker ON blocker.person_id = b.blocker_id AND blocker.group_id = $1 AND blocker.left_at IS NULL
+       JOIN members blocked ON blocked.person_id = b.blocked_id AND blocked.group_id = $1 AND blocked.left_at IS NULL
+      CROSS JOIN LATERAL (VALUES (blocker.id), (blocked.id)) AS one (id)`,
+    [groupId],
   );
   return new Set(result.rows.map((row) => IdRow.parse(row).id));
 }
@@ -105,6 +120,7 @@ export function createBlockStore(db: Db): BlockStore {
     blockedAmong: (blocker: PersonId, groupIds: readonly string[]) => blockedAmong(db, blocker, groupIds),
     viewOf: (blocker: PersonId, groupId: string) => viewOf(db, blocker, groupId),
     apartIn: (personId: PersonId, groupId: string) => apartIn(db, personId, groupId),
+    blockedPairsIn: (groupId: string) => blockedPairsIn(db, groupId),
     recordPost: async (messageId: string, groupId: string, memberId: string, at: Date): Promise<void> => {
       await db.query(
         'INSERT INTO room_posts (message_id, group_id, member_id, posted_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',

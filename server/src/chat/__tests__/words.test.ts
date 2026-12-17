@@ -75,6 +75,8 @@ describe('the fixed words', () => {
     expect(FACT_WORDS.metMany('Bob and Sam')).toBe('Bob and Sam have met their session targets this week.');
     expect(FACT_WORDS.sessionsBar(true)).toBe("The group's training total is on course.");
     expect(FACT_WORDS.dryBar(false)).toBe("The group's dry days total is behind.");
+    expect(FACT_WORDS.aheadHeading).toBe('The week ahead:');
+    expect(FACT_WORDS.inTogether('Bob and Tom', 'Wednesday')).toBe('Bob and Tom are in on Wednesday.');
     expect(EVENT_WORDS.checkIn('Tom', 'run', false)).toBe('Tom checked in: a run.');
     expect(EVENT_WORDS.checkIn('Tom', 'swim', true)).toBe('Tom checked in: a swim (self-reported).');
     expect(EVENT_WORDS.pint('Sam')).toBe('Sam is thinking about a pint.');
@@ -104,7 +106,7 @@ describe('the fixed words', () => {
       ROOM_CONTEXT_HEADING,
       ...Object.values(BANTER_WORDS),
       ...Object.values(CHECK_IN_WORDS),
-      ...Object.values(FACT_WORDS).map((value) => (typeof value === 'function' ? value('X' as never) : value)),
+      ...Object.values(FACT_WORDS).map((value) => (typeof value === 'function' ? value('X' as never, 'X') : value)),
     ];
     for (const text of words) expect(text).not.toMatch(/\d/);
   });
