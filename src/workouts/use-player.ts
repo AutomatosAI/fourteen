@@ -2,11 +2,14 @@
 // (the player, Today's and Workouts's "Carry on"), and each action writes the next state at once,
 // so a closed app comes back where it was. The clock is read from kept times (player.ts): the
 // screen asks for a tick a few times a second only to redraw the count. Nothing here talks to the
-// server; the finish's check-in is the one call (finish.ts, FinishView.tsx).
+// server; the finish's check-in is the one call (finish.ts, FinishView.tsx). When a workout ends,
+// what its moves and its programme's session came to is kept on the phone, once (keep-results.ts).
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { appStorage } from '../storage/mmkv';
+import { noteStarted } from '../programmes/steps/use-steps';
+import { keepResults } from './keep-results';
 import { clearPlayer, PLAYER_STORAGE_KEY, readPlayer, writePlayer } from './kept';
 import {
   playerReducer,
@@ -49,6 +52,7 @@ function tell() {
 /** Starts a workout, putting away any other under way. */
 export function startWorkout(input: Omit<StartInput, 'now'>): void {
   writePlayer(appStorage(), startPlayer({ ...input, now: Date.now() }));
+  if (input.programme !== undefined) noteStarted(input.programme.id);
   tell();
 }
 
@@ -58,6 +62,7 @@ export function actOnWorkout(make: (now: number) => PlayerAction): void {
   if (kept === null) return;
   const next = playerReducer(kept, make(Date.now()));
   if (next !== kept) writePlayer(appStorage(), next);
+  if (kept.finishedAt === null && next.finishedAt !== null) keepResults(next);
   tell();
 }
 

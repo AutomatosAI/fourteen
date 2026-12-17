@@ -14,13 +14,17 @@ import {
   lastTime,
   LIFTED_STORAGE_KEY,
   LiftedSchema,
+  KG_MOST,
+  moreKilos,
   MOVES_MOST,
   moveKey,
   NOTHING_LIFTED,
   thisTime,
   typedKilos,
+  withEveryRep,
   withLifted,
 } from '../lifted';
+import { LIFTED_COPY } from '../strings';
 
 const MONDAY = 1_000_000;
 const WEDNESDAY = 2_000_000;
@@ -79,6 +83,52 @@ describe('what you lifted', () => {
     expect(typedKilos('0')).toBeNull();
     expect(typedKilos('twenty')).toBeNull();
     expect(kilosWords(22.5)).toBe('22.5 kg');
+  });
+});
+
+describe('a little more after every rep (PRD-004 US-412)', () => {
+  const monday = withLifted(NOTHING_LIFTED, 'Row', 20, { now: MONDAY + 5, startedAt: MONDAY });
+
+  it('is kept when the workout ends, on the moves with kilos typed in it alone', () => {
+    const results = [
+      { name: 'row', full: true },
+      { name: 'press-ups', full: true },
+    ];
+    const ended = withEveryRep(monday, results, MONDAY);
+    expect(lastTime(ended, 'Row', WEDNESDAY)).toEqual({ kg: 20, at: MONDAY + 5, full: true });
+    expect(Object.keys(ended.moves)).toEqual(['move:row']);
+    expect(withEveryRep(ended, [{ name: 'row', full: false }], WEDNESDAY)).toBe(ended);
+    expect(monday.moves['move:row']?.full).toBeUndefined();
+  });
+
+  it('stays last time’s once this time’s is typed, and reads back from the store', () => {
+    const ended = withEveryRep(monday, [{ name: 'row', full: true }], MONDAY);
+    const next = withLifted(ended, 'Row', 22.5, { now: WEDNESDAY + 5, startedAt: WEDNESDAY });
+    expect(lastTime(next, 'Row', WEDNESDAY)?.full).toBe(true);
+    expect(next.moves['move:row']?.full).toBeUndefined();
+    const store = memoryStorage();
+    writeKept(store, LIFTED_STORAGE_KEY, next);
+    expect(readKept(store, LIFTED_STORAGE_KEY, LiftedSchema, NOTHING_LIFTED)).toEqual(next);
+  });
+
+  it('is 2.5 kg from 20 kg up and 1 kg under it, and only after every rep', () => {
+    const last = (kg: number, full?: boolean) => ({ kg, at: 1, full });
+    expect(moreKilos(last(20, true))).toBe(22.5);
+    expect(moreKilos(last(19.5, true))).toBe(20.5);
+    expect(moreKilos(last(8, true))).toBe(9);
+    expect(moreKilos(last(20, false))).toBeNull();
+    expect(moreKilos(last(20))).toBeNull();
+    expect(moreKilos(last(KG_MOST, true))).toBeNull();
+  });
+
+  it('is said under the field and never filled in', () => {
+    expect(LIFTED_COPY.tryMore('20 kg', '22.5 kg')).toBe(
+      'Last time: 20 kg, every rep. Try 22.5 kg if it felt easy.',
+    );
+    const field = readFileSync(join(__dirname, '..', 'KilosField.tsx'), 'utf8');
+    expect(field.match(/moreKilos\(/g)).toHaveLength(1);
+    expect(field).toContain('helper={helperWords(before)}');
+    expect(field).toContain("useState(() => (now === null ? '' : String(now)))");
   });
 });
 
