@@ -16,7 +16,7 @@ export type PictureTextProps = Readonly<{
   tone?: TextTone;
   weight?: FontWeight;
   align?: TextStyle['textAlign'];
-  /** May be given less room than it needs (a group's name): it shrinks, then is cut short. */
+  /** May be given less room than it needs (a group's name): on one line it shrinks, then is cut short. */
   shrinks?: boolean;
   /** The lines it may take before it is cut short: one, unless named. */
   lines?: number;
@@ -36,7 +36,7 @@ export function PictureText(props: PictureTextProps) {
       level={heading ? 1 : 3}
       tone={tone}
       weight={weight}
-      fit={shrinks}
+      fit={shrinks && lines === 1}
       numberOfLines={lines}
       style={{
         fontSize: size / fontScale,
