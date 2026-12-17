@@ -14,7 +14,8 @@ import { ACTIVITY_CONSENT_VERSION, CURRENT_CONSENT_VERSION } from '../consent/st
 import { clerkHashOf, ERASED_KEPT_MS } from '../people/erased.js';
 import { bearer, errorOf, harness, type Harness } from './support/harness.js';
 import { block, deleteAll, memberIdOf, postMessage, putToken, report, timeline, tokenFor } from './support/actions.js';
-import type { Someone } from './support/people.js';
+import { countIn, leagueMade } from './support/leagues.js';
+import { agreedToMore, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { answerDry, checkIn, joinsNow, seasonGroup, setClock, setTargets } from './support/season.js';
 import { postPhotoLine, uploaded } from '../photos/__tests__/support/photo-calls.js';
@@ -44,10 +45,16 @@ const KNOWN_TABLES = [
   'draft_receipts',
   'dry_days',
   'erased_accounts',
+  'goal_shares',
   'group_bans',
+  'group_goals',
   'group_rooms',
   'groups',
   'invites',
+  'league_counts',
+  'league_crowns',
+  'league_teams',
+  'leagues',
   'member_targets',
   'members',
   'people',
@@ -93,7 +100,8 @@ async function everyRow(): Promise<Map<string, string[]>> {
 
 type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: string }>;
 
-/** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, her week's steps shared, a dry answer, check-ins, a pint, a token, a
+/** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, her week's steps shared, her place in the
+ * league's team and in the goal's total, a dry answer, check-ins, a pint, a token, a
  * message, a photo line and an unused photo, a coach thread, a workout drafted, kept and shared
  * (Sam saves a copy), cheers both ways, a plan, blocks both ways, a report made and two about her
  * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown. */
@@ -110,6 +118,7 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   expect((await h.request({ method: 'POST', url: '/v1/consent', headers: ana.headers, payload: { version: ACTIVITY_CONSENT_VERSION } })).statusCode).toBe(200);
   const steps = { week: '2027-01-04', total: 8100, start: true };
   expect((await h.request({ method: 'PUT', url: '/v1/me/activity-share/steps', headers: ana.headers, payload: steps })).statusCode).toBe(200);
+  await inLeagueAndGoal(h, sam, ana);
   setClock(h, '2027-01-04T20:00:00Z');
   await answerDry(h, ana, '2027-01-04');
   for (const who of [sam, ana]) await checkIn(h, who, { startedAt: '2027-01-04T18:00:00Z', minutes: 30, type: 'yoga', source: 'manual' });
@@ -136,6 +145,17 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   await h.roundUps();
   await h.idle();
   return { sam, bob, ana, anaMember };
+}
+
+/** The group's league, in which Ana counts, and its goal, to which she adds (PRD-004). */
+async function inLeagueAndGoal(h: Harness, sam: Someone, ana: Someone): Promise<void> {
+  await agreedToMore(h, ana);
+  await leagueMade(h, sam);
+  await countIn(h, ana);
+  const goal = { title: 'Porto trip', currency: '€', target: 40 };
+  expect((await h.request({ method: 'PUT', url: '/v1/groups/current/goal', headers: sam.headers, payload: goal })).statusCode).toBe(200);
+  const share = { amount: 54, currency: '€', start: true };
+  expect((await h.request({ method: 'PUT', url: '/v1/me/goal-share', headers: ana.headers, payload: share })).statusCode).toBe(200);
 }
 
 /** Ana's part B: a draft (its conversation never kept here, erased in Automatos by her id), a
@@ -170,8 +190,12 @@ describe('the erase test: delete all leaves no trace', () => {
       'challenges',
       'erased_accounts',
       'group_bans',
+      'group_goals',
       'groups',
       'invites',
+      'league_crowns',
+      'league_teams',
+      'leagues',
       'photo_blobs',
       'push_days',
       'report_pictures',

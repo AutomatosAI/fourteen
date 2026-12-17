@@ -185,12 +185,12 @@ describe('a person who stepped back', () => {
     };
     const before = await own();
     const answer = await putSharing(h, world.ana, { checkIns: false, dryDays: true, tellOnCheckIn: false, steppedBack: true });
-    expect(answer.json()).toEqual({ checkIns: false, dryDays: true, tellOnCheckIn: false, steppedBack: true, weight: null, steps: false, distance: false });
+    expect(answer.json()).toEqual({ checkIns: false, dryDays: true, tellOnCheckIn: false, steppedBack: true, weight: null, steps: false, distance: false, league: false, goal: false });
     expect(await own()).toEqual(before);
     const back = await putSharing(h, world.ana, { checkIns: false, dryDays: true, tellOnCheckIn: false });
     expect(back.json()).toMatchObject({ steppedBack: true });
     const returned = await putSharing(h, world.ana, { ...ALL_ON });
-    expect(returned.json()).toEqual({ ...ALL_ON, weight: null, steps: false, distance: false });
+    expect(returned.json()).toEqual({ ...ALL_ON, weight: null, steps: false, distance: false, league: false, goal: false });
   });
 
   it('gives the crown to the next person at once, and takes it back when she comes back', async () => {

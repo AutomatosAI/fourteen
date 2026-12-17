@@ -45,7 +45,7 @@ const CountRow = z.object({ people: z.number().int() });
 const RemoverRow = z.object({ group_id: z.string(), role: z.string(), left_at: z.date().nullable() });
 
 /** Every table that hangs off a membership and goes when it ends. */
-const MEMBER_ROWS = ['photos', 'member_targets', 'dry_days', 'check_ins', 'pint_presses', 'weight_shares', 'activity_weeks', 'activity_shares'] as const;
+const MEMBER_ROWS = ['photos', 'member_targets', 'dry_days', 'check_ins', 'pint_presses', 'weight_shares', 'activity_weeks', 'activity_shares', 'league_counts', 'goal_shares'] as const;
 
 async function lockedMember(tx: Queryable, memberId: string): Promise<z.infer<typeof MemberRow> | null> {
   const first = await tx.query('SELECT group_id FROM members WHERE id = $1', [memberId]);

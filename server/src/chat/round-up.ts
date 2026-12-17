@@ -24,6 +24,7 @@
 import type { AppDeps } from '../deps.js';
 import type { GroupState, Season } from '../groups/store.js';
 import { errorKindOf } from '../logger.js';
+import { standingWords } from '../leagues/words.js';
 import { addDays } from '../scoring/calendar.js';
 import { localNowOf, type GroupInput, type LocalNow } from '../scoring/index.js';
 import { finalCrownsOf, roundUpDue, weekTableOf } from '../scoring/week-table.js';
@@ -39,7 +40,7 @@ import { ROUND_UP_INSTRUCTION } from './words.js';
 import { pushLater } from '../push/send.js';
 import { whileAnswering } from '../live/announce.js';
 
-export type RoundUpDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'push' | 'later'> &
+export type RoundUpDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'push' | 'later' | 'leagues'> &
   Readonly<{ now: () => Date }>;
 
 async function writeCrowns(deps: RoundUpDeps, groupId: string, input: GroupInput, now: Date): Promise<void> {
@@ -99,6 +100,13 @@ async function roundUpDataFor(deps: RoundUpDeps, ask: Ask): Promise<RoundUpData 
   return line?.type === 'round_up' ? line.data : null;
 }
 
+/** Where the group stands in its league now, in words, on a line of its own: none in no league. */
+async function leagueLines(deps: RoundUpDeps, groupId: string, now: Date): Promise<string[]> {
+  const held = await deps.leagues.heldBy(groupId);
+  const words = held === null ? null : standingWords(await deps.leagues.tableOf(held.league, held.teams, now), held.teamId);
+  return words === null ? [] : [words];
+}
+
 async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
   const state = await deps.groups.stateOf(ask.groupId, now);
   const season = state.seasons.find((one) => inSeason(one, ask.weekMonday));
@@ -111,12 +119,13 @@ async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
   const syncDeps: SyncDeps = { ...deps, now: () => now };
   const roomId = await madeRoomFor(syncDeps, { groupId: ask.groupId, members: state.members, make: true });
   const appContext = roundUpContextOf(state.banter, await factTableOf(deps, state, data));
+  const league = await leagueLines(deps, ask.groupId, now);
   const message = await whileAnswering(deps, ask.groupId, 'auto', () =>
     deps.automatos.agentPost({
       roomId,
       agentId: deps.coaches.auto,
       instruction: ROUND_UP_INSTRUCTION,
-      appContext,
+      appContext: [appContext, ...league].join('\n'),
       key: `round-up-${ask.groupId}-${ask.weekMonday}`,
     }),
   );

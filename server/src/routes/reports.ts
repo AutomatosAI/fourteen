@@ -5,10 +5,14 @@
 //                    { target: { type: "book", id }, reason, note? }
 //                                                         a workout or recipe in the caller's book or
 //                                                         their group's, as they see it
+//                    { target: { type: "team", id }, reason, note? }
+//                                                         a team in the league the caller's group plays
+//                                                         (leagues/), by its id there
 //
 // A group item is kept here with its words as they stood (safety/find-item.ts finds it), and its
 // picture when it has one (photos/report-picture.ts), for as long as the report is kept; a book item
-// with every text in it, and its writer when a coach wrote it. A private
+// with every text in it, and its writer when a coach wrote it; a team with its group's name as it
+// is now, and no more: which group it is is never kept with it. A private
 // reply is passed on to Automatos's report route for the person, and kept here with no words. 201
 // with the report's id; 200 with the same id when the person already reported that item. At most
 // `reportsPerHour` a person in any hour (429 limit_reached). After the answer, the named contact's
@@ -41,7 +45,7 @@ import { inGroupOrRefuse } from './chat.js';
 import { chosenOf, groupAskOf, type GroupAsk } from './which-group.js';
 import type { Membership } from '../groups/several.js';
 
-type Deps = ItemDeps & Pick<AppDeps, 'safety' | 'later' | 'photos'>;
+type Deps = ItemDeps & Pick<AppDeps, 'safety' | 'later' | 'photos' | 'leagues'>;
 
 const HOUR_MS = 3_600_000;
 const MS_PER_SECOND = 1000;
@@ -51,7 +55,8 @@ const common = { reason: z.enum(REPORT_REASONS), note: z.string().trim().max(NOT
 const ItemBody = z.strictObject({ itemId: z.string().min(1).max(256), ...common });
 const ReplyBody = z.strictObject({ coach: coachSchema, replyId: z.uuid(), ...common });
 const BookBody = z.strictObject({ target: z.strictObject({ type: z.literal('book'), id: z.uuid() }), ...common });
-const ReportBody = z.union([ItemBody, ReplyBody, BookBody]);
+const TeamBody = z.strictObject({ target: z.strictObject({ type: z.literal('team'), id: z.uuid() }), ...common });
+const ReportBody = z.union([ItemBody, ReplyBody, BookBody, TeamBody]);
 
 type Common = Pick<NewReport, 'reporter' | 'reason' | 'note' | 'at'>;
 
@@ -141,11 +146,26 @@ async function reportBook(deps: Deps, person: Person, id: string, base: Common, 
   return { ...kept, target: 'book' };
 }
 
+/** A team's name, looked for in the league of the group named, else of each of the person's groups. */
+async function reportTeam(deps: Deps, person: Person, id: string, base: Common, ask: GroupAsk): Promise<Made> {
+  const teamId = id.toLowerCase();
+  for (const { groupId } of await groupsToSearch(deps, person, ask)) {
+    const words = await deps.leagues.teamNameFor(groupId, teamId);
+    if (words === null) continue;
+    const team = { groupId, target: 'team', targetId: teamId, authorPersonId: null, authorCoach: null, words, automatosStatus: null } as const;
+    return { ...(await deps.safety.reports.add({ ...base, ...team })), target: 'team' };
+  }
+  throw itemNotFound();
+}
+
 type Asked = Readonly<{ body: z.infer<typeof ReportBody>; ask: GroupAsk }>;
 
 async function reportOf(deps: Deps, person: Person, { body, ask }: Asked, base: Common, res: Response): Promise<Made> {
   if ('itemId' in body) return reportItem(deps, person, body.itemId, base, res, ask);
-  if ('target' in body) return reportBook(deps, person, body.target.id, base, ask);
+  if ('target' in body) {
+    const { type, id } = body.target;
+    return type === 'team' ? reportTeam(deps, person, id, base, ask) : reportBook(deps, person, id, base, ask);
+  }
   return reportReply(deps, body, base, res);
 }
 

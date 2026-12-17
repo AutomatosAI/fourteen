@@ -77,6 +77,9 @@ export interface DayStore {
   recordsOf(groupId: string, members: readonly MemberRef[]): Promise<PersonRecord[]>;
   /** One membership's records. */
   recordOf(member: MemberRef): Promise<PersonRecord>;
+  /** The records of members of any groups between two dates, in one read of each table however many
+   * they are: what a league's teams are scored by (leagues/score.ts). */
+  recordsBetween(members: readonly MemberRef[], from: string, to: string): Promise<PersonRecord[]>;
 }
 
 const ContextRow = z.object({
@@ -167,8 +170,9 @@ function byMember<T extends Readonly<{ member_id: string }>>(rows: readonly T[],
   return rows.filter((row) => row.member_id === memberId);
 }
 
-/** Which members' rows a read takes: a group's current members, or one membership. */
-type Scope = Readonly<{ where: string; param: string }>;
+/** Which members' rows a read takes: a group's current members, one membership, or a list of them;
+ * and, when it names them, which days. */
+type Scope = Readonly<{ where: string; param: string | readonly string[]; days?: Readonly<{ from: string; to: string }> }>;
 
 const groupScope = (groupId: string): Scope => ({
   where: 'member_id IN (SELECT id FROM members WHERE group_id = $1 AND left_at IS NULL)',
@@ -177,13 +181,16 @@ const groupScope = (groupId: string): Scope => ({
 const memberScope = (memberId: string): Scope => ({ where: 'member_id = $1', param: memberId });
 
 async function recordsOf(db: Db, scope: Scope, members: readonly MemberRef[]): Promise<PersonRecord[]> {
+  const { days } = scope;
+  const dayWhere = days === undefined ? scope.where : `${scope.where} AND day BETWEEN $2::date AND $3::date`;
+  const dayParams = days === undefined ? [scope.param] : [scope.param, days.from, days.to];
   const [targets, dry, checkIns] = await Promise.all([
     db.query(
       `SELECT member_id, from_monday::text AS from_monday, sessions_a_week, dry FROM member_targets WHERE ${scope.where}`,
       [scope.param],
     ),
-    db.query(`SELECT member_id, day::text AS day, answer, answered_at FROM dry_days WHERE ${scope.where}`, [scope.param]),
-    db.query(`SELECT ${CHECK_IN_COLUMNS} FROM check_ins WHERE ${scope.where}`, [scope.param]),
+    db.query(`SELECT member_id, day::text AS day, answer, answered_at FROM dry_days WHERE ${dayWhere}`, dayParams),
+    db.query(`SELECT ${CHECK_IN_COLUMNS} FROM check_ins WHERE ${dayWhere}`, dayParams),
   ]);
   const targetRows = targets.rows.map((row) => TargetsRow.parse(row));
   const dryRows = dry.rows.map((row) => DryRow.parse(row));
@@ -201,6 +208,12 @@ async function recordOf(db: Db, member: MemberRef): Promise<PersonRecord> {
   const [record] = await recordsOf(db, memberScope(member.memberId), [member]);
   if (record === undefined) throw new Error('A record was asked for and none was made.');
   return record;
+}
+
+async function recordsBetween(db: Db, members: readonly MemberRef[], from: string, to: string): Promise<PersonRecord[]> {
+  if (members.length === 0) return [];
+  const param = members.map((member) => member.memberId);
+  return recordsOf(db, { where: 'member_id = ANY($1::uuid[])', param, days: { from, to } }, members);
 }
 
 /** A write through CURRENT_MEMBER that wrote no row: the membership has ended. */
@@ -252,5 +265,6 @@ export function createDayStore(db: Db): DayStore {
     setTargetsEvery: (targets: readonly MondayTarget[], set: Targets, at: Date) => setTargetsEvery(db, targets, set, at),
     recordsOf: (groupId: string, members: readonly MemberRef[]) => recordsOf(db, groupScope(groupId), members),
     recordOf: (member: MemberRef) => recordOf(db, member),
+    recordsBetween: (members: readonly MemberRef[], from: string, to: string) => recordsBetween(db, members, from, to),
   });
 }

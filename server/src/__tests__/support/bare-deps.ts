@@ -13,6 +13,8 @@ import { createLater } from '../../later.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createActivityStore } from '../../activity/store.js';
 import { createWeightStore } from '../../weight/store.js';
+import { createGoalStore } from '../../goals/store.js';
+import { createLeagueStore } from '../../leagues/store.js';
 import { createStore } from '../../people/store.js';
 import { createPostgresBlobs } from '../../photos/blobs.js';
 import { createPhotoStore } from '../../photos/store.js';
@@ -54,6 +56,8 @@ export function bareDeps(db: TestDb): AppDeps {
     photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: false },
     weights: createWeightStore(db),
     activity: createActivityStore(db),
+    leagues: createLeagueStore(db, createDayStore(db)),
+    goals: createGoalStore(db),
     erasing: createEraseStore(db),
     later: createLater(createLogger(() => undefined)),
     inviteLinkBase: 'https://fourteen.test',

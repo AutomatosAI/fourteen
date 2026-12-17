@@ -5,7 +5,7 @@
 // In order, for each listener the kind picks:
 // - nobody is pushed about their own act, and the one whose mention started a coach's reply gets no
 //   push for that reply;
-// - the race's pushes (check_in, plan, challenge_set, trained_today) not to a member who stepped back;
+// - the race's pushes (check_in, plan, challenge_set, trained_today, league_crown) not to a member who stepped back;
 // - not to a person who has not agreed to a wording the gate takes, or whose delete-all has begun;
 // - not from a group the person muted (every kind);
 // - nothing about a person to someone who blocked them (a blocked person's mention included), and a
@@ -30,7 +30,9 @@ export type PushEvent =
   | Readonly<{ kind: 'trained_today'; groupId: string; trained: number; total: number; to: readonly PersonId[] }>
   | Readonly<{ kind: 'challenge_set'; groupId: string; itemId: string }>
   | Readonly<{ kind: 'cheer'; groupId: string; by: PersonId; to: PersonId; itemId: string }>
-  | Readonly<{ kind: 'plan'; groupId: string; by: PersonId; itemId: string }>;
+  | Readonly<{ kind: 'plan'; groupId: string; by: PersonId; itemId: string }>
+  /** A league week's crown, to a group that took it (leagues/crowns.ts). */
+  | Readonly<{ kind: 'league_crown'; groupId: string; itemId: string }>;
 
 export type Planned = Readonly<{ personId: PersonId; kind: PushKind; body: string }>;
 
@@ -96,15 +98,28 @@ function everyDayPlan(event: Extract<PushEvent, { kind: 'cheer' | 'plan' }>, sta
 
 /** The race's pushes: none reaches a member who stepped back in the group (docs/api.md, "Step
  * back"). Mentions, messages, the pint, the round-up and cheers still do. */
-export const RACE_KINDS: ReadonlySet<PushKind> = new Set<PushKind>(['check_in', 'plan', 'challenge_set', 'trained_today']);
+export const RACE_KINDS: ReadonlySet<PushKind> = new Set<PushKind>([
+  'check_in',
+  'plan',
+  'challenge_set',
+  'trained_today',
+  'league_crown',
+]);
 
 /** Each push the event makes, before the gates; the race's pushes not to a member who stepped back. */
 export function planOf(event: PushEvent, state: GroupState, listeners: readonly Listener[]): Planned[] {
   const steppedBack = new Set(state.members.filter((member) => member.steppedBack).map((member) => member.personId));
-  return pushesOf(event, state, listeners).filter((push) => !(RACE_KINDS.has(push.kind) && steppedBack.has(push.personId)));
+  const pushes = event.kind === 'league_crown' ? leagueCrownPlan(state, listeners) : pushesOf(event, state, listeners);
+  return pushes.filter((push) => !(RACE_KINDS.has(push.kind) && steppedBack.has(push.personId)));
 }
 
-function pushesOf(event: PushEvent, state: GroupState, listeners: readonly Listener[]): Planned[] {
+/** A league week's crown goes to every member of a group that took it, counted or not. */
+function leagueCrownPlan(state: GroupState, listeners: readonly Listener[]): Planned[] {
+  const body = PUSH_WORDS.leagueCrown(state.name);
+  return listeners.map((listener) => ({ personId: listener.personId, kind: 'league_crown', body }));
+}
+
+function pushesOf(event: Exclude<PushEvent, { kind: 'league_crown' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
   switch (event.kind) {
     case 'post':
       return postPlan(event, state, listeners);

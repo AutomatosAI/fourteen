@@ -9,7 +9,9 @@ import type { ConsentStore } from './consent/store.js';
 import type { DayStore } from './days/store.js';
 import type { GroupStore } from './groups/store.js';
 import type { InviteStore } from './invites/store.js';
+import type { GoalStore } from './goals/store.js';
 import type { Later } from './later.js';
+import type { LeagueStore } from './leagues/store.js';
 import type { Live } from './live/index.js';
 import type { Logger } from './logger.js';
 import type { Offer } from './offer.js';
@@ -50,6 +52,10 @@ export type AppDeps = Readonly<{
   weights: WeightStore;
   /** Steps and distance shared with a group: the switches and the weeks' totals (activity/store.ts). */
   activity: ActivityStore;
+  /** Leagues: their teams, who counts, the tables worked out live and the crowns' claims (leagues/store.ts). */
+  leagues: LeagueStore;
+  /** The group's goal and the figures its members add to it (goals/store.ts). */
+  goals: GoalStore;
   /** The marks and the last step of a person's delete-all. */
   erasing: EraseStore;
   /** Work started after a route has answered. */

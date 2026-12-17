@@ -4,9 +4,9 @@
 // row (push/jobs.ts), an erase's claim (people/erase.ts), an owed room call's claim
 // (groups/room-work.ts), a warm-up for a group that waits (groups/warm-up.ts: the group's row lock),
 // a season's line (groups/season-lines.ts: the line's unique index), the week's challenge row
-// (challenges/week.ts); deleting old reports, old plans (plans/store.ts), drafts' receipts past a
+// (challenges/week.ts), a league week's crown (leagues/crowns.ts: its row in league_crowns); deleting old reports, old plans (plans/store.ts), drafts' receipts past a
 // day (drafts/receipts.ts), photos past their time (photos/jobs.ts) or the hashes of erased
-// accounts past theirs (people/erased.ts), or shared percents and shared steps and distance past theirs (weight/store.ts, activity/store.ts), twice
+// accounts past theirs (people/erased.ts), or shared percents and shared steps and distance past theirs (weight/store.ts, activity/store.ts), or a season's goal past its (goals/store.ts), twice
 // deletes nothing more. One job's failure never stops the others.
 
 import { runChallenges } from './challenges/week.js';
@@ -15,6 +15,7 @@ import { runRoundUps } from './chat/round-up.js';
 import type { AppDeps } from './deps.js';
 import { errorKindOf } from './logger.js';
 import { payOwedRooms } from './groups/room-work.js';
+import { giveLeagueCrowns } from './leagues/crowns.js';
 import { writeSeasonLines } from './groups/season-lines.js';
 import { startWarmUps } from './groups/warm-up.js';
 import { finishErases } from './people/erase.js';
@@ -52,6 +53,12 @@ export async function expireActivityWeeks(deps: Pick<AppDeps, 'activity' | 'log'
   if (deleted > 0) deps.log.info('activity_weeks.expired', { count: deleted });
 }
 
+/** Deletes the goals (and their figures) of a season the group has moved on from, or whose time is up. */
+export async function expireGoals(deps: Pick<AppDeps, 'goals' | 'log'>, now: Date): Promise<void> {
+  const deleted = await deps.goals.expire(now);
+  if (deleted > 0) deps.log.info('goals.expired', { count: deleted });
+}
+
 export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
   const jobs: readonly (readonly [string, () => Promise<void>])[] = [
     ['warm-ups', () => startWarmUps(deps, now)],
@@ -69,6 +76,8 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['photos', () => expirePhotos(deps, now)],
     ['weight-shares', () => expireWeightShares(deps, now)],
     ['activity-weeks', () => expireActivityWeeks(deps, now)],
+    ['league-crowns', () => giveLeagueCrowns(deps, now)],
+    ['goals', () => expireGoals(deps, now)],
   ];
   for (const [call, job] of jobs) {
     try {
