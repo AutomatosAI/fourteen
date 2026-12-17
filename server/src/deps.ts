@@ -136,3 +136,5 @@ export function tuningOf(deps: Pick<AppDeps, 'tuning'>): Tuning {
 
 /** Enough for any body a route takes (the largest, POST /v1/groups, is well under 1 KB). */
 export const BODY_LIMIT = '16kb';
+/** Enough for a week's dinners or a programme (49,152 bytes as stored), on the routes that keep one. */
+export const LONG_BODY_LIMIT = '64kb';

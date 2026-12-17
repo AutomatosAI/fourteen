@@ -33,6 +33,35 @@ What each store form is answered with, and the files that make each answer true:
 - [delete-requests.md](delete-requests.md): carrying out a delete request sent by email, the one
   way `/delete-account` offers without the app.
 
+## Before `COACH_PHOTOS` goes on
+
+`COACH_PHOTOS` is a setting of the server (`server/README.md`), off unless it is set to `on`. On, a food
+photo can go to Chef: in the private thread, for a recipe ("What can I cook from this?", PRD-004
+US-415) and with a group post that mentions a coach. The code is built. The owner turns it on when each
+of these is true:
+
+1. **Chef's persona says what to do with a picture**: [chef.md](../persona/chef.md), "When a picture
+   comes", and that text is in Chef's instructions in Automatos, not only in this repository.
+2. **The private test prompts include pictures**, and Chef passes them: a fridge, a plate, a label with
+   words on it, a picture with a person in it, and one with no food. No calories, no portion and no weight
+   in any answer ([the personas' README](../persona/README.md)).
+3. **The service-provider question for photos is settled**: [store-facts.md](store-facts.md), owner
+   decision 2, as the photos note in [play-data-safety.md](play-data-safety.md) says. Until it is, Play's
+   "Shared: No" for photos holds only with the setting off.
+4. **The words already say it.** The privacy policy names a food photo for Chef ("Who handles it for us",
+   `server/src/legal/words.ts`), the consent wording `2027-02` names photos, and the store forms list it
+   ([app-store-privacy.md](app-store-privacy.md), [play-data-safety.md](play-data-safety.md), and
+   [store-facts.md](store-facts.md) row 14). Each is read again, then left as it is or fixed in the same
+   change.
+5. **The model Chef runs on reads pictures**: with the setting on, one real photo from the test phone gets
+   a recipe, not `422 picture_refused`. If it does not, the setting goes off again.
+6. **App Review can see it**: [review-access.md](review-access.md) says where the button is, if the
+   setting is on at review.
+
+To turn it on: set `COACH_PHOTOS=on` on the server and restart it. `GET /v1/me` then says
+`capabilities.chefPhotos: true`, and the app draws the buttons the next time it reads it. To turn it
+off: take the setting away. A photo already sent to Chef stays the person's for its 90 days.
+
 ## First release
 
 A build reaches testers only through a TestFlight group. The one the delivery relies on is an

@@ -859,14 +859,23 @@ A workout or recipe is at most 16,384 bytes as the server stores it (its JSON wi
 
 ### `POST /v1/workouts/drafts`, `POST /v1/recipes/drafts`
 
-Trainer drafts a workout, Chef a recipe. No group is needed.
+Trainer drafts a workout, Chef a recipe. No group is needed. The rules below hold for every draft, [the dinners'](#chefs-dinners) and [a programme's](#programmes) included.
 
 - Workout: `{ "minutes": 15|20|30|45|60, "kit": "none"|"band"|"dumbbells"|"gym", "focus": "full_body"|"legs"|"upper_body"|"core"|"cardio"|"mobility", "note": null }` (`note` up to 300 characters), or `{ "text" }` (1 to 4,000: a coach's reply to lay out).
-- Recipe: `{ "minutes": 15|30|45|60, "serves": 1..12, "have": null, "avoid": null }` (each up to 300), or `{ "text" }`.
+- Recipe: `{ "minutes": 15|30|45|60, "serves": 1..12, "have": null, "avoid": null }` (each up to 300), or `{ "text" }`, or from a photo: `{ "photoId", "minutes", "serves", "avoid": null }` ([below](#a-recipe-from-a-photo)).
 - `200 { "draft": <workout or recipe>, "replyId" }`. `replyId` names the coach's answer as Automatos saved it, for a report (`{ "coach", "replyId" }`, [Report](#report)), or `null`.
-- A draft is a coach turn: it takes the one-at-a-time place (`409 turn_in_progress`) and counts once towards the turns a day (`429 limit_reached`). The server asks the coach's agent in a conversation of its own, never the person's thread, and keeps no id of it; the person's words go in as quoted data. It reads the JSON out of the answer (an answer over 64 KB is not read as a draft) and checks it with the schema; when it does not fit, it asks once more, in the same conversation, saying what was wrong. Then `502 draft_failed`. A refusal from Automatos is `503 automatos_busy` or `502 automatos_unavailable`, and so is an error in its stream.
+- A draft is a coach turn: it takes the one-at-a-time place (`409 turn_in_progress`) and counts once towards the turns a day (`429 limit_reached`). The server asks the coach's agent in a conversation of its own, never the person's thread, and keeps no id of it; the person's words go in as quoted data. It reads the JSON out of the answer (an answer over 64 KB is not read as a draft) and checks it with the schema and with what was asked for; when it does not fit, it asks once more, in the same conversation, saying what was wrong and where. Then `502 draft_failed`. A refusal from Automatos is `503 automatos_busy` or `502 automatos_unavailable`, and so is an error in its stream.
 - The whole draft, both asks, ends within 4 minutes, inside the one-at-a-time place's 5: a stream still running then is cut (`502 automatos_unavailable`), and the server asks once more only with a minute or more left (else `502 draft_failed`). Once the person's delete-all has begun it does not ask again: `409 erase_in_progress`.
 - No word of the draft is kept. The server keeps a receipt for a day: the person, the coach, the kind and a hash of the content, so the book can tell a coach's draft from words labelled as one (below). Delete-all deletes it.
+
+#### A recipe from a photo
+
+What can I cook from this?: Chef drafts a recipe from the person's own photo of a fridge or a cupboard. Only while `COACH_PHOTOS` is on (`capabilities.chefPhotos`); off, a body with a `photoId` is `400 invalid_request`. The app uploads the photo first ([`POST /v1/photos`](#post-v1photos)), then asks.
+
+- Beside a draft's own answers: `403 photos_consent_required`; `404 photo_not_found` for a photo that is not the person's, is gone, or is already used in a group; `422 picture_refused` when Automatos would not take the picture, or when Chef says it shows no food.
+- The photo is used: it is Chef's from then on, and can go nowhere else. It can go to Chef again, so "ask again" sends the same `photoId` with new picks. A request refused before it reaches Chef (a `4xx` but Chef's own "no food", `502 automatos_unavailable` before an answer began, `503`) leaves a new upload usable anywhere.
+- The picture goes to Automatos with that draft only (with both asks, when the first answer does not fit), and Automatos keeps no bytes of it. A photo its person deletes between the two asks is not sent again: `404 photo_not_found`. The server keeps it for the person alone for 90 days; it goes sooner when they delete it, leave their last group or delete everything.
+- Chef is told to put no number on the picture: no calories, no portion and no weight of anything in it. The amounts in the recipe are the recipe's.
 
 ## The book
 
@@ -882,6 +891,78 @@ An item: `{ "id", "content": <workout or recipe>, "by": "trainer" | "chef" | "ap
 - `POST /v1/book/{id}/copy` → `201 { "item" }`, a copy of one in the group's book as the caller's own: `by` stays, nothing of who added it is kept. `404 item_not_found`; `409 book_full`.
 - A shared item leaves the group's book when the one who added it leaves, is removed, deletes everything or takes it out; copies others saved stay, with no name on them.
 - `{id}` is a UUID: anything else is `400 invalid_request`.
+
+## Chef's dinners
+
+A week's dinners and one shopping list for them (PRD-004). They are the person's own: no group is needed, no group sees them, and nothing about them is in the chat, a push or what a coach is told. A dinner reaches a group only when the person saves its recipe to their book and shares it there.
+
+```json
+{
+  "kind": "dinners",
+  "nights": [
+    { "day": "mon", "recipe": { "kind": "recipe", "title": "…" }, "leftoversFrom": null },
+    { "day": "tue", "recipe": { "kind": "recipe", "title": "…" }, "leftoversFrom": "mon" }
+  ],
+  "shopping": [{ "aisle": "veg_and_fruit", "items": [{ "item": "red onions", "amount": "2" }] }]
+}
+```
+
+- `nights` 1 to 7, `day` one of `mon` `tue` `wed` `thu` `fri` `sat` `sun`, in week order, each at most once. The date is the week's Monday and the day: no date is in the content.
+- `recipe` is a whole recipe in [the book's shape](#workouts-recipes-and-the-book), with its limits (its 16,384 bytes too) and its word rules, so each one can be kept with `POST /v1/book`. Kept so it has `by` `null`: Chef's receipt is for the dinners, not for one recipe out of them.
+- `leftoversFrom` is `null` or the `day` of an earlier night in `nights`. A chain is allowed (`wed` from `tue`, `tue` from `mon`).
+- `shopping` 1 to 9 aisles, `aisle` one of `veg_and_fruit`, `meat_and_fish`, `dairy_and_eggs`, `bakery`, `tins_and_jars`, `dry_goods`, `frozen`, `herbs_and_spices`, `other`, each at most once, in any order; 1 to 60 items in all, at least one an aisle; `item` 1 to 60, `amount` `null` or 1 to 30. Nothing says whether an item is ticked: the ticks are the phone's.
+- At most 49,152 bytes as stored.
+
+**The week.** `week` and `{week}` are a Monday (`YYYY-MM-DD`); anything else is `400 invalid_request`. A draft and a `PUT` take this week's or the next one's only (else `400 invalid_request`), read on the clock of the group `?group=` names, or of the one joined first with none named, or UTC for a person in no group. `?group=` is optional here, for a write too, and a group the person is not in is `404 no_group`. It only picks the clock.
+
+### `POST /v1/dinners/drafts`
+
+`{ "week", "nights": 3..7, "serves": 1..12, "minutes": 15|30|45|60, "have": null, "avoid": null, "leftovers": true }` → `200 { "draft": <dinners>, "replyId" }`. A draft by every rule of [a recipe's](#post-v1workoutsdrafts-post-v1recipesdrafts). `403 more_consent_required`.
+
+- `have` (what is in already) and `avoid`: each up to 300 characters, `null` or left out for none. `leftovers` left out is `true`; with `false` every `leftoversFrom` is `null`.
+- `nights` is how many. The server picks which: the first ones of the week still to come, tonight among them (3 for next week are `mon`, `tue` and `wed`; 3 asked on a Thursday for this week are `thu`, `fri` and `sat`). Late in a week there are fewer left than asked for, and the draft has those: on a Saturday, `sat` and `sun`. So the app reads the nights from the draft, never from what it asked.
+- `minutes` is the most each dinner takes. Each recipe's `serves` is Chef's: a night that feeds the next one may serve more.
+- A draft is kept nowhere until the `PUT`.
+
+### `PUT /v1/dinners/{week}`, `GET /v1/dinners/{week}`, `DELETE /v1/dinners/{week}`
+
+- `PUT` `{ "content": <dinners>, "by": "chef" | null }` → `200 { "content", "by" }`, as kept. One a person a week: it takes the place of what was there. `403 more_consent_required`; `400 invalid_request`, with "That's too long to keep. Make it shorter and try again." when that is why.
+- `by` is checked by the receipt as [the book's](#the-book) is, and never refused: any edit makes it `null`. The same dinners kept again (a second tap, another phone, a week later) stay `"chef"`.
+- `GET` → `200 { "content", "by" }`, or `404 not_found` with none kept.
+- `DELETE` → `204`, also with none kept.
+- They are deleted 14 days after the week's Sunday, and on delete all. Leaving a group leaves them.
+
+## Programmes
+
+Trainer writes a plan of 4 to 6 weeks: 1 to 4 sessions the person rotates through, and how each steps up (PRD-004). They are the person's own, as the dinners are, and are never in the book.
+
+```json
+{
+  "kind": "programme",
+  "title": "Four weeks, stronger legs",
+  "weeks": 4,
+  "sessions": [{ "kind": "workout", "title": "…" }],
+  "stepUp": { "reps": 2, "seconds": 10, "extraRoundAt": [3] },
+  "note": null
+}
+```
+
+- `title` 1 to 60; `weeks` 4 to 6; `sessions` 1 to 4, each a whole workout in [the book's shape](#workouts-recipes-and-the-book), with its limits and its word rules; `note` `null` or 1 to 200. No weight to lift and no calories anywhere in it.
+- `stepUp` is what a session gains each time it steps up: `reps` 0 to 3 and `seconds` 0 to 30 a move, `extraRoundAt` up to 2 different step numbers from 2 to `weeks`. A session's step starts at 0 and goes to `weeks` − 1, so an extra round at `weeks` is never reached; Trainer is told to name none. The phone works every step out and keeps it: no step, hit or kilo is ever sent.
+- At most 49,152 bytes as stored.
+
+### `POST /v1/programmes/drafts`
+
+`{ "weeks": 4|5|6, "sessionsAWeek": 1..5, "minutes": 15|20|30|45|60, "kit", "focus", "note": null }` (the last four as [a workout draft's](#post-v1workoutsdrafts-post-v1recipesdrafts)) → `200 { "draft": <programme>, "replyId" }`. A draft by every rule of a workout's. `403 more_consent_required`. The draft's `weeks` is the one asked for. Trainer is asked for as many sessions as `sessionsAWeek`, 4 at most, and may write fewer or more within 1 to 4.
+
+### `GET /v1/programmes`, `POST /v1/programmes`, `DELETE /v1/programmes/{id}`
+
+A programme kept: `{ "id", "content": <programme>, "by": "trainer" | null, "createdAt" }`.
+
+- `GET` → `{ "programmes": [programme] }`, newest first, `[]` with none.
+- `POST` `{ "content": <programme>, "by": "trainer" | null }` → `201 { "programme" }`. The same content again (a second tap, another phone) is `200 { "programme" }` with the one already kept: no second copy. `by` is checked by the receipt as the book's is. At most 5 a person: `409 programmes_full`. `403 more_consent_required`; too long to keep is `400 invalid_request`, as for the dinners.
+- `DELETE` → `204`, also when the person has no such programme. `{id}` is a UUID, else `400 invalid_request`.
+- They go when the person deletes one, and on delete all. Leaving a group leaves them.
 
 ## The week's challenge
 
@@ -1090,7 +1171,7 @@ Open before consent and with no group. `204` when everything is deleted. The ste
 1. The server marks that the delete has begun. From then on every other route answers the person `409 erase_in_progress` (the app shows "Deleting your data" and offers the same call again), and nothing is pushed to them or about them.
 2. Automatos erases the person: their memories, their private conversations (a draft's conversation, whose id the server never keeps, included: Automatos erases by person), the words of their messages in the group chat (each message shows `removed`), their place in the room and their consent record. `502 automatos_unavailable` or `503 automatos_busy` when it could not. While a request of the person's that began before step 1 is still running (a coach turn, a group post, a pint button's turn, a forget-all or a `POST /v1/consent`), this step waits: the call answers `503 automatos_busy` with `Retry-After` (at most 5 seconds) and erases nothing yet, because that request could still write a memory, a conversation or a consent record in Automatos after the erase, and it would stay. The same call carries on once it has finished, and so does the server's own job (below).
 3. Their Clerk account is deleted. `502 server_error` when Clerk could not be reached.
-4. The server deletes its own record: each of their memberships as leaving does (so a group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
+4. The server deletes its own record: each of their memberships as leaving does (so a group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book, their dinners and programmes, and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing and notification settings, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
 
 **What delete all leaves.** A report keeps the words (and the picture) it was made about until the report's own time is up (90 days unless the server is set otherwise). If the person made a report, it stays with no reporter. If a report is about a message they wrote, their id goes from it and the words they wrote stay in it until then. Nothing else of theirs is kept by the server, apart from the hash above for its hour: each of their event lines stays only as an empty row with no member and no data, so a poll can drop it. What other members, or a coach, wrote in the group chat stays as it was, even where it names them.
 
@@ -1149,7 +1230,7 @@ A report is read by the person named to read them; nobody in the group is told. 
 
 ## Photos
 
-A person adds a photo in two steps: the upload, then where it goes (a photo line in the group's chat, the picture on their check-in, Chef's private thread, or a post that mentions a coach). One photo goes to one place. Photos never score anything and never reach a board. Every route here but the read and the two deletes needs the wording that names photos (`403 photos_consent_required`).
+A person adds a photo in two steps: the upload, then where it goes (a photo line in the group's chat, the picture on their check-in, Chef, in the private thread or for a recipe, or a post that mentions a coach). One photo goes to one place. Photos never score anything and never reach a board. Every route here but the read and the two deletes needs the wording that names photos (`403 photos_consent_required`).
 
 ### `POST /v1/photos`
 
@@ -1180,11 +1261,11 @@ Body `{ "photoId": "…", "alt": "…" }`. Puts the picture on the person's chec
 
 ### How long a photo is kept
 
-A photo is deleted 90 days after it was uploaded, with its line, from the server's own job. It also goes when its person deletes it, when its line or its check-in is taken back, when its person leaves the group, and on delete all. A report keeps a copy of a reported picture for the report's life ([Report](#report)).
+A photo is deleted 90 days after it was uploaded, with its line, from the server's own job. It also goes when its person deletes it, when its line or its check-in is taken back, when its person leaves the group (one sent to Chef: their last group), and on delete all. A report keeps a copy of a reported picture for the report's life ([Report](#report)).
 
 ### The coaches and pictures (`COACH_PHOTOS`)
 
-Off unless the server is set: then no coach is ever sent a picture, and a photo is only ever a photo line or a check-in's picture. On: Chef's private thread takes a food photo ([`POST /v1/coaches/{coach}/turns`](#post-v1coachescoachturns)), and a group post that mentions a coach takes one ([`POST /v1/groups/current/chat/messages`](#post-v1groupscurrentchatmessages)). Automatos's limits are 2 MB decoded and a JPEG or PNG; the server sends the stored JPEG as it is. When Automatos refuses the picture (`413` or `422`), the answer is `422 picture_refused` with one plain sentence, and nothing was sent.
+Off unless the server is set: then no coach is ever sent a picture, and a photo is only ever a photo line or a check-in's picture. On: Chef's private thread takes a food photo ([`POST /v1/coaches/{coach}/turns`](#post-v1coachescoachturns)), Chef drafts a recipe from one ([A recipe from a photo](#a-recipe-from-a-photo)), and a group post that mentions a coach takes one ([`POST /v1/groups/current/chat/messages`](#post-v1groupscurrentchatmessages)). Automatos's limits are 2 MB decoded and a JPEG or PNG; the server sends the stored JPEG as it is. When Automatos refuses the picture (`413` or `422`), the answer is `422 picture_refused` with one plain sentence, and nothing was sent.
 
 ## Not under `/v1`: the website
 

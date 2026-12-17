@@ -34,8 +34,10 @@ import { postReport } from './reports.js';
 import { deleteBookItem, deleteBookShare, getBook, postBook, postBookCopy, putBookShare } from './book.js';
 import { postChallengeSwap } from './challenge.js';
 import { deleteCheer, putCheer } from './cheers.js';
-import { postRecipeDraft, postWorkoutDraft } from './drafts.js';
+import { deleteDinners, getDinners, putDinners } from './dinners.js';
+import { postDinnersDraft, postProgrammeDraft, postRecipeDraft, postWorkoutDraft } from './drafts.js';
 import { deletePlan, putPlan } from './plans.js';
+import { deleteProgramme, getProgrammes, postProgramme } from './programmes.js';
 import { getNotifications, getSharing, putNotifications, putSharing } from './switches.js';
 import { photosConsent } from '../photos/consent.js';
 import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPhoto } from '../photos/routes.js';
@@ -57,6 +59,8 @@ export type V1Route = Readonly<{
   before?: readonly RequestHandler[];
   /** Goes on once the person's delete-all has begun (DELETE /v1/me only). */
   whileErasing?: true;
+  /** Reads a body up to LONG_BODY_LIMIT, after everything above (http/json-body.ts). */
+  longBody?: true;
   handler: RequestHandler;
 }>;
 
@@ -124,6 +128,22 @@ function everyDayRoutes(deps: AppDeps): readonly V1Route[] {
   ];
 }
 
+/** PRD-004 US-404 and US-411: Chef's dinners for a week and Trainer's programmes. The drafts are coach
+ * turns with their own limits; the writes are behind the write limit. */
+function dinnerAndProgrammeRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'POST', path: '/v1/dinners/drafts', gated: true, handler: postDinnersDraft(deps) },
+    { method: 'GET', path: '/v1/dinners/:week', gated: true, handler: getDinners(deps) },
+    { method: 'PUT', path: '/v1/dinners/:week', gated: true, before: writes, longBody: true, handler: putDinners(deps) },
+    { method: 'DELETE', path: '/v1/dinners/:week', gated: true, before: writes, handler: deleteDinners(deps) },
+    { method: 'POST', path: '/v1/programmes/drafts', gated: true, handler: postProgrammeDraft(deps) },
+    { method: 'GET', path: '/v1/programmes', gated: true, handler: getProgrammes(deps) },
+    { method: 'POST', path: '/v1/programmes', gated: true, before: writes, longBody: true, handler: postProgramme(deps) },
+    { method: 'DELETE', path: '/v1/programmes/:id', gated: true, before: writes, handler: deleteProgramme(deps) },
+  ];
+}
+
 /** Photos (photos/): behind the photos' own consent too; the writes behind the write limit. */
 function photoRoutes(deps: AppDeps, chat: AppDeps & Readonly<{ reads: ReturnType<typeof sharedReads> }>): readonly V1Route[] {
   const consent = photosConsent(deps);
@@ -177,6 +197,7 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'DELETE', path: '/v1/pint/follow-up', gated: true, handler: deletePintFollowUp(deps) },
     ...sliceDRoutes(deps),
     ...everyDayRoutes(deps),
+    ...dinnerAndProgrammeRoutes(deps),
     ...photoRoutes(deps, chat),
     ...weightShareRoutes(deps),
   ];

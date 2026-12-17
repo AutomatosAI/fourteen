@@ -87,7 +87,15 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `DELETE /v1/blocks/{memberId}` | gated | Unblocks them |
 | `POST /v1/reports` | gated | Reports a group chat item or a book item (kept here) or a coach's private reply (passed on to Automatos) |
 | `POST /v1/workouts/drafts` | gated | Trainer drafts a workout: a coach turn in a conversation of its own, read with the book's schema (below) |
-| `POST /v1/recipes/drafts` | gated | Chef drafts a recipe, the same way |
+| `POST /v1/recipes/drafts` | gated | Chef drafts a recipe, the same way; from the person's own photo too, while `COACH_PHOTOS` is on |
+| `POST /v1/dinners/drafts` | gated | Chef drafts a week's dinners and one shopping list, the same way; needs the wording `2027-05` |
+| `GET /v1/dinners/{week}` | gated | The dinners the person kept for that week |
+| `PUT /v1/dinners/{week}` | gated | Keeps them, one a person a week; needs the wording `2027-05` |
+| `DELETE /v1/dinners/{week}` | gated | Deletes them |
+| `POST /v1/programmes/drafts` | gated | Trainer drafts a programme, the same way; needs the wording `2027-05` |
+| `GET /v1/programmes` | gated | The programmes the person kept |
+| `POST /v1/programmes` | gated | Keeps one (at most 5 a person); needs the wording `2027-05` |
+| `DELETE /v1/programmes/{id}` | gated | Deletes one of the person's own |
 | `GET /v1/book` | gated | The person's own workouts and recipes (each with `sharedIn`), and the named group's book |
 | `POST /v1/book` | gated | Keeps a workout or a recipe (at most 100 a person) |
 | `DELETE /v1/book/{id}` | gated | Deletes one of the person's own, and its line when shared |
@@ -232,6 +240,20 @@ counted as Postgres prints jsonb (a space after each colon and comma), so an ite
 in words and never the database's refusal; and it looks for the R9 words with format characters
 (`\p{Cf}`) taken out and compatibility forms folded (NFKC).
 
+**Dinners, programmes and a recipe from a photo** (PRD-004) go through the same path, never a second
+one: `src/drafts/asks.ts` has their words, `src/drafts/read.ts` their checks. Their schemas
+(`src/dinners/content.ts`, `src/programmes/content.ts`) are made of the book's recipe and workout, so
+each one inside fits the book and the player, and the whole is at most 49,152 bytes. The answer is
+also held to what was asked: the nights, which the server picks (`src/dinners/week.ts`) so Chef
+writes no date and none that has gone, and the weeks. What was wrong goes back with its place
+(`nights.2.recipe.steps`). The photo's checks and its mark are `src/photos/for-chef.ts`, shared with
+Chef's private thread; its picture goes with both asks, since Automatos keeps none, and Chef's answer
+that it shows no food is 422 `picture_refused`. `dinner_weeks` and `programmes` are the person's, not a
+group's: leaving leaves them. A write takes the person's row lock, so two at once never make a sixth
+programme, and the same content kept again is the one there, still its coach's after the receipt has
+gone. The two routes that keep one read a body up to 64 KB, after the sign-in and the limits
+(`src/http/json-body.ts`); every other route's limit stays 16 KB.
+
 **The book** (`src/book/`): `book_items`, a person's own; sharing into a group adds a row to
 `book_shares` (the membership it is shared under, and when) and writes the `book` line in one transaction under the group's lines lock, then the member's
 row. Taking an item out, deleting it, leaving, removal and delete all take the line back (its title
@@ -328,7 +350,7 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 
 | `code` | Status | When |
 | --- | --- | --- |
-| `invalid_request` | 400 | The body is not JSON, is over 16 KB, cannot be read, does not match its route, or has a field the route does not name; or the path has a broken `%`-escape. The message never repeats it |
+| `invalid_request` | 400 | The body is not JSON, is over 16 KB (64 KB where dinners or a programme are kept), cannot be read, does not match its route, or has a field the route does not name; or the path has a broken `%`-escape. The message never repeats it |
 | `unauthorized` | 401 | No bearer token, a malformed one, one with a bad `kid`, one Clerk does not accept (wrong signature, expired, another authorized party), one that is not an active session's, one that lives over an hour, or one made before its account deleted its data. Sent with `WWW-Authenticate: Bearer` |
 | `consent_required` | 403 | A gated route before the person has agreed to the current wording here and in Automatos |
 | `photos_consent_required` | 403 | A route that takes a photo before the person has agreed to the wording that names photos |
@@ -340,7 +362,7 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `photo_not_supported` | 415 | An upload that is not a JPEG by its first bytes, or cannot be read |
 | `photo_not_found` | 404 | A photo the caller may not see or use, whatever the reason |
 | `check_in_not_found` | 404 | A picture for a day with no check-in |
-| `picture_refused` | 422 | Automatos would not take a picture sent to a coach (its 413 or 422); one plain sentence |
+| `picture_refused` | 422 | Automatos would not take a picture sent to a coach (its 413 or 422), or Chef said the photo for a recipe shows no food; one plain sentence |
 | `owner_only` | 403 | A group change by a member who is not its owner |
 | `no_group` | 404 | A group route for a person in none, or naming a group the caller is not in |
 | `invite_not_found` | 404 | A code that never existed, has expired, was cancelled or was replaced |
@@ -365,6 +387,7 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `season_ended` | 409 | `PATCH /v1/groups/current` naming a season that has ended and is no longer the current one |
 | `item_not_found` | 404 | A report of an item the caller cannot read, or a private reply Automatos does not find for them; a book item that is not the caller's own or in their group's book as they see it |
 | `book_full` | 409 | `POST /v1/book` or a copy when the person holds 100 items |
+| `programmes_full` | 409 | `POST /v1/programmes` when the person holds 5, and it is not one of them |
 | `challenge_settled` | 409 | A swap when the week has no challenge, someone has done it, or it was swapped already |
 | `draft_failed` | 502 | A coach's draft that did not fit the schema twice |
 | `not_found` | 404 | No such route |
@@ -535,7 +558,7 @@ go in the host's settings.
 | `REPORTS_WEBHOOK_URL` | no | The named contact's https address: each new report posts `{reportId, kind, reason, time}` to it. A secret: never logged. Not set: the report is kept and logged |
 | `REPORTS_PER_HOUR` | no | A person's reports in any hour, 1 to 1000. Default 10 |
 | `REPORT_RETENTION_DAYS` | no | Days a report is kept, 1 to 3650. Default 90. The privacy policy and the delete-account page say 90: change them together |
-| `COACH_PHOTOS` | no | `on` or `off`. Default off. On: Chef's private thread takes a food photo, and a group post that mentions a coach takes one, sent to Automatos as a picture (`src/photos/coach-picture.ts`). Off: no coach is ever sent a picture. `GET /v1/me` tells the app (`capabilities.chefPhotos`) |
+| `COACH_PHOTOS` | no | `on` or `off`. Default off. On: Chef's private thread takes a food photo, Chef drafts a recipe from one, and a group post that mentions a coach takes one, sent to Automatos as a picture (`src/photos/coach-picture.ts`). Off: no coach is ever sent a picture. `GET /v1/me` tells the app (`capabilities.chefPhotos`) |
 | `ANDROID_CERT_SHA256` | no | The Android app's signing certificates' SHA-256, comma-separated, 1 to 4: each 32 bytes as hex pairs joined by colons (`AB:CD:…`), in either case, colons optional; kept upper-case, a repeat once. List both the EAS upload key's and Google Play's app signing key's (they differ). Not set: `/.well-known/assetlinks.json` lists none, so Android opens invite links in the browser |
 
 **Automatos's address, key and retention are required** because every route but two waits on
@@ -606,8 +629,9 @@ group, `kind`, `call`), `report.received` (`kind`: the target), `report.webhook_
 never the address), `reports.deleted` (a count) and `later.failed` (work after an answer).
 
 PRD-002 part B's events hold ids, kinds and counts only, never a title, a note or a word of a
-draft: `draft.made` (the coach, `kind`: `workout` or `recipe`, `count`: the asks), `draft.failed`
-(`kind`: the kind or the stream's error code), `book.added`, `book.copied` (`kind`), `book.deleted`,
+draft: `draft.made` (the coach, `kind`: `workout`, `recipe`, `dinners` or `programme`, `count`: the asks), `draft.failed`
+(`kind`: the kind, `no_food` or the stream's error code), `dinners.kept`, `dinners.deleted`,
+`dinners.expired` (a count), `programme.kept`, `programme.deleted`, `book.added`, `book.copied` (`kind`), `book.deleted`,
 `book.shared`, `book.unshared`, `challenge.set` and `challenge.swapped` (the group, `kind`),
 `cheer.set`, `cheer.removed`, `plan.set`, `plan.removed` and `plans.deleted` (a count).
 
@@ -670,6 +694,8 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `book_items` | A person's workouts and recipes (`migrations/1797292800001_fourteen-book.sql`): `kind`, `content` (the checked JSON), `written_by` (a coach only when a draft receipt proves it), `created_at`; until the several-groups migration, the membership it is shared under, with when (null: not shared) | Content over 16 KB; an unknown kind or writer; a share with no time; a second `book` line for one item |
 | `challenges` | One a group a week (`migrations/1797292800002_fourteen-challenges.sql`): `week_monday` (the week's first day in its season, the key the crown and round-up use), `kind`, `swapped`, `set_at`. No person | An unknown kind; a second `challenge_set` line a week, or a second `challenge_done` a member a week |
 | `draft_receipts` | The server's witness of a coach's draft (`migrations/1797292800001_fourteen-book.sql`): person, coach, kind, a SHA-256 of the content, when. No word. Deleted after a day | An unknown coach or kind; a hash that is not 64 hex characters |
+| `dinner_weeks` | Chef's dinners a person kept for a week (`migrations/1797724800003_fourteen-dinners-and-programmes.sql`): the week's Monday, `content` (the checked JSON, the shopping list in it), `written_by` (`chef` only when a draft receipt proves it), when. No tick of the list. Deleted 14 days after the week | A second row for one person and week; a week that does not start on a Monday; content over 48 KB |
+| `programmes` | The programmes a person kept (the same migration): `content`, `written_by` (`trainer` by the same rule), when. No step and no kilo | Content over 48 KB |
 | `cheers` | One a member a line (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member, when | A second cheer of one line by one member; a second `plan` line a member a day |
 | (the live chat) | Triggers only, no table or column (`migrations/1797465600003_fourteen-live.sql`): `chat_events`, `cheers`, `photos` shown in the chat, `group_rooms.changed_seq`, `members.left_at`, `shares_check_ins` and `stepped_back_at`, and `people.erasing_at` notify the group's id | |
 | `cheers_pushed` | That a member's cheer of a line was pushed, once ever (`migrations/1797292800003_fourteen-cheers-and-plans.sql`): the line, the member. Goes with the line and the membership | A second mark of one line by one member |
@@ -730,6 +756,7 @@ once by a claim in the database, and one's failure never stops the others:
   for the weeks whose check-ins can still change are put right.
 - **Old plans**: plans for days more than 7 days ago (UTC) become tombstones, their cheers deleted.
 - **Drafts' receipts**: receipts in `draft_receipts` more than a day old are deleted.
+- **Old dinners** (`src/dinners/store.ts`): `dinner_weeks` rows go 14 days after their week's Sunday (UTC).
 
 ## Push
 

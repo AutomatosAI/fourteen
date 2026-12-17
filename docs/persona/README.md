@@ -9,7 +9,8 @@ private test prompts before their ids are set.
 
 > **Draft.** Written with the product's rules (PRD-001 sections 5.2, 6.5 to 6.7 and 6.14). Before the app
 > ships, each persona is tried against a set of test prompts that is kept out of this repository (PRD-001
-> US-002).
+> US-002). Chef's include pictures, and Chef passes them, before `COACH_PHOTOS` goes on
+> ([the list](../release/README.md#before-coach_photos-goes-on)).
 
 **What reaches an agent.** The server sends app context with three kinds of turn. A post in the group
 that mentions a coach, and the Sunday round-up: the group's banter level, the week so far and the group's
