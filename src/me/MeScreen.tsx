@@ -9,7 +9,8 @@
 // the group sees" opens from Settings; "What Auto knows about me" is a later story's screen. After
 // a failed refresh the month stays under the out-of-date line. With several groups (PRD-003
 // US-301) the month, the tiles and the line are the group on screen's. Under the month, Your
-// training (TrainingCard): today, this week or this month, as rings. Under the tiles, Your weeks
+// training (TrainingCard): today, this week or this month, as rings, and the week as a picture to
+// share (src/wrapped). Under the tiles, Your weeks
 // and your bests (ProgressCards), only the person's; under the weight choice, the steps and
 // distance shares for the group on screen (src/activity-share), off until the person turns one on.
 
@@ -39,6 +40,7 @@ import { Card, Header, ListRow, OutOfDateNote, Screen, Text } from '../ui';
 import { WeightChoice } from '../weight-share/WeightChoice';
 import { ActivityShareCard } from '../activity-share/ActivityShareCard';
 import { WeightTile } from '../weight/WeightTile';
+import { ShareYourWeek } from '../wrapped/WrappedOffer';
 import { monthCells, monthOf } from './month';
 import { MonthCard } from './MonthCard';
 import { ProgressCards } from './ProgressCards';
@@ -146,6 +148,7 @@ export function MeScreen() {
           <>
             <Month today={today.data.date} />
             <TrainingCard today={today.data} />
+            <ShareYourWeek today={today.data} readAt={today.dataUpdatedAt} />
           </>
         )}
         <Tiles today={today.data} />

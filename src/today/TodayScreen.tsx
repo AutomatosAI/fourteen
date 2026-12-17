@@ -8,7 +8,8 @@
 // days (pint-shown.ts). A workout under way comes first of all ("Carry on"); after the week, the
 // challenge, who's training and, outside a season, something to do (EveryDayCards.tsx). With two
 // or more groups the switcher sits under the title (src/group/GroupSwitcher.tsx, nothing with one),
-// and Today is the group on screen's, drawn afresh for each group.
+// and Today is the group on screen's, drawn afresh for each group. From the round-up on a week's last
+// day, the picture of the week to share comes over the week card (src/wrapped).
 
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import { useEffect, useState } from 'react';
@@ -40,6 +41,7 @@ import { useDryAnswer } from './use-dry-answer';
 import { useNow, useTakeBack, useToday } from './use-today';
 import { WeekCard } from './WeekCard';
 import { useWidgetNote } from '../widgets/use-widget-note';
+import { WrappedCard } from '../wrapped/WrappedOffer';
 import { dateLine, lastUpdatedLine } from './words';
 
 function OutOfDate({ updatedAt, now, onRetry, dayGone }: OutOfDateProps) {
@@ -98,6 +100,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
       <FollowUpCard waiting={showsFollowUp(today)} />
       <SeasonNote today={today} />
       <DryCard card={card} today={today} answering={answering} onChange={setChanging} />
+      <WrappedCard today={today} now={now} readAt={readAt} />
       {today.week === null ? null : (
         <WeekCard
           today={today}
