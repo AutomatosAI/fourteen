@@ -27,6 +27,7 @@ import { useCoachRoster } from '../coaches/use-roster';
 import { GroupStates } from '../group/GroupStates';
 import { Initials } from '../group/Initials';
 import type { Group } from '../group/schemas';
+import { GroupGoal } from '../goal/GoalBar';
 import { GroupSwitcher } from '../group/GroupSwitcher';
 import { useGroup } from '../group/use-group';
 import { useChatSeen, useMyGroups } from '../group/use-on-screen';
@@ -82,6 +83,7 @@ function ChatHead({ group }: { readonly group: Group }) {
         </Text>
         {muted === true ? <Chip label={CHAT_COPY.muted} tone="muted" /> : null}
       </View>
+      <GroupGoal compact />
     </View>
   );
 }

@@ -7,11 +7,12 @@
 // Each group has its own switches (PRD-003 US-301): with several, the switcher under the title
 // names the group they are for and changes it (src/group/GroupSwitcher.tsx). Under them, steps and
 // distance shared with the group, each off until turned on (src/activity-share), and counting in the
-// league the group plays (src/league).
+// league the group plays (src/league) and adding the money kept to its goal (src/goal).
 
 import { View } from 'react-native';
 
 import { ActivityShareCard } from '../activity-share/ActivityShareCard';
+import { GoalShareCard } from '../goal/GoalShareCard';
 import { GroupSwitcher } from '../group/GroupSwitcher';
 import { CountSwitchCard } from '../league/CountMeIn';
 import { routes } from '../navigation/routes';
@@ -91,6 +92,7 @@ function Switches({ sharing }: { readonly sharing: Sharing }) {
       </Card>
       <ActivityShareCard />
       <CountSwitchCard />
+      <GoalShareCard sharing={sharing} />
     </View>
   );
 }

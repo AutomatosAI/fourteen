@@ -21,6 +21,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useBoards } from '../boards/use-boards';
 import { DrinksTile } from '../drinks/DrinksTile';
+import { useMoneySeen } from '../goal/use-money-seen';
 import { HealthMoreCards } from '../health-more/HealthMoreCards';
 import { routes } from '../navigation/routes';
 import { useSharing } from '../sharing/use-sharing';
@@ -106,13 +107,16 @@ function Tiles({ today }: { readonly today: Today | undefined }) {
   const { spacing } = useTokens();
   const boards = useBoards();
   const sharing = useSharing().data;
+  const moneySeen = useMoneySeen();
   return (
     <View style={[styles.tiles, { gap: spacing.space3 }]}>
       {meTiles(today, boards.data, sharing).map((tile) => (
         <TileView key={tile.key} tile={tile} />
       ))}
       {today === undefined ? null : <WeightTile seasonStartsOn={today.season.startsOn} />}
-      {today?.dry.doing === true ? <DrinksTile dryDays={today.dry.seasonDays} /> : null}
+      {today?.dry.doing === true ? (
+        <DrinksTile dryDays={today.dry.seasonDays} moneySeen={moneySeen} />
+      ) : null}
     </View>
   );
 }

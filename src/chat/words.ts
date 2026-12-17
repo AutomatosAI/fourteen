@@ -4,10 +4,11 @@
 // removed: the same line, naming nobody who removed anyone), a crown, a new season begun (its
 // dates, PRD-002 US-201), the week's challenge set and done, a plan ("Bob is in for a run tomorrow
 // morning.", said against the phone's date today) and a workout or recipe added to the group's
-// book, and the league's (PRD-004: a team in, a week's crown). The round-up is a card (RoundUpCard.tsx), not a line. Pure.
+// book, and the league's (PRD-004: a team in, a week's crown) and the goal's. The round-up is a card (RoundUpCard.tsx), not a line. Pure.
 
 import { BOOK_LINE_COPY } from '../book/strings';
 import { CHALLENGE_LINE_COPY, CHALLENGE_NAME } from '../challenge/strings';
+import { GOAL_LINE_COPY } from '../goal/strings';
 import { seasonLabel } from '../group/season';
 import { LEAGUE_LINE_COPY } from '../league/strings';
 import { dayAndMonth } from '../lib/calendar';
@@ -53,7 +54,7 @@ function everyDayWords(event: ChatEvent, today: string): string | null {
   }
 }
 
-/** The lines of PRD-004: the league's, whose weeks are named by their Monday. */
+/** The lines of PRD-004: the league's, whose weeks are named by their Monday, and the goal's. */
 function weekAheadWords(event: ChatEvent): string | null {
   switch (event.type) {
     case 'league':
@@ -63,6 +64,10 @@ function weekAheadWords(event: ChatEvent): string | null {
       const say = teams.length === 1 ? LEAGUE_LINE_COPY.crownOne : LEAGUE_LINE_COPY.crownShared;
       return say(listInWords(teams), dayAndMonth(week));
     }
+    case 'goal_set':
+      return GOAL_LINE_COPY.set(event.data.title);
+    case 'goal_reached':
+      return GOAL_LINE_COPY.reached(event.data.title);
     default:
       return null;
   }

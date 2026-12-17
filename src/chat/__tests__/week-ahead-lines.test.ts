@@ -42,6 +42,16 @@ describe('the league’s lines', () => {
   });
 });
 
+describe('the goal’s lines', () => {
+  it('name the goal and that it is reached, and never an amount', () => {
+    const set = lineOf(event('1', 1, 'goal_set', { title: 'Porto trip' }));
+    const reached = lineOf(event('2', 2, 'goal_reached', { title: 'Porto trip', total: 512 }));
+    expect(set).toBe('The group has a goal: Porto trip.');
+    expect(reached).toBe('Porto trip: you’ve kept enough between you.');
+    expect(`${set}${reached}`).not.toMatch(/\d/);
+  });
+});
+
 describe('what a new line has read again', () => {
   it('is marked by the newest of its kind, and by no other line', () => {
     const joined = read(event('1', 1, 'league', { league: 'Cup', team: 'A' }));

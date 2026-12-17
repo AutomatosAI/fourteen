@@ -26,6 +26,9 @@ export const DRINKS_COPY = Object.freeze({
   /** While the figure is under one drink: no "About 0". */
   noneYet: 'Nothing to count yet. Each dry day adds to it.',
   tileLabel: 'Over your dry days',
+  /** Each half of the tile, when different people see them. */
+  drinks: 'Drinks',
+  money: 'Money kept',
 });
 
 /** The money as Me says it: the sign, then the whole amount ("€54"). */

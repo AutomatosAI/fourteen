@@ -6,12 +6,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../api/errors';
 import { ALWAYS_LIVE } from '../../session/generation';
+import { PHONE_CHOICES } from '../../session/leave';
 import type { Sharing } from '../../sharing/schemas';
 import { SharingSchema, sharingBody } from '../../sharing/schemas';
 import {
   askedWith,
   askedWithout,
   countNote,
+  LEAGUE_ASK_STORAGE_KEY,
   LEAGUE_ASKED_FIRST,
   LeagueAskedSchema,
   showsCountAsk,
@@ -55,6 +57,10 @@ describe('the card each member sees once', () => {
     const two = askedWith(asked, 'g-2', 't-9');
     expect(askedWithout(two, 'g-1')).toEqual([{ groupId: 'g-2', teamId: 't-9' }]);
     expect(LeagueAskedSchema.safeParse(two).success).toBe(true);
+  });
+
+  it('is none of the few choices that outlive a session: it goes on leaving and on delete all', () => {
+    expect(PHONE_CHOICES).not.toContain(LEAGUE_ASK_STORAGE_KEY);
   });
 });
 
