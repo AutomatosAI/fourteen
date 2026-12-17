@@ -18,13 +18,15 @@ export type PictureTextProps = Readonly<{
   align?: TextStyle['textAlign'];
   /** May be given less room than it needs (a group's name): it shrinks, then is cut short. */
   shrinks?: boolean;
+  /** The lines it may take before it is cut short: one, unless named. */
+  lines?: number;
 }>;
 
 /** The sizes drawn in the headings' face; the rest are the reading face. */
 const HEADINGS: ReadonlySet<PictureType> = new Set(['title', 'titleTall', 'figure']);
 
 export function PictureText(props: PictureTextProps) {
-  const { type, children, tone, weight, align, shrinks = false } = props;
+  const { type, children, tone, weight, align, shrinks = false, lines = 1 } = props;
   const { fontScale } = useWindowDimensions();
   const { size, line } = PICTURE_TYPE[type];
   const heading = HEADINGS.has(type);
@@ -35,7 +37,7 @@ export function PictureText(props: PictureTextProps) {
       tone={tone}
       weight={weight}
       fit={shrinks}
-      numberOfLines={1}
+      numberOfLines={lines}
       style={{
         fontSize: size / fontScale,
         lineHeight: line / fontScale,

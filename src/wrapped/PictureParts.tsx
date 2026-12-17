@@ -231,13 +231,16 @@ export function Strip({ card, layout }: PartProps) {
   );
 }
 
+/** A long group name takes the two lines the app's own corner has. */
+const GROUP_LINES = 2;
+
 /** The group's name when it is on the card, and the app's in the corner. */
 export function Foot({ card }: PartProps) {
   return (
     <View style={[styles.foot, { gap: FIGURE_GAP }]}>
       <View style={styles.group}>
         {card.group === null ? null : (
-          <PictureText type="words" weight={600} shrinks>
+          <PictureText type="words" weight={600} shrinks lines={GROUP_LINES}>
             {card.group}
           </PictureText>
         )}
