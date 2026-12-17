@@ -1,6 +1,7 @@
 // A line chart (the season race, your weeks' totals, a resting heart rate): one thin line a series,
-// the strong one (the person's own) drawn last and thicker with its points, the rest quieter; an
-// optional band behind the lines (the two weeks before the season); a crown over each point named
+// the strong one (the person's own) drawn last and thicker with its points over a soft fill from its
+// colour to clear (model.ts area), the rest quieter; a long line (a month of days) dots only its
+// last point and any on its own (model.ts dotsOn); an optional band behind the lines (the two weeks before the season); a crown over each point named
 // in `crowns`; a rule at the point picked. A touch or a drag picks the nearest point; VoiceOver and
 // TalkBack read the summary and move point by point (use-pick.ts). No animation: what is drawn is
 // the final state, so reduced motion is always kept. Colours come from the caller, from the tokens.
@@ -13,7 +14,8 @@ import { useTokens } from '../styles/theme';
 import { AxisWords, TickLines } from './Axis';
 import { ChartBox } from './ChartBox';
 import { yOf } from './geometry';
-import { lineModel, type LineModel } from './model';
+import { dotsOn, lineModel, type LineModel } from './model';
+import { SoftFill } from './SoftFill';
 import { CHART_COPY } from './strings';
 import { pickHandlers, type Pick } from './use-pick';
 
@@ -69,6 +71,23 @@ function Band({
   );
 }
 
+function Dots({ model, line }: { readonly model: LineModel; readonly line: ChartLine }) {
+  const points = model.lines.find((one) => one.key === line.key)?.points ?? [];
+  return (
+    <>
+      {dotsOn(points).map((index) => (
+        <Circle
+          key={index}
+          cx={points[index]?.x}
+          cy={points[index]?.y}
+          r={DOT}
+          fill={line.colour}
+        />
+      ))}
+    </>
+  );
+}
+
 function Lines({
   model,
   lines,
@@ -79,6 +98,17 @@ function Lines({
   const ordered = [...lines].sort((a, b) => Number(a.strong) - Number(b.strong));
   return (
     <>
+      {ordered
+        .filter((line) => line.strong)
+        .map((line) => (
+          <SoftFill
+            key={`${line.key}-fill`}
+            d={model.lines.find((one) => one.key === line.key)?.area ?? ''}
+            colour={line.colour}
+            from={model.plot.top}
+            to={model.plot.top + model.plot.height}
+          />
+        ))}
       {ordered.map((line) => {
         const drawn = model.lines.find((one) => one.key === line.key);
         if (drawn === undefined) return null;
@@ -95,19 +125,11 @@ function Lines({
           />
         );
       })}
-      {ordered.map((line) =>
-        (model.lines.find((one) => one.key === line.key)?.points ?? []).map((point, index) =>
-          point === null || !(line.strong || model.xs.length === 1) ? null : (
-            <Circle
-              key={`${line.key}-${index}`}
-              cx={point.x}
-              cy={point.y}
-              r={DOT}
-              fill={line.colour}
-            />
-          ),
-        ),
-      )}
+      {ordered
+        .filter((line) => line.strong || model.xs.length === 1)
+        .map((line) => (
+          <Dots key={`${line.key}-dots`} model={model} line={line} />
+        ))}
     </>
   );
 }
