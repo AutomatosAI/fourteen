@@ -13,6 +13,7 @@ import { runJobs } from '../../jobs.js';
 import { createLater } from '../../later.js';
 import { createHub, createLiveStore, type HubTuning } from '../../live/index.js';
 import { createEraseStore } from '../../people/erase-store.js';
+import { createActivityStore } from '../../activity/store.js';
 import { createWeightStore } from '../../weight/store.js';
 import { createPostgresBlobs } from '../../photos/blobs.js';
 import { createPhotoStore } from '../../photos/store.js';
@@ -182,6 +183,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     },
     photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: options.coachPhotos === true },
     weights: createWeightStore(db),
+    activity: createActivityStore(db),
     erasing: createEraseStore(db),
     later: createLater(log),
     live: { store: liveStore, hub: liveHub },

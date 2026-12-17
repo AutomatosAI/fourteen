@@ -9,6 +9,7 @@ import { addDays } from '../../lib/calendar';
 import { logger } from '../../lib/logger';
 import { fakePort, workout } from '../../health/__tests__/fake-port';
 import type { DayFigure } from '../../health/types';
+import { foundLines } from '../words';
 import { readKind, type ReadContext } from '../read';
 
 const TODAY = '2027-01-20';
@@ -16,6 +17,8 @@ const at = (day: number, hour: number) => new Date(2027, 0, day, hour);
 
 const days = (first: string, count: number, value: number): DayFigure[] =>
   Array.from({ length: count }, (_, index) => ({ day: addDays(first, index), value }));
+
+const NONE_A_WEEK = Array(7).fill(null);
 
 function context(port: ReturnType<typeof fakePort>, live = true): ReadContext {
   return {
@@ -45,6 +48,18 @@ describe('each kind’s figures', () => {
       kind: 'steps',
       today: 1000,
       week: 9000,
+      days: {
+        days: [
+          '2027-01-14',
+          '2027-01-15',
+          '2027-01-16',
+          '2027-01-17',
+          '2027-01-18',
+          '2027-01-19',
+          TODAY,
+        ],
+        values: [null, null, null, 9999, 5000, 3000, 1000],
+      },
     });
   });
 
@@ -62,6 +77,13 @@ describe('each kind’s figures', () => {
       type: 'run',
       day: '2027-01-19',
       metres: 5230,
+      recent: true,
+      weeks: [
+        { startsOn: '2026-12-28', metres: 0 },
+        { startsOn: '2027-01-04', metres: 9000 },
+        { startsOn: '2027-01-11', metres: 0 },
+        { startsOn: '2027-01-18', metres: 5230 },
+      ],
     });
   });
 
@@ -73,7 +95,16 @@ describe('each kind’s figures', () => {
     const before = Array.from({ length: 14 }, (_, index) => night(index - 12, 6));
     const now = Array.from({ length: 7 }, (_, index) => night(14 + index, 7.5));
     const found = await readKind('sleep', context(fakePort({ sleep: [...before, ...now] })));
-    expect(found).toEqual({ kind: 'sleep', lastNight: 7.5, since: { now: 7.5, was: 6 } });
+    expect(found).toEqual({
+      kind: 'sleep',
+      lastNight: 7.5,
+      since: { now: 7.5, was: 6 },
+      nights: {
+        days: days('2027-01-07', 14, 0).map((each) => each.day),
+        values: [...NONE_A_WEEK, ...Array(7).fill(7.5)],
+      },
+      band: { low: 6, high: 6 },
+    });
   });
 
   it('resting heart rate: the latest, and the week beside the two weeks before', async () => {
@@ -82,13 +113,32 @@ describe('each kind’s figures', () => {
       kind: 'restingHeart',
       latest: 61,
       since: { now: 61, was: 64 },
+      days: {
+        days: days('2027-01-07', 14, 0).map((each) => each.day),
+        values: [...NONE_A_WEEK, ...Array(7).fill(61)],
+      },
+      band: { low: 64, high: 64 },
     });
   });
 
-  it('no "Since you stopped" without the season’s first day', async () => {
+  it('no "Since you stopped" and no usual range without the season’s first day', async () => {
     const restingHeart = [...days('2026-12-18', 14, 64), ...days('2027-01-14', 7, 61)];
     const ctx = { ...context(fakePort({ restingHeart })), startsOn: null };
-    expect(await readKind('restingHeart', ctx)).toMatchObject({ since: null });
+    expect(await readKind('restingHeart', ctx)).toMatchObject({ since: null, band: null });
+  });
+
+  it('distance: the weeks before still chart when no session of the last seven days has one', async () => {
+    const port = fakePort({
+      workouts: [workout('old', { day: 10, hour: 8 }, 30, 'run')],
+      distances: { old: 9000 },
+    });
+    const found = await readKind('distance', context(port));
+    expect(found).toMatchObject({ kind: 'distance', recent: false });
+    expect(
+      found !== null && found.kind === 'distance' ? found.weeks.map((w) => w.metres) : [],
+    ).toContain(9000);
+    // no line names an old session by its weekday
+    expect(found === null ? null : foundLines(found)).toEqual([]);
   });
 });
 

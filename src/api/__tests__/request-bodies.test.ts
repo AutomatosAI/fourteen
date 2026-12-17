@@ -3,6 +3,8 @@
 // Two things about health may go, each in one request only: the percent change in weight, as
 // `percent`, in PUT /v1/me/weight-share alone (US-303), and the week's averages, as `week`, in a
 // private coach turn alone (US-305: its `restingHeartRate` is the one heart rate key anywhere).
+// Steps and distance shared with a group go as one `total` for a `week`, in PUT
+// /v1/me/activity-share/{kind} alone: never a day, a session or a reading.
 // Each call is run over a fake server that refuses everything (the body is sent all the same), and
 // every POST, PUT and PATCH in every src/**/routes.ts table must be run here: a new route that can
 // carry a body fails this test until its call is added below, so part 2's calls are held by it too.
@@ -53,6 +55,7 @@ import { leaveGroup, removeMember } from '../../leaving/api';
 import { registerPushToken, saveNotifications, unregisterPushToken } from '../../push/api';
 import { sendReport } from '../../reports/api';
 import { saveSharing } from '../../sharing/api';
+import { deleteActivityShare, putActivityShare } from '../../activity-share/api';
 import { deleteWeightShare, putWeightShare } from '../../weight-share/api';
 
 const SRC = join(__dirname, '..', '..');
@@ -191,6 +194,10 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) => putWeightShare(client, -2.4, 'g-1'),
   (client) => putWeightShare(client, -2.4, 'g-1', { start: true }),
   (client) => deleteWeightShare(client, 'g-1'),
+  (client) => putActivityShare(client, 'steps', { week: '2027-01-11', total: 41300 }),
+  (client) =>
+    putActivityShare(client, 'distance', { week: '2027-01-11', total: 12400 }, { start: true }),
+  (client) => deleteActivityShare(client, 'steps'),
   (client) =>
     sendTurn(client, 'trainer', 'Legs are heavy today.', undefined, undefined, {
       sessions: { count: 4, minutes: 190 },
@@ -327,7 +334,15 @@ describe('what a request body may carry', () => {
         .filter((each) => each.keys.includes(key))
         .map((each) => each.call);
     expect(carrying('percent')).toEqual(['PUT /v1/me/weight-share', 'PUT /v1/me/weight-share']);
-    expect(carrying('week')).toEqual(['POST /v1/coaches/trainer/turns']);
+    expect(carrying('week')).toEqual([
+      'PUT /v1/me/activity-share/steps',
+      'PUT /v1/me/activity-share/distance',
+      'POST /v1/coaches/trainer/turns',
+    ]);
+    expect(carrying('total')).toEqual([
+      'PUT /v1/me/activity-share/steps',
+      'PUT /v1/me/activity-share/distance',
+    ]);
     expect(
       bannedKeys({ week: { restingHeartRate: 61 } }, allowedFor('POST /v1/coaches/chef/turns')),
     ).toEqual(['week.restingHeartRate']);

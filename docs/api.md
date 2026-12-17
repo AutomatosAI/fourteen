@@ -10,10 +10,10 @@ Rules for every route under `/v1`:
 - An error is `{ "error": { "code", "message", "requestId" } }`, as `server/README.md` has it. `code` is what the app switches on; `message` is for a log, never shown.
 - A body that is not JSON, does not match its route, or has a field this page does not name is `400 invalid_request`.
 - A path that cannot be decoded (a broken `%`-escape, such as `/j/%ZZ`) is `400 invalid_request`.
-- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to a wording the server still takes (`2027-01`, `2027-02` or `2027-03`). The routes that take a photo ([Photos](#photos)) also need the wording that names photos (`2027-02` or later): `403 photos_consent_required` until then. The two things that carry a health figure ([Share as percent](#share-as-percent), [A coach and your week](#a-coach-and-your-week)) need the wording that names them (`2027-03`): `403 health_consent_required` until then.
+- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to a wording the server still takes (`2027-01`, `2027-02` or `2027-03`). The routes that take a photo ([Photos](#photos)) also need the wording that names photos (`2027-02` or later): `403 photos_consent_required` until then. The two things that carry a health figure ([Share as percent](#share-as-percent), [A coach and your week](#a-coach-and-your-week)) need the wording that names them (`2027-03`): `403 health_consent_required` until then. Steps and distance shared with a group ([Steps and distance shared](#steps-and-distance-shared)) need the wording that names them (`2027-04`): `403 activity_consent_required` until then.
 - A person may be in several groups. A route about one group takes `?group={groupId}` ([More than one group](#more-than-one-group)).
 - Times are ISO 8601 in UTC. Dates are `YYYY-MM-DD` in the group's time zone.
-- No request carries a weight in kilos (PRD-001 D11). One request carries the percent change, and only while the person shares it ([Share as percent](#share-as-percent)).
+- No request carries a weight in kilos (PRD-001 D11). One request carries the percent change, and only while the person shares it ([Share as percent](#share-as-percent)). No request carries a single reading of steps, distance, sleep or resting heart rate: steps and distance go only as one total a week, while the person shares it ([Steps and distance shared](#steps-and-distance-shared)).
 - Another member is named by a `memberId` made for that group. A person's product id (`fourteen:…`) is never sent to anyone but that person.
 - Once a person's delete-all has begun ([Delete all my data](#delete-all-my-data)), every route but `DELETE /v1/me` answers them `409 erase_in_progress`.
 
@@ -32,7 +32,8 @@ The person for this session, made on their first call.
     "version": "2027-03",
     "current": "2027-03",
     "photos": true,
-    "health": true
+    "health": true,
+    "activity": false
   },
   "group": { "id": "…", "name": "Sunday League", "role": "owner" },
   "groups": [{ "id": "…", "name": "Sunday League", "role": "owner", "mark": "…" }],
@@ -45,14 +46,14 @@ The person for this session, made on their first call.
 }
 ```
 
-`displayName` is `null` until set. `consent.agreed` is true only when a wording the server still takes (`2027-01`, `2027-02` or `2027-03`) is on record on the server **and** in Automatos. `consent.photos` is true when a wording that names photos (`2027-02` or later) is on record in both places: a person who agreed only to `2027-01` uses everything as before, and is asked for the new wording before their first photo. `consent.health` is the same for the wording that names the weight percent and the week's averages (`2027-03`): a person without it is asked before either switch is turned on. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `groups` are the person's current groups, the one joined first first, `[]` when in none; `mark` is opaque and changes when something new shows to the person on that group's timeline, for the dot beside a group with news (the phone keeps the last one it saw). It does not change for what the person did themselves, nor for a check-in, a plan or a challenge done of a member who keeps their check-ins private or has stepped back: the timeline does not show it, so nothing says when they trained. A line a [block](#block) hides does not change it either. `group` is the first of them without its `mark`, `null` when the person is in none: an app older than `groups` reads it as before. `targets` is the person's latest targets (`PUT /v1/me/targets`), the same in every group of theirs, or `null` until set or while in no group. `capabilities.chefPhotos` is the server setting `COACH_PHOTOS` (off unless set): while it is false the app offers no photo to a coach. `capabilities.coaches` are the coaches this server has, in this order: `auto`, `trainer` and `chef` always, `physio` and `sleep` each when its agent is set; the app shows no other. `offer` is the app the [offer card](#the-offer) names, or `null`. An app older than a field ignores it.
+`displayName` is `null` until set. `consent.agreed` is true only when a wording the server still takes (`2027-01`, `2027-02` or `2027-03`) is on record on the server **and** in Automatos. `consent.photos` is true when a wording that names photos (`2027-02` or later) is on record in both places: a person who agreed only to `2027-01` uses everything as before, and is asked for the new wording before their first photo. `consent.health` is the same for the wording that names the weight percent and the week's averages (`2027-03`): a person without it is asked before either switch is turned on. `consent.activity` is the same for the wording that names steps and distance shared with a group (`2027-04`): a person without it is asked before either of those switches is turned on. `consent.current` stays `2027-03` while `2027-04` only adds to it, so an app that knows `2027-03` and not `2027-04` carries on as before. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `groups` are the person's current groups, the one joined first first, `[]` when in none; `mark` is opaque and changes when something new shows to the person on that group's timeline, for the dot beside a group with news (the phone keeps the last one it saw). It does not change for what the person did themselves, nor for a check-in, a plan or a challenge done of a member who keeps their check-ins private or has stepped back: the timeline does not show it, so nothing says when they trained. A line a [block](#block) hides does not change it either. `group` is the first of them without its `mark`, `null` when the person is in none: an app older than `groups` reads it as before. `targets` is the person's latest targets (`PUT /v1/me/targets`), the same in every group of theirs, or `null` until set or while in no group. `capabilities.chefPhotos` is the server setting `COACH_PHOTOS` (off unless set): while it is false the app offers no photo to a coach. `capabilities.coaches` are the coaches this server has, in this order: `auto`, `trainer` and `chef` always, `physio` and `sleep` each when its agent is set; the app shows no other. `offer` is the app the [offer card](#the-offer) names, or `null`. An app older than a field ignores it.
 
 ### `POST /v1/consent`
 
-Body `{ "version": "2027-03" }`. Records that the person agreed to that wording (`2027-01` and `2027-02` are still taken, from an older app): on the server first, then in Automatos (the end user's consent record, with the product's retention). Safe to send twice.
+Body `{ "version": "2027-03" }`. Records that the person agreed to that wording (`2027-01` and `2027-02` are still taken, from an older app; `2027-04`, which adds steps and distance shared, is taken too): on the server first, then in Automatos (the end user's consent record, with the product's retention). Safe to send twice.
 
 - `200 { "agreed": true, "version": "2027-01" }` when both are on record.
-- `409 consent_version_stale` when `version` is none of the three: the app shows the wording again. An older app never sends an older version to a new person: it reads `consent.current` (`2027-03`), sees its own wording is behind, and shows "Update the app to carry on" with no Agree. A person who agreed to `2027-01` on it carries on as before (`agreed` stays true), with no photos. `2027-03` only adds to `2027-02`, so a person who agreed to either older one is never stopped. A later agreement never takes an earlier one away: sending an older version after a newer one changes nothing.
+- `409 consent_version_stale` when `version` is none of the four: the app shows the wording again. An older app never sends an older version to a new person: it reads `consent.current` (`2027-03`), sees its own wording is behind, and shows "Update the app to carry on" with no Agree. A person who agreed to `2027-01` on it carries on as before (`agreed` stays true), with no photos. `2027-03` only adds to `2027-02`, so a person who agreed to either older one is never stopped. A later agreement never takes an earlier one away: sending an older version after a newer one changes nothing.
 - `502 automatos_unavailable` when the server's record was kept and Automatos did not take it: the app offers "Try again", and the same call finishes it.
 - `503 automatos_busy` with `Retry-After` while another `POST /v1/consent` of the person is still recording the consent in Automatos: the server's record is kept, and the same call finishes it.
 - `400 invalid_request` when `version` is missing or not a string.
@@ -402,6 +403,34 @@ Every board in one answer (a group holds 20 at most).
   },
   "crowns": [{ "week": 2, "holders": ["…"], "score": 13 }],
   "weight": { "people": [{ "memberId": "…", "displayName": "Bob", "counts": -1.6, "rank": 1 }] },
+  "history": {
+    "weeks": [{ "number": 1, "startsOn": "2027-01-01", "endsOn": "2027-01-03", "final": true }],
+    "people": [
+      {
+        "memberId": "…",
+        "you": true,
+        "weeks": [
+          {
+            "week": 1,
+            "score": 9,
+            "outOf": 14,
+            "total": 9,
+            "points": { "dryDays": 3, "checkIns": 4, "target": 2 },
+            "sessions": 3,
+            "sessionsTarget": 3,
+            "dryDays": 3,
+            "doingDry": true
+          }
+        ]
+      }
+    ],
+    "bests": { "weekScore": 9, "sessionsInAWeek": 3, "dryStreak": 3 }
+  },
+  "steps": {
+    "week": "2027-01-11",
+    "people": [{ "memberId": "…", "displayName": "Bob", "total": 41300, "rank": 1 }]
+  },
+  "distance": null,
   "end": null
 }
 ```
@@ -414,6 +443,8 @@ Every board in one answer (a group holds 20 at most).
 - `mostImproved` is `{ "up": 5 }` for the person or people it names: the board week as it stands against the week before, among people with days in both, from the second week on.
 - `crowns` lists every final week's crown, oldest first; a week that gave none is not listed.
 - `weight` is the weight board ([Share as percent](#share-as-percent)): the members who share a percent in the current season, lowest `counts` first, ranked as any board; `null` when nobody does.
+- `history` is the season week by week, for the charts. `weeks` are the weeks begun so far, oldest first. `people` holds the caller's own series always (`you: true`), whatever they share, and another member's only while they are on the score board; nobody who stepped back is in it but the caller. A person's `weeks` hold the weeks they have days in: `score` and `outOf` as the week score board has them, `points` its three parts (dry days up to 7, check-in days up to 5, the target 2 or 0), `total` the season's score through that week, `sessions`, `sessionsTarget`, `dryDays` and `doingDry`. `bests` are the caller's own: the best week score and the most sessions in a week (`null` before any), and the longest run of dry days this season. All of it is worked out from the stored days by the same scoring as the boards; nothing derived is stored. So `history` is the one part of the answer that differs by caller, apart from `you`: the caller's own series is in it even when the group does not see it. An app older than it ignores it.
+- `steps` and `distance` are the Steps and Distance boards ([Steps and distance shared](#steps-and-distance-shared)): for the board week (`week.startsOn`), the members who share that kind in this group, highest `total` first, ranked as any board; a member who shares it and has sent nothing that week is listed with `0`. `total` is steps, or metres. `null` when nobody shares it. They never score, never touch the crown, and are in nothing sent to Automatos. Nobody who stepped back is on them.
 - Before the season starts `week` is `null` and every board is empty; `people` are listed with nothing scored. A group is in that state for a minute at most: a warm-up runs until a season to come.
 - When the current season has ended and its last week is final, `end` is `{ "lastPlace": ["memberId"], "forfeit": "…", "sessions": { "done", "target", "met" }, "dryDays": { "done", "target", "met" } }`. `lastPlace` is the lowest season score among the current members; a tie names each, in name order. `met` is `done` at or over `target`. Until then it is `null`, and once another season has begun (so is current) it is `null` again: the season's end is shown while it is the current season.
 
@@ -894,7 +925,7 @@ The line carries `"cheers": { "count", "you", "by": [member] }`, oldest cheer fi
 
 ### `GET /v1/me/sharing`, `PUT /v1/me/sharing`
 
-The person's switches in their current group, kept on their membership: `{ "checkIns": true, "dryDays": true, "tellOnCheckIn": true, "steppedBack": false, "weight": null }`. The first three are `true` when they join, and `PUT` takes all three; `steppedBack` ([Step back](#step-back)) may be left out, and then stays as it is. `weight` is what they share ([Share as percent](#share-as-percent)), `{ "counts": -1.6 }` or `null`; a `PUT` that carries it is `400 invalid_request`. The answer is the same shape. `404 no_group`. A new membership starts as if new.
+The person's switches in their current group, kept on their membership: `{ "checkIns": true, "dryDays": true, "tellOnCheckIn": true, "steppedBack": false, "weight": null, "steps": false, "distance": false }`. The first three are `true` when they join, and `PUT` takes all three; `steppedBack` ([Step back](#step-back)) may be left out, and then stays as it is. `weight` is what they share ([Share as percent](#share-as-percent)), `{ "counts": -1.6 }` or `null`; a `PUT` that carries it is `400 invalid_request`. `steps` and `distance` say whether the person shares that week's total ([Steps and distance shared](#steps-and-distance-shared)); they are changed only by those routes, and a `PUT` that carries either is `400 invalid_request`. The answer is the same shape. `404 no_group`. A new membership starts as if new.
 
 - `checkIns` off: the person's check-in, plan and challenge-done lines are on nobody else's timeline, in no push and in nothing sent to Automatos; their plans are in nobody else's Today, they are in no one else's `doneBy`, and `everyone_trains` does not count them. They are on no sessions board, not counted in the group's sessions bar, and other members read their `trained` in Today as `null`.
 - `dryDays` off: the person is on no dry-days board, not counted in the group's dry-days bar, and their dry days are in nothing sent to Automatos.
@@ -904,7 +935,7 @@ The person's switches in their current group, kept on their membership: `{ "chec
 - A pint line is chosen at each press (`tell`), so no switch covers it.
 - The person's own timeline, Today and month are unchanged: their own figures are theirs.
 
-In `GET /v1/boards` such a person is still in `people`, with `"onScoreBoard": false`, and with `null` for every figure they do not share: `week.score`, `week.outOf`, `season.score` when either switch is off; `week.sessions` and `season.sessions` with `checkIns` off; `week.dryDays` and `season.dryDays` with `dryDays` off. Their crowns, `holdsCrown`, `heldCrownLastWeek` and `mostImproved` are those of the live score board, so `0`, `false` and `null` while they are off it. `onScoreBoard` is `true` for everyone else. The boards answer is the same for every member apart from `you`, so a person reads their own row as the group does.
+In `GET /v1/boards` such a person is still in `people`, with `"onScoreBoard": false`, and with `null` for every figure they do not share: `week.score`, `week.outOf`, `season.score` when either switch is off; `week.sessions` and `season.sessions` with `checkIns` off; `week.dryDays` and `season.dryDays` with `dryDays` off. Their crowns, `holdsCrown`, `heldCrownLastWeek` and `mostImproved` are those of the live score board, so `0`, `false` and `null` while they are off it. `onScoreBoard` is `true` for everyone else. The boards answer is the same for every member apart from `you` and `history` (which holds the caller's own series whatever they share), so a person reads their own row as the group does.
 
 #### Step back
 
@@ -927,6 +958,15 @@ For a person who shares the percent change in their weight since the season's fi
 
 The server keeps `counts`, where the last updated week left it and which week that was, never the `percent` sent when the two differ. They go when the person stops sharing, leaves or deletes everything, when the group's next season begins, and 30 days after the season ends. A percent never scores, is never pushed, is on no timeline line, and is in nothing sent to Automatos: not who shares, not a figure.
 
+#### Steps and distance shared
+
+For a person who shares their week's steps, or the kilometres of their week's sessions, with the group. One switch a kind, for each group, off until the person turns it on. The phone reads the days from Apple Health or Health Connect and sends only the week's total; a single day or session is never sent. Sleep and resting heart rate are never shared with a group.
+
+- `PUT /v1/me/activity-share/{kind}` (`kind` is `steps` or `distance`) `{ "week": "2027-01-11", "total": 41300, "start": true }` → `200 { "kind": "steps", "week": "2027-01-11", "total": 41300 }`. `week` is the first day of one of the group's season weeks; `total` a whole number from 0, at most 1,000,000 steps or 2,000,000 metres. `start` is sent only for the person's own tap on the switch: it turns sharing on, or brings it up to date. Without `start` it only brings up to date a share that is on: `409 not_sharing` when none is, and nothing is kept. `403 activity_consent_required` without the wording `2027-04`. `409 week_closed` unless `week` is the group's current season week, or the week before until it is final (Monday noon on the group's clock). `400 invalid_request` for any other kind or body.
+- `DELETE /v1/me/activity-share/{kind}` → `204`, also when nothing was shared. The server's totals for that kind go at once.
+
+The server keeps the latest total for each person, group, kind and week, and whether the switch is on. The totals go when the person turns the switch off, leaves or deletes everything, when the group's next season begins, and 30 days after their season ends; the switch stays on into the next season until they turn it off. A total never scores, never touches the crown, is never pushed, is on no timeline line, and is in nothing sent to Automatos or a coach: not who shares, not a figure.
+
 **Who sees each figure about the caller.** The app labels each "Only you" or "The group sees this" from this table, not from a field:
 
 | Answer            | Figure                                                                      | Who sees it                                                                                            |
@@ -947,9 +987,13 @@ The server keeps `counts`, where the last updated week left it and which week th
 | `GET /v1/me/days` | `dry`                                                                       | Only you                                                                                               |
 | `GET /v1/me`      | `targets.sessionsAWeek`                                                     | Only you                                                                                               |
 | `GET /v1/me`      | `targets.dry`                                                               | The group sees whether you do dry days (the dry-days board lists those who do) while `dryDays` is on   |
-| `GET /v1/boards`  | everything                                                                  | The group sees this: the answer is the same for every member                                           |
+| `GET /v1/boards`  | everything but `history`                                                    | The group sees this: the answer is the same for every member                                           |
 
 | `GET /v1/boards` | `weight` | The group sees this while the person shares a percent in it |
+
+| `GET /v1/boards` | `steps`, `distance` | The group sees this while the person shares that kind in it |
+
+| `GET /v1/boards` | your series in `history`, `history.bests` | Your series: the group sees it while you are on the score board; otherwise only you. Your bests: only you |
 
 Kilos are never sent, so they are never in this table.
 
@@ -1019,7 +1063,7 @@ The owner removes a current member. `204`. `403 owner_only`. `404 member_not_fou
 
 Both do the same to the membership:
 
-- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses and shared percent are deleted. Its check-in, pint, joined, plan, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
+- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses, shared percent and shared steps and distance (the switches and every week's total) are deleted. Its check-in, pint, joined, plan, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
 - The person is taken out of the group's room in Automatos at once. If that call fails, the server keeps it owed and tries it again, further apart each time, until Automatos takes it; the next post or round-up puts it right too.
 - What they wrote in the group chat stays, under the name they had (delete all is what removes the words).
 - One `left` line says they are no longer in the group. Leaving and being removed write the same line, and it names nobody who removed anyone.

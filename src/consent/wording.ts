@@ -6,6 +6,8 @@
 
 import { listInWords } from '../lib/words';
 import {
+  ACTIVITY_LINES,
+  ACTIVITY_VERSION,
   AI_COMPANIES,
   BEFORE_PHOTOS_VERSION,
   CONSENT_COPY,
@@ -32,10 +34,14 @@ const joined = (first: AddedLines, second: AddedLines): AddedLines =>
 /** Everything "2027-03" adds to "2027-01": the photo lines, then the health lines. */
 export const ALL_ADDED: AddedLines = joined(PHOTO_LINES, HEALTH_LINES);
 
+/** Everything "2027-04" adds to "2027-01": "2027-03"'s lines, then the steps and distance lines. */
+export const ACTIVITY_ADDED: AddedLines = joined(ALL_ADDED, ACTIVITY_LINES);
+
 const ADDED_BY_VERSION: Readonly<Record<string, AddedLines>> = Object.freeze({
   [BEFORE_PHOTOS_VERSION]: NOTHING_ADDED,
   [PHOTOS_VERSION]: PHOTO_LINES,
   [CONSENT_VERSION]: ALL_ADDED,
+  [ACTIVITY_VERSION]: ACTIVITY_ADDED,
 });
 
 /** The versions this app holds the words of, oldest first. */

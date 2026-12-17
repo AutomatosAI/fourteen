@@ -17,6 +17,8 @@ import {
   wholeNumber,
 } from '../words';
 
+const NO_DAYS = { days: [], values: [] };
+
 describe('figures in words', () => {
   it('marks thousands, rounds hours to one place and metres to kilometres', () => {
     expect(wholeNumber(6240.4)).toBe('6,240');
@@ -28,20 +30,29 @@ describe('figures in words', () => {
   });
 
   it('says each found kind plainly', () => {
-    expect(foundLines({ kind: 'steps', today: 6240, week: 41300 })).toEqual([
+    expect(foundLines({ kind: 'steps', today: 6240, week: 41300, days: NO_DAYS })).toEqual([
       '6,240 steps today',
       '41,300 this week',
     ]);
-    expect(foundLines({ kind: 'distance', type: 'run', day: '2027-01-19', metres: 5230 })).toEqual([
-      'Run, Tuesday: 5.2 km',
-    ]);
-    expect(foundLines({ kind: 'sleep', lastNight: 7.2, since: null })).toEqual([
-      'Last night: 7.2 hours asleep',
-    ]);
-    expect(foundLines({ kind: 'sleep', lastNight: null, since: null })).toEqual([]);
-    expect(foundLines({ kind: 'restingHeart', latest: 61, since: null })).toEqual([
-      'Latest resting heart rate: 61',
-    ]);
+    expect(
+      foundLines({
+        kind: 'distance',
+        type: 'run',
+        day: '2027-01-19',
+        metres: 5230,
+        recent: true,
+        weeks: [],
+      }),
+    ).toEqual(['Run, Tuesday: 5.2 km']);
+    expect(
+      foundLines({ kind: 'sleep', lastNight: 7.2, since: null, nights: NO_DAYS, band: null }),
+    ).toEqual(['Last night: 7.2 hours asleep']);
+    expect(
+      foundLines({ kind: 'sleep', lastNight: null, since: null, nights: NO_DAYS, band: null }),
+    ).toEqual([]);
+    expect(
+      foundLines({ kind: 'restingHeart', latest: 61, since: null, days: NO_DAYS, band: null }),
+    ).toEqual(['Latest resting heart rate: 61']);
   });
 });
 
@@ -60,8 +71,14 @@ describe('Since you stopped', () => {
     const since = { now: 61, was: 64 };
     expect(
       sinceLines({
-        sleep: { state: 'found', found: { kind: 'sleep', lastNight: 7, since: null } },
-        restingHeart: { state: 'found', found: { kind: 'restingHeart', latest: 61, since } },
+        sleep: {
+          state: 'found',
+          found: { kind: 'sleep', lastNight: 7, since: null, nights: NO_DAYS, band: null },
+        },
+        restingHeart: {
+          state: 'found',
+          found: { kind: 'restingHeart', latest: 61, since, days: NO_DAYS, band: null },
+        },
       }),
     ).toEqual(['Resting heart rate: 61, was 64']);
     expect(sinceLines({ sleep: { state: 'none' }, restingHeart: { state: 'ask' } })).toEqual([]);

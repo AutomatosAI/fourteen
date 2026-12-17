@@ -5,10 +5,12 @@
 // person has stepped back (US-302) the switches are kept as they are, and every preview and the
 // score board line say what the group really sees: nothing (seenSwitches).
 // Each group has its own switches (PRD-003 US-301): with several, the switcher under the title
-// names the group they are for and changes it (src/group/GroupSwitcher.tsx).
+// names the group they are for and changes it (src/group/GroupSwitcher.tsx). Under them, steps and
+// distance shared with the group, each off until turned on (src/activity-share).
 
 import { View } from 'react-native';
 
+import { ActivityShareCard } from '../activity-share/ActivityShareCard';
 import { GroupSwitcher } from '../group/GroupSwitcher';
 import { routes } from '../navigation/routes';
 import { useMe } from '../onboarding/use-me';
@@ -85,6 +87,7 @@ function Switches({ sharing }: { readonly sharing: Sharing }) {
           onChange={(tellOnCheckIn) => change({ tellOnCheckIn })}
         />
       </Card>
+      <ActivityShareCard />
     </View>
   );
 }

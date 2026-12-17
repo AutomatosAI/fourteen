@@ -59,7 +59,7 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `DELETE /v1/check-ins/{date}` | gated | Takes back the check-in of an open day, the same session in every group where its day is open |
 | `GET /v1/today` | gated | Everything the Today place shows (`?group=`), with the person's own open days and plans from all their groups |
 | `GET /v1/me/days` | gated | The person's own days in a group, from a date to a date |
-| `GET /v1/boards` | gated | Every board, the crowns, and the season's end, of a group |
+| `GET /v1/boards` | gated | Every board, the crowns, and the season's end, of a group; `history` (the season week by week: the caller's own series always, others' while on the score board, the caller's bests), and the Steps and Distance boards (`steps`, `distance`, null when nobody shares) |
 | `POST /v1/coaches/{coach}/turns` | gated | A private turn with `auto`, `trainer`, `chef`, or `physio` and `sleep` while their settings are set: the stream of the reply. `week` (the last seven days from the phone, `src/chat/week.ts`) goes to the agent as one sentence of fixed words in the turn's app context: not for Chef (400), and 403 `health_consent_required` without `2027-03` |
 | `GET /v1/memories` | gated | What Auto knows about the person (their memories in Automatos) |
 | `DELETE /v1/memories/{id}` | gated | Forgets one |
@@ -69,10 +69,12 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `GET /v1/groups/current/chat/live` | gated | The live chat: a `text/event-stream` saying `changed` (no ids, no words) when the timeline changes and `answering` while a coach's turn runs |
 | `POST /v1/pint` | gated | The pint button: the press kept in the group named, a line there if asked, Auto's reply as a stream; the limits are the person's |
 | `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up, from a press in any group |
-| `GET /v1/me/sharing` | gated | The person's switches on what the named group sees: check-ins, dry days, a push when they check in; `steppedBack`; and `weight` (`{counts}` or null, read only) |
+| `GET /v1/me/sharing` | gated | The person's switches on what the named group sees: check-ins, dry days, a push when they check in; `steppedBack`; `weight` (`{counts}` or null, read only); and `steps` and `distance` (booleans, read only) |
 | `PUT /v1/me/sharing` | gated | Sets the three, and `steppedBack` when sent (left out: as it was). Step back takes the person out of the race (`src/groups/sharing.ts`, below) |
 | `PUT /v1/me/weight-share` | gated | Share as percent, in the group named: `{percent, start?}`, the percent change since the season's first day, never kilos. `start: true` (the person's own tap) turns it on; without it, only a share that is on is brought up to date (409 `not_sharing`). The figure that counts (`src/weight/counts.ts`) is kept, never the percent sent. 403 `health_consent_required`; 409 `not_in_season` |
 | `DELETE /v1/me/weight-share` | gated | Stops sharing: the server's figures go at once. 204 also when nothing was shared |
+| `PUT /v1/me/activity-share/{kind}` | gated | Steps or distance shared, in the group named: `{week, total, start?}`, one total a week (steps, or metres of sessions), never a single reading. `start: true` (the person's own tap) turns it on; without it, 409 `not_sharing` when off. 403 `activity_consent_required` without `2027-04`; 409 `week_closed` outside the current week (or last week until it is final) |
+| `DELETE /v1/me/activity-share/{kind}` | gated | Stops sharing that kind: its totals go at once. 204 also when nothing was shared |
 | `GET /v1/me/notifications` | gated | Friends' check-ins, quiet hours (the group's clock) and the mute of the group named |
 | `PUT /v1/me/notifications` | gated | Sets the three |
 | `PUT /v1/me/push-token` | open | Registers the phone's Expo push token for the person (at most 5; the token moves to its last registrant) |
@@ -144,12 +146,17 @@ with the poll: `changed` carries no id or word, and the app reads the timeline a
 
 **The consent gate** (`src/http/consent-gate.ts`): every gated route answers 403
 `consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01`, `2027-02`
-and the current `2027-03`, in `src/consent/store.ts`) is on record here AND Automatos has taken the
+the current `2027-03`, and `2027-04`, which only adds the lines on steps and distance shared, in
+`src/consent/store.ts`) is on record here AND Automatos has taken the
 record. The routes marked "photos" also need `PHOTOS_CONSENT_VERSION` (`2027-02` or later, the
 wording that names photos) on record in both places: 403 `photos_consent_required`
 (`src/photos/consent.ts`), so a person who agreed to `2027-01` keeps everything else. The two that
 carry a health figure (a shared percent, a coach turn with the week) need `HEALTH_CONSENT_VERSION`
-(`2027-03`): 403 `health_consent_required` (`src/consent/health.ts`). An older wording sent after a
+(`2027-03`): 403 `health_consent_required` (`src/consent/health.ts`). Steps and distance shared
+need `ACTIVITY_CONSENT_VERSION` (`2027-04`): 403 `activity_consent_required`
+(`src/consent/activity.ts`). `CURRENT_CONSENT_VERSION` stays `2027-03` while `2027-04` only adds to
+it: an app that reads `consent.current` and knows `2027-03` carries on, and `/v1/me` says whether
+the person agreed to the new lines (`consent.activity`). An older wording sent after a
 newer one changes nothing: the later one stays on record. Pushes and the round-up reach every
 member who agreed to a wording the gate takes, not only the current one. `src/routes/v1.ts` is
 the one table of `/v1` routes, each marked gated or open; `src/__tests__/consent-gate.test.ts`
@@ -326,7 +333,9 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `consent_required` | 403 | A gated route before the person has agreed to the current wording here and in Automatos |
 | `photos_consent_required` | 403 | A route that takes a photo before the person has agreed to the wording that names photos |
 | `health_consent_required` | 403 | A shared percent or a coach turn with the week before the person has agreed to the wording that names health figures (`2027-03`) |
-| `not_sharing` | 409 | `PUT /v1/me/weight-share` without `start` when no share of the current season is on; nothing is kept |
+| `not_sharing` | 409 | `PUT /v1/me/weight-share` without `start` when no share of the current season is on, or `PUT /v1/me/activity-share/{kind}` without `start` when that kind is off; nothing is kept |
+| `activity_consent_required` | 403 | Steps or distance shared before the person has agreed to the wording that names them (`2027-04`) |
+| `week_closed` | 409 | A steps or distance total for a week that is not the current season week, or the week before once it is final |
 | `photo_too_large` | 413 | An upload over 2 MiB (counted while it is read) or with a side over 4,096 pixels |
 | `photo_not_supported` | 415 | An upload that is not a JPEG by its first bytes, or cannot be read |
 | `photo_not_found` | 404 | A photo the caller may not see or use, whatever the reason |
@@ -607,7 +616,8 @@ Photos' events hold ids, kinds and counts only, never a byte, an alt text or a c
 `photos.expired` (a count).
 
 PRD-003's events never hold a figure: `weight_share.set` and `weight_share.removed` (the person and
-the group only, never the percent or the figure that counts), `weight_shares.expired` (a count). A
+the group only, never the percent or the figure that counts), `weight_shares.expired` (a count); `activity_share.set` and `activity_share.removed` (the person, the
+group and the kind, never the total), `activity_weeks.expired` (a count). A
 coach turn with the week logs as any turn: the sentence and its figures are in no line, error or
 table (`src/__tests__/coach-week.test.ts`).
 
@@ -668,6 +678,7 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `chat_events` (several groups) | One `book` line an item and group (`chat_events_one_book_line`) | A second `book` line for one item in one group |
 | `members.stepped_back_at` | When the member stepped back, null when not (`migrations/1797465600001_fourteen-step-back-and-percent.sql`). Read only through `src/groups/sharing.ts` | |
 | `weight_shares` | One shared percent a membership: the season, the week of the last update, `counts` and `base` (the figure that counts and where the week started, in tenths of a percent). Never the percent sent, never kilos. Goes with the membership, on a stop, when the group's next season begins and 30 days after the season ends | A figure outside -5.0 to 30.0 or lower than a week allows (`weight_shares_within_a_week`) |
+| `activity_shares`, `activity_weeks` | Steps and distance shared (`migrations/1797638400000_fourteen-steps-and-distance.sql`): a switch a membership and kind, and one total a membership, kind, season and week (0 to 2,000,000), dropped with the switch, the membership or the season. Never a single reading; nothing derived | A kind but `steps` or `distance`; a total out of range; a total with no switch |
 | `coach_threads`, `reports` | `physio` and `sleep` added to the coaches the two checks take (`migrations/1797465600002_fourteen-more-coaches.sql`) | An unknown coach |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
@@ -705,6 +716,9 @@ once by a claim in the database, and one's failure never stops the others:
   or request mark of the person's is held.
 - **Shared percents** (`src/weight/store.ts`): a `weight_shares` row goes once its group's next
   season has begun on the group's clock, or 30 days after its own season's last day.
+- **Shared steps and distance** (`src/activity/store.ts`): an `activity_weeks` row goes once its group's
+  next season has begun on the group's clock, or 30 days after its own season's last day. The switch (`activity_shares`) stays until the person turns it off,
+  leaves or deletes everything.
 - **Owed room calls** (`src/groups/room-work.ts`): a room's delete or sync that failed when a member
   left is tried again, claimed in one statement that counts the try and doubles the wait (1 minute,
   then up to an hour), until Automatos takes it (a delete's 404 is done). One owed for 7 days is

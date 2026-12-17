@@ -44,7 +44,7 @@ describe('which group a route means', () => {
     expect(errorOf(await call(h, ana, 'PUT', '/v1/me/sharing', sharing)).code).toBe('group_needed');
     expect(errorOf(await call(h, ana, 'POST', '/v1/pint', { tell: 'auto' })).code).toBe('group_needed');
     expect((await call(h, ana, 'PUT', inGroup('/v1/me/sharing', madrid), sharing)).statusCode).toBe(200);
-    expect((await call(h, ana, 'GET', inGroup('/v1/me/sharing', madrid))).json()).toEqual({ ...sharing, steppedBack: false, weight: null });
+    expect((await call(h, ana, 'GET', inGroup('/v1/me/sharing', madrid))).json()).toEqual({ ...sharing, steppedBack: false, weight: null, steps: false, distance: false });
     expect((await call(h, ana, 'GET', '/v1/me/sharing')).json()).toMatchObject({ checkIns: true });
     expect((await call(h, sam, 'PUT', '/v1/me/sharing', sharing)).statusCode).toBe(200);
     expect((await call(h, ana, 'GET', inGroup('/v1/groups/current/chat', lisbon))).statusCode).toBe(200);

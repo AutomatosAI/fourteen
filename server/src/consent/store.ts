@@ -21,13 +21,20 @@ export const PHOTOS_CONSENT_VERSION = '2027-02';
  * lines added. Share as percent and a turn with the week need it (consent/health.ts). */
 export const HEALTH_CONSENT_VERSION = '2027-03';
 
+/** The wording that first named steps and distance shared with a group (the activity share): "2027-03"
+ * with lines added. Sharing a week's steps or distance needs it (consent/activity.ts). It is not the
+ * first run's wording yet: CURRENT_CONSENT_VERSION stays "2027-03", because an app before it reads
+ * `consent.current` and would offer neither health switch, and stop new people, while it is newer
+ * than its own. A person agrees to it, only its new lines shown, when they first turn a share on. */
+export const ACTIVITY_CONSENT_VERSION = '2027-04';
+
 /**
  * Every wording the gate takes, oldest first. A wording that only ADDS to the one before (2027-02
  * adds photos to 2027-01) leaves the older one taken, so a person who agreed to it is not stopped:
  * they are asked only for what is new, when they first add a photo. A wording that changes or takes
  * away from what a person agreed to starts a new list here, and everyone is asked again.
  */
-export const GATE_CONSENT_VERSIONS: readonly string[] = Object.freeze(['2027-01', '2027-02', '2027-03']);
+export const GATE_CONSENT_VERSIONS: readonly string[] = Object.freeze(['2027-01', '2027-02', '2027-03', '2027-04']);
 
 /** Whether `recorded` holds a wording the gate takes that is `first` or later: one that only adds to
  * `first` names everything it named (YYYY-MM sorts as text). */

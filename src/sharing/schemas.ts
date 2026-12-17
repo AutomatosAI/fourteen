@@ -2,7 +2,9 @@
 // kept on their membership of the current group, all on when they join. Two fields came later and
 // are read only when the server names them: `steppedBack` (Step back, US-302: undefined from a
 // server before it, which offers no Step back) and `weight` (what the person shares of their weight
-// in this group, US-303: the figure the board counts, or null; never sent back in a PUT).
+// in this group, US-303: the figure the board counts, or null; never sent back in a PUT). `steps`
+// and `distance` (whether the person shares that week's total with the group, src/activity-share)
+// are read the same way: undefined from a server before them, never sent back in a PUT.
 
 import { z } from 'zod';
 
@@ -20,6 +22,8 @@ export const SharingSchema = z.object({
   tellOnCheckIn: z.boolean(),
   steppedBack: z.boolean().optional().catch(undefined),
   weight: SharedWeightSchema.nullable().optional().catch(undefined),
+  steps: z.boolean().optional().catch(undefined),
+  distance: z.boolean().optional().catch(undefined),
 });
 export type Sharing = z.infer<typeof SharingSchema>;
 
@@ -29,7 +33,7 @@ export const SHARING_FIRST: Sharing = Object.freeze({
   tellOnCheckIn: true,
 });
 
-/** What a PUT carries: the three switches, and Step back when the server named it. Never weight. */
+/** What a PUT carries: the three switches, and Step back when the server named it. Never weight, steps or distance. */
 export function sharingBody(sharing: Sharing): Readonly<Record<string, boolean>> {
   const { checkIns, dryDays, tellOnCheckIn, steppedBack } = sharing;
   const switches = { checkIns, dryDays, tellOnCheckIn };

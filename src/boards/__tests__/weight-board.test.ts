@@ -51,9 +51,11 @@ describe('the weight board', () => {
     expect(BoardsSchema.parse(boardsBody({ weight: wild })).weight).toBeNull();
   });
 
-  it('the screen lists nobody as Not sharing on it, and hides Week and Season for it', () => {
+  it('the screen lists nobody as Not sharing on it (nor on Steps or Distance), and hides Week and Season for them', () => {
     const screen = readFileSync(path.resolve(__dirname, '../BoardsScreen.tsx'), 'utf8');
-    expect(screen).toContain("choice.measure === 'weight' ? [] : notSharingRows(");
-    expect(screen).toContain("{choice.measure === 'weight' ? null : (");
+    expect(screen).toContain(
+      'const unshared = isShareBoard(choice.measure)\n    ? []\n    : notSharingRows(',
+    );
+    expect(screen).toContain('{isShareBoard(choice.measure) ? null : (');
   });
 });

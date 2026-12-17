@@ -8,8 +8,10 @@
 //                     tomorrow (challenges/view.ts, plans/view.ts), and the picture on the person's
 //                     check-in of today (photos/).
 // GET /v1/me/days     the person's own days, from a date to a date (at most 92 days).
-// GET /v1/boards      every board, the crowns, the season's end, and the weight board (weight/board.ts:
-//                     the shared percents' figures that count, never a score).
+// GET /v1/boards      every board, the crowns, the season's end, the weight board (weight/board.ts:
+//                     the shared percents' figures that count, never a score), the season week by
+//                     week for the charts (scoring/history.ts) and the steps and distance boards
+//                     (activity/board.ts: the week's totals of those who share them, never a score).
 //
 // Other members appear by memberId and display name only: never a person's id.
 
@@ -26,7 +28,9 @@ import { seasonBefore } from '../groups/current-season.js';
 import { sharingOf } from '../groups/sharing.js';
 import type { GroupState, Season } from '../groups/store.js';
 import type { Person } from '../people/store.js';
-import { boardsOf, daysOf, localDateOf, localNowOf, todayOf, type GroupInput } from '../scoring/index.js';
+import { activityBoardOf } from '../activity/board.js';
+import type { ActivityKind } from '../activity/store.js';
+import { boardsOf, daysOf, historyOf, localDateOf, localNowOf, todayOf, type GroupInput } from '../scoring/index.js';
 import { weightBoardOf } from '../weight/board.js';
 import { pintFollowUpOf, pintLastSevenDaysOf } from './pint.js';
 import { membershipOrRefuse } from './groups.js';
@@ -102,11 +106,23 @@ export function getToday(deps: TodayDeps) {
   };
 }
 
-export function getBoards(deps: Deps & Pick<AppDeps, 'weights'>) {
+type BoardsDeps = Deps & Pick<AppDeps, 'weights' | 'activity'>;
+
+/** A steps or distance board for the board's week; null with no week, or nobody sharing it. */
+async function activityBoard(deps: BoardsDeps, state: GroupState, kind: ActivityKind, week: string | null) {
+  if (week === null) return null;
+  return activityBoardOf(week, await deps.activity.sharedIn(state.id, kind, state.season.id, week), state.members);
+}
+
+export function getBoards(deps: BoardsDeps) {
   return async (req: Request, res: Response): Promise<void> => {
     const { input, memberId, state } = await scoringOf(deps, personOf(res), groupAskOf(req));
+    const boards = boardsOf(input, memberId);
     const weight = weightBoardOf(await deps.weights.sharedIn(state.id, state.season.id), state.members);
-    res.status(200).json({ ...boardsOf(input, memberId), weight });
+    const week = boards.week?.startsOn ?? null;
+    const steps = await activityBoard(deps, state, 'steps', week);
+    const distance = await activityBoard(deps, state, 'distance', week);
+    res.status(200).json({ ...boards, weight, history: historyOf(input, memberId), steps, distance });
   };
 }
 

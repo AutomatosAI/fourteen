@@ -8,7 +8,9 @@
 // Each figure says who sees it, by the person's switches (src/sharing/who-sees.ts, US-117). "What
 // the group sees" opens from Settings; "What Auto knows about me" is a later story's screen. After
 // a failed refresh the month stays under the out-of-date line. With several groups (PRD-003
-// US-301) the month, the tiles and the line are the group on screen's.
+// US-301) the month, the tiles and the line are the group on screen's. Under the tiles, Your weeks
+// and your bests (ProgressCards), only the person's; under the weight choice, the steps and
+// distance shares for the group on screen (src/activity-share), off until the person turns one on.
 
 import { useRouter } from 'expo-router';
 import Settings from 'lucide-react-native/icons/settings';
@@ -34,9 +36,11 @@ import { useToday } from '../today/use-today';
 import { WhoSees } from '../today/WhoSees';
 import { Card, Header, ListRow, OutOfDateNote, Screen, Text } from '../ui';
 import { WeightChoice } from '../weight-share/WeightChoice';
+import { ActivityShareCard } from '../activity-share/ActivityShareCard';
 import { WeightTile } from '../weight/WeightTile';
 import { monthCells, monthOf } from './month';
 import { MonthCard } from './MonthCard';
+import { ProgressCards } from './ProgressCards';
 import { ME_COPY } from './strings';
 import { meTiles, type Tile } from './tiles';
 import { useMyDays } from './use-my-days';
@@ -140,7 +144,9 @@ export function MeScreen() {
           <Month today={today.data.date} />
         )}
         <Tiles today={today.data} />
+        <ProgressCards doingDry={today.data?.dry.doing ?? true} />
         <WeightChoice />
+        <ActivityShareCard />
         <HealthMoreCards season={today.data?.season ?? null} />
         <Rows />
       </View>

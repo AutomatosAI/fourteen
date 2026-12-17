@@ -4,6 +4,7 @@
 
 export { dayOf, localDateOf, localNowOf, mondayOf, type LocalNow } from './calendar.js';
 export { boardsOf, type BoardsView } from './boards.js';
+export { historyOf, type HistoryView } from './history.js';
 export type { GroupInput, SeasonInput } from './group.js';
 export {
   CHECK_IN_SOURCES,

@@ -11,6 +11,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  ACTIVITY_LINES,
+  ACTIVITY_VERSION,
   AI_COMPANIES,
   BEFORE_PHOTOS_VERSION,
   CONSENT_COPY,
@@ -43,11 +45,14 @@ import {
  * '2027-03' added the health lines (PRD-003 section 8: the weight percent, the week's averages,
  * Physio and Sleep) and says "in kilos" of the weight that stays on the phone; recorded again once,
  * before its release, for those two words.
+ * '2027-04' added the steps and distance lines (a week's totals shared with a group, each by its own
+ * switch) and nothing else.
  */
 const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
   '2027-01': 'f8cada4015b55a19af7e2231cf670954a310d2485dceb635a7dc519b35771839',
   '2027-02': 'd589370cdcf35ef9fa6a85c1c1a970ea2ac1a9735b65a154edc594320c712fa8',
   '2027-03': '25720f6060fc1c7e36b734454220a2ffdde777a31184d2e67bcfaabe6dcc49e3',
+  '2027-04': 'd8e0a8ec2099ea8b5dc1438b7a4a2c83055f70343e881f8a154cf18ca31813cf',
 });
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -57,6 +62,7 @@ describe('the wording and its version', () => {
     expect(CONSENT_VERSION).toBe('2027-03');
     expect(PHOTOS_VERSION).toBe('2027-02');
     expect(BEFORE_PHOTOS_VERSION).toBe('2027-01');
+    expect(ACTIVITY_VERSION).toBe('2027-04');
   });
 
   it('keeps every older version word for word: each is 2027-01 plus the lines it added', () => {
@@ -89,6 +95,20 @@ describe('the wording and its version', () => {
     expect(stays(ALL_ADDED)).toEqual(['Your raw workouts from Health', 'Your weight in kilos']);
     expect(stays(PHOTO_LINES)).toEqual(['Your raw workouts from Health', 'Your weight']);
     expect(stays(NOTHING_ADDED)).toEqual(['Your raw workouts from Health', 'Your weight']);
+  });
+
+  it('2027-04 only adds the steps and distance lines to 2027-03, and names no coach', () => {
+    const added = addedSections(addedSince(CONSENT_VERSION, ACTIVITY_VERSION)).flatMap(
+      (section) => section.lines,
+    );
+    expect(added).toEqual([...ACTIVITY_LINES.groupSees, ...ACTIVITY_LINES.serversKeep]);
+    expect(ACTIVITY_LINES.coachesRead).toEqual([]);
+    const text = added.join('\n');
+    expect(text).toContain('if you share them');
+    expect(text).toContain('never your sleep, heart rate or weight');
+    expect(text).toContain('removes them');
+    expect(addedSections(addedSince(ACTIVITY_VERSION))).toEqual([]);
+    expect(addedSince(BEFORE_PHOTOS_VERSION, ACTIVITY_VERSION)).toEqual(addedFor(ACTIVITY_VERSION));
   });
 
   it('one who agreed before photos is asked for the photo lines and the health lines', () => {

@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { json } from '../automatos/__tests__/support/fake-core.js';
 import { WORKOUT } from '../book/__tests__/support/fixtures.js';
 import type { ClerkUserId } from '../clerk/index.js';
-import { CURRENT_CONSENT_VERSION } from '../consent/store.js';
+import { ACTIVITY_CONSENT_VERSION, CURRENT_CONSENT_VERSION } from '../consent/store.js';
 import { clerkHashOf, ERASED_KEPT_MS } from '../people/erased.js';
 import { bearer, errorOf, harness, type Harness } from './support/harness.js';
 import { block, deleteAll, memberIdOf, postMessage, putToken, report, timeline, tokenFor } from './support/actions.js';
@@ -28,6 +28,8 @@ afterAll(() => db.close());
 
 /** Every table the migrations make. A new one fails the erase test until it is added here and checked. */
 const KNOWN_TABLES = [
+  'activity_shares',
+  'activity_weeks',
   'blocks',
   'book_items',
   'book_shares',
@@ -91,7 +93,7 @@ async function everyRow(): Promise<Map<string, string[]>> {
 
 type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: string }>;
 
-/** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, a dry answer, check-ins, a pint, a token, a
+/** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, her week's steps shared, a dry answer, check-ins, a pint, a token, a
  * message, a photo line and an unused photo, a coach thread, a workout drafted, kept and shared
  * (Sam saves a copy), cheers both ways, a plan, blocks both ways, a report made and two about her
  * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown. */
@@ -105,6 +107,9 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   for (const [who, name] of [[sam, 'sam'], [bob, 'bob'], [ana, 'ana']] as const) expect((await putToken(h, who, tokenFor(name))).statusCode).toBe(204);
   await setTargets(h, ana, { sessionsAWeek: 3, dry: true });
   expect((await h.request({ method: 'PUT', url: '/v1/me/weight-share', headers: ana.headers, payload: { percent: -1.2, start: true } })).statusCode).toBe(200);
+  expect((await h.request({ method: 'POST', url: '/v1/consent', headers: ana.headers, payload: { version: ACTIVITY_CONSENT_VERSION } })).statusCode).toBe(200);
+  const steps = { week: '2027-01-04', total: 8100, start: true };
+  expect((await h.request({ method: 'PUT', url: '/v1/me/activity-share/steps', headers: ana.headers, payload: steps })).statusCode).toBe(200);
   setClock(h, '2027-01-04T20:00:00Z');
   await answerDry(h, ana, '2027-01-04');
   for (const who of [sam, ana]) await checkIn(h, who, { startedAt: '2027-01-04T18:00:00Z', minutes: 30, type: 'yoga', source: 'manual' });

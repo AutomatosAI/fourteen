@@ -103,6 +103,9 @@ export type LogEvent =
   | 'weight_share.set'
   | 'weight_share.removed'
   | 'weight_shares.expired'
+  | 'activity_share.set'
+  | 'activity_share.removed'
+  | 'activity_weeks.expired'
   | 'live.listening'
   | 'live.lost'
   | 'live.failed';

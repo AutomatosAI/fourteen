@@ -13,6 +13,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 
 import {
+  ACTIVITY_CONSENT_VERSION,
   agreedSince,
   CURRENT_CONSENT_VERSION,
   GATE_CONSENT_VERSIONS,
@@ -32,10 +33,18 @@ import { coachesOf, isCoachName } from '../chat/coaches.js';
 
 const DisplayNameBody = z.strictObject({ displayName: nameSchema });
 
-export type ConsentView = Readonly<{ agreed: boolean; version: string | null; current: string; photos: boolean; health: boolean }>;
+export type ConsentView = Readonly<{
+  agreed: boolean;
+  version: string | null;
+  current: string;
+  photos: boolean;
+  health: boolean;
+  activity: boolean;
+}>;
 
 /** `agreed`: a wording the gate takes is on record in both places; `photos`: the one that named photos
- * or a later one; `health`: the one that named the health figures or a later one. */
+ * or a later one; `health`: the one that named the health figures or a later one; `activity`: the one
+ * that named steps and distance shared with a group or a later one. */
 export function consentViewOf(latest: ConsentRecord | null, recorded: readonly string[]): ConsentView {
   return {
     agreed: recorded.some((version) => GATE_CONSENT_VERSIONS.includes(version)),
@@ -43,6 +52,7 @@ export function consentViewOf(latest: ConsentRecord | null, recorded: readonly s
     current: CURRENT_CONSENT_VERSION,
     photos: agreedSince(recorded, PHOTOS_CONSENT_VERSION),
     health: agreedSince(recorded, HEALTH_CONSENT_VERSION),
+    activity: agreedSince(recorded, ACTIVITY_CONSENT_VERSION),
   };
 }
 

@@ -49,6 +49,11 @@ export const MeSchema = z.object({
      * PRD-003 section 8); undefined from a server before it, which offers neither switch.
      */
     health: z.boolean().optional().catch(undefined),
+    /**
+     * Agreed to the wording that names steps and distance shared with a group ("2027-04");
+     * undefined from a server before it, which offers neither switch.
+     */
+    activity: z.boolean().optional().catch(undefined),
   }),
   group: z.object({ id: z.string().min(1), name: z.string().min(1), role: RoleSchema }).nullable(),
   /**
