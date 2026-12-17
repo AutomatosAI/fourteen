@@ -3,7 +3,7 @@
 // request, the query cache or a log line. All that ever leaves is its date, among the evenings a
 // suggested week keeps clear (avoidFor, US-401), with nothing to say what the date is. A night told
 // to a group is kept here too, so the morning after can be asked about; what the server says of
-// today's wins (afterToday). A night goes once it is answered, and at the latest two days after its
+// the told ones wins (afterToday, afterToldRead). A night goes once it is answered, and at the latest two days after its
 // date. Leaving a group drops the ones told to it; leaving the last one, signing out and deleting
 // everything drop them all. Pure: use-nights.ts holds the store.
 
@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { addDays } from '../lib/calendar';
 import { BigNightKindSchema, type BigNightKind } from './kinds';
+import type { ToldNight } from './schemas';
 
 export const BIG_NIGHTS_STORAGE_KEY = 'fourteen.big-nights';
 
@@ -32,7 +33,7 @@ const NightSchema = z.object({
 export type BigNight = Readonly<z.infer<typeof NightSchema>>;
 
 export const NightsSchema = z
-  .object({ owner: z.string().min(1), nights: z.array(NightSchema) })
+  .object({ owner: z.string().min(1), nights: z.array(NightSchema).readonly() })
   .nullable();
 export type Nights = Readonly<{ owner: string; nights: readonly BigNight[] }> | null;
 
@@ -99,6 +100,41 @@ export function afterToday(
   if (told.bigNight === null && mine?.told === 'group') return withoutNight(nights, told.date);
   const next = toldToday(mine, told, readAt);
   return next === null ? nights : withNight(nights, next, told.date);
+}
+
+/** The same night told to the same group: when it was written down says nothing about it. */
+function sameTold(mine: BigNight | null, told: ToldNight): boolean {
+  return mine?.told === 'group' && mine.kind === told.kind && mine.groupId === told.groupId;
+}
+
+/**
+ * The nights once the server has said which were told, from today on: each of those is told, in place
+ * of what the phone had on its date; a told one from today on that the server does not have is
+ * dropped. One written down here after the read began stands, and a private one on any other date is
+ * never touched. The same list when nothing changed.
+ */
+export function afterToldRead(
+  nights: readonly BigNight[],
+  told: readonly ToldNight[],
+  { readAt, today }: Readonly<{ readAt: number; today: string }>,
+): readonly BigNight[] {
+  const newer = (date: string) => (nightOn(nights, date)?.at ?? 0) > readAt;
+  const gone = nights.filter(
+    (night) =>
+      night.told === 'group' &&
+      night.date >= today &&
+      night.at <= readAt &&
+      !told.some((each) => each.date === night.date),
+  );
+  const changed = told.filter(
+    (each) => !newer(each.date) && !sameTold(nightOn(nights, each.date), each),
+  );
+  if (gone.length === 0 && changed.length === 0) return nights;
+  return changed.reduce<readonly BigNight[]>(
+    (list, { date, kind, groupId }) =>
+      withNight(list, { date, kind, told: 'group', groupId, at: readAt }, today),
+    nights.filter((night) => !gone.includes(night)),
+  );
 }
 
 /** The dates a night can be marked on. */

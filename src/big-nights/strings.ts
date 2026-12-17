@@ -34,6 +34,8 @@ export const BIG_NIGHT_COPY = Object.freeze({
   lead: 'A night that will be hard? Mark it, and your week keeps the morning after clear.',
   mark: 'Mark a big night',
   onlyYou: 'Only you. It stays on this phone.',
+  /** Until the server has said which nights were told: it may have been, on another phone. */
+  onThisPhone: 'Marked on this phone.',
   toldNamed: (group: string) => `You told ${group}.`,
   toldGroup: 'You told your group.',
   remove: 'Take it back',

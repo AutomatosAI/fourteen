@@ -171,9 +171,13 @@ describe('the words', () => {
 
   it('say who knows: only you, the group by its name, or a group told elsewhere', () => {
     const groups = [{ id: 'g-1', name: 'Sunday League' }];
-    expect(toldWords(night(TODAY), groups)).toBe('Only you. It stays on this phone.');
-    expect(toldWords(told(TODAY), groups)).toBe('You told Sunday League.');
-    expect(toldWords(told(TODAY, { groupId: null }), groups)).toBe('You told your group.');
+    expect(toldWords(night(TODAY), groups, true)).toBe('Only you. It stays on this phone.');
+    expect(toldWords(told(TODAY), groups, true)).toBe('You told Sunday League.');
+    expect(toldWords(told(TODAY, { groupId: null }), groups, true)).toBe('You told your group.');
+  });
+
+  it('never say “Only you” before the server has said which nights were told', () => {
+    expect(toldWords(night(TODAY), [], false)).toBe('Marked on this phone.');
   });
 
   it('name a night to pick, and start from the week’s Saturday while it is ahead', () => {

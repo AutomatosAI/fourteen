@@ -27,3 +27,13 @@ export function liveNow(): Live {
 
 /** A check that never ends: for tests and callers outside a session's lifetime. */
 export const ALWAYS_LIVE: Live = () => true;
+
+/**
+ * A live check for the one session the work started in, too: false from the moment its sign-in ends,
+ * which is before the phone is cleared, and for work started with nobody signed in. `currentSession`
+ * is read each time it is asked (src/auth/AuthRoot.tsx).
+ */
+export function liveInSession(currentSession: () => string | null): Live {
+  const [live, started] = [liveNow(), currentSession()];
+  return () => live() && started !== null && currentSession() === started;
+}

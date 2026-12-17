@@ -36,7 +36,9 @@ describe('marking one', () => {
 
   it('asks for the wording before a group is told, and never for “Just me”', () => {
     expect(form).toContain('more.first(() => run(() => changes.tell(');
-    expect(form).toMatch(/justMe: [^\n]+\n\s+run\(\(\) => changes\.justMe\(/);
+    const justMe = form.slice(form.indexOf('    justMe: ('), form.indexOf('    tell: ('));
+    expect(justMe).toMatch(/run\(\s*\(\) => changes\.justMe\(/);
+    expect(justMe).not.toContain('more.');
   });
 
   it('puts Just me first, and names the group it tells', () => {

@@ -10,12 +10,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApiClient } from '../api/client';
 import { KEY_FAMILIES, queryKeys } from '../api/query-keys';
 import { useApiClient } from '../app-state/session';
+import { useAuthSession } from '../auth/AuthRoot';
 import { moreOffered } from '../consent/health';
 import { useGroupClient } from '../group/use-on-screen';
 import { useMe } from '../onboarding/use-me';
+import { liveInSession, type Live } from '../session/generation';
 import { useRefreshDays } from '../today/use-today';
 import { addDay, askProposal, dropDays, keepWeekPlan, readWeekPlan } from './api';
-import type { PlannedDay, WeekPlan } from './schemas';
+import type { PlannedDay } from './schemas';
+import { showKept } from './show-kept';
 
 /** Whether the server has the week ahead: one before it sends no `consent.more`. */
 export function useWeekOffered(): boolean {
@@ -41,19 +44,30 @@ export function useProposal(week: string) {
   });
 }
 
-function useStopReads(): () => Promise<void> {
-  const queryClient = useQueryClient();
-  return () => queryClient.cancelQueries({ queryKey: KEY_FAMILIES.weekPlan.pattern });
-}
+type Changing = Readonly<{ live: Live }>;
 
-/** The person's own days as the server kept them; the group's week comes with the next read. */
-function useShowKept(week: string) {
+/**
+ * What every change of the week does round its call: the reads stopped as it starts, the days kept
+ * shown as it answers, then the week, Today and the boards read again; only while the session it
+ * started in is still the phone's.
+ */
+function useWeekChange(week: string) {
   const queryClient = useQueryClient();
   const { groupId } = useGroupClient();
-  return (days: readonly PlannedDay[]) =>
-    queryClient.setQueryData<WeekPlan>(queryKeys.weekPlan(week, groupId), (plan) =>
-      plan === undefined ? plan : { ...plan, days },
-    );
+  const { currentSession } = useAuthSession();
+  const refresh = useRefreshDays();
+  return {
+    onMutate: async (): Promise<Changing> => {
+      const live = liveInSession(currentSession);
+      await queryClient.cancelQueries({ queryKey: KEY_FAMILIES.weekPlan.pattern });
+      return { live };
+    },
+    onSuccess: (kept: Readonly<{ days: readonly PlannedDay[] }>, _: unknown, { live }: Changing) =>
+      showKept(queryClient, queryKeys.weekPlan(week, groupId), kept.days, live),
+    onSettled: (_: unknown, __: unknown, ___: unknown, changing: Changing | undefined) => {
+      if (changing?.live() === true) void refresh();
+    },
+  };
 }
 
 /** The week to keep; `drops`, when taking those days out is all that is asked (plan-draft.ts dropsOnly). */
@@ -68,14 +82,10 @@ async function saveWeek(client: ApiClient, week: string, change: WeekChange) {
 /** Keeps the whole week from today on, in every group of the person's. */
 export function useKeepWeek(week: string) {
   const client = useApiClient();
-  const refresh = useRefreshDays();
-  const stopReads = useStopReads();
-  const show = useShowKept(week);
+  const round = useWeekChange(week);
   return useMutation({
-    onMutate: stopReads,
+    ...round,
     mutationFn: (change: WeekChange) => saveWeek(client, week, change),
-    onSuccess: (kept) => show(kept.days),
-    onSettled: () => void refresh(),
   });
 }
 
@@ -85,13 +95,9 @@ export function useKeepWeek(week: string) {
  */
 export function useAddDay(week: string) {
   const { client } = useGroupClient();
-  const refresh = useRefreshDays();
-  const stopReads = useStopReads();
-  const show = useShowKept(week);
+  const round = useWeekChange(week);
   return useMutation({
-    onMutate: stopReads,
+    ...round,
     mutationFn: (day: PlannedDay) => addDay(client, week, day),
-    onSuccess: (kept) => show(kept.days),
-    onSettled: () => void refresh(),
   });
 }

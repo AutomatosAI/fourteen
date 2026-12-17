@@ -36,12 +36,16 @@ export function nightPill(date: string, today: string): string {
   return date === addDays(today, 1) ? BIG_NIGHT_COPY.tomorrow : shortDate(date);
 }
 
-/** Who knows about a night: only the person, or the group told, by name when the phone has it. */
+/**
+ * Who knows about a night: only the person, or the group told, by name when the phone has it.
+ * `settled`: the server has said which nights were told, so "only you" is known to be so.
+ */
 export function toldWords(
   night: BigNight,
   groups: readonly Readonly<{ id: string; name: string }>[],
-) {
-  if (night.told === 'you') return BIG_NIGHT_COPY.onlyYou;
+  settled: boolean,
+): string {
+  if (night.told === 'you') return settled ? BIG_NIGHT_COPY.onlyYou : BIG_NIGHT_COPY.onThisPhone;
   const name = groups.find((group) => group.id === night.groupId)?.name;
   return name === undefined ? BIG_NIGHT_COPY.toldGroup : BIG_NIGHT_COPY.toldNamed(name);
 }

@@ -1,7 +1,8 @@
 // The week's big nights on the week screen (PRD-004 US-403): each one marked in that week from today
 // on, with who knows, and the way to take it back; and the way to mark one, for a person doing dry
 // days (the pint button's own rule). A night marked before dry days went off can still be taken
-// back. Nights told on another phone show once they are today's.
+// back. Nights told on another phone, or before a sign-out, come with
+// the server's answer as this opens; until it has come, one kept here is not said to be yours alone.
 
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -17,10 +18,12 @@ import { BigNightForm } from './BigNightForm';
 import type { BigNight } from './nights';
 import { nightRefusalWords } from './refusals';
 import { BIG_NIGHT_COPY, KIND_WORDS } from './strings';
-import { useNightChanges, useNights } from './use-nights';
+import { useFollowTold, useNightChanges, useNights } from './use-nights';
 import { startNight, toldWords } from './words';
 
-function NightRow({ night, today }: { readonly night: BigNight; readonly today: string }) {
+type NightRowProps = Readonly<{ night: BigNight; today: string; settled: boolean }>;
+
+function NightRow({ night, today, settled }: NightRowProps) {
   const toast = useToast();
   const once = useOneAtATime();
   const { groups } = useMyGroups();
@@ -39,7 +42,7 @@ function NightRow({ night, today }: { readonly night: BigNight; readonly today: 
         {kind}
       </Text>
       <Text level={5} tone="muted">
-        {toldWords(night, groups)}
+        {toldWords(night, groups, settled)}
       </Text>
       <Button
         label={BIG_NIGHT_COPY.remove}
@@ -62,6 +65,7 @@ export type WeekNightsProps = Readonly<{
 export function WeekNights({ week, today, doingDry }: WeekNightsProps) {
   const { spacing } = useTokens();
   const [open, setOpen] = useState(false);
+  const settled = useFollowTold(today);
   const days = weekOf(week);
   const nights = useNights().filter((night) => night.date >= today && days.includes(night.date));
   if (!doingDry && nights.length === 0) return null;
@@ -73,7 +77,7 @@ export function WeekNights({ week, today, doingDry }: WeekNightsProps) {
           {BIG_NIGHT_COPY.title}
         </Text>
         {nights.map((night) => (
-          <NightRow key={night.date} night={night} today={today} />
+          <NightRow key={night.date} night={night} today={today} settled={settled} />
         ))}
         {doingDry ? (
           <>

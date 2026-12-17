@@ -24,10 +24,10 @@ import { Button, Card, Text } from '../ui';
 import type { BigNight } from './nights';
 import { onTheDay } from './on-the-day';
 import { BIG_NIGHT_COPY } from './strings';
-import { useForgetNight, useNights, useNightsFollowToday } from './use-nights';
+import { useForgetNight, useNights, useNightsFollowToday, useToldSettled } from './use-nights';
 import { toldWords } from './words';
 
-function Tonight({ night }: { readonly night: BigNight }) {
+function Tonight({ night, settled }: { readonly night: BigNight; readonly settled: boolean }) {
   const { spacing } = useTokens();
   const router = useRouter();
   const { groups } = useMyGroups();
@@ -47,7 +47,7 @@ function Tonight({ night }: { readonly night: BigNight }) {
           fullWidth
         />
         <Text level={5} tone="muted">
-          {toldWords(night, groups)}
+          {toldWords(night, groups, settled)}
         </Text>
       </View>
       <PintSheet visible={open} onClose={() => setOpen(false)} />
@@ -95,6 +95,8 @@ export type BigNightCardsProps = Readonly<{
 export function BigNightCards({ today, now, readAt }: BigNightCardsProps) {
   const nights = useNights();
   useNightsFollowToday(today, readAt);
+  // Today's own answer says whether tonight's was told; last night's needs the told ones read
+  const settled = useToldSettled();
   const { tonight, asking } = onTheDay({
     nights,
     today,
@@ -103,7 +105,9 @@ export function BigNightCards({ today, now, readAt }: BigNightCardsProps) {
   });
   return (
     <>
-      {tonight === null ? null : <Tonight night={tonight} />}
+      {tonight === null ? null : (
+        <Tonight night={tonight} settled={settled || tonight.date === today.date} />
+      )}
       {asking === null ? (
         <FollowUpCard waiting={showsFollowUp(today)} />
       ) : (

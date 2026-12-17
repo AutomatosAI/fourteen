@@ -20,7 +20,7 @@ import { BIG_NIGHT_KINDS, type BigNightKind } from './kinds';
 import { datesAhead } from './nights';
 import { nightRefusalWords } from './refusals';
 import { BIG_NIGHT_COPY, KIND_WORDS, NIGHT_WORDING_COPY } from './strings';
-import { useNightChanges } from './use-nights';
+import { useFollowTold, useNightChanges } from './use-nights';
 import { bigNightLine, nightPill } from './words';
 
 export type BigNightFormProps = Readonly<{
@@ -37,6 +37,7 @@ function useMark({ today, onClose }: BigNightFormProps, groupId: string | undefi
   const once = useOneAtATime();
   const more = useMoreFirst();
   const changes = useNightChanges(today, groupId);
+  const settled = useFollowTold(today);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const run = (change: () => Promise<void>, said: string) =>
@@ -62,7 +63,10 @@ function useMark({ today, onClose }: BigNightFormProps, groupId: string | undefi
     busy,
     failed,
     justMe: (date: string, kind: BigNightKind) =>
-      run(() => changes.justMe({ date, kind }), BIG_NIGHT_COPY.markedJustMe),
+      run(
+        () => changes.justMe({ date, kind }),
+        settled ? BIG_NIGHT_COPY.markedJustMe : BIG_NIGHT_COPY.onThisPhone,
+      ),
     tell: (date: string, kind: BigNightKind) =>
       more.first(() => run(() => changes.tell({ date, kind }), BIG_NIGHT_COPY.markedTold)),
   };

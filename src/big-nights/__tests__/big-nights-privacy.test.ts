@@ -92,6 +92,16 @@ describe('“Tell the group”', () => {
     expect(nights()[0]).toMatchObject({ told: 'group', groupId: 'g-2' });
   });
 
+  it('puts back what was there before when the server refuses it, and only then', async () => {
+    const mine: BigNight = { date: SATURDAY, kind: 'wedding', told: 'you', groupId: null, at: 1 };
+    const { ports, nights } = phone(
+      { [`PUT /v1/big-nights/${SATURDAY}`]: refused(409, 'day_closed') },
+      [mine],
+    );
+    await expect(tellGroup(ports, { date: SATURDAY, kind: 'match' }, 'g-1')).rejects.toBeDefined();
+    expect(nights()).toEqual([mine]);
+  });
+
   it('writes nothing down when the server refuses it', async () => {
     const { ports, nights } = phone({
       [`PUT /v1/big-nights/${SATURDAY}`]: refused(403, 'more_consent_required'),
