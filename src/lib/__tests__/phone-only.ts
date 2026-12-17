@@ -19,6 +19,8 @@ import { BookSchema } from '../../book/schemas';
 import { BoardsSchema } from '../../boards/schemas';
 import { boardsBody } from '../../boards/__tests__/fixtures';
 import type { KeyValueStorage } from '../../storage/encrypted-storage';
+import { programmeItem } from '../../programmes/__tests__/fixtures';
+import { ProgrammesSchema } from '../../programmes/schemas';
 import { TodaySchema } from '../../today/schemas';
 import { todayBody } from '../../today/__tests__/fixtures';
 
@@ -41,13 +43,17 @@ export function keySegments(): readonly string[] {
     queryKeys.today(),
     queryKeys.boards(),
     queryKeys.book(),
+    queryKeys.programmes(),
     queryKeys.days('2027-01-01', '2027-01-31'),
   ];
   const patterns = Object.values(KEY_FAMILIES).flatMap((family) => family.pattern);
   return [...samples.flat(), ...patterns].map(String);
 }
 
-/** The persisted cache's text after Today, the boards and the book answer with `slipped` added. */
+/**
+ * The persisted cache's text after Today, the boards, the book and the programmes answer with
+ * `slipped` added (to a programme itself too).
+ */
 export async function cacheTextWith(
   storage: KeyValueStorage,
   slipped: Readonly<Record<string, unknown>>,
@@ -56,6 +62,10 @@ export async function cacheTextWith(
   queryClient.setQueryData(queryKeys.today(), TodaySchema.parse({ ...todayBody(), ...slipped }));
   queryClient.setQueryData(queryKeys.boards(), BoardsSchema.parse({ ...boardsBody(), ...slipped }));
   queryClient.setQueryData(queryKeys.book(), BookSchema.parse({ mine: [], group: [], ...slipped }));
+  queryClient.setQueryData(
+    queryKeys.programmes(),
+    ProgrammesSchema.parse({ programmes: [programmeItem(slipped)], ...slipped }),
+  );
   const persister = createQueryPersister(storage);
   await persistQueryClientSave({ queryClient, ...persistOptions(persister, 'person-1') });
   return storage.getItem(QUERY_CACHE_STORAGE_KEY) ?? '';

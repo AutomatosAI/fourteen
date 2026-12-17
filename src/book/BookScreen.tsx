@@ -1,6 +1,6 @@
 // Workouts and Recipes (PRD-002 US-204, US-205), on Coaches's stack: one screen for each kind.
 // Its one main action asks the coach for one (Trainer or Chef); then, while a workout is under way,
-// "Carry on"; then the person's own, the group's book (while they are in a group) and the ones that
+// "Carry on"; then their programmes (PRD-004, src/programmes); then the person's own, the group's book (while they are in a group) and the ones that
 // come with the app, each opening its page. The book is the server's (GET /v1/book): while it
 // loads or fails the app's own still show, and after a failed refresh the lists stay under the
 // out-of-date line.
@@ -11,6 +11,7 @@ import { StyleSheet, View } from 'react-native';
 import { COACH_NAME } from '../coaches/strings';
 import { routes } from '../navigation/routes';
 import { useMe } from '../onboarding/use-me';
+import { ProgrammesSection } from '../programmes/ProgrammesSection';
 import { useTokens } from '../styles/theme';
 import {
   Button,
@@ -132,6 +133,7 @@ export function BookScreen({ kind }: { readonly kind: ContentKind }) {
           fullWidth
         />
         {kind === 'workout' ? <CarryOnCard /> : null}
+        {kind === 'workout' ? <ProgrammesSection /> : null}
         <Lists kind={kind} />
         <Section title={BOOK_COPY.withTheApp}>
           <Rows items={starters} />

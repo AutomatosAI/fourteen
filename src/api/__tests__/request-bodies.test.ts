@@ -31,6 +31,8 @@ import { putCheckInPhoto, uploadPhoto } from '../../photos/api';
 import { preparedForTest } from '../../photos/__tests__/prepared';
 import { lookUpMoves } from '../../moves/api';
 import { setPlan } from '../../plans/api';
+import { keepProgramme, requestProgrammeDraft } from '../../programmes/api';
+import { PROGRAMME } from '../../programmes/__tests__/fixtures';
 import { sendTurn } from '../../coaches/api';
 import { agree } from '../../consent/consent';
 import {
@@ -76,6 +78,17 @@ const BANNED_WORDS = new Set([
   'places',
   'route',
   'routes',
+]);
+/** What the phone alone holds of a programme and of a set (PRD-004 US-412): never a key of a body. */
+const PHONE_ONLY_KEYS: ReadonlySet<string> = new Set([
+  'step',
+  'upIn',
+  'doneAt',
+  'startedOn',
+  'following',
+  'hit',
+  'skipped',
+  'full',
 ]);
 /** Run together, whatever the case: "heartRate", "HEART_RATE", "bodyweight". */
 const BANNED_RUNS = ['heartrate', 'weight', 'kilo', 'percent'];
@@ -253,6 +266,17 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
     }),
   // PRD-004: how to do a workout's moves, asked for by their names alone
   (client) => lookUpMoves(client, ['Goblet squat', 'Plank']),
+  // PRD-004 US-411: a programme asked for by choices and a line, and kept as Trainer wrote it
+  (client) =>
+    requestProgrammeDraft(client, {
+      weeks: 4,
+      sessionsAWeek: 3,
+      minutes: 30,
+      kit: 'dumbbells',
+      focus: 'full_body',
+      note: 'Bad knee, go easy on the lunges.',
+    }),
+  (client) => keepProgramme(client, PROGRAMME),
 ];
 
 async function sendEveryCall() {
@@ -353,6 +377,12 @@ describe('what a request body may carry', () => {
       bannedKeys({ week: { restingHeartRate: 61 } }, allowedFor('POST /v1/coaches/chef/turns')),
     ).toEqual(['week.restingHeartRate']);
     expect(bannedKeys({ percent: -2.4 }, allowedFor('PUT /v1/me/sharing'))).toEqual(['percent']);
+  });
+
+  it('no body says where the person is in a programme: a step, a hit, a skip or every rep', async () => {
+    const keys = (await sendEveryCall()).bodies().flatMap((body) => keysOf(body));
+    expect(keys.map((each) => each.key)).toContain('extraRoundAt');
+    expect(keys.filter((each) => PHONE_ONLY_KEYS.has(each.key))).toEqual([]);
   });
 
   it('no query string the app sends names a weight, kilos, percent, place or route', async () => {

@@ -21,7 +21,8 @@ import {
 } from './ask';
 import { ASK_COPY } from './strings';
 
-function Choice<T extends string | number>(props: ChoiceProps<T>) {
+/** One choice of a form as pills, one picked (the programme's ask draws them too). */
+export function Choice<T extends string | number>(props: ChoiceProps<T>) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space2 }}>

@@ -58,6 +58,14 @@ export const SENDERS: readonly Sender[] = frozen([
     reason:
       'an ask for a recipe (PRD-002 US-205) is sent only with what prepareRecipeAsk (or prepareFromReply) returns, after checkBeforeSend passed what they have, what to avoid or the text',
   },
+  {
+    call: 'requestProgrammeDraft(',
+    file: 'src/programmes/use-programme-draft.ts',
+    through: 'prepareProgrammeAsk(',
+    screen: 'src/book/ask.ts',
+    reason:
+      'an ask for a programme (PRD-004 US-411) is sent only with what prepareProgrammeAsk returns, whose note went through prepareWorkoutAsk and checkBeforeSend',
+  },
 ]);
 
 /** The files that screen a coach's words as they arrive or are read (screenReply). */

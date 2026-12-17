@@ -47,6 +47,8 @@ export const queryKeys = Object.freeze({
   book: (groupId?: string) => withGroup(['book'], groupId),
   /** POST /v1/moves/lookup: the pictures and steps there are for these moves (src/moves/routes.ts). */
   moves: (names: readonly string[]) => Object.freeze(['moves', ...names]),
+  /** GET /v1/programmes: the person's programmes from Trainer (src/programmes/routes.ts). */
+  programmes: () => ['programmes'] as const,
 });
 
 type Segment = string;
@@ -64,7 +66,8 @@ export type KeyFamilyName =
   | 'notifications'
   | 'blocks'
   | 'book'
-  | 'moves';
+  | 'moves'
+  | 'programmes';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -87,7 +90,8 @@ type KeyFamily = {
  * person's settings (sharing, notifications, blocks) are read afresh too: a switch must never
  * show a saved state the server no longer holds. The book is kept, so a saved workout can be
  * followed at a gym with no signal; its words are screened when parsed (src/book/schemas.ts). So are
- * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person.
+ * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person, and the
+ * person's programmes, screened the same way (src/programmes/schemas.ts): never where they are in one.
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -103,6 +107,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   blocks: { pattern: ['blocks'], persist: false },
   book: { pattern: ['book'], persist: true },
   moves: { pattern: ['moves'], persist: true },
+  programmes: { pattern: ['programmes'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];

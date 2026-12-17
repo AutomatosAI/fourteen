@@ -16,11 +16,13 @@ import { startWorkout, usePlayer } from './use-player';
 
 type StartWorkoutProps = Readonly<{
   label: string;
+  /** Which workout it starts, where several buttons carry the same label. */
+  accessibilityLabel?: string;
   /** What to start: read when the person says so. */
   input: () => Omit<StartInput, 'now'>;
 }>;
 
-export function StartWorkout({ label, input }: StartWorkoutProps) {
+export function StartWorkout({ label, accessibilityLabel, input }: StartWorkoutProps) {
   const router = useRouter();
   const { spacing } = useTokens();
   const current = usePlayer();
@@ -37,7 +39,12 @@ export function StartWorkout({ label, input }: StartWorkoutProps) {
   };
   return (
     <>
-      <Button label={label} onPress={ask === null ? go : () => setAsking(true)} fullWidth />
+      <Button
+        label={label}
+        accessibilityLabel={accessibilityLabel}
+        onPress={ask === null ? go : () => setAsking(true)}
+        fullWidth
+      />
       <Sheet visible={asking && ask !== null} onClose={() => setAsking(false)}>
         <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
           <Text variant="title" level={3} accessibilityRole="header">
