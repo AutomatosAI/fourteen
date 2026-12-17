@@ -16,7 +16,13 @@ export type DraftState<T extends Content> =
   | Readonly<{ kind: 'idle' }>
   | Readonly<{ kind: 'asking' }>
   | Readonly<{ kind: 'shown'; content: T }>
-  | Readonly<{ kind: 'failed'; words: string; tryAgain: boolean }>
+  | Readonly<{
+      kind: 'failed';
+      words: string;
+      tryAgain: boolean;
+      /** What the phone knew of the person is behind the server: read them again (US-415). */
+      personChanged?: true;
+    }>
   | Readonly<{ kind: 'safety'; topic: SendTopic }>;
 
 export const IDLE = Object.freeze({ kind: 'idle' }) as DraftState<never>;
@@ -29,7 +35,7 @@ const couldNotWords = (coachName: string, kind: Content['kind']) =>
 export function stateOfRead<T extends Content>(
   read: DraftRead<T>,
   coachName: string,
-  kind: T['kind'],
+  kind: Content['kind'],
 ): DraftState<T> {
   if (read.kind === 'draft') return { kind: 'shown', content: read.content };
   return { kind: 'failed', words: couldNotWords(coachName, kind), tryAgain: true };
@@ -39,7 +45,7 @@ export function stateOfRead<T extends Content>(
 export function stateOfError<T extends Content>(
   error: unknown,
   coachName: string,
-  kind: T['kind'],
+  kind: Content['kind'],
   now?: number,
 ): DraftState<T> {
   if (isDraftRefusal(error)) {

@@ -47,6 +47,8 @@ export const queryKeys = Object.freeze({
   book: (groupId?: string) => withGroup(['book'], groupId),
   /** POST /v1/moves/lookup: the pictures and steps there are for these moves (src/moves/routes.ts). */
   moves: (names: readonly string[]) => Object.freeze(['moves', ...names]),
+  /** GET /v1/dinners/{week}: the person's dinners for a week, by its Monday (src/dinners). */
+  dinners: (week: string) => ['dinners', week] as const,
 });
 
 type Segment = string;
@@ -64,7 +66,8 @@ export type KeyFamilyName =
   | 'notifications'
   | 'blocks'
   | 'book'
-  | 'moves';
+  | 'moves'
+  | 'dinners';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -87,7 +90,9 @@ type KeyFamily = {
  * person's settings (sharing, notifications, blocks) are read afresh too: a switch must never
  * show a saved state the server no longer holds. The book is kept, so a saved workout can be
  * followed at a gym with no signal; its words are screened when parsed (src/book/schemas.ts). So are
- * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person.
+ * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person, and the
+ * week's dinners, for the shopping list in a shop with no signal (src/dinners/schemas.ts); what is
+ * ticked on it is never in this cache (src/dinners/ticks.ts).
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -103,13 +108,14 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   blocks: { pattern: ['blocks'], persist: false },
   book: { pattern: ['book'], persist: true },
   moves: { pattern: ['moves'], persist: true },
+  dinners: { pattern: ['dinners'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];
 
 /**
- * The families about one group: each key ends with the group's id. The person, their memories and
- * an invite's preview are not about one group. The blocks are the person's across their groups; they
+ * The families about one group: each key ends with the group's id. The person, their memories, their
+ * dinners and an invite's preview are not about one group. The blocks are the person's across their groups; they
  * are read again for each group's screen, so a group just joined shows whom it shares.
  */
 export const GROUP_SCOPED_FAMILIES: readonly KeyFamilyName[] = Object.freeze([

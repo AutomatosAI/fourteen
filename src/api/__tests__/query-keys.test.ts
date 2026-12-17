@@ -29,6 +29,7 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   blocks: queryKeys.blocks(),
   book: queryKeys.book(),
   moves: queryKeys.moves(['Goblet squat']),
+  dinners: queryKeys.dinners('2027-01-18'),
 };
 
 describe('query keys', () => {
@@ -82,6 +83,11 @@ describe('query keys', () => {
     expect(queryKeys.book()).toEqual(['book']);
   });
 
+  it('keeps the week’s dinners, so the shopping list is there in a shop with no signal', () => {
+    expect(isPersistableKey(SAMPLES.dinners)).toBe(true);
+    expect(queryKeys.dinners('2027-01-18')).toEqual(['dinners', '2027-01-18']);
+  });
+
   it('claims no key outside the families', () => {
     expect(familyOf(['workspace'])).toBeNull();
     expect(familyOf(['mine'])).toBeNull();
@@ -124,7 +130,7 @@ describe('the keys about one group', () => {
 
   it('are these families: every one about a group, and not the person’s own', () => {
     expect([...GROUP_SCOPED_FAMILIES].sort()).toEqual(Object.keys(FOR_GROUP).sort());
-    for (const name of ['me', 'memories', 'invite'] as const) {
+    for (const name of ['me', 'memories', 'invite', 'dinners'] as const) {
       expect(GROUP_SCOPED_FAMILIES).not.toContain(name);
     }
   });

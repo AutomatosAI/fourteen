@@ -57,6 +57,7 @@ const SAMPLES: Readonly<
   blocks: { key: queryKeys.blocks(), data: [] },
   book: { key: queryKeys.book(), data: BOOK },
   moves: { key: queryKeys.moves(['Goblet squat']), data: [] },
+  dinners: { key: queryKeys.dinners('2027-01-18'), data: { kind: 'none' } },
 };
 
 const NAMES = Object.keys(KEY_FAMILIES) as KeyFamilyName[];

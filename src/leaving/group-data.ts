@@ -78,6 +78,8 @@ export const GROUP_DATA: Readonly<Record<KeyFamilyName, GroupDataRule>> = Object
   /** The person: read again by the leaving itself, never cleared here. */
   me: KEEP,
   memories: KEEP,
+  /** The person's own, in no group: leaving one leaves them (docs/api.md, Chef's dinners). */
+  dinners: KEEP,
   group: REMOVE,
   invite: REMOVE,
   today: { leave: 'remove', block: todayWithout },
