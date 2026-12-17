@@ -33,6 +33,8 @@
   { "method": "DELETE", "path": "/v1/me/weight-share" },
   { "method": "PUT", "path": "/v1/me/activity-share/{kind}" },
   { "method": "DELETE", "path": "/v1/me/activity-share/{kind}" },
+  { "method": "POST", "path": "/v1/training-now" },
+  { "method": "PUT", "path": "/v1/me/counting" },
   { "method": "GET", "path": "/v1/me/notifications" },
   { "method": "PUT", "path": "/v1/me/notifications" },
   { "method": "PUT", "path": "/v1/me/push-token" },

@@ -39,8 +39,9 @@ import type { Person } from '../people/store.js';
 import { z } from 'zod';
 import { streamOut } from '../chat/stream-out.js';
 import { failureOfAutomatos, leaseOrRefuse, refuseOverLimit } from '../chat/turn-guard.js';
+import { markLater } from '../usage/mark.js';
 
-type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log' | 'now' | 'tuning' | 'photos' | 'consents'>;
+type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log' | 'now' | 'tuning' | 'photos' | 'consents' | 'later' | 'usage'>;
 
 const TurnBody = z.strictObject({ ...turnBody.shape, photoId: z.uuid().optional(), week: weekSchema.optional() });
 
@@ -101,6 +102,7 @@ export function postCoachTurn(deps: Deps) {
         throw (marked === undefined ? null : pictureFailureOf(error)) ?? failureOfAutomatos(error);
       }
       await deps.chat.coaches.countTurn(person.id, at);
+      markLater(deps, { personId: person.id, mark: 'usedCoach', at });
       await streamPrivateTurn(deps, ask, frames, streamOut(res));
     } finally {
       await deps.chat.coaches.releaseLease(person.id, 'turn', token);

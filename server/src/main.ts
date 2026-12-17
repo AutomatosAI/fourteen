@@ -22,6 +22,9 @@ import { migrate, sqlStateOf } from './migrate.js';
 import { pgDb } from './people/db.js';
 import { createEraseStore } from './people/erase-store.js';
 import { createActivityStore } from './activity/store.js';
+import { createTrainingStore } from './training/store.js';
+import { createMarksStore } from './usage/marks-store.js';
+import { createTotalsStore } from './usage/totals-store.js';
 import { createWeightStore } from './weight/store.js';
 import { createStore } from './people/store.js';
 import { createPostgresBlobs } from './photos/blobs.js';
@@ -85,6 +88,8 @@ function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.Pro
     photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: settings.coachPhotos },
     weights: createWeightStore(db),
     activity: createActivityStore(db),
+    training: createTrainingStore(db),
+    usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
     erasing: createEraseStore(db),
     later: createLater(log),
     live,

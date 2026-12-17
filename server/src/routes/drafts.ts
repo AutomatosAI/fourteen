@@ -50,9 +50,10 @@ import { pictureFailureOf, pictureFor } from '../photos/coach-picture.js';
 import { pictureRefused } from '../photos/failures.js';
 import { markForChef, photoForChef, type MarkedPhoto } from '../photos/for-chef.js';
 import type { Photo } from '../photos/store.js';
+import { markLater } from '../usage/mark.js';
 import { weekOrRefuse } from './dinners.js';
 
-type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'consents' | 'days' | 'log' | 'now' | 'photos' | 'tuning'>;
+type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'consents' | 'days' | 'log' | 'now' | 'photos' | 'tuning' | 'later' | 'usage'>;
 
 type Answer = Readonly<{ text: string; chatId: string | null; replyId: string | null }>;
 
@@ -146,6 +147,7 @@ function readOf(asking: Asking, answer: Answer, asks: number) {
 async function drafted(asking: Asking, at: Date): Promise<Readonly<{ draft: DraftContent; replyId: string | null }>> {
   const opened = await firstAsk(asking);
   await asking.deps.chat.coaches.countTurn(asking.personId, at);
+  markLater(asking.deps, { personId: asking.personId, mark: 'usedCoach', at });
   const first = await answerOf(asking, opened);
   const firstRead = readOf(asking, first, 1);
   if (firstRead.ok) return made(asking, firstRead.content, first.replyId, 1);

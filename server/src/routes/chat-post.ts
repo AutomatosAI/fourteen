@@ -45,6 +45,7 @@ import type { PhotoRef } from '../photos/rows.js';
 import { inGroupOrRefuse, type ChatDeps, type InGroup } from './chat.js';
 import { groupAskOf } from './which-group.js';
 import { groupInputOf } from './today.js';
+import { markLater } from '../usage/mark.js';
 
 /** A coach still answering when the server stopped waiting is looked for this long by polls. */
 export const WATCH_AFTER_TIMEOUT_MS = 5 * 60_000;
@@ -227,6 +228,7 @@ async function coachPost(deps: ChatDeps, group: InGroup, plain: Plain, res: Resp
     const posted = await sendOrRefuse(deps, group, post, res);
     messageId = posted.kind === 'saved' ? posted.message.id : posted.messageId;
     await deps.chat.coaches.countTurn(personId, at);
+    markLater(deps, { personId, mark: 'usedCoach', at, groupIds: [group.reader.groupId] });
     await answer(deps, group, { ...plain, posted, photo: pictured?.shown ?? null }, res);
   } finally {
     if (claimed !== null) await deps.photos.store.settleMessage(claimed, messageId);

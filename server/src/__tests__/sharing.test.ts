@@ -52,16 +52,17 @@ describe('GET and PUT /v1/me/sharing', () => {
       checkIns: true,
       dryDays: true,
       tellOnCheckIn: true,
+      tellOnStart: false,
       steppedBack: false,
       weight: null,
       steps: false,
       distance: false,
     });
     const off = { checkIns: false, dryDays: true, tellOnCheckIn: false };
-    const answered = { ...off, steppedBack: false, weight: null, steps: false, distance: false };
+    const answered = { ...off, tellOnStart: false, steppedBack: false, weight: null, steps: false, distance: false };
     expect((await putSharing(h, sam, off)).json()).toEqual(answered);
     expect((await h.request({ method: 'GET', url: '/v1/me/sharing', headers: sam.headers })).json()).toEqual(answered);
-    const payloads = [{ checkIns: false }, { ...off, weight: 80 }, { ...off, weight: { counts: -1 } }, { ...off, dryDays: 'no' }, { ...off, steppedBack: 'yes' }, { ...off, steps: true }];
+    const payloads = [{ checkIns: false }, { ...off, weight: 80 }, { ...off, weight: { counts: -1 } }, { ...off, dryDays: 'no' }, { ...off, steppedBack: 'yes' }, { ...off, steps: true }, { ...off, tellOnStart: null }];
     for (const payload of payloads) {
       expect(errorOf(await putSharing(h, sam, payload)).code).toBe('invalid_request');
     }
@@ -145,13 +146,13 @@ describe('the crown and round-up lines', () => {
 });
 
 describe('GET and PUT /v1/me/notifications', () => {
-  it('answers the defaults, takes all three, and keeps quiet hours as HH:MM on the group’s clock', async () => {
+  it('answers the defaults, takes all four, and keeps quiet hours as HH:MM on the group’s clock', async () => {
     const h = await harness(db, { tuning: { writeBurst: 20 } });
     setClock(h, '2027-01-12T08:00:00Z');
     const { sam } = await seasonGroup(h);
     const get = () => h.request({ method: 'GET', url: '/v1/me/notifications', headers: sam.headers }).then((answer) => answer.json<unknown>());
-    expect(await get()).toEqual({ friendsCheckIns: true, quietHours: { from: '22:00', to: '07:00' }, muted: false });
-    const set = { friendsCheckIns: false, quietHours: { from: '13:05', to: '14:00' }, muted: true };
+    expect(await get()).toEqual({ friendsCheckIns: true, friendsTrainingNow: true, quietHours: { from: '22:00', to: '07:00' }, muted: false });
+    const set = { friendsCheckIns: false, friendsTrainingNow: true, quietHours: { from: '13:05', to: '14:00' }, muted: true };
     expect((await putNotifications(h, sam, set)).json()).toEqual(set);
     expect(await get()).toEqual(set);
     for (const quietHours of [{ from: '24:00', to: '07:00' }, { from: '7:00', to: '08:00' }, { from: '08:00', to: '08:00' }]) {

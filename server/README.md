@@ -41,7 +41,7 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `GET /delete-account` | (no sign-in) | How to delete an account, in the app or by email, and what is deleted and kept: the page the store listing links to. The words are `src/legal/delete-account.ts`, true to delete all (below); the in-app labels are held equal to the app's strings files by its test |
 | `GET /.well-known/assetlinks.json` | (no sign-in) | Android App Links: the app `com.automatos.fourteen` may open this host's links, signed with a certificate in `ANDROID_CERT_SHA256` (none listed when unset). `application/json`, no redirect |
 | `GET /.well-known/apple-app-site-association` | (no sign-in) | iOS universal links: the app `KGVA9933BG.com.automatos.fourteen` opens `/j/*`. `application/json`, no redirect. The ids are `src/routes/app-links.ts`'s, held equal to `app.json` and `eas.json` |
-| `GET /v1/me` | open | The person (made on their first call): id, display name, consent (with `photos` and `health`), `groups` (joined first first, each with its `mark`), `group` (the first), targets, `capabilities` (`chefPhotos`, `coaches`: the coaches the server has) and `offer` (the other app the offer card names, from the `OFFER_APP_*` settings, or null) |
+| `GET /v1/me` | open | The person (made on their first call): id, display name, consent (with `photos` and `health`), `groups` (joined first first, each with its `mark`), `group` (the first), targets, `capabilities` (`chefPhotos`, `coaches`: the coaches the server has) `offer` (the other app the offer card names, from the `OFFER_APP_*` settings, or null) and `counting` (whether they are in the weekly counts) |
 | `POST /v1/consent` | open | Records the agreement here, then in Automatos (below) |
 | `PUT /v1/me/name` | gated | The name the group sees: refused when another member of any of the person's groups holds it. No new name may be a coach's (`Auto`, `Trainer`, `Chef`, `Physio`, `Sleep`, compared as names in a group are): 409 `name_taken`; a name held before stays |
 | `POST /v1/groups` | gated | Starts a group: the caller its owner, its season, its first invite, the caller's targets copied in |
@@ -58,6 +58,8 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `POST /v1/check-ins` | gated | A session (20 minutes or more): one a person a day in each group, on its clock; health takes the place of manual |
 | `DELETE /v1/check-ins/{date}` | gated | Takes back the check-in of an open day, the same session in every group where its day is open |
 | `GET /v1/today` | gated | Everything the Today place shows (`?group=`), with the person's own open days and plans from all their groups |
+| `POST /v1/training-now` | gated | The person started the player: told, for 90 minutes on Today and by one push in 3 hours, in each group where `tellOnStart` is on (`src/training/`). 204 whoever was told |
+| `PUT /v1/me/counting` | gated | `{on}`: whether the person is in the weekly counts. Off deletes their marks (The weekly counts, below) |
 | `GET /v1/me/days` | gated | The person's own days in a group, from a date to a date |
 | `GET /v1/boards` | gated | Every board, the crowns, and the season's end, of a group; `history` (the season week by week: the caller's own series always, others' while on the score board, the caller's bests), and the Steps and Distance boards (`steps`, `distance`, null when nobody shares) |
 | `POST /v1/coaches/{coach}/turns` | gated | A private turn with `auto`, `trainer`, `chef`, or `physio` and `sleep` while their settings are set: the stream of the reply. `week` (the last seven days from the phone, `src/chat/week.ts`) goes to the agent as one sentence of fixed words in the turn's app context: not for Chef (400), and 403 `health_consent_required` without `2027-03` |
@@ -69,14 +71,14 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `GET /v1/groups/current/chat/live` | gated | The live chat: a `text/event-stream` saying `changed` (no ids, no words) when the timeline changes and `answering` while a coach's turn runs |
 | `POST /v1/pint` | gated | The pint button: the press kept in the group named, a line there if asked, Auto's reply as a stream; the limits are the person's |
 | `DELETE /v1/pint/follow-up` | gated | Acknowledges the next morning's follow-up, from a press in any group |
-| `GET /v1/me/sharing` | gated | The person's switches on what the named group sees: check-ins, dry days, a push when they check in; `steppedBack`; `weight` (`{counts}` or null, read only); and `steps` and `distance` (booleans, read only) |
-| `PUT /v1/me/sharing` | gated | Sets the three, and `steppedBack` when sent (left out: as it was). Step back takes the person out of the race (`src/groups/sharing.ts`, below) |
+| `GET /v1/me/sharing` | gated | The person's switches on what the named group sees: check-ins, dry days, a push when they check in; `tellOnStart`; `steppedBack`; `weight` (`{counts}` or null, read only); and `steps` and `distance` (booleans, read only) |
+| `PUT /v1/me/sharing` | gated | Sets the three, and `tellOnStart` and `steppedBack` when sent (left out: as they were). Turning `tellOnStart` on without `2027-05` is 403 `more_consent_required`. Step back takes the person out of the race (`src/groups/sharing.ts`, below) |
 | `PUT /v1/me/weight-share` | gated | Share as percent, in the group named: `{percent, start?}`, the percent change since the season's first day, never kilos. `start: true` (the person's own tap) turns it on; without it, only a share that is on is brought up to date (409 `not_sharing`). The figure that counts (`src/weight/counts.ts`) is kept, never the percent sent. 403 `health_consent_required`; 409 `not_in_season` |
 | `DELETE /v1/me/weight-share` | gated | Stops sharing: the server's figures go at once. 204 also when nothing was shared |
 | `PUT /v1/me/activity-share/{kind}` | gated | Steps or distance shared, in the group named: `{week, total, start?}`, one total a week (steps, or metres of sessions), never a single reading. `start: true` (the person's own tap) turns it on; without it, 409 `not_sharing` when off. 403 `activity_consent_required` without `2027-04`; 409 `week_closed` outside the current week (or last week until it is final) |
 | `DELETE /v1/me/activity-share/{kind}` | gated | Stops sharing that kind: its totals go at once. 204 also when nothing was shared |
-| `GET /v1/me/notifications` | gated | Friends' check-ins, quiet hours (the group's clock) and the mute of the group named |
-| `PUT /v1/me/notifications` | gated | Sets the three |
+| `GET /v1/me/notifications` | gated | Friends' check-ins, friends training now, quiet hours (the group's clock) and the mute of the group named |
+| `PUT /v1/me/notifications` | gated | Sets them (`friendsTrainingNow` left out: as it was) |
 | `PUT /v1/me/push-token` | open | Registers the phone's Expo push token for the person (at most 5; the token moves to its last registrant) |
 | `DELETE /v1/me/push-token` | open | Forgets a token (sign-out) |
 | `POST /v1/groups/current/leave` | gated | The caller leaves the group named; their other groups are untouched |
@@ -177,7 +179,8 @@ what a coach and the round-up are given) reads them through `sharingOf(member)`,
 off while the member has stepped back. A member's stored switches (`Member.switches`) are read
 only by `GET` and `PUT /v1/me/sharing`. So a person who stepped back is, to everyone else, byte for
 byte a person with both switches off (`src/__tests__/step-back.test.ts`), is on no weight board, and
-gets none of the race's pushes (`check_in`, `plan`, `challenge_set`, `trained_today`).
+gets none of the race's pushes (`check_in`, `plan`, `challenge_set`, `trained_today`, `training_now`).
+"Training now" is read through `tellsOnStart(member)` there: the switch, and check-ins shared.
 
 **Automatos** (`src/automatos/`, the only place allowed `fetch`). **Consent**: `PUT
 {AUTOMATOS_API_URL}/api/memory/end-users/{person id}` with `Authorization: Bearer <server key>`
@@ -645,6 +648,12 @@ group and the kind, never the total), `activity_weeks.expired` (a count). A
 coach turn with the week logs as any turn: the sentence and its figures are in no line, error or
 table (`src/__tests__/coach-week.test.ts`).
 
+PRD-004's "training now" and weekly counts: `training_now.told` (the person, and how many of their
+groups), `training_now.expired` (a count), `counting.set` (the person only, never which way),
+`usage.totalled` (how many groups had a week counted) and `usage.expired` (a count). A mark that
+fails is `later.failed` with `call: usage-mark` and the error's class; a group's count that fails is
+`job.failed` with `call: usage-totals`, the group and the class.
+
 ## Migrations
 
 `migrations/*.sql`, applied by `node-pg-migrate` on every boot before the server listens
@@ -706,6 +715,11 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `weight_shares` | One shared percent a membership: the season, the week of the last update, `counts` and `base` (the figure that counts and where the week started, in tenths of a percent). Never the percent sent, never kilos. Goes with the membership, on a stop, when the group's next season begins and 30 days after the season ends | A figure outside -5.0 to 30.0 or lower than a week allows (`weight_shares_within_a_week`) |
 | `activity_shares`, `activity_weeks` | Steps and distance shared (`migrations/1797638400000_fourteen-steps-and-distance.sql`): a switch a membership and kind, and one total a membership, kind, season and week (0 to 2,000,000), dropped with the switch, the membership or the season. Never a single reading; nothing derived | A kind but `steps` or `distance`; a total out of range; a total with no switch |
 | `coach_threads`, `reports` | `physio` and `sleep` added to the coaches the two checks take (`migrations/1797465600002_fourteen-more-coaches.sql`) | An unknown coach |
+| `members.tell_on_start`, `people` (training now) | The two switches (`tell_on_start` off, `friends_training_now` on), and `training_told_at`: when the person's groups were last pushed about a start, emptied after 3 hours (`migrations/1797724800004_fourteen-usage-and-training-now.sql`, as are the rest below) | |
+| `training_now` | One start a membership, with when. Deleted after 2 hours, with the switch and with the membership | A second start of a membership |
+| `usage_marks` | One row a membership and week (`week`, its Monday on the group's clock): `opened`, `checked_in`, `answered_dry`, `used_coach`, yes or no. No time. Deleted when the week's totals are written, when the person turns counting off, and with the membership | A week that is not a Monday; a second row for a week |
+| `usage_totals` | By `cohort` (the Monday of the week the groups were started), `size_band` and `week_number`: `groups`, `members` (the people counted) and how many had each mark. No group, person or name. Kept two years | A mark counted more often than there are members; an unknown band |
+| `people`, `groups` (the weekly counts) | `counting_off`, and `counting_since` (when it was last turned back on); `groups.usage_counted_to`, the last week counted, so none is counted twice | |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
 `reports`, which keeps its words with the reporter and the author set to null, and `seasons.added_by`,
@@ -757,6 +771,48 @@ once by a claim in the database, and one's failure never stops the others:
 - **Old plans**: plans for days more than 7 days ago (UTC) become tombstones, their cheers deleted.
 - **Drafts' receipts**: receipts in `draft_receipts` more than a day old are deleted.
 - **Old dinners** (`src/dinners/store.ts`): `dinner_weeks` rows go 14 days after their week's Sunday (UTC).
+- **Training now** (`src/training/store.ts`): starts more than 2 hours old are deleted, and
+  `people.training_told_at` is emptied once its 3 hours are over.
+- **The weekly counts** (`src/usage/jobs.ts`): each group's final weeks become totals and their marks
+  are deleted, one transaction a group holding the group's row; totals past two years are deleted.
+
+## The weekly counts and `npm run usage`
+
+`docs/api.md`, "The weekly counts", says what is marked, who is counted and for how long; the code
+is `src/usage/`. The marks are made after the answer (`mark.ts`, through `later`): one indexed read
+decides, and after a person's first call of the week it is all there is. A week is counted once
+whatever happens to the job (`totals-store.ts`): run twice, on two servers, after a crash halfway or
+weeks late, as the group's row is held and the last week counted is kept on it.
+
+`npm run usage` (after `npm run build`; in the deployed image, from the service's shell, as `npm run
+erase` is) prints the totals, and nothing else. No route reads them. It reads `DATABASE_URL` only,
+on one connection of its own, and writes nothing. `npm run usage -- --weeks 12` prints weeks 1 to 12.
+The figures below are made up:
+
+```
+Started in the week of 2027-01-11: 2 groups, 9 people
+  week  groups  people  opened  checked in  dry answer  coach
+     1       2       9    100%         78%         67%    44%
+     2       2       8     88%         63%         50%    25%
+
+Every group together, by week since it was started
+  week  groups  people  opened  checked in  dry answer  coach
+     1       2       9    100%         78%         67%    44%
+     2       2       8     88%         63%         50%    25%
+
+A share is of the people counted that week: …
+```
+
+What a share is of: the people **counted** that week, not the members. They were in the group when
+the week was counted, had joined, agreed to `2027-05` and not turned counting off by the week's end.
+So read three things with care. A person who left is in no week counted after they left, so a share
+is of those who stayed; watch `people` fall from week to week beside it. A group where nobody is
+counted is in no line. And a cohort older than the wording says the week it was first counted in, not
+how many it started with.
+
+The size bands are in `usage_totals` (a group of one has a band of its own, `1`), not in the
+report, which adds them together: a group that grows moves band, so a band is not the same groups
+from week to week.
 
 ## Push
 

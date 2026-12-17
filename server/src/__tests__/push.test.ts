@@ -150,7 +150,7 @@ describe('the gates', () => {
     const h = await harness(db);
     const { sam, bob, ana } = await three(h);
     const muted = await putNotifications(h, ana, { friendsCheckIns: true, quietHours: null, muted: true });
-    expect(muted.json()).toEqual({ friendsCheckIns: true, quietHours: null, muted: true });
+    expect(muted.json()).toEqual({ friendsCheckIns: true, friendsTrainingNow: true, quietHours: null, muted: true });
     await posted(h, sam, { text: 'Hi', mentions: [{ type: 'member', memberId: await memberIdOf(h, ana) }] });
     await checkIn(h, bob, { startedAt: '2027-01-12T07:00:00Z', minutes: 42, type: 'run', source: 'manual' });
     await h.request({ method: 'POST', url: '/v1/pint', headers: sam.headers, payload: { tell: 'group' } });

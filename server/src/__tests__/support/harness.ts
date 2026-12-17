@@ -14,6 +14,9 @@ import { createLater } from '../../later.js';
 import { createHub, createLiveStore, type HubTuning } from '../../live/index.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createActivityStore } from '../../activity/store.js';
+import { createTrainingStore } from '../../training/store.js';
+import { createMarksStore } from '../../usage/marks-store.js';
+import { createTotalsStore } from '../../usage/totals-store.js';
 import { createWeightStore } from '../../weight/store.js';
 import { createPostgresBlobs } from '../../photos/blobs.js';
 import { createPhotoStore } from '../../photos/store.js';
@@ -184,6 +187,8 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: options.coachPhotos === true },
     weights: createWeightStore(db),
     activity: createActivityStore(db),
+    training: createTrainingStore(db),
+    usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
     erasing: createEraseStore(db),
     later: createLater(log),
     live: { store: liveStore, hub: liveHub },
