@@ -23,6 +23,7 @@ import {
 } from '../../book/api';
 import { STARTER_RECIPES } from '../../book/starters/recipes';
 import { STARTER_WORKOUTS } from '../../book/starters/workouts';
+import { takeBackBigNight, tellBigNight } from '../../big-nights/api';
 import { swapChallenge } from '../../challenge/api';
 import { deleteDinners, keepDinners, requestDinnersDraft } from '../../dinners/api';
 import { DINNERS, MONDAY } from '../../dinners/__tests__/fixtures';
@@ -64,6 +65,7 @@ import { tellTrainingNow } from '../../training-now/tell';
 import { saveCounting } from '../../counting/api';
 import { deleteActivityShare, putActivityShare } from '../../activity-share/api';
 import { deleteWeightShare, putWeightShare } from '../../weight-share/api';
+import { askProposal, dropDays, keepWeekPlan } from '../../week-plan/api';
 
 const SRC = join(__dirname, '..', '..');
 
@@ -298,6 +300,15 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   // PRD-004 US-413: a start told to the group carries nothing at all
   (client) => tellTrainingNow(client),
   (client) => saveTellOnStart(client, { checkIns: true, dryDays: true, tellOnCheckIn: true }, true),
+  // PRD-004: the week suggested, kept and taken back
+  (client) => askProposal(client, '2027-01-18', ['2027-01-22']),
+  (client) =>
+    keepWeekPlan(client, '2027-01-18', [{ date: '2027-01-20', part: 'evening', type: 'run' }]),
+  (client) => keepWeekPlan(client, '2027-01-18', []),
+  (client) => dropDays(client, ['2027-01-20']),
+  // PRD-004 US-403: a big night told to a group, and taken back. One kept as "Just me" has no call.
+  (client) => tellBigNight(client, '2027-01-23', 'night_out'),
+  (client) => takeBackBigNight(client, '2027-01-23'),
 ];
 
 async function sendEveryCall() {
@@ -391,6 +402,10 @@ describe('what a request body may carry', () => {
       'POST /v1/coaches/trainer/turns',
       // Chef's dinners name which week by its Monday (PRD-004 US-404): a date, never a figure.
       'POST /v1/dinners/drafts',
+      // So does the week plan (PRD-004 US-401), suggested, kept and taken back.
+      'POST /v1/week-plan/proposal',
+      'PUT /v1/week-plan',
+      'PUT /v1/week-plan',
     ]);
     expect(
       server.bodies().find((_, index) => calls[index] === 'POST /v1/dinners/drafts'),
@@ -416,6 +431,18 @@ describe('what a request body may carry', () => {
     const names = transport.flatMap((url) => [...new URL(url).searchParams.keys()]);
     expect(names).toContain('group');
     expect(names.filter(isBanned)).toEqual([]);
+  });
+
+  it('a big night is in no body but the telling: a suggestion has dates alone (PRD-004)', async () => {
+    const server = await sendEveryCall();
+    const calls = server.calls();
+    const bodies = server.bodies().map((body, index) => ({ body, call: calls[index] ?? '' }));
+    const saying = bodies.filter(({ body }) =>
+      /night_out|big_?night/i.test(JSON.stringify(body ?? '')),
+    );
+    expect(saying.map(({ call }) => call)).toEqual(['PUT /v1/big-nights/2027-01-23']);
+    const suggested = bodies.find(({ call }) => call === 'POST /v1/week-plan/proposal');
+    expect(suggested?.body).toEqual({ week: '2027-01-18', avoid: ['2027-01-22'] });
   });
 
   it('every route that can carry a body is run by this test', async () => {

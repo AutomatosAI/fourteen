@@ -7,7 +7,12 @@ import path from 'node:path';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ANDROID_CHANNELS, DRY_QUESTION_CHANNEL_ID, GROUP_CHANNEL_ID } from '../channels';
+import {
+  ANDROID_CHANNELS,
+  DRY_QUESTION_CHANNEL_ID,
+  GROUP_CHANNEL_ID,
+  TRAINING_DAY_CHANNEL_ID,
+} from '../channels';
 import { askPermission, applyPlan, makeAndroidChannels } from '../../reminders/native';
 
 const notifications = vi.hoisted(() => ({
@@ -34,10 +39,12 @@ beforeEach(() => {
 });
 
 describe('the channels', () => {
-  it('are the daily question and the group, each with a plain name', () => {
+  // PRD-004 US-405 added the third: a reminder to train is neither the dry question nor the group's
+  it('are the daily question, the group and the training days, each with a plain name', () => {
     expect(ANDROID_CHANNELS.map((channel) => channel.id)).toEqual([
       DRY_QUESTION_CHANNEL_ID,
       GROUP_CHANNEL_ID,
+      TRAINING_DAY_CHANNEL_ID,
     ]);
     ANDROID_CHANNELS.forEach(({ name }) => {
       expect(name).toMatch(/^[A-Z][A-Za-z ?’']{2,40}$/);
@@ -51,11 +58,12 @@ describe('the channels', () => {
 });
 
 describe('making them on the phone', () => {
-  it('makes both on Android, the group at high importance', async () => {
+  it('makes each on Android, the group at high importance', async () => {
     await makeAndroidChannels();
     expect(notifications.setNotificationChannelAsync.mock.calls).toEqual([
       [DRY_QUESTION_CHANNEL_ID, { name: ANDROID_CHANNELS[0]?.name, importance: 3 }],
       [GROUP_CHANNEL_ID, { name: ANDROID_CHANNELS[1]?.name, importance: 4 }],
+      [TRAINING_DAY_CHANNEL_ID, { name: ANDROID_CHANNELS[2]?.name, importance: 3 }],
     ]);
   });
 
@@ -65,11 +73,11 @@ describe('making them on the phone', () => {
     expect(notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
   });
 
-  it('makes both before the system’s prompt (Android 13 shows it only once one exists)', async () => {
+  it('makes each before the system’s prompt (Android 13 shows it only once one exists)', async () => {
     await askPermission();
     const made = notifications.setNotificationChannelAsync.mock.invocationCallOrder;
     const asked = notifications.requestPermissionsAsync.mock.invocationCallOrder[0] ?? 0;
-    expect(made).toHaveLength(2);
+    expect(made).toHaveLength(3);
     made.forEach((order) => expect(order).toBeLessThan(asked));
   });
 

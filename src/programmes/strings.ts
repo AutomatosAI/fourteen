@@ -36,6 +36,7 @@ export const PROGRAMME_COPY = Object.freeze({
   // one programme
   position: (number: number, total: number) => `Session ${number} of ${total}`,
   nextSession: 'Next session',
+  open: 'Open the programme',
   step: (number: number, total: number) => `Step ${number} of ${total}`,
   week: (number: number, total: number) => `Week ${number} of ${total}`,
   notStarted: 'Not started yet',

@@ -35,6 +35,16 @@ describe('which lines take a cheer', () => {
     expect(cheerOf(withCheers(event('6', 1, 'joined', { member: BOB })), undefined)).toBeNull();
   });
 
+  it('a friend’s week planned and big night do, and never the person’s own (PRD-004)', () => {
+    const week = (member: object) => event('7', 1, 'week_planned', { member, week: '2027-01-18' });
+    const night = (member: object) =>
+      event('8', 1, 'big_night', { member, date: '2027-01-23', kind: 'night_out' });
+    for (const line of [week, night]) {
+      expect(cheerOf(withCheers(line(BOB)), undefined)).not.toBeNull();
+      expect(cheerOf(withCheers(line(SAM)), undefined)).toBeNull();
+    }
+  });
+
   it('draws no cheer on a line that carries no `cheers`, or broken ones (review)', () => {
     expect(cheerOf(eventOf(checkIn('1', 1)), undefined)).toBeNull();
     expect(cheerOf(eventOf(checkIn('1', 1)), true)).toBeNull();

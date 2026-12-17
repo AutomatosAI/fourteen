@@ -15,5 +15,12 @@ export const CheersSchema = z.object({
 });
 export type Cheers = z.infer<typeof CheersSchema>;
 
-/** The event lines a friend may be cheered on for (US-207). */
-export const CHEERED_TYPES = ['check_in', 'challenge_done', 'plan', 'book'] as const;
+/** The event lines a friend may be cheered on for (US-207; PRD-004's week planned and big night). */
+export const CHEERED_TYPES = [
+  'check_in',
+  'challenge_done',
+  'plan',
+  'book',
+  'week_planned',
+  'big_night',
+] as const;

@@ -3,12 +3,16 @@
 // group's answers, its waiting dry answers and the daily question go; the weight and a feature's
 // own store are kept or cleared as said, and no failure stops the rest.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { createQueryClient } from '../../api/query-client';
 import { queryKeys } from '../../api/query-keys';
 import { fakeServer, refused } from '../../onboarding/__tests__/fake-server';
 import { memoryStorage } from '../../storage/encrypted-storage';
+import { BIG_NIGHTS_STORAGE_KEY } from '../../big-nights/nights';
 import { OUTBOX_STORAGE_KEY } from '../../today/outbox';
 import { leaveGroup, removeMember } from '../api';
 import { clearGroupFromPhone, GROUP_QUERIES } from '../on-phone';
@@ -142,6 +146,39 @@ describe('what leaving does on the phone', () => {
     expect(queryClient.getQueryState(queryKeys.me())?.isInvalidated).toBe(true);
   });
 
+  // PRD-004 US-403: every night goes with the last group; with others left, the ones told to this one
+  it('the last group takes every big night with it, the ones kept to themselves too', async () => {
+    const { queryClient, store, step } = setup();
+    store.setItem(BIG_NIGHTS_STORAGE_KEY, '{"owner":"p","nights":[]}');
+    await clearGroupFromPhone({
+      queryClient,
+      storage: () => store,
+      cancelReminder: step('reminder'),
+      groupId: 'g-1',
+    });
+    expect(store.getItem(BIG_NIGHTS_STORAGE_KEY)).toBeNull();
+  });
+
+  it('one of several groups takes only the big nights told to it', async () => {
+    const { queryClient, store, step } = setup();
+    store.setItem(BIG_NIGHTS_STORAGE_KEY, '{"owner":"p","nights":[]}');
+    const forgotten: string[] = [];
+    await clearGroupFromPhone({
+      queryClient,
+      storage: () => store,
+      cancelReminder: step('reminder'),
+      groupId: 'g-1',
+      othersLeft: true,
+      forgetNights: (groupId) => void forgotten.push(groupId),
+    });
+    expect(forgotten).toEqual(['g-1']);
+    expect(store.getItem(BIG_NIGHTS_STORAGE_KEY)).not.toBeNull();
+    for (const file of ['use-leaving.ts', 'use-no-longer-in.ts']) {
+      const wired = readFileSync(join(__dirname, '..', file), 'utf8');
+      expect(wired, file).toContain('forgetNights: forgetGroupNights');
+    }
+  });
+
   it('forgets the group’s share of the percent, and only that group’s', async () => {
     const { queryClient, store, log, step } = setup();
     const forgotten: string[] = [];
@@ -182,7 +219,9 @@ describe('what leaving does on the phone', () => {
       },
       cancelReminder: step('reminder'),
     });
-    expect(failures).toBe(1);
+    // the two entries that go with the last group, each its own step: the waiting dry answers and
+    // the big nights (PRD-004 US-403)
+    expect(failures).toBe(2);
     expect(log).toEqual(['reminder']);
   });
 });

@@ -1,5 +1,6 @@
 // Settings' Notifications (C-18): "Dry today? question · 21:30", which opens a sheet to switch it
-// off or on and move its time in quarter hours (only for a person doing the dry days), then the
+// off or on and move its time in quarter hours (only for a person doing the dry days), then
+// "Remind me on the day" (PRD-004 US-405, training-days.ts; not against a server without it), then the
 // group's pushes: "Friends' check-ins" and "Quiet hours" (src/push/NotificationRows.tsx). A phone
 // whose settings refuse Fourteen's notifications is told so, with the way to the phone's settings;
 // one never asked is asked here, the app's one ask for the reminder and the pushes alike (this
@@ -15,9 +16,11 @@ import { useMe } from '../onboarding/use-me';
 import { NotificationRows } from '../push/NotificationRows';
 import { useTokens } from '../styles/theme';
 import { Button, IconButton, ListRow, Section, Sheet, SwitchRow, Text } from '../ui';
+import { useWeekOffered } from '../week-plan/use-week-plan';
 import * as schedule from './schedule';
-import { REMINDER_COPY } from './strings';
+import { REMINDER_COPY, TRAINING_REMINDER_COPY } from './strings';
 import { setReminder, usePermission, useReminderSettings } from './use-reminder';
+import { setTrainingReminder, useTrainingReminder } from './use-training-reminders';
 
 const LINE_LEVEL = 4;
 
@@ -119,6 +122,8 @@ function PermissionRow() {
 export function ReminderSection() {
   const settings = useReminderSettings();
   const doingDry = useMe().data?.targets?.dry ?? false;
+  const weekOffered = useWeekOffered();
+  const trainingReminder = useTrainingReminder();
   const [open, setOpen] = useState(false);
   const time = schedule.timeWords(settings.minute);
   return (
@@ -138,6 +143,14 @@ export function ReminderSection() {
           {REMINDER_COPY.notDoingDry}
         </Text>
       )}
+      {weekOffered ? (
+        <SwitchRow
+          title={TRAINING_REMINDER_COPY.switchTitle}
+          detail={TRAINING_REMINDER_COPY.switchDetail}
+          value={trainingReminder.on}
+          onChange={setTrainingReminder}
+        />
+      ) : null}
       <NotificationRows />
       <PermissionRow />
       <Sheet visible={open} onClose={() => setOpen(false)}>

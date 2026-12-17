@@ -60,6 +60,10 @@ export const FIGURES = [
   'boards',
   /** GET /v1/boards `weight`: the person's row on the weight board (US-303). */
   'boards.weight',
+  /** GET /v1/week-plan `days`, and the person's own row in `together` (PRD-004 US-401, US-402). */
+  'weekPlan.days',
+  /** POST /v1/week-plan/proposal `days`: suggested, kept nowhere. */
+  'weekPlan.proposal',
 ] as const;
 export type Figure = (typeof FIGURES)[number];
 
@@ -91,6 +95,8 @@ const RULES: Readonly<Record<Figure, Rule>> = Object.freeze({
   'me.targets.dry': 'dryDays',
   boards: 'group',
   'boards.weight': 'weight',
+  'weekPlan.days': 'checkIns',
+  'weekPlan.proposal': 'you',
 });
 
 const seen = (shown: boolean): Seen => (shown ? 'group' : 'you');

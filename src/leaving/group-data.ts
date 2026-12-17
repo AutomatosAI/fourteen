@@ -3,8 +3,8 @@
 // removal or a change of group, the group's answers are removed outright, and the book keeps the
 // person's own and drops the group's part at once. On a block, what the blocked member put on the
 // phone comes off at once, from what the phone holds (offline too): their items in the group's
-// book, their plans on Today and their cheers on the chat's lines; the book and Today are then read
-// again. With several groups (PRD-003 US-301) leaving one names it: only the keys that end with
+// book, their plans on Today and in the group's week, and their cheers on the chat's lines; the
+// book, Today and the week are then read again. With several groups (PRD-003 US-301) leaving one names it: only the keys that end with
 // that group's id go (query-keys.ts GROUP_SCOPED_FAMILIES), whole, and every other group's stay.
 // Pure: __tests__/group-data.test.ts walks every family.
 
@@ -20,6 +20,7 @@ import {
 import type { Book } from '../book/schemas';
 import type { ChatItem, Page } from '../chat/schemas';
 import type { Plans, Today } from '../today/schemas';
+import type { WeekPlan } from '../week-plan/schemas';
 
 /** What leaving does to a family: nothing (the person's own), remove it, or keep the person's own. */
 export type OnLeave = 'keep' | 'remove' | ((data: unknown) => unknown);
@@ -74,6 +75,21 @@ export function chatWithout(data: unknown, memberId: string): unknown {
   return { ...data, items: data.items.map((item) => itemWithoutCheer(item, memberId)) };
 }
 
+const isWeekPlan = (data: unknown): data is WeekPlan =>
+  isObject(data) && Array.isArray(data.together);
+
+/** The group's week without the member: a day nobody else is in goes, so no gap says they were. */
+export function weekWithout(data: unknown, memberId: string): unknown {
+  if (!isWeekPlan(data)) return data;
+  const together = data.together
+    .map((day) => ({
+      ...day,
+      members: day.members.filter(({ member }) => member.memberId !== memberId),
+    }))
+    .filter((day) => day.members.length > 0);
+  return { ...data, together };
+}
+
 const KEEP: GroupDataRule = Object.freeze({ leave: 'keep', block: null });
 const REMOVE: GroupDataRule = Object.freeze({ leave: 'remove', block: null });
 
@@ -98,6 +114,8 @@ export const GROUP_DATA: Readonly<Record<KeyFamilyName, GroupDataRule>> = Object
   moves: REMOVE,
   /** The person's own, the same in every group (PRD-004 US-411): leaving one leaves them. */
   programmes: KEEP,
+  /** The person's days go to every group, but they are read with one group's week: that goes. */
+  weekPlan: { leave: 'remove', block: weekWithout },
 });
 
 const NAMES = Object.keys(GROUP_DATA) as readonly KeyFamilyName[];
@@ -110,7 +128,7 @@ export const REMOVED_ON_LEAVE: readonly QueryKey[] = Object.freeze(
 
 /** The families read again after a block, once the member's part is off. */
 export const REFETCHED_ON_BLOCK: readonly QueryKey[] = Object.freeze(
-  NAMES.filter((name) => name === 'book' || name === 'today').map(patternOf),
+  NAMES.filter((name) => ['book', 'today', 'weekPlan'].includes(name)).map(patternOf),
 );
 
 export type GroupCache = Pick<

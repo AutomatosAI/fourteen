@@ -31,6 +31,7 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   moves: queryKeys.moves(['Goblet squat']),
   dinners: queryKeys.dinners('2027-01-18'),
   programmes: queryKeys.programmes(),
+  weekPlan: queryKeys.weekPlan('2027-01-18'),
 };
 
 describe('query keys', () => {
@@ -89,6 +90,11 @@ describe('query keys', () => {
     expect(queryKeys.dinners('2027-01-18')).toEqual(['dinners', '2027-01-18']);
   });
 
+  it('keeps the week plan, so who is in is there with no signal', () => {
+    expect(isPersistableKey(SAMPLES.weekPlan)).toBe(true);
+    expect(queryKeys.weekPlan('2027-01-18')).toEqual(['week-plan', '2027-01-18']);
+  });
+
   it('claims no key outside the families', () => {
     expect(familyOf(['workspace'])).toBeNull();
     expect(familyOf(['mine'])).toBeNull();
@@ -127,6 +133,7 @@ describe('the keys about one group', () => {
     notifications: queryKeys.notifications(GROUP),
     blocks: queryKeys.blocks(GROUP),
     book: queryKeys.book(GROUP),
+    weekPlan: queryKeys.weekPlan('2027-01-18', GROUP),
   };
 
   it('are these families: every one about a group, and not the person’s own', () => {
@@ -170,7 +177,7 @@ describe('the keys about one group', () => {
     /(useQuery|useInfiniteQuery|useSuspenseQuery|fetchQuery|prefetchQuery|setQueryData|getQueryData)(<[^>]*>)?\(/g;
   const BUILDER = /queryKeys\.(\w+)\(([^)]*)\)/;
   /** How many arguments a key that names its group takes. */
-  const NAMED_ARGS: Readonly<Record<string, number>> = { days: 3 };
+  const NAMED_ARGS: Readonly<Record<string, number>> = { days: 3, weekPlan: 2 };
 
   /** Where the call names its key: its first argument, or its options up to the query function. */
   function keyPart(after: string): string {

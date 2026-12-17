@@ -1,5 +1,5 @@
-// What Today asks for and shows besides the day itself: the daily question kept scheduled
-// (src/reminders), the app's one ask for notifications (offerNotificationAsk: for a person doing
+// What Today asks for and shows besides the day itself: the daily question and the
+// training days' reminders kept scheduled (src/reminders), the app's one ask for notifications (offerNotificationAsk: for a person doing
 // the dry days on a day with the question, once a dry answer is given; for anyone else, once they
 // have checked in today; the same card either way, in the words for which it is), the ask for
 // Health when the ask policy offers it again, and a workout found in Health and counted (C-13).
@@ -26,6 +26,7 @@ import { routes } from '../navigation/routes';
 import { ReminderAskCard } from '../reminders/ReminderAskCard';
 import { dryQuestionToday, offerNotificationAsk } from '../reminders/schedule';
 import { usePermission, useReminderSchedule, useReminderSettings } from '../reminders/use-reminder';
+import { useTrainingReminders } from '../reminders/use-training-reminders';
 import { useTokens } from '../styles/theme';
 import { Button, Card, Text } from '../ui';
 import { checkInActions } from './check-in';
@@ -84,6 +85,7 @@ export function TodayAsks({ today, now, fresh, freshAt }: TodayAsksProps) {
   const lines = useMoreLines();
   const questionToday = dryQuestionToday(today);
   useReminderSchedule(doingDry, questionToday, permission);
+  useTrainingReminders(today, permission);
   const answeredToday = today.dry.today?.answer != null;
   const checkedInToday =
     today.week !== null &&

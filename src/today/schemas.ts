@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 
+import { SentKindSchema } from '../big-nights/kinds';
 import { MemberRefSchema } from '../group/member-ref';
 import { GROUP_MOST } from '../group/schemas';
 import { PhotoRefSchema } from '../photos/schemas';
@@ -175,6 +176,8 @@ export const TodaySchema = z.object({
   plans: PlansSchema.catch(NO_PLANS),
   /** The others who started a workout in the last 90 minutes (PRD-004 US-413); [] when not sent. */
   trainingNow: z.array(MemberRefSchema).max(GROUP_MOST).catch([]),
+  /** The person's own big night today, told to one of their groups (PRD-004 US-403); else null. */
+  bigNight: z.object({ kind: SentKindSchema }).nullable().catch(null),
 });
 export type Today = z.infer<typeof TodaySchema>;
 

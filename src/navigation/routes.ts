@@ -46,6 +46,11 @@ export const routes = Object.freeze({
   healthPrivacy: '/health-privacy',
   /** The five tabs, in the bar's order (src/places/tabs.ts). */
   today: '/today',
+  /**
+   * Your week ahead (PRD-004 US-401): /today/week?week={Monday} (src/week-plan/paths.ts writes it),
+   * pushed on Today's stack.
+   */
+  week: '/today/week',
   group: '/group',
   boards: '/boards',
   coaches: '/coaches',

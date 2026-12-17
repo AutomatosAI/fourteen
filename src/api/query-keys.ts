@@ -51,6 +51,8 @@ export const queryKeys = Object.freeze({
   dinners: (week: string) => ['dinners', week] as const,
   /** GET /v1/programmes: the person's programmes from Trainer (src/programmes/routes.ts). */
   programmes: () => ['programmes'] as const,
+  /** GET /v1/week-plan: the person's week and the group's, by its Monday (src/week-plan). */
+  weekPlan: (week: string, groupId?: string) => withGroup(['week-plan', week], groupId),
 });
 
 type Segment = string;
@@ -70,7 +72,8 @@ export type KeyFamilyName =
   | 'book'
   | 'moves'
   | 'dinners'
-  | 'programmes';
+  | 'programmes'
+  | 'weekPlan';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -96,7 +99,9 @@ type KeyFamily = {
  * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person, and the
  * week's dinners, for the shopping list in a shop with no signal (src/dinners/schemas.ts; what is
  * ticked on it is never in this cache, src/dinners/ticks.ts), and the person's programmes, screened the
- * same way (src/programmes/schemas.ts): never where they are in one.
+ * same way (src/programmes/schemas.ts): never where they are in one. So is
+ * the week plan, to see who is in with no signal; a big night kept as "Just me" is never in it
+ * (src/big-nights/nights.ts).
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -114,6 +119,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   moves: { pattern: ['moves'], persist: true },
   dinners: { pattern: ['dinners'], persist: true },
   programmes: { pattern: ['programmes'], persist: true },
+  weekPlan: { pattern: ['week-plan'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];
@@ -133,6 +139,7 @@ export const GROUP_SCOPED_FAMILIES: readonly KeyFamilyName[] = Object.freeze([
   'notifications',
   'blocks',
   'book',
+  'weekPlan',
 ]);
 
 /** The group a group-scoped key names (its last segment), or null for any other key. */
@@ -144,7 +151,12 @@ export function groupOfKey(key: QueryKey): string | null {
 }
 
 /** The segments before the group's id where a family has more than its pattern. */
-const LEADING: Partial<Record<KeyFamilyName, number>> = { group: 2, chat: 2, days: 3 };
+const LEADING: Partial<Record<KeyFamilyName, number>> = {
+  group: 2,
+  chat: 2,
+  days: 3,
+  weekPlan: 2,
+};
 
 /** How many segments a family's key has when it names its group. */
 function fullLength(name: KeyFamilyName): number {

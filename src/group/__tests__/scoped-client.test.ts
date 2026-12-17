@@ -32,6 +32,9 @@ const NAMED: readonly string[] = [
   '/v1/book/{id}/share',
   'POST /v1/book/{id}/copy',
   '/v1/check-ins/{date}/photo',
+  'GET /v1/week-plan',
+  'POST /v1/week-plan/proposal',
+  'PUT /v1/big-nights/{date}',
 ];
 
 /** What goes to every group (docs/api.md, "What goes to every group"): never a group. */
@@ -42,6 +45,9 @@ const PERSON_WIDE: readonly ManifestRoute[] = [
   { method: 'PUT', path: '/v1/plans/{date}' },
   { method: 'DELETE', path: '/v1/plans/{date}' },
   { method: 'PUT', path: '/v1/me/targets' },
+  { method: 'PUT', path: '/v1/week-plan' },
+  { method: 'DELETE', path: '/v1/week-plan/days/{date}' },
+  { method: 'DELETE', path: '/v1/big-nights/{date}' },
   { method: 'GET', path: '/v1/me' },
   { method: 'POST', path: '/v1/groups' },
   { method: 'POST', path: '/v1/invites/{code}/join' },

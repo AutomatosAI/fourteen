@@ -12,6 +12,7 @@ type Overrides = Readonly<{
   checkInDays?: readonly string[];
   checkInPhoto?: Today['checkInPhoto'];
   pint?: Today['pint'];
+  bigNight?: Today['bigNight'];
 }>;
 
 const trained = (memberId: string, displayName: string, done: boolean, you = false) => ({
@@ -75,6 +76,7 @@ export function todayBody(overrides: Overrides = {}) {
       ...overrides.group,
     },
     pint: overrides.pint ?? { followUp: null },
+    bigNight: overrides.bigNight ?? null,
   };
 }
 
