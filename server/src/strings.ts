@@ -33,6 +33,7 @@ export const ERROR_CODES = [
   'not_ready',
   'draft_failed',
   'book_full',
+  'programmes_full',
   'challenge_settled',
   'automatos_unavailable',
   'automatos_busy',
@@ -44,6 +45,8 @@ export const ERROR_CODES = [
   'photo_not_found',
   'check_in_not_found',
   'picture_refused',
+  // pictures of the moves (docs/api.md, "Pictures of the moves")
+  'picture_not_found',
   // more than one group (docs/api.md, "More than one group")
   'group_needed',
   'too_many_groups',
@@ -53,6 +56,18 @@ export const ERROR_CODES = [
   // steps and distance shared with a group (src/activity/)
   'activity_consent_required',
   'week_closed',
+  // the week ahead (PRD-004; src/consent/more.ts)
+  'more_consent_required',
+  // leagues (PRD-004 US-408; src/leagues/failures.ts)
+  'in_league',
+  'no_league',
+  'league_not_found',
+  'league_full',
+  'league_started',
+  'team_not_found',
+  // the group's goal (PRD-004 US-410; src/goals/failures.ts)
+  'no_goal',
+  'currency_differs',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -75,6 +90,7 @@ export const MESSAGES = {
   consentStale: 'The wording has changed. Read it again, then agree.',
   healthConsentRequired: 'Agree to the new lines on your health figures before you share one.',
   activityConsentRequired: 'Agree to the new lines on sharing your steps and distance before you share them.',
+  moreConsentRequired: 'Agree to the new lines on what Fourteen keeps and shows before you carry on.',
   weekClosed: 'That week has closed, so its total can no longer change.',
   notSharing: "You're not sharing this now. Turn it on to share it.",
   automatosUnavailable: 'Your agreement is saved here but could not be passed on yet. Try again in a moment.',
@@ -102,6 +118,7 @@ export const MESSAGES = {
   reportLimit: "That's a lot of reports. Try again later.",
   draftFailed: "The coach couldn't lay that out. Ask again.",
   bookFull: 'Your book is full: it holds 100. Take one out first.',
+  programmesFull: 'You have 5 programmes, the most there can be. Delete one first.',
   contentTooLong: "That's too long to keep. Make it shorter and try again.",
   bookItemNotFound: "That isn't in your book or your group's.",
   challengeSettled: "This week's challenge can't be swapped now: someone has done it, or it was swapped already.",

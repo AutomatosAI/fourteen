@@ -3,7 +3,8 @@
 // hours asleep and the latest resting heart rate, with "Since you stopped" beside the last two; and
 // what Me's charts draw (series.ts): steps a day for the last 7 days, km in sessions for the last 4
 // weeks, and hours asleep and resting heart rate for the last 14 days with the usual range before
-// the season.
+// the season. With `wide` (Me's This month) the steps, the sleep and the resting heart rate go back
+// thirty days instead.
 // Nothing is read when the store does not allow the kind, nothing is answered when the person left
 // while the read was going (src/session/generation.ts), and nothing is kept: the answer is for the
 // screen only. Nothing is logged but a failure's class. Pure over its port; use-health-more.ts
@@ -19,7 +20,9 @@ import { hoursByNight } from './records';
 import {
   DISTANCE_WEEKS,
   lastDays,
+  metresByDay,
   metresByWeek,
+  MONTH_DAYS,
   NIGHTS,
   seriesOn,
   STEP_DAYS,
@@ -41,6 +44,8 @@ export type Distance = Readonly<{
   /** The newest session is in the last seven days: only then is its line shown. */
   recent: boolean;
   weeks: readonly WeekMetres[];
+  /** Metres in sessions on each of the last seven days. */
+  days: Series;
 }>;
 export type Sleep = Readonly<{
   kind: 'sleep';
@@ -68,6 +73,8 @@ export type ReadContext = Readonly<{
   nowMs: number;
   /** The season's first day, or null when the phone does not know it yet. */
   startsOn: string | null;
+  /** Thirty days rather than the week's: read only while the month is on screen. */
+  wide?: boolean;
   live: Live;
 }>;
 
@@ -75,7 +82,7 @@ const classOf = (error: unknown) => (error instanceof Error ? error.name : typeo
 
 async function readSteps(ctx: ReadContext): Promise<Steps | null> {
   const week = weekOf(ctx.today).filter((day) => day <= ctx.today);
-  const last = lastDays(ctx.today, STEP_DAYS);
+  const last = lastDays(ctx.today, ctx.wide === true ? MONTH_DAYS : STEP_DAYS);
   const asked = [...new Set([...last, ...week])].sort();
   const days = await ctx.port.stepsByDay(asked);
   if (days.length === 0) return null;
@@ -109,14 +116,19 @@ async function readDistance(ctx: ReadContext): Promise<Distance | null> {
   if (newest === undefined) return null;
   const { type, day, metres } = newest;
   const recent = day >= addDays(ctx.today, -(STEP_DAYS - 1));
-  return { kind: 'distance', type, day, metres, recent, weeks: metresByWeek(went, starts) };
+  const weeks = metresByWeek(went, starts);
+  const days = metresByDay(went, lastDays(ctx.today, STEP_DAYS));
+  return { kind: 'distance', type, day, metres, recent, weeks, days };
 }
 
-/** From the earlier of the last 14 days and the two weeks before the season, to now. */
+/** How many days sleep and resting heart rate are charted over. */
+const nightsOf = (ctx: ReadContext) => (ctx.wide === true ? MONTH_DAYS : NIGHTS);
+
+/** From the earlier of the last days charted and the two weeks before the season, to now. */
 function longRange(ctx: ReadContext): Readonly<{ from: Date; to: Date }> {
-  const week = addDays(ctx.today, -(NIGHTS - 1));
-  const before = ctx.startsOn === null ? week : addDays(ctx.startsOn, -BEFORE_DAYS);
-  const first = before < week ? before : week;
+  const charted = addDays(ctx.today, -(nightsOf(ctx) - 1));
+  const before = ctx.startsOn === null ? charted : addDays(ctx.startsOn, -BEFORE_DAYS);
+  const first = before < charted ? before : charted;
   return { from: new Date(localMidnightOf(first)), to: new Date(ctx.nowMs) };
 }
 
@@ -132,7 +144,7 @@ async function readSleep(ctx: ReadContext): Promise<Sleep | null> {
     kind: 'sleep',
     lastNight,
     since: sinceOf(ctx, nights),
-    nights: seriesOn(nights, lastDays(ctx.today, NIGHTS)),
+    nights: seriesOn(nights, lastDays(ctx.today, nightsOf(ctx))),
     band: usualBand(nights, ctx.startsOn, ctx.today),
   };
 }
@@ -146,7 +158,7 @@ async function readHeart(ctx: ReadContext): Promise<Heart | null> {
     kind: 'restingHeart',
     latest: latest.value,
     since: sinceOf(ctx, days),
-    days: seriesOn(days, lastDays(ctx.today, NIGHTS)),
+    days: seriesOn(days, lastDays(ctx.today, nightsOf(ctx))),
     band: usualBand(days, ctx.startsOn, ctx.today),
   };
 }

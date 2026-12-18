@@ -83,6 +83,25 @@ describe('the every-day lines', () => {
     expect((itemOf(event('3', 1, 'pint', { member: BOB })) as ChatEvent).cheers).toBeUndefined();
   });
 
+  it('says a week planned, and never how many days of it (PRD-004 US-401)', () => {
+    const week = event('1', 1, 'week_planned', { member: BOB, week: '2027-01-18', days: 4 });
+    expect(lineOf(week)).toBe('Bob has planned their week.');
+    expect(JSON.stringify(itemOf(week))).not.toContain('"days"');
+  });
+
+  it('says a big night told to the group, against the phone’s date today (PRD-004 US-403)', () => {
+    const night = (date: string, kind: string) =>
+      lineOf(event('1', 1, 'big_night', { member: BOB, date, kind }));
+    expect(night('2027-01-23', 'night_out')).toBe('Bob has a night out on Saturday. Back them.');
+    expect(night('2027-01-17', 'work_do')).toBe('Bob has a work do tonight. Back them.');
+    expect(night('2027-01-18', 'match')).toBe('Bob has a match tomorrow. Back them.');
+    expect(night('2027-01-30', 'wedding')).toBe(
+      'Bob has a wedding on Saturday 30 January. Back them.',
+    );
+    expect(night('2027-01-16', 'birthday')).toBe('Bob had a birthday on Saturday.');
+    expect(night('2027-01-23', 'rave')).toBe('Bob has a big night on Saturday. Back them.');
+  });
+
   it('still drops a line this version does not know, and keeps the page', () => {
     const read = PageSchema.parse(
       page([

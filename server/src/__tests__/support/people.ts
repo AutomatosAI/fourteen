@@ -3,7 +3,7 @@
 
 import { expect } from 'vitest';
 
-import { CURRENT_CONSENT_VERSION } from '../../consent/store.js';
+import { CURRENT_CONSENT_VERSION, MORE_CONSENT_VERSION } from '../../consent/store.js';
 import type { GroupView } from '../../groups/view.js';
 import { bearer, type Harness } from './harness.js';
 
@@ -38,6 +38,12 @@ export async function consented(h: Harness, displayName?: string): Promise<Someo
     expect(named.statusCode).toBe(200);
   }
   return someone;
+}
+
+/** The person agrees to the wording that names the week ahead ("2027-05", PRD-004). */
+export async function agreedToMore(h: Harness, person: Someone): Promise<void> {
+  const answer = await h.request({ method: 'POST', url: '/v1/consent', headers: person.headers, payload: { version: MORE_CONSENT_VERSION } });
+  expect(answer.statusCode).toBe(200);
 }
 
 export async function startGroup(h: Harness, owner: Someone, body: object = GROUP_BODY): Promise<GroupView> {

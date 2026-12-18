@@ -34,15 +34,24 @@ import { postReport } from './reports.js';
 import { deleteBookItem, deleteBookShare, getBook, postBook, postBookCopy, putBookShare } from './book.js';
 import { postChallengeSwap } from './challenge.js';
 import { deleteCheer, putCheer } from './cheers.js';
-import { postRecipeDraft, postWorkoutDraft } from './drafts.js';
+import { deleteBigNight, getBigNights, putBigNight } from './big-nights.js';
+import { deleteDinners, getDinners, putDinners } from './dinners.js';
+import { postDinnersDraft, postProgrammeDraft, postRecipeDraft, postWorkoutDraft } from './drafts.js';
 import { deletePlan, putPlan } from './plans.js';
+import { deleteProgramme, getProgrammes, postProgramme } from './programmes.js';
 import { getNotifications, getSharing, putNotifications, putSharing } from './switches.js';
 import { photosConsent } from '../photos/consent.js';
 import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPhoto } from '../photos/routes.js';
 import { postPhoto } from '../photos/upload.js';
+import { getMovePicture, postMoveLookup } from '../moves/routes.js';
+import { deleteWeekPlanDay, getWeekPlan, postWeekProposal, putWeekPlan } from './week-plan.js';
 import { getBoards, getMyDays, getToday } from './today.js';
 import { deleteWeightShare, putWeightShare } from './weight-share.js';
 import { deleteActivityShare, putActivityShare } from './activity-share.js';
+import { postTrainingNow } from './training-now.js';
+import { putCounting } from './counting.js';
+import { deleteGoal, deleteGoalShare, putGoal, putGoalShare } from './goal.js';
+import { deleteLeagueTeam, getCurrentLeague, postLeague, postLeagueJoin, postLeagueLeave, putLeagueCount } from './leagues.js';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -51,12 +60,14 @@ export type V1Route = Readonly<{
   /** Express's pattern: `:name` for a parameter. */
   path: string;
   gated: boolean;
-  /** Takes an invite code: runs behind the wrong-code limit. */
+  /** Takes an invite's or a league's code: runs behind the wrong-code limit. */
   takesCode?: true;
   /** Runs after the gate, before the handler (a route's own limit). */
   before?: readonly RequestHandler[];
   /** Goes on once the person's delete-all has begun (DELETE /v1/me only). */
   whileErasing?: true;
+  /** Reads a body up to LONG_BODY_LIMIT, after everything above (http/json-body.ts). */
+  longBody?: true;
   handler: RequestHandler;
 }>;
 
@@ -102,6 +113,15 @@ function weightShareRoutes(deps: AppDeps): readonly V1Route[] {
   ];
 }
 
+/** PRD-004 US-413 and US-417: training now and the weekly counts' switch, behind the write limit. */
+function usageRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'POST', path: '/v1/training-now', gated: true, before: writes, handler: postTrainingNow(deps) },
+    { method: 'PUT', path: '/v1/me/counting', gated: true, before: writes, handler: putCounting(deps) },
+  ];
+}
+
 /** PRD-002 part B: drafts, the book, the week's challenge, cheers and plans. A draft is a coach
  * turn (its own limits: chat/turn-guard.ts); every write here is behind the write limit too. */
 function everyDayRoutes(deps: AppDeps): readonly V1Route[] {
@@ -124,6 +144,36 @@ function everyDayRoutes(deps: AppDeps): readonly V1Route[] {
   ];
 }
 
+/** PRD-004 US-404 and US-411: Chef's dinners for a week and Trainer's programmes. The drafts are coach
+ * turns with their own limits; the writes are behind the write limit. */
+function dinnerAndProgrammeRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'POST', path: '/v1/dinners/drafts', gated: true, handler: postDinnersDraft(deps) },
+    { method: 'GET', path: '/v1/dinners/:week', gated: true, handler: getDinners(deps) },
+    { method: 'PUT', path: '/v1/dinners/:week', gated: true, before: writes, longBody: true, handler: putDinners(deps) },
+    { method: 'DELETE', path: '/v1/dinners/:week', gated: true, before: writes, handler: deleteDinners(deps) },
+    { method: 'POST', path: '/v1/programmes/drafts', gated: true, handler: postProgrammeDraft(deps) },
+    { method: 'GET', path: '/v1/programmes', gated: true, handler: getProgrammes(deps) },
+    { method: 'POST', path: '/v1/programmes', gated: true, before: writes, longBody: true, handler: postProgramme(deps) },
+    { method: 'DELETE', path: '/v1/programmes/:id', gated: true, before: writes, handler: deleteProgramme(deps) },
+  ];
+}
+
+/** PRD-004's week: the week plan and big nights told to a group, the writes behind the write limit. */
+function weekRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'POST', path: '/v1/week-plan/proposal', gated: true, handler: postWeekProposal(deps) },
+    { method: 'GET', path: '/v1/week-plan', gated: true, handler: getWeekPlan(deps) },
+    { method: 'PUT', path: '/v1/week-plan', gated: true, before: writes, handler: putWeekPlan(deps) },
+    { method: 'DELETE', path: '/v1/week-plan/days/:date', gated: true, before: writes, handler: deleteWeekPlanDay(deps) },
+    { method: 'GET', path: '/v1/big-nights', gated: true, handler: getBigNights(deps) },
+    { method: 'PUT', path: '/v1/big-nights/:date', gated: true, before: writes, handler: putBigNight(deps) },
+    { method: 'DELETE', path: '/v1/big-nights/:date', gated: true, before: writes, handler: deleteBigNight(deps) },
+  ];
+}
+
 /** Photos (photos/): behind the photos' own consent too; the writes behind the write limit. */
 function photoRoutes(deps: AppDeps, chat: AppDeps & Readonly<{ reads: ReturnType<typeof sharedReads> }>): readonly V1Route[] {
   const consent = photosConsent(deps);
@@ -135,6 +185,38 @@ function photoRoutes(deps: AppDeps, chat: AppDeps & Readonly<{ reads: ReturnType
     { method: 'POST', path: '/v1/groups/current/chat/photos', gated: true, before: [consent, postLimit(deps)], handler: postChatPhoto(chat) },
     { method: 'PUT', path: '/v1/check-ins/:date/photo', gated: true, before: writes, handler: putCheckInPhoto(deps) },
     { method: 'DELETE', path: '/v1/check-ins/:date/photo', gated: true, before: [writeLimit(deps)], handler: deleteCheckInPhoto(deps) },
+  ];
+}
+
+/** PRD-004 US-414: pictures of the moves, from the copy this server keeps. A read, so no write limit. */
+function moveRoutes(deps: AppDeps): readonly V1Route[] {
+  return [
+    { method: 'POST', path: '/v1/moves/lookup', gated: true, handler: postMoveLookup(deps) },
+    { method: 'GET', path: '/v1/moves/pictures/:id', gated: true, handler: getMovePicture(deps) },
+  ];
+}
+
+/** PRD-004 US-408: leagues. Joining takes a code, so it runs behind the wrong-code limit too. */
+function leagueRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'POST', path: '/v1/leagues', gated: true, before: writes, handler: postLeague(deps) },
+    { method: 'POST', path: '/v1/leagues/join', gated: true, takesCode: true, before: writes, handler: postLeagueJoin(deps) },
+    { method: 'GET', path: '/v1/leagues/current', gated: true, handler: getCurrentLeague(deps) },
+    { method: 'POST', path: '/v1/leagues/current/leave', gated: true, before: writes, handler: postLeagueLeave(deps) },
+    { method: 'DELETE', path: '/v1/leagues/current/teams/:teamId', gated: true, before: writes, handler: deleteLeagueTeam(deps) },
+    { method: 'PUT', path: '/v1/me/league-count', gated: true, before: writes, handler: putLeagueCount(deps) },
+  ];
+}
+
+/** PRD-004 US-410: the group's goal and the figure a member adds to it. */
+function goalRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [
+    { method: 'PUT', path: '/v1/groups/current/goal', gated: true, before: writes, handler: putGoal(deps) },
+    { method: 'DELETE', path: '/v1/groups/current/goal', gated: true, before: writes, handler: deleteGoal(deps) },
+    { method: 'PUT', path: '/v1/me/goal-share', gated: true, before: writes, handler: putGoalShare(deps) },
+    { method: 'DELETE', path: '/v1/me/goal-share', gated: true, before: writes, handler: deleteGoalShare(deps) },
   ];
 }
 
@@ -177,7 +259,13 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     { method: 'DELETE', path: '/v1/pint/follow-up', gated: true, handler: deletePintFollowUp(deps) },
     ...sliceDRoutes(deps),
     ...everyDayRoutes(deps),
+    ...dinnerAndProgrammeRoutes(deps),
+    ...weekRoutes(deps),
     ...photoRoutes(deps, chat),
     ...weightShareRoutes(deps),
+    ...usageRoutes(deps),
+    ...moveRoutes(deps),
+    ...leagueRoutes(deps),
+    ...goalRoutes(deps),
   ];
 }

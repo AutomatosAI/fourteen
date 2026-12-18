@@ -9,6 +9,7 @@ import { View } from 'react-native';
 
 import { routes } from '../navigation/routes';
 import { useTokens } from '../styles/theme';
+import { useTellTrainingNow } from '../training-now/use-tell';
 import { Button, Sheet, Text } from '../ui';
 import { startAsk, type StartInput } from './player';
 import { START_COPY } from './strings';
@@ -16,20 +17,25 @@ import { startWorkout, usePlayer } from './use-player';
 
 type StartWorkoutProps = Readonly<{
   label: string;
+  /** Which workout it starts, where several buttons carry the same label. */
+  accessibilityLabel?: string;
   /** What to start: read when the person says so. */
   input: () => Omit<StartInput, 'now'>;
 }>;
 
-export function StartWorkout({ label, input }: StartWorkoutProps) {
+export function StartWorkout({ label, accessibilityLabel, input }: StartWorkoutProps) {
   const router = useRouter();
   const { spacing } = useTokens();
   const current = usePlayer();
   const [asking, setAsking] = useState(false);
   const ask = startAsk(current);
+  const tellGroup = useTellTrainingNow();
   const go = () => {
     setAsking(false);
     startWorkout(input());
     router.push(routes.workoutPlayer);
+    // after the player is open, and not waited for: a start and only a start, never "Carry on"
+    tellGroup();
   };
   const carryOn = () => {
     setAsking(false);
@@ -37,7 +43,12 @@ export function StartWorkout({ label, input }: StartWorkoutProps) {
   };
   return (
     <>
-      <Button label={label} onPress={ask === null ? go : () => setAsking(true)} fullWidth />
+      <Button
+        label={label}
+        accessibilityLabel={accessibilityLabel}
+        onPress={ask === null ? go : () => setAsking(true)}
+        fullWidth
+      />
       <Sheet visible={asking && ask !== null} onClose={() => setAsking(false)}>
         <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
           <Text variant="title" level={3} accessibilityRole="header">

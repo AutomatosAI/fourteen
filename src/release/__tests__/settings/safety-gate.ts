@@ -56,7 +56,23 @@ export const SENDERS: readonly Sender[] = frozen([
     through: 'prepareRecipeAsk(',
     screen: 'src/book/ask.ts',
     reason:
-      'an ask for a recipe (PRD-002 US-205) is sent only with what prepareRecipeAsk (or prepareFromReply) returns, after checkBeforeSend passed what they have, what to avoid or the text',
+      'an ask for a recipe (PRD-002 US-205) is sent only with what prepareRecipeAsk (or prepareFromReply) returns, after checkBeforeSend passed what they have, what to avoid or the text; beside a photo (PRD-004 US-415) preparePhotoAsk passes what to avoid the same way',
+  },
+  {
+    call: 'requestDinnersDraft(',
+    file: 'src/dinners/use-planner.ts',
+    through: 'planner.ask(',
+    screen: 'src/book/ask.ts',
+    reason:
+      'an ask for the week’s dinners (PRD-004 US-404) is sent only inside planner.ask, with what prepareDinnersAsk returns after askLineOf (checkBeforeSend) passed what is in already and what to avoid',
+  },
+  {
+    call: 'requestProgrammeDraft(',
+    file: 'src/programmes/use-programme-draft.ts',
+    through: 'prepareProgrammeAsk(',
+    screen: 'src/book/ask.ts',
+    reason:
+      'an ask for a programme (PRD-004 US-411) is sent only with what prepareProgrammeAsk returns, whose note went through prepareWorkoutAsk and checkBeforeSend',
   },
 ]);
 

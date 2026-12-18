@@ -41,7 +41,8 @@ YOUR DAY
 - Answer "Dry today?" each evening, or the next morning before noon.
 - Check in a session by hand, or let your workouts from Health Connect check you in by themselves.
 - Set your own targets: sessions a week, and whether you are doing dry days.
-- Say when you are training today or tomorrow, so your mates can join you.
+- Plan your week from a suggestion, and see which days your mates are in.
+- Mark a big night ahead, just for you or for the group to back you.
 - Follow a workout step by step, and write down the kilos you lifted. They stay on your phone.
 - See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Health Connect and are shown only to you.
 - The group's owner can start a season on any day, with a warm-up first.
@@ -52,7 +53,7 @@ YOUR GROUP
 - A live group chat for the banter, with your check-ins and dry days in it.
 - Add a photo to the chat or to a check-in: take one, or pick one from your phone.
 - Cheer a friend's session.
-- A weekly challenge for the group.
+- A weekly challenge for the group, and leagues where groups play each other as teams.
 - The week's board and the season's, the crown, and most improved.
 - Choose what the group sees: switch your check-ins or dry days off and they stay yours.
 - Step back when you need to: off the boards, still in the chat. Nobody is told.
@@ -63,13 +64,14 @@ FIVE AI COACHES
 - Chef, for food that fits the week.
 - Physio, for warming up, mobility and easing back after a layoff. Not medical.
 - Sleep, for winding down, and sleep in the first weeks off the drink. Not medical.
-- Ask Trainer for a workout or Chef for a recipe, keep it in your book and share it with the group.
+- Ask Trainer for a workout, or a programme that steps up as you do.
+- Ask Chef for a recipe, or a week of dinners with one shopping list.
 - Talk to each of them one to one; your group never sees those chats. Every coach message says it was written by AI, and you can report any of them.
 - See what Auto remembers about you, and make it forget.
 
 THINKING ABOUT A DRINK?
 - Tap the button and tell Auto, or tell the group so they can talk you out of it.
-- See about how many drinks you have not had and about how much money you have kept. It is worked out on your phone and only you see it.
+- See about how many drinks you have not had and about how much money you have kept. It is worked out on your phone. Only you see it, unless you add the money to your group's goal.
 
 PRIVATE BY DESIGN
 - Your weight in kilos, if you switch it on, is kept on your phone only. If you choose, your group sees only the change since the season began, as a percent.
@@ -132,7 +134,8 @@ YOUR DAY
 - Answer "Dry today?" each evening, or the next morning before noon.
 - Check in a session by hand, or let your workouts from Apple Health check you in by themselves.
 - Set your own targets: sessions a week, and whether you are doing dry days.
-- Say when you are training today or tomorrow, so your mates can join you.
+- Plan your week from a suggestion, and see which days your mates are in.
+- Mark a big night ahead, just for you or for the group to back you.
 - Follow a workout step by step, and write down the kilos you lifted. They stay on your phone.
 - See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Apple Health and are shown only to you.
 - The group's owner can start a season on any day, with a warm-up first.
@@ -143,7 +146,7 @@ YOUR GROUP
 - A live group chat for the banter, with your check-ins and dry days in it.
 - Add a photo to the chat or to a check-in: take one, or pick one from your phone.
 - Cheer a friend's session.
-- A weekly challenge for the group.
+- A weekly challenge for the group, and leagues where groups play each other as teams.
 - The week's board and the season's, the crown, and most improved.
 - Choose what the group sees: switch your check-ins or dry days off and they stay yours.
 - Step back when you need to: off the boards, still in the chat. Nobody is told.
@@ -154,13 +157,14 @@ FIVE AI COACHES
 - Chef, for food that fits the week.
 - Physio, for warming up, mobility and easing back after a layoff. Not medical.
 - Sleep, for winding down, and sleep in the first weeks off the drink. Not medical.
-- Ask Trainer for a workout or Chef for a recipe, keep it in your book and share it with the group.
+- Ask Trainer for a workout, or a programme that steps up as you do.
+- Ask Chef for a recipe, or a week of dinners with one shopping list.
 - Talk to each of them one to one; your group never sees those chats. Every coach message says it was written by AI, and you can report any of them.
 - See what Auto remembers about you, and make it forget.
 
 THINKING ABOUT A DRINK?
 - Tap the button and tell Auto, or tell the group so they can talk you out of it.
-- See about how many drinks you have not had and about how much money you have kept. It is worked out on your phone and only you see it.
+- See about how many drinks you have not had and about how much money you have kept. It is worked out on your phone. Only you see it, unless you add the money to your group's goal.
 
 PRIVATE BY DESIGN
 - Your weight in kilos, if you switch it on, is kept on your phone only. If you choose, your group sees only the change since the season began, as a percent.

@@ -5,6 +5,10 @@
 // - A member is named only while they are a current member who has agreed to a wording the gate takes.
 // - Their check-in, plan and challenge-done lines only while they share check-ins (a book line names
 //   no title: chat/words.ts).
+// - A line the timeline hides between two people when one blocked the other (chat/visible.ts
+//   EVERY_DAY_LINES) never for a member in a block with another current member: a coach answers in
+//   the room, so everyone reads what it was given. The round-up's week ahead has the same rule
+//   (chat/ahead-facts.ts).
 // - The week's table (and a crown's holders) only those on the score board: sharing both check-ins
 //   and dry days.
 
@@ -12,6 +16,7 @@ import type { AppDeps } from '../deps.js';
 import { onScoreBoardOf, sharingOf } from '../groups/sharing.js';
 import type { GroupState } from '../groups/store.js';
 import type { EventLine } from './events-store.js';
+import { EVERY_DAY_LINES } from './visible.js';
 
 export type Audience = Readonly<{
   /** Current members who have agreed to a wording the gate takes. */
@@ -40,6 +45,8 @@ function lineFor(line: EventLine, audience: Audience): EventLine | null {
   if (line.type === 'round_up' || line.type === 'season') return line;
   // a photo is the server's own line: no coach sees it (PRD-002 US-209)
   if (line.type === 'photo') return null;
+  // nor anything of the group's goal: it never goes to Automatos (PRD-004 US-410)
+  if (line.type === 'goal_set' || line.type === 'goal_reached') return null;
   if (line.type === 'crown') {
     const holders = line.data.holders.filter((holder) => audience.scored.has(holder));
     return holders.length === 0 ? null : { ...line, data: { ...line.data, holders } };
@@ -48,9 +55,9 @@ function lineFor(line: EventLine, audience: Audience): EventLine | null {
 }
 
 /** Lines about a member's training: only of those who share check-ins. */
-const TRAINING: ReadonlySet<string> = new Set(['check_in', 'plan', 'challenge_done']);
+const TRAINING: ReadonlySet<string> = new Set(['check_in', 'plan', 'challenge_done', 'week_planned']);
 /** Lines with no member Automatos may be given. */
-const GROUP_LINES: ReadonlySet<string> = new Set(['challenge_set', 'challenge_done']);
+const GROUP_LINES: ReadonlySet<string> = new Set(['challenge_set', 'challenge_done', 'league', 'league_crown']);
 
 function memberLineFor(line: EventLine, audience: Audience): EventLine | null {
   if (line.memberId === null) return GROUP_LINES.has(line.type) ? line : null;
@@ -58,9 +65,11 @@ function memberLineFor(line: EventLine, audience: Audience): EventLine | null {
   return named.has(line.memberId) ? line : null;
 }
 
-/** The lines Automatos may be given, in the order they came. */
-export function linesForAutomatos(lines: readonly EventLine[], audience: Audience): EventLine[] {
+/** The lines Automatos may be given, in the order they came. `inBlock` are the members in a block
+ * with another current member (safety/blocks-store.ts blockedPairsIn). */
+export function linesForAutomatos(lines: readonly EventLine[], audience: Audience, inBlock: ReadonlySet<string>): EventLine[] {
   return lines.flatMap((line) => {
+    if (line.memberId !== null && EVERY_DAY_LINES.has(line.type) && inBlock.has(line.memberId)) return [];
     const kept = lineFor(line, audience);
     return kept === null ? [] : [kept];
   });

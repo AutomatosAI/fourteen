@@ -14,13 +14,14 @@ export const NOTE_MOST = 500;
 export { COACHES, type Coach };
 
 /**
- * What is reported: an item in the group chat, a coach's private reply, or a workout or recipe in
- * the book (PRD-002 US-205).
+ * What is reported: an item in the group chat, a coach's private reply, a workout or recipe in the
+ * book (PRD-002 US-205), or a team's name in the league (PRD-004 US-408).
  */
 export type ReportTarget =
   | Readonly<{ kind: 'item'; itemId: string }>
   | Readonly<{ kind: 'reply'; coach: Coach; replyId: string }>
-  | Readonly<{ kind: 'book'; itemId: string }>;
+  | Readonly<{ kind: 'book'; itemId: string }>
+  | Readonly<{ kind: 'team'; teamId: string }>;
 
 export const ReportAnswerSchema = z.object({ reportId: z.string().min(1) });
 export type ReportAnswer = z.infer<typeof ReportAnswerSchema>;

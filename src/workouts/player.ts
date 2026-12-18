@@ -8,8 +8,10 @@
 // arrives after the player has moved on is ignored. Finish ends the workout early, or it ends with
 // its last step. What is kept and for how long (isStale): a running workout left alone for
 // AWAY_MOST_MS is put away; a paused one stays for the rest of its day; a finished one stays until
-// it is checked in, put away by the person, or its day can no longer be checked in. The state is
-// JSON, kept in the encrypted store between launches (kept.ts). Pure: every moment is handed in.
+// it is checked in, put away by the person, or its day can no longer be checked in. A move skipped is
+// remembered, and so is the programme's session it is (PRD-004 US-412), for what its end means
+// (results.ts). The state is JSON, kept in the encrypted store between launches (kept.ts). Pure:
+// every moment is handed in.
 
 import { addDays } from '../lib/calendar';
 import { localDateOf } from '../lib/local-day';
@@ -26,6 +28,14 @@ const MS = 1000;
 const MINUTE_MS = 60 * MS;
 
 const Moment = z.number().int().nonnegative();
+
+/** The programme's session a workout is: which one, and how many weeks the programme has. */
+export const ProgrammeSessionSchema = z.object({
+  id: z.string().min(1).max(200),
+  session: z.number().int().nonnegative(),
+  weeks: z.number().int().positive(),
+});
+export type ProgrammeSession = z.infer<typeof ProgrammeSessionSchema>;
 
 export const PlayerSchema = z.object({
   /** The book's id, or an app workout's; null for a draft that was not saved. */
@@ -44,6 +54,10 @@ export const PlayerSchema = z.object({
   /** Time paused so far, left out of the minutes taken. */
   pausedMs: Moment,
   finishedAt: Moment.nullable(),
+  /** The moves skipped, by their step; a rest skipped is not one. */
+  skipped: z.array(z.number().int().nonnegative()).default([]),
+  /** Null for a workout that is no programme's (and for one kept before programmes). */
+  programme: ProgrammeSessionSchema.nullable().default(null),
 });
 export type Player = z.infer<typeof PlayerSchema>;
 
@@ -61,6 +75,8 @@ export type StartInput = Readonly<{
   type: CheckInType;
   workout: Workout;
   now: number;
+  /** The programme's session it is; left out for any other workout. */
+  programme?: ProgrammeSession;
 }>;
 
 const clockFor = (step: Step | undefined, at: number) =>
@@ -79,6 +95,8 @@ export function startPlayer(input: StartInput): Player {
     pausedAt: null,
     pausedMs: 0,
     finishedAt: null,
+    skipped: [],
+    programme: input.programme ?? null,
   };
 }
 
@@ -125,15 +143,22 @@ const touched = (player: Player, now: number): Player => ({
   touchedAt: Math.max(player.touchedAt, now),
 });
 
+/** The move now counted as skipped; a rest is not a move. */
+function withSkip(player: Player): Player {
+  return currentStep(player)?.kind === 'move'
+    ? { ...player, skipped: [...player.skipped, player.index] }
+    : player;
+}
+
 /**
  * Done, Skip or Finish: the clock settled to now, then the step or the whole workout ends. Done or
  * Skip drawn for a step the player has since left (`step`) changes nothing.
  */
-function ended(player: Player, now: number, step: number | null): Player {
+function ended(player: Player, now: number, step: number | null, skip = false): Player {
   const live = settle(resumed(player, now), now);
   if (live.finishedAt !== null) return live;
   if (step === null) return touched({ ...live, clock: null, finishedAt: now }, now);
-  return live.index === step ? touched(advance(live, now), now) : player;
+  return live.index === step ? touched(advance(skip ? withSkip(live) : live, now), now) : player;
 }
 
 function paused(player: Player, now: number): Player {
@@ -153,8 +178,9 @@ export function playerReducer(player: Player, action: PlayerAction): Player {
     case 'resume':
       return touched(resumed(player, now), now);
     case 'done':
-    case 'skip':
       return ended(player, now, action.step);
+    case 'skip':
+      return ended(player, now, action.step, true);
     case 'finish':
       return ended(player, now, null);
     default:

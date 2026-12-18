@@ -5,18 +5,20 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  areaPath,
   axisTop,
   barsOf,
   linePath,
   nearestIndex,
   niceStep,
+  runsOf,
   scaleLinear,
   stackOf,
   ticksOf,
   xPositions,
   yOf,
 } from '../geometry';
-import { barModel, GUTTER, highest, lineModel, plotOf } from '../model';
+import { barModel, DOTS_MOST, dotsOn, GUTTER, highest, lineModel, plotOf } from '../model';
 
 const PLOT = { left: 0, top: 0, width: 100, height: 50 };
 
@@ -123,5 +125,42 @@ describe('models', () => {
     expect(model.top).toBe(10);
     expect(model.xs).toHaveLength(2);
     expect(barModel([], size).bars).toEqual([]);
+  });
+});
+
+describe('the soft fill under a line', () => {
+  const point = (x: number) => ({ x, y: 10 });
+
+  it('closes each run of the line down to the axis, and breaks where a point is missing', () => {
+    expect(areaPath([point(0), point(5), null, point(20), point(25)], 50)).toBe(
+      'M0 50 L0 10 L5 10 L5 50 Z M20 50 L20 10 L25 10 L25 50 Z',
+    );
+  });
+
+  it('is nothing for a point on its own or no points', () => {
+    expect(areaPath([point(0), null, point(9)], 50)).toBe('');
+    expect(areaPath([], 50)).toBe('');
+    expect(runsOf([null, point(1), null])).toEqual([[point(1)]]);
+  });
+
+  it('is in each line’s drawing, down to the plot’s foot', () => {
+    const model = lineModel([{ key: 'a', values: [3, 7] }], 2, { width: 200, height: 100 }, 14);
+    const foot = model.plot.top + model.plot.height;
+    expect(model.lines[0]?.area).toContain(` ${foot} Z`);
+  });
+});
+
+describe('the dots on a line', () => {
+  const at = (index: number) => ({ x: index, y: 1 });
+
+  it('are on every known point of a short line', () => {
+    expect(dotsOn([at(0), null, at(2)])).toEqual([0, 2]);
+  });
+
+  it('are on the last of a long one, and on a point no line reaches', () => {
+    const days = Array.from({ length: DOTS_MOST + 6 }, (_, index) => at(index));
+    expect(dotsOn(days)).toEqual([DOTS_MOST + 5]);
+    const broken = days.map((each, index) => (index === 3 || index === 5 ? null : each));
+    expect(dotsOn(broken)).toEqual([4, DOTS_MOST + 5]);
   });
 });

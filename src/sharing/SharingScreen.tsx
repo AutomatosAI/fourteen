@@ -1,17 +1,22 @@
 // What the group sees (US-117), pushed on Me's stack from Settings: three switches on GET and PUT
 // /v1/me/sharing. "Check-ins" and "Dry days" each show what a friend sees under them (preview.ts);
 // while either is off, the line that the person is off the score board and cannot hold the crown.
-// "Tell the group when I check in" sends nothing while Check-ins is off, and says so. While the
+// "Tell the group when I check in" sends nothing while Check-ins is off, and says so; so does "Tell
+// the group when I start a workout" (PRD-004 US-413, TellOnStart.tsx), off until turned on. While the
 // person has stepped back (US-302) the switches are kept as they are, and every preview and the
 // score board line say what the group really sees: nothing (seenSwitches).
 // Each group has its own switches (PRD-003 US-301): with several, the switcher under the title
 // names the group they are for and changes it (src/group/GroupSwitcher.tsx). Under them, steps and
-// distance shared with the group, each off until turned on (src/activity-share).
+// distance shared with the group, each off until turned on (src/activity-share), and counting in the
+// league the group plays (src/league) and adding the money kept to its goal (src/goal).
 
 import { View } from 'react-native';
 
 import { ActivityShareCard } from '../activity-share/ActivityShareCard';
+import { GoalShareCard } from '../goal/GoalShareCard';
 import { GroupSwitcher } from '../group/GroupSwitcher';
+import { useGroupClient } from '../group/use-on-screen';
+import { CountSwitchCard } from '../league/CountMeIn';
 import { routes } from '../navigation/routes';
 import { useMe } from '../onboarding/use-me';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
@@ -22,6 +27,7 @@ import { useSaveSharing, useSharing } from './use-sharing';
 import { checkInPreview, dryDaysPreview, scoreBoardNote, type PreviewInput } from './preview';
 import { seenSwitches, type Sharing } from './schemas';
 import { SHARING_COPY } from './strings';
+import { TellOnStart } from './TellOnStart';
 
 const LINE_LEVEL = 4;
 
@@ -87,7 +93,10 @@ function Switches({ sharing }: { readonly sharing: Sharing }) {
           onChange={(tellOnCheckIn) => change({ tellOnCheckIn })}
         />
       </Card>
+      <TellOnStart sharing={sharing} />
       <ActivityShareCard />
+      <CountSwitchCard />
+      <GoalShareCard sharing={sharing} />
     </View>
   );
 }
@@ -95,6 +104,7 @@ function Switches({ sharing }: { readonly sharing: Sharing }) {
 export function SharingScreen() {
   const { spacing } = useTokens();
   const query = useSharing();
+  const { groupId } = useGroupClient();
   return (
     <Screen scroll edges={TAB_SCREEN_EDGES}>
       <Header title={SHARING_COPY.title} backFallback={routes.settings} />
@@ -104,7 +114,8 @@ export function SharingScreen() {
           {SHARING_COPY.intro}
         </Text>
         {query.data !== undefined ? (
-          <Switches sharing={query.data} />
+          // a group's own: what waits on one (the wording, shown first) never lands on another
+          <Switches key={groupId} sharing={query.data} />
         ) : query.isError ? (
           <ErrorState error={query.error} onRetry={() => void query.refetch()} />
         ) : (

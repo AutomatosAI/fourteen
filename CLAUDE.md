@@ -28,8 +28,11 @@ coach message, rule 9.2) and delete all my data (US-119).
 PRD-002 added every day: workouts and recipes, the player, the challenge, cheers, plans, drinks not
 had, photos, and steps, sleep and heart rate. PRD-003 is the full app: up to five groups a person
 (`?group=` on every route about one), Step back, the weight percent, Physio and Sleep, the week a
-coach may see, the way-out card, the chat live, the widgets and the store's age signal. Anything past
-it (real trainers first) only on the owner's word.
+coach may see, the way-out card, the chat live, the widgets and the store's age signal. PRD-004 is the
+week ahead: the week plan and the group's week, big nights, Chef's dinners and shopping list, Trainer's
+programmes, training now, how to do a move, the week's picture, leagues between groups, the group's
+goal, and the weekly marks (a count of what is used, with no person in it). Anything past it (real
+trainers first) only on the owner's word.
 
 ## The rule
 
@@ -125,8 +128,18 @@ src/workouts/         the workout player: a pure reducer over kept times, kept i
 src/lifted/           the kilos lifted on a move, private: kept in the encrypted store only
 src/challenge/        the week's challenge card on Today, and its swap
 src/plans/            who's training: Today's "Training today?" card and the plan calls
+src/week-plan/        the week ahead (PRD-004): the suggested week, changing it, the group's week and Me too
+src/big-nights/       a big night marked (kept on the phone, or told to a group), the day's words and the morning after
+src/dinners/          Chef's week of dinners and its shopping list (ticks kept on the phone)
+src/programmes/       Trainer's programmes: the sessions in turn, the steps kept on the phone only, the next session
+src/training-now/     "Training now" on Today, and telling the group when a workout starts (off until turned on)
+src/moves/            how to do a move: its picture and steps from the server, with who made them
+src/wrapped/          the week's picture for the share sheet, from what the group already sees
+src/league/           leagues between groups: the League view on Boards, its code, Count me in
+src/goal/             the group's goal: a tally of money kept; one figure worked out on the phone, never a payment
+src/counting/         "Count me in Fourteen's totals" in Settings: the switch over the server's weekly marks
 src/cheers/           cheers on a friend's event line in the group chat
-src/drinks/           drinks not had and money kept, private: kept in the encrypted store only
+src/drinks/           drinks not had and money kept, private: kept in the encrypted store only (the goal is sent one figure, if the person adds it)
 src/safety/           the safety gate: checkBeforeSend, checkBeforeShow, the phrase lists and help content as data (docs/safety.md)
 src/way-out/          the card under Auto's reply (PRD-003 US-306): step back, or the other app; its phrase lists as data, kept on the phone only
 src/app-state/        the signed-in gate, the session's client, the persisted cache
@@ -143,7 +156,7 @@ src/weight/           weight, private: kept in the encrypted store only, the per
 src/weight-share/     Share as percent (US-303): the percent alone is sent, with its own consent; never kilos, never a coach
 src/activity-share/   steps and distance shared with a group: one total a week, its own consent (2027-04); never scored, never a coach
 src/coach-week/       Let coaches see my week (US-305): the week's averages with a private turn, with its own consent; never weight
-src/reminders/        the daily dry question, a local notification (expo-notifications), its time in Settings
+src/reminders/        the daily dry question and the planned days' reminders, local notifications (expo-notifications), in Settings
 src/push/             push: the token sent with permission, a tap opening the chat, mute and the settings
 src/sharing/          what the group sees: the sharing switches, the preview and the "Who sees this" lines
 src/leaving/          leaving a group, removing a person, and the phone told it is no longer in one

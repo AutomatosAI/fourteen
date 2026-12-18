@@ -10,16 +10,28 @@ export function bytesOfText(text: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
-/** A JPEG's bytes as a data address an Image draws, built in chunks to stay off the stack. */
-export function jpegDataUri(bytes: Uint8Array): string {
+/** A picture's bytes as a data address an Image draws, built in chunks to stay off the stack. */
+export function dataUri(bytes: Uint8Array, type: 'image/jpeg' | 'image/png'): string {
   const parts: string[] = [];
   for (let at = 0; at < bytes.length; at += CHUNK) {
     parts.push(String.fromCharCode(...bytes.subarray(at, at + CHUNK)));
   }
-  return `data:image/jpeg;base64,${btoa(parts.join(''))}`;
+  return `data:${type};base64,${btoa(parts.join(''))}`;
+}
+
+/** A JPEG's bytes as a data address an Image draws. */
+export function jpegDataUri(bytes: Uint8Array): string {
+  return dataUri(bytes, 'image/jpeg');
 }
 
 /** True when the bytes start as every JPEG does (FF D8 FF). */
 export function looksLikeJpeg(bytes: Uint8Array): boolean {
   return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
+const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/** True when the bytes start as every PNG does (a move's picture may be one, src/moves). */
+export function looksLikePng(bytes: Uint8Array): boolean {
+  return bytes.length > PNG_START.length && PNG_START.every((byte, at) => bytes[at] === byte);
 }

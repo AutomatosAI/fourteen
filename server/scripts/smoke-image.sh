@@ -11,7 +11,8 @@
 #      sign-in, its Content-Security-Policy, no cookie and no script;
 #   4. on the real Postgres: the live chat's own connection LISTENs (a live.listening line), and
 #      the erase command (docs/release/delete-requests.md) runs in the image and answers "none"
-#      for an account the database does not hold, and refuses a start without --yes;
+#      for an account the database does not hold, and refuses a start without --yes; and the usage
+#      command (README.md, "The weekly counts") reads the totals there and says none is counted;
 #   5. SIGTERM stops the server with exit code 0 within a few seconds (the live chat's connection
 #      included), and nothing called Automatos at start (no automatos.* line);
 #   6. a second boot applies no migration;
@@ -153,7 +154,7 @@ for legal in privacy terms; do
   if grep -qi '<script' "$OUT/page"; then fail "/$legal has a script"; fi
 done
 
-echo "4. the live chat listens; the erase command answers in the image against the real database"
+echo "4. the live chat listens; the erase and usage commands answer in the image against the real database"
 listening=""
 for _ in $(seq 1 10); do
   boot_log=$(docker logs "$NAME" 2>&1)
@@ -175,6 +176,9 @@ set -e
 printf '%s\n' "$erase_out" >>"$OUT/erase.log"
 [ "$erase_status" != "0" ] || fail "erase start without --yes exited 0"
 grep -qF "nothing changed: add --yes" <<<"$erase_out" || fail "erase start without --yes did not say it changed nothing"
+usage_out=$(docker exec "$NAME" npm run --silent usage 2>&1) || fail "the usage command did not exit 0"
+printf '%s\n' "$usage_out" >"$OUT/usage.log"
+[ "$usage_out" = "No week has been counted yet." ] || fail "the usage command did not say that no week is counted yet"
 
 echo "5. SIGTERM stops it with exit code 0"
 stop first

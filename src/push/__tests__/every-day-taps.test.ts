@@ -24,6 +24,19 @@ describe('the every-day pushes', () => {
     });
   });
 
+  it('open the chat at a friend’s big night, so a tap can back them (PRD-004 US-403)', () => {
+    expect(tapTarget({ kind: 'big_night', groupId: GROUP, id: 'e-7' }, GROUP)).toEqual({
+      kind: 'chat_item',
+      itemId: 'e-7',
+    });
+  });
+
+  it('open the League view for the league crown, of the group it is about', () => {
+    const crown = { kind: 'league_crown', groupId: GROUP, id: 'e-3' };
+    expect(tapTarget(crown, GROUP)).toEqual({ kind: 'league' });
+    expect(tapTarget(crown, 'g-other')).toEqual({ kind: 'nowhere' });
+  });
+
   it('ignore a kind this version does not know', () => {
     expect(pushDataOf({ kind: 'photo', groupId: GROUP })).toBeNull();
   });

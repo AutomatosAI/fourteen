@@ -2,7 +2,7 @@
 // as GET /v1/me answers it. A server before it (no `consent.health`, or a current wording older
 // than "2027-03") offers neither switch: nothing would take what it sends. A person without it is
 // asked for the lines they have not seen before either switch goes on. The same for the wording that
-// names steps and distance shared with a group ("2027-04", `consent.activity`). Pure.
+// names steps and distance shared with a group ("2027-04", `consent.activity`), and for the week ahead ("2027-05", `consent.more`). Pure.
 
 import type { Me } from '../onboarding/me';
 import { CONSENT_VERSION } from './strings';
@@ -30,4 +30,14 @@ export function activityOffered(consent: Consent): boolean {
 /** True until the person has agreed to the wording that names steps and distance shared. */
 export function needsActivityConsent(consent: Consent): boolean {
   return consent.activity !== true;
+}
+
+/** Whether the server has the week ahead ("2027-05", PRD-004): one before it sends no `consent.more`. */
+export function moreOffered(consent: Consent): boolean {
+  return consent.more !== undefined;
+}
+
+/** True until the person has agreed to the wording that names the week ahead. */
+export function needsMoreConsent(consent: Consent): boolean {
+  return consent.more !== true;
 }

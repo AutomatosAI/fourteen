@@ -102,7 +102,8 @@ export const ROLE_MARKS: RolePairs = frozen([
   ['dry', ['background', 'card', 'weekCard']],
   ['session', ['background', 'card', 'weekCard']],
   ['dotLit', ['weekCard']],
-  ['crown', ['background', 'card', ...YOUR_ROW]],
+  // on the week card in the picture of your week (src/wrapped)
+  ['crown', ['background', 'card', 'weekCard', ...YOUR_ROW]],
   // today's ring on Me's month (a card), and the count badge standing on the page or a card
   ['today', ['card']],
   ['selectedTab', ['background', 'card']],

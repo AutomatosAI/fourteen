@@ -73,7 +73,7 @@ describe('the words', () => {
     expect(words).toContain('It never counts towards the score or the crown, and the coaches never get it.');
     expect(words).toContain('The week’s steps or distance you share: until you stop sharing it, leave the group');
     expect(words).toContain(
-      'The kilos you lifted, the drinks you did not have and the money you kept.',
+      'the drinks you did not have and what one costs. The money you kept too, unless you add it to a group’s goal, and then only that one figure is sent.',
     );
     expect(words).toContain('18 and over');
   });

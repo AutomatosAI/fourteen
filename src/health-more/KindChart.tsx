@@ -1,5 +1,5 @@
-// One health kind's chart under its figures on Me (charts.ts): bars for steps, km a week and sleep,
-// a line for resting heart rate, with the usual range before the season shaded and said in words.
+// One health kind's chart under its figures on Me (charts.ts): bars or a line as the kind and the
+// span have it, with the usual range before the season shaded and said in words.
 // Shown only to the person. A touch, a drag or VoiceOver's swipe picks a day or a week, said in
 // words under the chart.
 
@@ -44,7 +44,7 @@ export function KindChart({ kind, chart }: { readonly kind: MoreKind; readonly c
     picked,
     hint: chart.hint,
   };
-  const hint = kind === 'distance' ? HEALTH_CHART_COPY.pickHintWeeks : HEALTH_CHART_COPY.pickHint;
+  const hint = chart.weekly ? HEALTH_CHART_COPY.pickHintWeeks : HEALTH_CHART_COPY.pickHint;
   return (
     <View style={{ gap: spacing.space2 }}>
       {chart.shape === 'bars' ? (

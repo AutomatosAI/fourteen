@@ -34,12 +34,13 @@ describe('GET /v1/me', () => {
     expect(me).toEqual({
       id: me.id,
       displayName: null,
-      consent: { agreed: false, version: null, current: CURRENT_CONSENT_VERSION, photos: false, health: false, activity: false },
+      consent: { agreed: false, version: null, current: CURRENT_CONSENT_VERSION, photos: false, health: false, activity: false, more: false },
       group: null,
       groups: [],
       targets: null,
       capabilities: { chefPhotos: false, coaches: ['auto', 'trainer', 'chef'] },
       offer: null,
+      counting: true,
     });
     expect(second.json()).toEqual(me);
     expect(first.payload).not.toContain(clerkUserId);
@@ -57,12 +58,13 @@ describe('GET /v1/me', () => {
     expect(me).toEqual({
       id: sam.id,
       displayName: 'Sam',
-      consent: { agreed: true, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION, photos: true, health: true, activity: false },
+      consent: { agreed: true, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION, photos: true, health: true, activity: false, more: false },
       group: { id: group.id, name: 'Sunday League', role: 'owner' },
       groups: [{ id: group.id, name: 'Sunday League', role: 'owner', mark }],
       targets: null,
       capabilities: { chefPhotos: false, coaches: ['auto', 'trainer', 'chef'] },
       offer: null,
+      counting: true,
     });
   });
 

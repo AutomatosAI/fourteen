@@ -84,6 +84,10 @@ describe('each kind’s figures', () => {
         { startsOn: '2027-01-11', metres: 0 },
         { startsOn: '2027-01-18', metres: 5230 },
       ],
+      days: {
+        days: days('2027-01-14', 7, 0).map((each) => each.day),
+        values: [null, null, null, null, null, 5230, null],
+      },
     });
   });
 
@@ -139,6 +143,26 @@ describe('each kind’s figures', () => {
     ).toContain(9000);
     // no line names an old session by its weekday
     expect(found === null ? null : foundLines(found)).toEqual([]);
+  });
+});
+
+describe('the month (wide)', () => {
+  it('reads thirty days of steps and of resting heart rate, the week’s sums unchanged', async () => {
+    const port = fakePort({
+      steps: days('2026-12-01', 51, 1000),
+      restingHeart: days('2026-12-01', 51, 60),
+    });
+    const wide = { ...context(port), startsOn: null, wide: true };
+    const steps = await readKind('steps', wide);
+    expect(steps).toMatchObject({ today: 1000, week: 3000 });
+    const read = steps?.kind === 'steps' ? steps.days : null;
+    expect(read?.days).toHaveLength(30);
+    expect(read?.days[0]).toBe('2026-12-22');
+    expect(read?.days.at(-1)).toBe(TODAY);
+    const heart = await readKind('restingHeart', wide);
+    const beats = heart?.kind === 'restingHeart' ? heart.days : null;
+    expect(beats?.values).toHaveLength(30);
+    expect(beats?.values.every((value) => value === 60)).toBe(true);
   });
 });
 

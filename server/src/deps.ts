@@ -9,9 +9,14 @@ import type { ConsentStore } from './consent/store.js';
 import type { DayStore } from './days/store.js';
 import type { GroupStore } from './groups/store.js';
 import type { InviteStore } from './invites/store.js';
+import type { GoalStore } from './goals/store.js';
 import type { Later } from './later.js';
+import type { LeagueStore } from './leagues/store.js';
 import type { Live } from './live/index.js';
 import type { Logger } from './logger.js';
+import type { ListedMove } from './moves/list.js';
+import type { MoveStore } from './moves/store.js';
+import type { Wger } from './moves/wger.js';
 import type { Offer } from './offer.js';
 import type { EraseStore } from './people/erase-store.js';
 import type { Store } from './people/store.js';
@@ -23,6 +28,9 @@ import type { ReportStore } from './safety/reports-store.js';
 import type { Webhook } from './safety/webhook.js';
 import type { WeightStore } from './weight/store.js';
 import type { ActivityStore } from './activity/store.js';
+import type { TrainingStore } from './training/store.js';
+import type { MarksStore } from './usage/marks-store.js';
+import type { TotalsStore } from './usage/totals-store.js';
 import { DEFAULT_CHAT_TURNS_PER_DAY, type AgentIds } from './settings.js';
 
 export type AppDeps = Readonly<{
@@ -50,6 +58,16 @@ export type AppDeps = Readonly<{
   weights: WeightStore;
   /** Steps and distance shared with a group: the switches and the weeks' totals (activity/store.ts). */
   activity: ActivityStore;
+  /** Who has started a workout, for as long as their groups see it (training/store.ts). */
+  training: TrainingStore;
+  /** The weekly counts: the marks of a week and the totals they become. No route reads either (usage/). */
+  usage: Readonly<{ marks: MarksStore; totals: TotalsStore }>;
+  /** Pictures of the moves: the list read by eye, the copy kept, and wger, where they come from (moves/). */
+  moves: Readonly<{ list: readonly ListedMove[]; store: MoveStore; wger: Wger }>;
+  /** Leagues: their teams, who counts, the tables worked out live and the crowns' claims (leagues/store.ts). */
+  leagues: LeagueStore;
+  /** The group's goal and the figures its members add to it (goals/store.ts). */
+  goals: GoalStore;
   /** The marks and the last step of a person's delete-all. */
   erasing: EraseStore;
   /** Work started after a route has answered. */
@@ -136,3 +154,5 @@ export function tuningOf(deps: Pick<AppDeps, 'tuning'>): Tuning {
 
 /** Enough for any body a route takes (the largest, POST /v1/groups, is well under 1 KB). */
 export const BODY_LIMIT = '16kb';
+/** Enough for a week's dinners or a programme (49,152 bytes as stored), on the routes that keep one. */
+export const LONG_BODY_LIMIT = '64kb';

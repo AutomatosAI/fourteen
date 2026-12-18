@@ -70,4 +70,16 @@ describe('Your bests', () => {
     ]);
     expect(bestsOf(boards(), true)).toEqual([]);
   });
+
+  it('carry the same figure for the dot numerals, with the streak’s unit beside it', () => {
+    const bests = bestsOf(boards({ history: HISTORY }), true);
+    expect(bests.map((best) => [best.figure, best.unit])).toEqual([
+      [12, undefined],
+      [11, 'days'],
+      [4, undefined],
+      [1, undefined],
+    ]);
+    const none = { ...HISTORY, bests: { weekScore: null, sessionsInAWeek: null, dryStreak: 0 } };
+    expect(bestsOf(boards({ history: none }), false)[0]?.figure).toBeNull();
+  });
 });

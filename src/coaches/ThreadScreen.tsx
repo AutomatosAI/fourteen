@@ -11,6 +11,7 @@
 // box is ThreadComposer.tsx: in Chef's thread, Add a photo while the server lets Chef read one
 // (US-209); the picture goes with the words, and the thread keeps its id and shows it. In Auto's
 // thread only, the way-out card may show under Auto's latest reply (src/way-out, PRD-003 US-306).
+// Chef's thread also has "What can I cook from this?" (PRD-004 US-415, src/book/CookEntry.tsx).
 
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -35,6 +36,7 @@ import { refusalOf, type Refusal } from './refusals';
 import { ThreadComposer } from './ThreadComposer';
 import { COACH_NAME, THREAD_COPY } from './strings';
 import { layOutOf, replyReportOf, threadRows, type ThreadRow } from './thread-view';
+import { CookEntry } from '../book/CookEntry';
 import { holdReply } from '../book/from-reply';
 import { ASK_COPY } from '../book/strings';
 import type { SendResult } from './turns';
@@ -178,6 +180,16 @@ function useSend(coach: Coach) {
   return { thread, text, setText, refusal, send, name, draft, setDraft, sending };
 }
 
+/** Chef's thread: "What can I cook from this?" (US-415), while the server lets Chef see a photo. */
+function CookBar() {
+  const { spacing } = useTokens();
+  return (
+    <View style={{ paddingHorizontal: spacing.space4, paddingTop: spacing.space2 }}>
+      <CookEntry />
+    </View>
+  );
+}
+
 export function ThreadScreen({ coach }: { readonly coach: Coach }) {
   const { spacing } = useTokens();
   const { thread, text, setText, refusal, send, name, draft, setDraft, sending } = useSend(coach);
@@ -199,6 +211,7 @@ export function ThreadScreen({ coach }: { readonly coach: Coach }) {
         </Text>
       </View>
       <WeekBar coach={coach} />
+      {coach === 'chef' ? <CookBar /> : null}
       <ScrollView
         ref={scroll}
         style={styles.grow}

@@ -12,6 +12,8 @@ import { BEFORE_FLOOR, windowsOf } from './since';
 
 export const STEP_DAYS = 7;
 export const NIGHTS = 14;
+/** The days of Me's This month: the last thirty, to today. */
+export const MONTH_DAYS = 30;
 export const DISTANCE_WEEKS = 4;
 const DAYS_A_WEEK = 7;
 const LOW_QUARTILE = 0.25;
@@ -31,6 +33,22 @@ export function lastDays(today: string, count: number): readonly string[] {
 export function seriesOn(figures: readonly DayFigure[], days: readonly string[]): Series {
   const byDay = new Map(figures.map((figure) => [figure.day, figure.value]));
   return { days, values: days.map((day) => byDay.get(day) ?? null) };
+}
+
+/** The last `count` days of a series: the week out of the two weeks read. */
+export function lastOf(series: Series, count: number): Series {
+  return { days: series.days.slice(-count), values: series.values.slice(-count) };
+}
+
+/** Metres in sessions on each day, a day with none as no figure. */
+export function metresByDay(sessions: readonly Session[], days: readonly string[]): Series {
+  const on = (day: string) => sessions.filter((session) => session.day === day);
+  return {
+    days,
+    values: days.map((day) =>
+      on(day).length === 0 ? null : on(day).reduce((sum, session) => sum + session.metres, 0),
+    ),
+  };
 }
 
 /** The value at a fraction through sorted values, between neighbours. */

@@ -17,7 +17,7 @@ import { ownedOrRefuse } from './groups.js';
 import { groupAskOf } from './which-group.js';
 import { todayAnswerOf } from './today.js';
 
-type Deps = Pick<AppDeps, 'chat' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'later' | 'safety' | 'photos'>;
+type Deps = Pick<AppDeps, 'chat' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'later' | 'safety' | 'photos' | 'training'>;
 
 export function postChallengeSwap(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {

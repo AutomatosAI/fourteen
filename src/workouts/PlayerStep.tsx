@@ -1,12 +1,15 @@
 // One step of the workout player, big (PRD-002 US-204): a move's name very large, its reps or its
 // countdown huge in the dot numerals (for 48 pt and up: one image to VoiceOver, read by its
 // label), the note, the kilos used on a move of the main part (kept on this phone only), and what
-// is next, small. A rest is "Rest" and its countdown. Nothing moves on screen but the count, so
+// is next, small. Last, below all of it, how to do the move where there is a picture or steps
+// (MoveHelpView.tsx, PRD-004 US-414): nothing above moves when it arrives. A rest is "Rest" and its countdown. Nothing moves on screen but the count, so
 // Reduce Motion has nothing to stop; every word is Text that grows with Dynamic Type and wraps.
 
 import { StyleSheet, View } from 'react-native';
 
 import { KilosField } from '../lifted/KilosField';
+import { MoveHelpView } from '../moves/MoveHelpView';
+import type { MoveHelp } from '../moves/schemas';
 import { DotNumber } from '../today/DotNumber';
 import { useTokens } from '../styles/theme';
 import { Text } from '../ui';
@@ -59,9 +62,11 @@ export type PlayerStepProps = {
   readonly left: number | null;
   readonly next: MoveStep | null;
   readonly startedAt: number;
+  /** The move's picture and steps, when there are any; never drawn on a rest. */
+  readonly help: MoveHelp | null;
 };
 
-export function PlayerStep({ step, left, next, startedAt }: PlayerStepProps) {
+export function PlayerStep({ step, left, next, startedAt, help }: PlayerStepProps) {
   const { spacing } = useTokens();
   const nextWords = next === null ? PLAYER_COPY.last : PLAYER_COPY.next(next.move.name);
   if (step.kind === 'rest') {
@@ -91,6 +96,7 @@ export function PlayerStep({ step, left, next, startedAt }: PlayerStepProps) {
       <Text level={4} tone="muted">
         {nextWords}
       </Text>
+      {help === null ? null : <MoveHelpView help={help} />}
     </View>
   );
 }

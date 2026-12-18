@@ -39,8 +39,9 @@ import type { PersonId } from '../people/ids.js';
 import type { Person } from '../people/store.js';
 import { contextOrRefuse } from './days.js';
 import { asRead, groupAskOf } from './which-group.js';
+import { markLater } from '../usage/mark.js';
 
-type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'tuning' | 'later'>;
+type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'tuning' | 'later' | 'usage'>;
 
 /** Auto answers at most this many presses a member in an hour; past it a press is still kept. */
 export const PINT_PRESSES_AN_HOUR = 6;
@@ -111,6 +112,7 @@ export function postPint(deps: Deps) {
       refuseInStream(streamOut(res), 'limit_reached');
       return;
     }
+    markLater(deps, { personId: person.id, mark: 'usedCoach', at, groupIds: [context.groupId] });
     const lineId = tell === 'group' ? await deps.chat.events.pintLine(context.groupId, context.memberId, at) : null;
     deps.log.info('pint.pressed', { person: person.id, group: context.groupId, kind: tell, count: lineId === null ? 0 : 1, requestId: requestIdOf(res) });
     if (lineId !== null) pushLater(deps, { kind: 'pint', groupId: context.groupId, by: person.id, itemId: lineId });

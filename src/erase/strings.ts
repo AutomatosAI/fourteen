@@ -17,7 +17,7 @@ export const ERASE_COPY = Object.freeze({
     'What the coaches remember about you',
     'Your private chats with the coaches',
     'The words of your messages in the group',
-    'Your photos, your workouts and recipes, your plans and your cheers',
+    'Your photos, your workouts, recipes and dinners, your plans, your big nights and your cheers',
   ]),
   staysHeading: 'What stays',
   stays:

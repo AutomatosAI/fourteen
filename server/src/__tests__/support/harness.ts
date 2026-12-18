@@ -11,10 +11,16 @@ import { createAutomatos, type StreamLimits, type Timers } from '../../automatos
 import { runRoundUps } from '../../chat/round-up.js';
 import { runJobs } from '../../jobs.js';
 import { createLater } from '../../later.js';
+import { createMoveStore } from '../../moves/store.js';
 import { createHub, createLiveStore, type HubTuning } from '../../live/index.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createActivityStore } from '../../activity/store.js';
+import { createTrainingStore } from '../../training/store.js';
+import { createMarksStore } from '../../usage/marks-store.js';
+import { createTotalsStore } from '../../usage/totals-store.js';
 import { createWeightStore } from '../../weight/store.js';
+import { createGoalStore } from '../../goals/store.js';
+import { createLeagueStore } from '../../leagues/store.js';
 import { createPostgresBlobs } from '../../photos/blobs.js';
 import { createPhotoStore } from '../../photos/store.js';
 import { createPushStore } from '../../push/store.js';
@@ -74,6 +80,8 @@ export type HarnessOptions = Partial<
     streamLimits?: StreamLimits;
     /** COACH_PHOTOS; off unless set. */
     coachPhotos?: boolean;
+    /** The moves with a picture and the wger they come from; an empty list, and no wger, unless set. */
+    moves?: Partial<Pick<AppDeps['moves'], 'list' | 'wger'>>;
     /** A person's reports an hour (REPORTS_PER_HOUR); 10 unless set. */
     reportsPerHour?: number;
     /** The live chat's hub tuning; its wakes are 1 ms apart unless set. */
@@ -119,6 +127,13 @@ const hostOf = (options: HarnessOptions): Pick<AppDeps, 'trustRealIp' | 'commit'
 const settingsOf = (options: HarnessOptions): Pick<AppDeps, 'coaches' | 'offer'> => ({
   coaches: options.coaches ?? TEST_AGENTS,
   offer: options.offer ?? null,
+});
+
+/** The pictures of the moves the test sets: none, and a wger that answers nothing, unless it does. */
+const movesOf = (options: HarnessOptions, db: TestDb): AppDeps['moves'] => ({
+  list: options.moves?.list ?? [],
+  store: createMoveStore(db),
+  wger: options.moves?.wger ?? { exercise: () => Promise.reject(new Error('no wger in this test')) },
 });
 
 export const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
@@ -184,6 +199,11 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: options.coachPhotos === true },
     weights: createWeightStore(db),
     activity: createActivityStore(db),
+    training: createTrainingStore(db),
+    usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
+    moves: movesOf(options, db),
+    leagues: createLeagueStore(db, createDayStore(db)),
+    goals: createGoalStore(db),
     erasing: createEraseStore(db),
     later: createLater(log),
     live: { store: liveStore, hub: liveHub },

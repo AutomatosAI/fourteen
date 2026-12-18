@@ -16,6 +16,8 @@ export const NotificationsSchema = z.object({
   friendsCheckIns: z.boolean(),
   quietHours: QuietHoursSchema.nullable(),
   muted: z.boolean(),
+  /** Others starting a workout (PRD-004 US-413): undefined from a server before it, and not sent. */
+  friendsTrainingNow: z.boolean().optional().catch(undefined),
 });
 export type Notifications = z.infer<typeof NotificationsSchema>;
 
@@ -26,7 +28,7 @@ export const NOTIFICATIONS_FIRST: Notifications = Object.freeze({
   muted: false,
 });
 
-/** Every kind the server pushes (docs/api.md, What is pushed; PRD-002 adds the last three). */
+/** Every kind the server pushes (docs/api.md, What is pushed; PRD-002 added three, PRD-004 the last). */
 export const PUSH_KINDS = [
   'mention',
   'message',
@@ -37,10 +39,15 @@ export const PUSH_KINDS = [
   'challenge_set',
   'cheer',
   'plan',
+  'training_now',
+  'big_night',
+  'league_crown',
 ] as const;
 
-/** The kinds a tap opens Today for (PRD-002: the week's challenge, who's training). */
-export const TODAY_KINDS: readonly PushKind[] = ['challenge_set', 'plan'];
+/** The kinds a tap opens Today for (PRD-002: the week's challenge, who's training; PRD-004: now). */
+export const TODAY_KINDS: readonly PushKind[] = ['challenge_set', 'plan', 'training_now'];
+/** The kinds a tap opens the League view on Boards for (PRD-004: the league crown). */
+export const LEAGUE_KINDS: readonly PushKind[] = ['league_crown'];
 
 /** A push's `data`: its kind, the group it is about and, where there is one, the timeline item. */
 export const PushDataSchema = z.object({

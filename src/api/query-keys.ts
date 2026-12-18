@@ -45,6 +45,16 @@ export const queryKeys = Object.freeze({
   blocks: (groupId?: string) => withGroup(['blocks'], groupId),
   /** GET /v1/book: the person's own workouts and recipes and the group's book (src/book). */
   book: (groupId?: string) => withGroup(['book'], groupId),
+  /** POST /v1/moves/lookup: the pictures and steps there are for these moves (src/moves/routes.ts). */
+  moves: (names: readonly string[]) => Object.freeze(['moves', ...names]),
+  /** GET /v1/dinners/{week}: the person's dinners for a week, by its Monday (src/dinners). */
+  dinners: (week: string) => ['dinners', week] as const,
+  /** GET /v1/programmes: the person's programmes from Trainer (src/programmes/routes.ts). */
+  programmes: () => ['programmes'] as const,
+  /** GET /v1/week-plan: the person's week and the group's, by its Monday (src/week-plan). */
+  weekPlan: (week: string, groupId?: string) => withGroup(['week-plan', week], groupId),
+  /** GET /v1/leagues/current: the league the group plays, or that it plays none (src/league). */
+  league: (groupId?: string) => withGroup(['league'], groupId),
 });
 
 type Segment = string;
@@ -61,7 +71,12 @@ export type KeyFamilyName =
   | 'sharing'
   | 'notifications'
   | 'blocks'
-  | 'book';
+  | 'book'
+  | 'moves'
+  | 'dinners'
+  | 'programmes'
+  | 'weekPlan'
+  | 'league';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -83,7 +98,14 @@ type KeyFamily = {
  * never decide on a saved answer. What Auto knows is the person's alone and is never kept. The
  * person's settings (sharing, notifications, blocks) are read afresh too: a switch must never
  * show a saved state the server no longer holds. The book is kept, so a saved workout can be
- * followed at a gym with no signal; its words are screened when parsed (src/book/schemas.ts).
+ * followed at a gym with no signal; its words are screened when parsed (src/book/schemas.ts). So are
+ * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person, and the
+ * week's dinners, for the shopping list in a shop with no signal (src/dinners/schemas.ts; what is
+ * ticked on it is never in this cache, src/dinners/ticks.ts), and the person's programmes, screened the
+ * same way (src/programmes/schemas.ts): never where they are in one. So is
+ * the week plan, to see who is in with no signal; a big night kept as "Just me" is never in it
+ * (src/big-nights/nights.ts). The league's table is kept as the boards are; its
+ * code is only shown from an answer read since the app opened (src/league/LeagueView.tsx).
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -98,13 +120,18 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   notifications: { pattern: ['notifications'], persist: false },
   blocks: { pattern: ['blocks'], persist: false },
   book: { pattern: ['book'], persist: true },
+  moves: { pattern: ['moves'], persist: true },
+  dinners: { pattern: ['dinners'], persist: true },
+  programmes: { pattern: ['programmes'], persist: true },
+  weekPlan: { pattern: ['week-plan'], persist: true },
+  league: { pattern: ['league'], persist: true },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];
 
 /**
- * The families about one group: each key ends with the group's id. The person, their memories and
- * an invite's preview are not about one group. The blocks are the person's across their groups; they
+ * The families about one group: each key ends with the group's id. The person, their memories, their
+ * dinners and an invite's preview are not about one group. The blocks are the person's across their groups; they
  * are read again for each group's screen, so a group just joined shows whom it shares.
  */
 export const GROUP_SCOPED_FAMILIES: readonly KeyFamilyName[] = Object.freeze([
@@ -117,6 +144,8 @@ export const GROUP_SCOPED_FAMILIES: readonly KeyFamilyName[] = Object.freeze([
   'notifications',
   'blocks',
   'book',
+  'weekPlan',
+  'league',
 ]);
 
 /** The group a group-scoped key names (its last segment), or null for any other key. */
@@ -128,7 +157,12 @@ export function groupOfKey(key: QueryKey): string | null {
 }
 
 /** The segments before the group's id where a family has more than its pattern. */
-const LEADING: Partial<Record<KeyFamilyName, number>> = { group: 2, chat: 2, days: 3 };
+const LEADING: Partial<Record<KeyFamilyName, number>> = {
+  group: 2,
+  chat: 2,
+  days: 3,
+  weekPlan: 2,
+};
 
 /** How many segments a family's key has when it names its group. */
 function fullLength(name: KeyFamilyName): number {

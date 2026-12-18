@@ -11,12 +11,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
+import { forgetGroupNights } from '../big-nights/use-nights';
 import { useChatClearing } from '../chat/use-chat';
 import { logger } from '../lib/logger';
 import { memoryStore } from '../lib/memory-store';
 import { keptEntry } from '../lib/use-kept';
 import type { Me } from '../onboarding/me';
-import { cancelReminder } from '../reminders/native';
+import { cancelAllReminders } from '../reminders/native';
 import { currentGeneration } from '../session/generation';
 import { appStorage } from '../storage/mmkv';
 import { forgetGroupShare } from '../weight/use-weight';
@@ -33,6 +34,7 @@ import {
   type GroupLost,
   type GroupNotice,
 } from './no-longer-in';
+import { groupSteps } from './group-steps';
 import { clearGroupFromPhone, type ClearStep } from './on-phone';
 import { LEAVING_COPY } from './strings';
 
@@ -107,11 +109,12 @@ async function clearLost(
     const failed = await clearGroupFromPhone({
       queryClient: ports.queryClient,
       storage: appStorage,
-      cancelReminder,
-      alsoClear: ports.chatClearing(group.id),
+      cancelReminder: cancelAllReminders,
+      alsoClear: [...ports.chatClearing(group.id), ...groupSteps(group.id)],
       groupId: group.id,
       othersLeft,
       forgetShare: forgetGroupShare,
+      forgetNights: forgetGroupNights,
       clearWidget: () => clearWidgetFor(group.id),
     });
     if (failed > 0) logger.warn('[leaving] a group the person is no longer in was not all cleared');

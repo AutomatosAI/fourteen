@@ -1,5 +1,5 @@
 // The group on Today (C-08 The group; US-111): the season's two target bars with the forfeit line
-// under them, and who has trained today, ticked or dashed, each with words; a friend who does not
+// under them, the group's goal with its total (src/goal), and who has trained today, ticked or dashed, each with words; a friend who does not
 // share check-ins (`trained` null) is neither, with "Not sharing". Who sees the bars and the
 // person's own tick is the label's (src/sharing/use-who-sees.ts). A group of one (C-08
 // new group) says the targets and the table start when a friend joins, with the code and the way
@@ -9,6 +9,7 @@ import Share2 from 'lucide-react-native/icons/share-2';
 import Check from 'lucide-react-native/icons/check';
 import { StyleSheet, View } from 'react-native';
 
+import { GroupGoal } from '../goal/GoalBar';
 import { useGroup } from '../group/use-group';
 import { shareInvite } from '../group/share-invite';
 import { INVITE_COPY, INVITE_NOTES } from '../group/strings';
@@ -173,6 +174,7 @@ export function GroupTodayCard({ today }: { readonly today: Today }) {
             {forfeit}
           </Text>
         )}
+        <GroupGoal />
         {alone ? null : <TrainedToday today={today} />}
       </View>
     </Card>

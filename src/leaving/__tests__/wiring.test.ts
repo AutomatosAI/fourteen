@@ -208,3 +208,15 @@ describe('the weight share of a group left (PRD-003 US-301)', () => {
     }
   });
 });
+
+describe('what the league and the goal keep for a group left (PRD-004 US-408, US-410)', () => {
+  it('goes with the group, from both ways out', () => {
+    for (const file of ['use-leaving.ts', 'use-no-longer-in.ts']) {
+      const text = readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+      expect(text, file).toMatch(/alsoClear: \[.*\.\.\.groupSteps\(/);
+    }
+    const steps = readFileSync(path.resolve(__dirname, '../group-steps.ts'), 'utf8');
+    expect(steps).toContain('forgetLeagueAsk(groupId)');
+    expect(steps).toContain('forgetGoalSent(groupId)');
+  });
+});

@@ -33,6 +33,16 @@ export const LICENCES_COPY = Object.freeze({
   noFile: (licence: string) => `This package ships no licence file. Its licence is ${licence}.`,
   /** The sheet, for a package with neither a licence file nor a declared licence. */
   noFileOrLicence: 'This package ships no licence file and declares no licence.',
+  /** The row above the packages: where the pictures and steps of the moves come from. */
+  moves: 'Pictures and steps of the moves',
+  movesSummary: 'wger, under open licences',
+  movesHint: 'Shows where they come from and their licences.',
+  movesText: [
+    'Some moves show a picture or written steps from wger, an open exercise database (wger.de).',
+    'The people who made them let anyone share them under one of these licences: CC BY-SA 3.0, CC BY-SA 4.0, CC BY 4.0, CC0 or ODbL.',
+    'Under each one is who made it and its licence. Tap that line to read the licence’s address.',
+    'Pictures are shown as they were made, whole. Steps are shown as plain text.',
+  ].join('\n\n'),
   /** The sheet's close button. */
   close: 'Close',
 });

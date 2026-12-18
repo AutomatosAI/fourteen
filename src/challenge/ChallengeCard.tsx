@@ -11,9 +11,10 @@ import { isApiError, userMessage } from '../api/errors';
 import { useGroupClient } from '../group/use-on-screen';
 import { longDate } from '../lib/calendar';
 import { useOneAtATime } from '../lib/one-at-a-time';
+import { liveNow } from '../session/generation';
 import { useWhoSees } from '../sharing/use-who-sees';
 import { useTokens } from '../styles/theme';
-import type { Challenge } from '../today/schemas';
+import type { Challenge, Today } from '../today/schemas';
 import { WhoSees } from '../today/WhoSees';
 import { Button, Card, Text, useToast } from '../ui';
 import { swapChallenge } from './api';
@@ -31,7 +32,14 @@ function useSwap() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => swapChallenge(client),
-    onSuccess: (today) => queryClient.setQueryData(queryKeys.today(groupId), today),
+    onMutate: liveNow,
+    // an answer that comes after the person left writes nothing, nor makes a Today that is not held
+    onSuccess: (today, _asked, live) => {
+      if (!live()) return;
+      queryClient.setQueryData<Today>(queryKeys.today(groupId), (was) =>
+        was === undefined ? was : today,
+      );
+    },
   });
 }
 

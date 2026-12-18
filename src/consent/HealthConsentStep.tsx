@@ -3,7 +3,8 @@
 // the lines the person has not agreed to (wording.ts addedSince: the health lines, and the photo
 // lines too for a person who agreed before photos), then Agree (POST /v1/consent "2027-03") or Not
 // now. Agreeing reads the person again and then calls onAgreed, which turns on only the switch the
-// person touched. Not now changes nothing.
+// person touched. Not now changes nothing. `words` is what it says round the lines: the sheets' own
+// ("Agree and turn it on") unless named, as the card on Today, which turns nothing on, names its own.
 
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -13,7 +14,7 @@ import { useRefreshPerson } from '../onboarding/use-me';
 import { useTokens } from '../styles/theme';
 import { Button, Text, useAnnounce } from '../ui';
 import { agree, agreeRefusal } from './consent';
-import { CONSENT_VERSION, HEALTH_CONSENT_COPY } from './strings';
+import { CONSENT_VERSION, HEALTH_CONSENT_COPY, type AddedLinesCopy } from './strings';
 import { addedSections, addedSince } from './wording';
 
 const LINE_LEVEL = 4;
@@ -23,6 +24,8 @@ export type HealthConsentStepProps = Readonly<{
   agreed: string | null;
   /** The wording to agree to: the health one ("2027-03") unless named (steps and distance: "2027-04"). */
   version?: string;
+  /** What it says round the lines; the sheets' words unless named. */
+  words?: AddedLinesCopy;
   onAgreed: () => void;
   onClose: () => void;
 }>;
@@ -56,6 +59,7 @@ function Sections({
 export function HealthConsentStep({
   agreed,
   version = CONSENT_VERSION,
+  words = HEALTH_CONSENT_COPY,
   onAgreed,
   onClose,
 }: HealthConsentStepProps) {
@@ -76,10 +80,10 @@ export function HealthConsentStep({
   return (
     <>
       <Text variant="title" level={3} accessibilityRole="header">
-        {HEALTH_CONSENT_COPY.title}
+        {words.title}
       </Text>
       <Text level={LINE_LEVEL} tone="muted">
-        {HEALTH_CONSENT_COPY.intro}
+        {words.intro}
       </Text>
       <Sections agreed={agreed} version={version} />
       {problem === null ? null : (
@@ -87,8 +91,8 @@ export function HealthConsentStep({
           {problem}
         </Text>
       )}
-      <Button label={HEALTH_CONSENT_COPY.agree} onPress={onAgree} busy={busy} fullWidth />
-      <Button label={HEALTH_CONSENT_COPY.notNow} variant="ghost" onPress={onClose} fullWidth />
+      <Button label={words.agree} onPress={onAgree} busy={busy} fullWidth />
+      <Button label={words.notNow} variant="ghost" onPress={onClose} fullWidth />
     </>
   );
 }

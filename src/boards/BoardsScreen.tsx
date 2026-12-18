@@ -9,9 +9,11 @@
 // figure that counts, so it has no Week or Season of its own. Steps and Distance join the same way
 // while someone shares them (activity-board.ts): never a score, never the crown. Over the rows sit
 // the charts: the season race, this week split into its parts, and the group's target (RaceCard,
-// SplitCard), drawn only from what the server sent: nobody who does not share, or stepped back.
+// SplitCard), drawn only from what the server sent: nobody who does not share, or stepped back. Beside
+// the group's own boards is the League view (PRD-004 US-408, src/league/LeagueView.tsx), chosen at the
+// top, or opened by a tap (its params: src/league/params.ts); a server before leagues offers neither.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, View, type ViewToken } from 'react-native';
 
 import { PLACE_COPY } from '../places/strings';
@@ -25,6 +27,11 @@ import { WhoSees } from '../today/WhoSees';
 import { SteppedBackCard } from '../sharing/SteppedBackCard';
 import { useWhoSees } from '../sharing/use-who-sees';
 import { useActivityGroup, useActivityShareSync } from '../activity-share/use-activity-share';
+import { CountAskCard } from '../league/CountMeIn';
+import { LeagueView } from '../league/LeagueView';
+import type { BoardsView } from '../league/params';
+import { LEAGUE_COPY } from '../league/strings';
+import { useLeague } from '../league/use-league';
 import { useBoards } from './use-boards';
 import { boardLine, boardNote, notSharingRows, pinnedRow, type BoardRow } from './board-view';
 import { BoardRowView, NotSharingRowView } from './BoardRowView';
@@ -38,6 +45,10 @@ import { isShareBoard, shownChoices, shownOf, shownRows } from './weight-board';
 const PERIODS = [
   { value: 'week', label: BOARDS_COPY.week },
   { value: 'season', label: BOARDS_COPY.season },
+] as const;
+const VIEWS = [
+  { value: 'group', label: LEAGUE_COPY.group },
+  { value: 'league', label: LEAGUE_COPY.league },
 ] as const;
 type Choice = Readonly<{ period: Period; measure: Shown }>;
 
@@ -74,6 +85,7 @@ function BoardHead(props: {
     <View style={{ gap: spacing.space3, paddingBottom: spacing.space2 }}>
       {props.outOfDate ? <OutOfDateNote words={BOARDS_COPY.outOfDate} /> : null}
       <SteppedBackCard />
+      <CountAskCard />
       <RaceCard boards={boards} />
       <SplitCard boards={boards} />
       <GroupTargetCard />
@@ -149,18 +161,66 @@ function Board({ boards, outOfDate }: { readonly boards: Boards; readonly outOfD
   );
 }
 
-export function BoardsScreen() {
+/** Which of the two views is on screen: the one picked, or the League once a tap opens it. */
+function useBoardsView(leagueAt: string | null) {
+  const league = useLeague();
+  const [view, setView] = useState<BoardsView>('group');
+  const { refetch } = league.query;
+  const { offered } = league;
+  useEffect(() => {
+    if (leagueAt === null) return;
+    setView('league');
+  }, [leagueAt]);
+  useEffect(() => {
+    // a tap is about something new: the table is read again, once there is one to read
+    if (leagueAt !== null && offered) void refetch();
+  }, [leagueAt, offered, refetch]);
+  return { league, view: offered ? view : 'group', setView } as const;
+}
+
+function ViewChoice(props: {
+  readonly view: BoardsView;
+  readonly onView: (view: BoardsView) => void;
+}) {
+  const { spacing } = useTokens();
+  return (
+    <View style={{ paddingHorizontal: spacing.space4, paddingBottom: spacing.space3 }}>
+      <SegmentedControl
+        options={VIEWS}
+        value={props.view}
+        onChange={props.onView}
+        accessibilityLabel={LEAGUE_COPY.viewLabel}
+      />
+    </View>
+  );
+}
+
+export function BoardsScreen({ leagueAt = null }: { readonly leagueAt?: string | null }) {
   const query = useBoards();
+  const { league, view, setView } = useBoardsView(leagueAt);
   useActivityShareSync(useActivityGroup());
   const { spacing } = useTokens();
   const boards = query.data;
+  const choice = league.offered ? <ViewChoice view={view} onView={setView} /> : null;
+  if (view === 'league') {
+    return (
+      <Screen edges={TAB_SCREEN_EDGES}>
+        <Header title={PLACE_COPY.boards.label} root />
+        <GroupSwitcher />
+        {choice}
+        <LeagueView read={league} />
+      </Screen>
+    );
+  }
   if (boards !== undefined && boards.end !== null) {
     return (
       <Screen edges={TAB_SCREEN_EDGES} scroll>
         <Header title={PLACE_COPY.boards.label} root />
         <GroupSwitcher />
+        {choice}
         <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
           {query.isRefetchError ? <OutOfDateNote words={BOARDS_COPY.outOfDate} /> : null}
+          <CountAskCard />
           <SeasonEnd boards={boards} end={boards.end} />
         </View>
       </Screen>
@@ -170,6 +230,7 @@ export function BoardsScreen() {
     <Screen edges={TAB_SCREEN_EDGES}>
       <Header title={PLACE_COPY.boards.label} root />
       <GroupSwitcher />
+      {choice}
       {boards === undefined ? (
         <DayStates query={query} loading={DAY_STATE_COPY.loadingBoards} />
       ) : (

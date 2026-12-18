@@ -8,6 +8,7 @@ import type { PersonId } from '../people/ids.js';
 import type { PhotoRef } from '../photos/store.js';
 import type { AgentIds } from '../settings.js';
 import { coachOfAgent, type Coach } from './coaches.js';
+import { isAheadLine, type AheadType } from './ahead-data.js';
 import { isEveryDayLine, type EveryDayType } from './event-data.js';
 import type { EventLine } from './events-store.js';
 import type { RosterEntry } from './rooms-store.js';
@@ -147,8 +148,15 @@ const checkInView = (line: CheckInLine, roster: Roster): Readonly<Record<string,
   photo: line.data.photo ?? null,
 });
 
-function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string, unknown>> {
-  if (isEveryDayLine(line)) return everyDayView(line, roster);
+/** A line of PRD-004: with its member when it is a member's. */
+function aheadView(line: Extract<EventLine, Readonly<{ type: AheadType }>>, roster: Roster): Readonly<Record<string, unknown>> {
+  if (line.type === 'week_planned' || line.type === 'big_night') return { member: roster.member(line.memberId), ...line.data };
+  return { ...line.data };
+}
+
+type FirstLine = Exclude<EventLine, Readonly<{ type: EveryDayType | AheadType }>>;
+
+function firstView(line: FirstLine, roster: Roster): Readonly<Record<string, unknown>> {
   switch (line.type) {
     case 'check_in':
       return checkInView(line, roster);
@@ -165,6 +173,11 @@ function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string,
     case 'season':
       return { startsOn: line.data.startsOn, endsOn: line.data.endsOn };
   }
+}
+
+function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string, unknown>> {
+  if (isEveryDayLine(line)) return everyDayView(line, roster);
+  return isAheadLine(line) ? aheadView(line, roster) : firstView(line, roster);
 }
 
 export function eventItemOf(line: EventLine, roster: Roster): EventItem {

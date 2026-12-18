@@ -1,5 +1,6 @@
 // Settings' Notifications, the push rows (US-116, C-18), under the daily dry question (whose time
-// stays the phone's own): "Friends' check-ins" (a switch) and "Quiet hours" (from, to, or off) with
+// stays the phone's own): "Friends' check-ins" and, from a server with it, "Friends training now"
+// (PRD-004 US-413), each a switch, and "Quiet hours" (from, to, or off) with
 // "On the group's clock" under it, because the server keeps them on the group's clock. Both on
 // GET and PUT /v1/me/notifications (use-notifications.ts). The group's mute is Group settings'.
 
@@ -10,6 +11,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useTokens } from '../styles/theme';
+import { FRIENDS_TRAINING_COPY } from '../training-now/strings';
 import { Button, IconButton, ListRow, Sheet, SwitchRow, Text } from '../ui';
 import { moved, quietOn, type QuietEnd } from './quiet-hours';
 import type { Notifications, QuietHours } from './schemas';
@@ -105,6 +107,14 @@ export function NotificationRows() {
         value={settings.friendsCheckIns}
         onChange={(friendsCheckIns) => save.mutate({ ...settings, friendsCheckIns })}
       />
+      {settings.friendsTrainingNow === undefined ? null : (
+        <SwitchRow
+          title={FRIENDS_TRAINING_COPY.title}
+          detail={FRIENDS_TRAINING_COPY.detail}
+          value={settings.friendsTrainingNow}
+          onChange={(friendsTrainingNow) => save.mutate({ ...settings, friendsTrainingNow })}
+        />
+      )}
       <ListRow
         title={PUSH_COPY.quietHours}
         summary={PUSH_COPY.groupClock}

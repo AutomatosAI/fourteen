@@ -21,7 +21,8 @@ import {
 } from './ask';
 import { ASK_COPY } from './strings';
 
-function Choice<T extends string | number>(props: ChoiceProps<T>) {
+/** One question with its answers as pills, one picked (the dinners' and the programme's forms ask with it too). */
+export function Choice<T extends string | number>(props: ChoiceProps<T>) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space2 }}>
@@ -90,7 +91,8 @@ export function WorkoutForm({ choices, onChange }: WorkoutFormProps) {
   );
 }
 
-function Serves({
+/** How many it serves, one at a time. */
+export function Serves({
   value,
   onChange,
 }: Readonly<{ value: number; onChange: (serves: number) => void }>) {

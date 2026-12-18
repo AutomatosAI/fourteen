@@ -11,10 +11,12 @@ import { json } from '../automatos/__tests__/support/fake-core.js';
 import { WORKOUT } from '../book/__tests__/support/fixtures.js';
 import type { ClerkUserId } from '../clerk/index.js';
 import { ACTIVITY_CONSENT_VERSION, CURRENT_CONSENT_VERSION } from '../consent/store.js';
+import { dinnersFor, PROGRAMME } from '../drafts/__tests__/support/ahead.js';
 import { clerkHashOf, ERASED_KEPT_MS } from '../people/erased.js';
 import { bearer, errorOf, harness, type Harness } from './support/harness.js';
-import { block, deleteAll, memberIdOf, postMessage, putToken, report, timeline, tokenFor } from './support/actions.js';
-import type { Someone } from './support/people.js';
+import { block, deleteAll, memberIdOf, postMessage, putSharing, putToken, report, timeline, tokenFor } from './support/actions.js';
+import { countIn, leagueMade } from './support/leagues.js';
+import { agreedToMore, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { answerDry, checkIn, joinsNow, seasonGroup, setClock, setTargets } from './support/season.js';
 import { postPhotoLine, uploaded } from '../photos/__tests__/support/photo-calls.js';
@@ -30,6 +32,7 @@ afterAll(() => db.close());
 const KNOWN_TABLES = [
   'activity_shares',
   'activity_weeks',
+  'big_nights',
   'blocks',
   'book_items',
   'book_shares',
@@ -41,20 +44,31 @@ const KNOWN_TABLES = [
   'coach_threads',
   'coach_turns',
   'consents',
+  'dinner_weeks',
   'draft_receipts',
   'dry_days',
   'erased_accounts',
+  'goal_shares',
   'group_bans',
+  'group_goals',
   'group_rooms',
   'groups',
   'invites',
+  'league_counts',
+  'league_crowns',
+  'league_teams',
+  'leagues',
   'member_targets',
   'members',
+  'move_fetches',
+  'move_pictures',
+  'move_steps',
   'people',
   'photo_blobs',
   'photo_uploads',
   'photos',
   'pint_presses',
+  'programmes',
   'push_days',
   'push_tickets',
   'push_tokens',
@@ -66,7 +80,11 @@ const KNOWN_TABLES = [
   'rooms_owed',
   'round_up_asks',
   'seasons',
+  'training_now',
   'turn_leases',
+  'usage_marks',
+  'usage_totals',
+  'week_plans',
   'weight_shares',
 ];
 
@@ -93,10 +111,12 @@ async function everyRow(): Promise<Map<string, string[]>> {
 
 type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: string }>;
 
-/** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, her week's steps shared, a dry answer, check-ins, a pint, a token, a
+/** Sam, Bob and Ana, with Ana in every table: targets, a shared percent, her week's steps shared, a workout started
+ * with the group told, her week's marks, her place in the league's team and in the goal's total, a dry answer, check-ins, a pint, a token, a
  * message, a photo line and an unused photo, a coach thread, a workout drafted, kept and shared
  * (Sam saves a copy), cheers both ways, a plan, blocks both ways, a report made and two about her
- * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown. */
+ * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown; then her week
+ * planned (a day of it later than tomorrow, so it waits) and a big night told to the group. */
 async function aWeekOfAna(h: Harness): Promise<World> {
   setClock(h, '2027-01-04T06:00:00Z');
   const { sam } = await seasonGroup(h);
@@ -110,12 +130,17 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   expect((await h.request({ method: 'POST', url: '/v1/consent', headers: ana.headers, payload: { version: ACTIVITY_CONSENT_VERSION } })).statusCode).toBe(200);
   const steps = { week: '2027-01-04', total: 8100, start: true };
   expect((await h.request({ method: 'PUT', url: '/v1/me/activity-share/steps', headers: ana.headers, payload: steps })).statusCode).toBe(200);
+  await agreedToMore(h, ana);
+  expect((await putSharing(h, ana, { checkIns: true, dryDays: true, tellOnCheckIn: true, tellOnStart: true })).statusCode).toBe(200);
+  await inLeagueAndGoal(h, sam, ana);
   setClock(h, '2027-01-04T20:00:00Z');
+  expect((await h.request({ method: 'POST', url: '/v1/training-now', headers: ana.headers })).statusCode).toBe(204);
   await answerDry(h, ana, '2027-01-04');
   for (const who of [sam, ana]) await checkIn(h, who, { startedAt: '2027-01-04T18:00:00Z', minutes: 30, type: 'yoga', source: 'manual' });
   await h.request({ method: 'POST', url: '/v1/pint', headers: ana.headers, payload: { tell: 'group' } });
   await h.request({ method: 'POST', url: '/v1/coaches/trainer/turns', headers: ana.headers, payload: { text: 'Knees?' } });
   await everyDayOfAna(h, sam, ana);
+  await keptOfAna(h, ana);
   const anaPost = (await postMessage(h, ana, { text: ANA_WORDS })).json<{ item: { id: string } }>().item;
   const samPost = (await postMessage(h, sam, { text: 'Good effort all.', replyTo: anaPost.id })).json<{ item: { id: string } }>().item;
   expect((await block(h, ana, bobMember)).statusCode).toBe(204);
@@ -134,8 +159,37 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   await h.roundUps();
   setClock(h, '2027-01-11T12:00:00Z');
   await h.roundUps();
+  await theWeekAheadOfAna(h, ana);
   await h.idle();
   return { sam, bob, ana, anaMember };
+}
+
+/** What Ana's coaches drafted and she kept: the week's dinners and a programme. */
+async function keptOfAna(h: Harness, ana: Someone): Promise<void> {
+  await agreedToMore(h, ana);
+  const dinners = { method: 'PUT', url: '/v1/dinners/2027-01-04', payload: { content: dinnersFor('mon', 'tue'), by: null } } as const;
+  expect((await h.request({ ...dinners, headers: ana.headers })).statusCode).toBe(200);
+  const programme = { method: 'POST', url: '/v1/programmes', payload: { content: PROGRAMME, by: null } } as const;
+  expect((await h.request({ ...programme, headers: ana.headers })).statusCode).toBe(201);
+}
+
+/** Ana's week ahead: a day still waiting, and a big night told. */
+async function theWeekAheadOfAna(h: Harness, ana: Someone): Promise<void> {
+  await agreedToMore(h, ana);
+  const week = { week: '2027-01-11', days: [{ date: '2027-01-15', part: 'evening', type: 'run' }] };
+  expect((await h.request({ method: 'PUT', url: '/v1/week-plan', headers: ana.headers, payload: week })).statusCode).toBe(200);
+  expect((await h.request({ method: 'PUT', url: '/v1/big-nights/2027-01-16', headers: ana.headers, payload: { kind: 'wedding' } })).statusCode).toBe(204);
+}
+
+/** The group's league, in which Ana counts, and its goal, to which she adds (PRD-004). */
+async function inLeagueAndGoal(h: Harness, sam: Someone, ana: Someone): Promise<void> {
+  await agreedToMore(h, ana);
+  await leagueMade(h, sam);
+  await countIn(h, ana);
+  const goal = { title: 'Porto trip', currency: '€', target: 40 };
+  expect((await h.request({ method: 'PUT', url: '/v1/groups/current/goal', headers: sam.headers, payload: goal })).statusCode).toBe(200);
+  const share = { amount: 54, currency: '€', start: true };
+  expect((await h.request({ method: 'PUT', url: '/v1/me/goal-share', headers: ana.headers, payload: share })).statusCode).toBe(200);
 }
 
 /** Ana's part B: a draft (its conversation never kept here, erased in Automatos by her id), a
@@ -170,8 +224,15 @@ describe('the erase test: delete all leaves no trace', () => {
       'challenges',
       'erased_accounts',
       'group_bans',
+      'group_goals',
       'groups',
       'invites',
+      'move_fetches', // pictures of the moves: about no person (PRD-004 US-414)
+      'move_pictures',
+      'move_steps',
+      'league_crowns',
+      'league_teams',
+      'leagues',
       'photo_blobs',
       'push_days',
       'report_pictures',
@@ -180,6 +241,7 @@ describe('the erase test: delete all leaves no trace', () => {
       'round_up_asks',
       'seasons',
       'turn_leases',
+      'usage_totals',
     ];
     expect(holding.sort()).toEqual(KNOWN_TABLES.filter((table) => !neverHers.includes(table)).sort());
   });

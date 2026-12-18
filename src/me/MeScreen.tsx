@@ -8,7 +8,9 @@
 // Each figure says who sees it, by the person's switches (src/sharing/who-sees.ts, US-117). "What
 // the group sees" opens from Settings; "What Auto knows about me" is a later story's screen. After
 // a failed refresh the month stays under the out-of-date line. With several groups (PRD-003
-// US-301) the month, the tiles and the line are the group on screen's. Under the tiles, Your weeks
+// US-301) the month, the tiles and the line are the group on screen's. Under the month, Your
+// training (TrainingCard): today, this week or this month, as rings, and the week as a picture to
+// share (src/wrapped). Under the tiles, Your weeks
 // and your bests (ProgressCards), only the person's; under the weight choice, the steps and
 // distance shares for the group on screen (src/activity-share), off until the person turns one on.
 
@@ -19,6 +21,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useBoards } from '../boards/use-boards';
 import { DrinksTile } from '../drinks/DrinksTile';
+import { useMoneySeen } from '../goal/use-money-seen';
 import { HealthMoreCards } from '../health-more/HealthMoreCards';
 import { routes } from '../navigation/routes';
 import { useSharing } from '../sharing/use-sharing';
@@ -38,11 +41,13 @@ import { Card, Header, ListRow, OutOfDateNote, Screen, Text } from '../ui';
 import { WeightChoice } from '../weight-share/WeightChoice';
 import { ActivityShareCard } from '../activity-share/ActivityShareCard';
 import { WeightTile } from '../weight/WeightTile';
+import { ShareYourWeek } from '../wrapped/WrappedOffer';
 import { monthCells, monthOf } from './month';
 import { MonthCard } from './MonthCard';
 import { ProgressCards } from './ProgressCards';
 import { ME_COPY } from './strings';
 import { meTiles, type Tile } from './tiles';
+import { TrainingCard } from './TrainingCard';
 import { useMyDays } from './use-my-days';
 
 function TileView({ tile }: { readonly tile: Tile }) {
@@ -102,13 +107,16 @@ function Tiles({ today }: { readonly today: Today | undefined }) {
   const { spacing } = useTokens();
   const boards = useBoards();
   const sharing = useSharing().data;
+  const moneySeen = useMoneySeen();
   return (
     <View style={[styles.tiles, { gap: spacing.space3 }]}>
       {meTiles(today, boards.data, sharing).map((tile) => (
         <TileView key={tile.key} tile={tile} />
       ))}
       {today === undefined ? null : <WeightTile seasonStartsOn={today.season.startsOn} />}
-      {today?.dry.doing === true ? <DrinksTile dryDays={today.dry.seasonDays} /> : null}
+      {today?.dry.doing === true ? (
+        <DrinksTile dryDays={today.dry.seasonDays} moneySeen={moneySeen} />
+      ) : null}
     </View>
   );
 }
@@ -141,7 +149,11 @@ export function MeScreen() {
         {today.data === undefined ? (
           <DayStates query={today} loading={DAY_STATE_COPY.loadingMonth} />
         ) : (
-          <Month today={today.data.date} />
+          <>
+            <Month today={today.data.date} />
+            <TrainingCard today={today.data} />
+            <ShareYourWeek today={today.data} readAt={today.dataUpdatedAt} />
+          </>
         )}
         <Tiles today={today.data} />
         <ProgressCards doingDry={today.data?.dry.doing ?? true} />

@@ -65,7 +65,7 @@ export async function marksOf(db: Db, personId: PersonId, groupIds: readonly str
                        WHERE e.group_id = g.id AND e.removed_at IS NULL AND chat_line_shown(e.type, e.member_id)
                          AND NOT EXISTS (SELECT 1 FROM members m WHERE m.id = e.member_id AND (m.person_id = $2
                                OR EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = $2 AND b.blocked_id = m.person_id)
-                               OR (e.type IN ('book', 'plan', 'challenge_done')
+                               OR (e.type IN ('book', 'plan', 'challenge_done', 'week_planned', 'big_night')
                                    AND EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = m.person_id AND b.blocked_id = $2))))
                        ORDER BY e.created_at DESC, e.id DESC LIMIT 1), '') AS line,
             coalesce((SELECT r.changed_seq FROM group_rooms r WHERE r.group_id = g.id), 0)::text AS changed

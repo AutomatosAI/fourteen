@@ -8,10 +8,10 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { LineChart, type ChartLine } from '../charts/LineChart';
+import { useRivalColour } from '../charts/rival-colour';
 import { Legend } from '../charts/Legend';
 import { CHART_COPY } from '../charts/strings';
 import { useRoles, useTokens } from '../styles/theme';
-import { avatarRole } from '../ui/avatar-fill';
 import { Card, SegmentedControl, Text } from '../ui';
 import { raceOf, racePicked, raceSummary, WEEK_TOP, type Race, type RaceMode } from './race';
 import type { Boards } from './schemas';
@@ -25,10 +25,11 @@ const MODES = [
 
 function useLines(race: Race): readonly ChartLine[] {
   const roles = useRoles();
+  const rival = useRivalColour();
   return race.lines.map((line) => ({
     key: line.key,
     values: line.values,
-    colour: line.you ? roles.session : roles[avatarRole(line.name)],
+    colour: line.you ? roles.session : rival(line.name),
     strong: line.you,
   }));
 }

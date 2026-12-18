@@ -1,5 +1,6 @@
 // User-facing copy for drinks not had and money kept (PRD-002 US-208). "About", because it is
-// worked out from a usual week. Never sent, and the words say so.
+// worked out from a usual week. The usual week is never sent, and the words say so; the money kept goes
+// only when the person adds it to the group's goal (src/goal).
 
 export const DRINKS_COPY = Object.freeze({
   row: 'Drinks not had',
@@ -26,6 +27,9 @@ export const DRINKS_COPY = Object.freeze({
   /** While the figure is under one drink: no "About 0". */
   noneYet: 'Nothing to count yet. Each dry day adds to it.',
   tileLabel: 'Over your dry days',
+  /** Each half of the tile, when different people see them. */
+  drinks: 'Drinks',
+  money: 'Money kept',
 });
 
 /** The money as Me says it: the sign, then the whole amount ("€54"). */

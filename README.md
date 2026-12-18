@@ -24,7 +24,12 @@ The full app (PRD-003): up to five groups for one person; Step back (off the boa
 chat); a weight percent shared with a group, if the person chooses, never the kilos; two more
 coaches, Physio and Sleep; the week's averages sent to a coach with a private message, if the person
 chooses; a card that offers a kind way out; the group chat live; home-screen widgets; and the
-store's age signal, read on the phone. Real trainers are a later phase.
+store's age signal, read on the phone.
+The week ahead (PRD-004): a suggested week to keep or change, and the group's week with "Me too"; big
+nights marked ahead; a week of dinners from Chef with one shopping list; programmes from Trainer that
+step up; "Training now"; pictures of how to do a move; a picture of your week to share; leagues
+between groups; and a group's goal, a tally of money kept that the app never holds or moves. Real
+trainers are a later phase.
 
 ## Where things are
 
@@ -32,6 +37,8 @@ store's age signal, read on the phone. Real trainers are a later phase.
 - `docs/prd/PRD-002-EVERY-DAY.md`: the every-day features.
 - `docs/prd/PRD-003-THE-FULL-APP.md`: several groups, Step back, the percent, the two new coaches, the
   live chat, the widgets and the rest of the full app.
+- `docs/prd/PRD-004-THE-WEEK-AHEAD.md`: planning the week, big nights, dinners, programmes, leagues and
+  the group's goal.
 - `docs/design/`: the design's tokens and vectors, and how its step names map onto the app's.
 - `docs/persona/`: the personas of the five agents (Auto, Trainer, Chef, Physio, Sleep), as they are
   given to Automatos.

@@ -25,7 +25,7 @@ import { groupAskOf, queryWithoutGroup, type GroupAsk } from './which-group.js';
 
 export type ChatDeps = Pick<
   AppDeps,
-  'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'now' | 'tuning' | 'safety' | 'push' | 'later' | 'photos' | 'consents'
+  'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'now' | 'tuning' | 'safety' | 'push' | 'later' | 'photos' | 'consents' | 'usage'
 > &
   Readonly<{ reads: SharedReads }>;
 

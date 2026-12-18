@@ -21,6 +21,14 @@ export const CONSENT_VERSION = '2027-03';
  */
 export const ACTIVITY_VERSION = '2027-04';
 
+/**
+ * The wording that names the week ahead ("2027-05", PRD-004 section 9): "2027-04" with the lines on
+ * the week plan, big nights, dinners, programmes, leagues, the goal's figure, "training now" and the
+ * weekly marks. A new person agrees to it at the start (firstRunVersion); a person already in is shown
+ * its lines once, on Today, and again at the first switch that needs it.
+ */
+export const MORE_VERSION = '2027-05';
+
 /** The wording that added photos: what the photo step agrees to (the server still takes it). */
 export const PHOTOS_VERSION = '2027-02';
 
@@ -93,6 +101,8 @@ export type AddedLines = Readonly<{
   groupSees: readonly string[];
   serversKeep: readonly string[];
   coachesRead: readonly string[];
+  /** What it names as staying on the phone (since "2027-05"); absent = nothing new. */
+  stays?: readonly string[];
 }>;
 
 export const PHOTO_LINES: AddedLines = Object.freeze({
@@ -136,6 +146,32 @@ export const ACTIVITY_LINES: AddedLines = Object.freeze({
   coachesRead: Object.freeze([]),
 });
 
+/**
+ * What "2027-05" added to "2027-04" (PRD-004 section 9). Every switch named here stays off until the
+ * person turns it on, but the weekly marks, which stop in Settings.
+ */
+export const MORE_LINES: AddedLines = Object.freeze({
+  groupSees: Object.freeze([
+    'The days you plan to train in a week, and a big night you choose to tell them about',
+    'That you started a workout, if you switch that on',
+    'The total kept towards your group’s goal and how many add to it, if you add your money kept. If only you add to it, the total is your figure',
+    'If your group is in a league and you say “Count me in”, your score counts in the team’s average, which the other groups see. They never see your name or your figures',
+  ]),
+  serversKeep: Object.freeze([
+    'The days you plan to train, for a few days after each. A big night you tell a group about, for two days after it. Chef’s dinners for your week, for two weeks after it. Your programmes, until you delete them',
+    'If you add your money kept to a group’s goal: that one figure, while you add it. Never what you drink or what it costs',
+    'Each week, whether you opened Fourteen, checked in by hand, answered the dry question and talked to a coach. After the week we keep only totals with no names. You can stop it in Settings',
+  ]),
+  coachesRead: Object.freeze([
+    'The days your group can see you plan to train, and a big night you tell them about, by the day’s name: in Auto’s Sunday round-up, and when someone asks a coach in Group. They go through Automatos AI. Never your goal’s figure, and never a big night you keep to yourself',
+  ]),
+  stays: Object.freeze([
+    'A big night you keep to yourself',
+    'Your shopping list’s ticks',
+    'How far you have stepped up a programme, and whether you did every rep',
+  ]),
+});
+
 /** Nothing added: the wording as "2027-01" had it. */
 export const NOTHING_ADDED: AddedLines = Object.freeze({
   groupSees: Object.freeze([]),
@@ -165,4 +201,19 @@ export const HEALTH_CONSENT_COPY = Object.freeze({
   agree: 'Agree and turn it on',
   notNow: 'Not now',
   notNowNote: 'Nothing changed. It stays off.',
+});
+
+/** The words round the lines a person has not agreed to yet (HealthConsentStep `words`). */
+export type AddedLinesCopy = Readonly<Record<'title' | 'intro' | 'agree' | 'notNow', string>>;
+
+/**
+ * The same lines on Today, once, for a person already in (PRD-004 section 9): agreeing there turns
+ * no switch on, but the weekly count starts with it, and the words say both.
+ */
+export const MORE_CARD_COPY: AddedLinesCopy = Object.freeze({
+  title: 'New in what you agree to',
+  intro:
+    'We added these lines for what’s new in Fourteen. Agreeing turns no switch on. The weekly count starts when you agree, and stops in Settings whenever you like.',
+  agree: 'Agree',
+  notNow: 'Not now',
 });

@@ -23,7 +23,10 @@ export type Platform = 'ios' | 'android';
 /** Quiet hours as minutes of the group's day, or null for none. */
 export type Quiet = Readonly<{ from: number; to: number }> | null;
 
-export type PersonSettings = Readonly<{ friendsCheckIns: boolean; quiet: Quiet }>;
+export type PersonSettings = Readonly<{ friendsCheckIns: boolean; friendsTrainingNow: boolean; quiet: Quiet }>;
+
+/** A change to them: `friendsTrainingNow` left out stays as it is (an older app does not send it). */
+export type SettingsChange = Omit<PersonSettings, 'friendsTrainingNow'> & Readonly<{ friendsTrainingNow?: boolean }>;
 
 /** A current member as push sees them. */
 export type Listener = Readonly<{
@@ -54,7 +57,8 @@ export interface PushStore {
   dropToken(token: string): Promise<void>;
   tokensOf(personIds: readonly PersonId[]): Promise<ReadonlyMap<PersonId, readonly string[]>>;
   settingsOf(personId: PersonId): Promise<PersonSettings>;
-  setSettings(personId: PersonId, settings: PersonSettings): Promise<void>;
+  /** Sets them, and answers them as they are then. */
+  setSettings(personId: PersonId, change: SettingsChange): Promise<PersonSettings>;
   /** The group's current members, with what push needs; `about` is the person a push is about. */
   listenersIn(groupId: string, about: PersonId | null): Promise<Listener[]>;
   /** Counts a push for the person, unless it is over the day's cap or inside its kind's gap. */
@@ -71,6 +75,7 @@ export interface PushStore {
 
 const SettingsRow = z.object({
   friends_check_ins: z.boolean(),
+  friends_training_now: z.boolean(),
   quiet_on: z.boolean(),
   quiet_from: z.number().int(),
   quiet_to: z.number().int(),
@@ -91,7 +96,22 @@ const TicketRow = z.object({ ticket_id: z.string(), person_id: z.string().refine
 const LOCK_PERSON = "SELECT pg_advisory_xact_lock(hashtextextended('fourteen.pushes:' || $1::text, 0))";
 
 function settingsOfRow(row: z.infer<typeof SettingsRow>): PersonSettings {
-  return { friendsCheckIns: row.friends_check_ins, quiet: row.quiet_on ? { from: row.quiet_from, to: row.quiet_to } : null };
+  const quiet = row.quiet_on ? { from: row.quiet_from, to: row.quiet_to } : null;
+  return { friendsCheckIns: row.friends_check_ins, friendsTrainingNow: row.friends_training_now, quiet };
+}
+
+const SETTINGS_COLUMNS = 'friends_check_ins, friends_training_now, quiet_on, quiet_from, quiet_to';
+
+async function setSettings(db: Db, personId: PersonId, change: SettingsChange): Promise<PersonSettings> {
+  const { friendsCheckIns, friendsTrainingNow = null, quiet } = change;
+  const result = await db.query(
+    `UPDATE people SET friends_check_ins = $2, quiet_on = $3,
+            quiet_from = coalesce($4, quiet_from), quiet_to = coalesce($5, quiet_to),
+            friends_training_now = coalesce($6, friends_training_now)
+      WHERE id = $1 RETURNING ${SETTINGS_COLUMNS}`,
+    [personId, friendsCheckIns, quiet !== null, quiet?.from ?? null, quiet?.to ?? null, friendsTrainingNow],
+  );
+  return settingsOfRow(SettingsRow.parse(result.rows[0]));
 }
 
 async function putToken(db: Db, personId: PersonId, token: string, platform: Platform, at: Date): Promise<void> {
@@ -120,7 +140,7 @@ async function tokensOf(db: Db, personIds: readonly PersonId[]): Promise<Readonl
 
 async function listenersIn(db: Db, groupId: string, about: PersonId | null): Promise<Listener[]> {
   const result = await db.query(
-    `SELECT m.person_id, m.id AS member_id, m.muted, p.friends_check_ins, p.quiet_on, p.quiet_from, p.quiet_to,
+    `SELECT m.person_id, m.id AS member_id, m.muted, p.friends_check_ins, p.friends_training_now, p.quiet_on, p.quiet_from, p.quiet_to,
             EXISTS (SELECT 1 FROM consents c WHERE c.person_id = m.person_id AND c.version = ANY($2::text[])
                       AND c.automatos_recorded_at IS NOT NULL) AS agreed,
             (p.erasing_at IS NOT NULL) AS erasing,
@@ -207,15 +227,10 @@ export function createPushStore(db: Db): PushStore {
     dropToken: (token: string) => run('DELETE FROM push_tokens WHERE token = $1', [token]),
     tokensOf: (personIds: readonly PersonId[]) => tokensOf(db, personIds),
     settingsOf: async (personId: PersonId): Promise<PersonSettings> => {
-      const result = await db.query('SELECT friends_check_ins, quiet_on, quiet_from, quiet_to FROM people WHERE id = $1', [personId]);
+      const result = await db.query(`SELECT ${SETTINGS_COLUMNS} FROM people WHERE id = $1`, [personId]);
       return settingsOfRow(SettingsRow.parse(result.rows[0]));
     },
-    setSettings: (personId: PersonId, settings: PersonSettings) =>
-      run(
-        `UPDATE people SET friends_check_ins = $2, quiet_on = $3,
-                quiet_from = coalesce($4, quiet_from), quiet_to = coalesce($5, quiet_to) WHERE id = $1`,
-        [personId, settings.friendsCheckIns, settings.quiet !== null, settings.quiet?.from ?? null, settings.quiet?.to ?? null],
-      ),
+    setSettings: (personId: PersonId, change: SettingsChange) => setSettings(db, personId, change),
     listenersIn: (groupId: string, about: PersonId | null) => listenersIn(db, groupId, about),
     claim: (ask: Claim) => claim(db, ask),
     keepTickets: (tickets: readonly KeptTicket[], dueAt: Date) => keepTickets(db, tickets, dueAt),

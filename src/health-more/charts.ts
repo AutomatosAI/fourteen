@@ -1,18 +1,25 @@
-// What each health kind's chart on Me draws, and says in words (US-210, shown only to the person):
-// steps a day for the last 7 days with today marked; km in sessions for the last 4 weeks with this
-// week marked; hours asleep a night and resting heart rate for the last 14 days, each against the
-// usual range in the two weeks before the season (series.ts). Every figure is read on the phone and
-// never leaves it. No verdict, no target. Pure.
+// What each health kind's chart on Me draws, and says in words (US-210, shown only to the person),
+// for the span the switch is on (src/charts/periods.ts):
+// - today: no chart, the figures alone;
+// - this week: the last 7 days, steps, km in sessions and hours asleep as bars with today marked,
+//   resting heart rate as a line;
+// - this month: the last 30 days as a line, km in sessions as the last 4 weeks' bars.
+// Sleep and resting heart rate are each against the usual range in the two weeks before the season
+// (series.ts). Every figure is read on the phone and never leaves it. No verdict, no target. Pure.
 
+import type { Period } from '../charts/periods';
 import { CHART_COPY } from '../charts/strings';
 import { longDate, monthName, partsOf, weekdayName } from '../lib/calendar';
-import type { Found } from './read';
-import type { Band, Series } from './series';
+import type { Distance, Found } from './read';
+import { lastOf, STEP_DAYS, type Band, type Series } from './series';
 import { HEALTH_CHART_COPY as WORDS } from './strings';
 import { kilometres, onePlace, wholeNumber } from './words';
 
 const SHORT = 3;
 const METRES_A_KM = 1000;
+/** A longer chart than this names every seventh day, counted back from today, or labels touch. */
+const LABELS_MOST = 14;
+const LABEL_EVERY = 7;
 
 export type KindChart = Readonly<{
   shape: 'bars' | 'line';
@@ -25,93 +32,115 @@ export type KindChart = Readonly<{
   /** Each point in words, for the picked one. */
   points: readonly string[];
   hint: string;
+  /** A point is a week, not a day. */
+  weekly: boolean;
 }>;
 
 const lastIndex = (values: readonly unknown[]) => (values.length === 0 ? null : values.length - 1);
-const dayLabel = (day: string) => String(partsOf(day).day);
-const weekLabel = (day: string) => `${partsOf(day).day} ${monthName(day).slice(0, SHORT)}`;
+const dayLabel = (day: string) => `${partsOf(day).day} ${monthName(day).slice(0, SHORT)}`;
 
-function pointsOf(series: Series, say: (value: number) => string): readonly string[] {
+/** A letter a day for a week; "17 Jan" every seventh day for a month. */
+function labelsOf(days: readonly string[]): readonly string[] {
+  if (days.length <= LABELS_MOST) return days.map((day) => weekdayName(day).slice(0, 1));
+  return days.map((day, index) =>
+    (days.length - 1 - index) % LABEL_EVERY === 0 ? dayLabel(day) : '',
+  );
+}
+
+type Say = (value: number) => string;
+
+function pointsOf(series: Series, say: Say): readonly string[] {
   return series.days.map((day, index) => {
     const value = series.values[index] ?? null;
     return WORDS.point(longDate(day), value === null ? WORDS.noFigure : say(value));
   });
 }
 
-function bandWordsOf(band: Band | null, say: (value: number) => string): string | null {
-  return band === null ? null : WORDS.bandWords(say(band.low), say(band.high));
-}
+type DailyInput = Readonly<{
+  series: Series;
+  say: Say;
+  summary: (points: readonly string[], band: string | null) => string;
+  shape: KindChart['shape'];
+  band?: Band | null;
+}>;
 
-function daily(
-  series: Series,
-  band: Band | null,
-  say: (value: number) => string,
-  summary: (points: readonly string[], band: string | null) => string,
-  shape: KindChart['shape'],
-): KindChart {
+function daily({ series, say, summary, shape, band = null }: DailyInput): KindChart {
   const points = pointsOf(series, say);
-  const bandWords = bandWordsOf(band, say);
+  const bandWords = band === null ? null : WORDS.bandWords(say(band.low), say(band.high));
   return {
     shape,
     values: series.values,
-    labels: series.days.map(dayLabel),
+    labels: labelsOf(series.days),
     marked: lastIndex(series.values),
     band,
     bandWords,
     summary: summary(points, bandWords),
     points,
     hint: CHART_COPY.adjustHintDays,
+    weekly: false,
   };
 }
 
-/** A found kind's chart, or null when it holds nothing to draw. */
-export function chartOf(found: Found): KindChart | null {
+const km = (metres: number) => Math.round((metres / METRES_A_KM) * 10) / 10;
+
+/** Km in sessions for the last 4 weeks, this week marked. */
+function distanceByWeek(found: Distance): KindChart {
+  const points = found.weeks.map((week) =>
+    WORDS.weekOf(dayLabel(week.startsOn), kilometres(week.metres)),
+  );
+  return {
+    shape: 'bars',
+    values: found.weeks.map((week) => km(week.metres)),
+    labels: found.weeks.map((week) => dayLabel(week.startsOn)),
+    marked: lastIndex(found.weeks),
+    band: null,
+    bandWords: null,
+    summary: WORDS.distanceSummary(points),
+    points,
+    hint: CHART_COPY.adjustHint,
+    weekly: true,
+  };
+}
+
+function distanceByDay(found: Distance): KindChart {
+  const { days, values } = found.days;
+  const series = { days, values: values.map((value) => (value === null ? null : km(value))) };
+  const say: Say = (value) => WORDS.km(onePlace(value));
+  return daily({ series, say, summary: WORDS.distanceDaysSummary, shape: 'bars' });
+}
+
+/** A found kind's chart over the span, or null when it has no figure to draw there. */
+export function chartOf(found: Found, period: Period): KindChart | null {
+  const chart = period === 'today' ? null : drawnOver(found, period);
+  return chart === null || chart.values.every((value) => value === null) ? null : chart;
+}
+
+function drawnOver(found: Found, period: Exclude<Period, 'today'>): KindChart {
+  const month = period === 'month';
+  const spanOf = (series: Series) => (month ? series : lastOf(series, STEP_DAYS));
+  const bars = month ? 'line' : 'bars';
   switch (found.kind) {
     case 'steps': {
-      const points = pointsOf(found.days, (value) => WORDS.steps(wholeNumber(value)));
-      return {
-        shape: 'bars',
-        values: found.days.values,
-        labels: found.days.days.map((day) => weekdayName(day).slice(0, 1)),
-        marked: lastIndex(found.days.values),
-        band: null,
-        bandWords: null,
-        summary: WORDS.stepsSummary(points),
-        points,
-        hint: CHART_COPY.adjustHintDays,
-      };
+      const say: Say = (value) => WORDS.steps(wholeNumber(value));
+      return daily({ series: spanOf(found.days), say, summary: WORDS.stepsSummary, shape: bars });
     }
-    case 'distance': {
-      const points = found.weeks.map((week) =>
-        WORDS.weekOf(weekLabel(week.startsOn), kilometres(week.metres)),
-      );
-      return {
-        shape: 'bars',
-        values: found.weeks.map((week) => Math.round((week.metres / METRES_A_KM) * 10) / 10),
-        labels: found.weeks.map((week) => weekLabel(week.startsOn)),
-        marked: lastIndex(found.weeks),
-        band: null,
-        bandWords: null,
-        summary: WORDS.distanceSummary(points),
-        points,
-        hint: CHART_COPY.adjustHint,
-      };
-    }
+    case 'distance':
+      return month ? distanceByWeek(found) : distanceByDay(found);
     case 'sleep':
-      return daily(
-        found.nights,
-        found.band,
-        (value) => WORDS.hours(onePlace(value)),
-        WORDS.sleepSummary,
-        'bars',
-      );
+      return daily({
+        series: spanOf(found.nights),
+        say: (value) => WORDS.hours(onePlace(value)),
+        summary: WORDS.sleepSummary,
+        shape: bars,
+        band: found.band,
+      });
     case 'restingHeart':
-      return daily(
-        found.days,
-        found.band,
-        (value) => WORDS.beats(wholeNumber(value)),
-        WORDS.heartSummary,
-        'line',
-      );
+      return daily({
+        series: spanOf(found.days),
+        say: (value) => WORDS.beats(wholeNumber(value)),
+        summary: WORDS.heartSummary,
+        shape: 'line',
+        band: found.band,
+      });
   }
 }

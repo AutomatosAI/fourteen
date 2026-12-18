@@ -28,6 +28,11 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   notifications: queryKeys.notifications(),
   blocks: queryKeys.blocks(),
   book: queryKeys.book(),
+  moves: queryKeys.moves(['Goblet squat']),
+  dinners: queryKeys.dinners('2027-01-18'),
+  programmes: queryKeys.programmes(),
+  weekPlan: queryKeys.weekPlan('2027-01-18'),
+  league: queryKeys.league(),
 };
 
 describe('query keys', () => {
@@ -81,6 +86,16 @@ describe('query keys', () => {
     expect(queryKeys.book()).toEqual(['book']);
   });
 
+  it('keeps the week’s dinners, so the shopping list is there in a shop with no signal', () => {
+    expect(isPersistableKey(SAMPLES.dinners)).toBe(true);
+    expect(queryKeys.dinners('2027-01-18')).toEqual(['dinners', '2027-01-18']);
+  });
+
+  it('keeps the week plan, so who is in is there with no signal', () => {
+    expect(isPersistableKey(SAMPLES.weekPlan)).toBe(true);
+    expect(queryKeys.weekPlan('2027-01-18')).toEqual(['week-plan', '2027-01-18']);
+  });
+
   it('claims no key outside the families', () => {
     expect(familyOf(['workspace'])).toBeNull();
     expect(familyOf(['mine'])).toBeNull();
@@ -119,11 +134,13 @@ describe('the keys about one group', () => {
     notifications: queryKeys.notifications(GROUP),
     blocks: queryKeys.blocks(GROUP),
     book: queryKeys.book(GROUP),
+    weekPlan: queryKeys.weekPlan('2027-01-18', GROUP),
+    league: queryKeys.league(GROUP),
   };
 
   it('are these families: every one about a group, and not the person’s own', () => {
     expect([...GROUP_SCOPED_FAMILIES].sort()).toEqual(Object.keys(FOR_GROUP).sort());
-    for (const name of ['me', 'memories', 'invite'] as const) {
+    for (const name of ['me', 'memories', 'invite', 'dinners'] as const) {
       expect(GROUP_SCOPED_FAMILIES).not.toContain(name);
     }
   });
@@ -162,7 +179,7 @@ describe('the keys about one group', () => {
     /(useQuery|useInfiniteQuery|useSuspenseQuery|fetchQuery|prefetchQuery|setQueryData|getQueryData)(<[^>]*>)?\(/g;
   const BUILDER = /queryKeys\.(\w+)\(([^)]*)\)/;
   /** How many arguments a key that names its group takes. */
-  const NAMED_ARGS: Readonly<Record<string, number>> = { days: 3 };
+  const NAMED_ARGS: Readonly<Record<string, number>> = { days: 3, weekPlan: 2 };
 
   /** Where the call names its key: its first argument, or its options up to the query function. */
   function keyPart(after: string): string {

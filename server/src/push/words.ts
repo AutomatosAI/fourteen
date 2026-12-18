@@ -16,6 +16,9 @@ export const PUSH_KINDS = [
   'challenge_set',
   'cheer',
   'plan',
+  'big_night',
+  'league_crown',
+  'training_now',
 ] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 
@@ -36,4 +39,7 @@ export const PUSH_WORDS = {
   challengeSet: "This week's challenge is up.",
   cheer: (name: string): string => `${name} cheered you on.`,
   plan: (name: string): string => `${name} is training tomorrow. Are you in?`,
+  bigNight: (name: string): string => `${name}'s big night is tonight. Back them.`,
+  leagueCrown: (group: string): string => `${group} took the league crown this week.`,
+  trainingNow: (name: string): string => `${name} is training now. Join in?`,
 } as const;

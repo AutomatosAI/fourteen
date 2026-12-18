@@ -10,6 +10,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { queryKeys } from '../api/query-keys';
+import { forgetGroupNights } from '../big-nights/use-nights';
 import { nextAfterLeaving } from '../group/on-screen';
 import {
   forgetGroupOnPhone,
@@ -18,11 +19,12 @@ import {
   useMyGroups,
   usePickGroup,
 } from '../group/use-on-screen';
-import { cancelReminder } from '../reminders/native';
+import { cancelAllReminders } from '../reminders/native';
 import { appStorage } from '../storage/mmkv';
 import { forgetGroupShare } from '../weight/use-weight';
 import { clearWidgetFor } from '../widgets/use-widget-note';
 import { leaveGroup, removeMember } from './api';
+import { groupSteps } from './group-steps';
 import { clearGroupFromPhone, type ClearStep } from './on-phone';
 import { markLeftHere } from './use-no-longer-in';
 
@@ -50,11 +52,12 @@ export function useLeaveGroup(options: LeaveOptions = {}) {
       return clearGroupFromPhone({
         queryClient,
         storage: appStorage,
-        cancelReminder,
-        alsoClear: options.alsoClear?.(groupId),
+        cancelReminder: cancelAllReminders,
+        alsoClear: [...(options.alsoClear?.(groupId) ?? []), ...groupSteps(groupId)],
         groupId,
         othersLeft: next !== null,
         forgetShare: forgetGroupShare,
+        forgetNights: forgetGroupNights,
         clearWidget: () => clearWidgetFor(groupId),
       });
     },

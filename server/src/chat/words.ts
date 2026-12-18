@@ -6,6 +6,7 @@
 // week number. The only text not written here is a display name, sent as the member wrote it, and
 // always as quoted data (nameAsData): a name is a label to the model, never an instruction.
 
+import type { BigNightKind } from './ahead-data.js';
 import type { CheckInType } from '../scoring/index.js';
 import type { Banter } from './banter.js';
 
@@ -77,9 +78,29 @@ export const FACT_WORDS = {
     onCourse ? "The group's training total is on course." : "The group's training total is behind.",
   dryBar: (onCourse: boolean): string =>
     onCourse ? "The group's dry days total is on course." : "The group's dry days total is behind.",
+  aheadHeading: 'The week ahead:',
+  inTogether: (names: string, day: string): string => `${names} are in on ${day}.`,
   eventsHeading: 'Recent events in the group, oldest first:',
   noEvents: 'Nothing has happened in the group yet.',
 } as const;
+
+/** A big night in words, after "has". */
+export const BIG_NIGHT_WORDS: Readonly<Record<BigNightKind, string>> = {
+  night_out: 'a night out',
+  work_do: 'a work do',
+  wedding: 'a wedding',
+  stag_or_hen: 'a stag or hen',
+  match: 'a match day',
+  birthday: 'a birthday',
+  other: 'a big night',
+};
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+
+/** A date's day by name ("Saturday"): a coach is given no date and no number. */
+export function dayNameOf(date: string): string {
+  return DAY_NAMES[new Date(`${date}T00:00:00Z`).getUTCDay()] ?? '';
+}
 
 export const EVENT_WORDS = {
   checkIn: (name: string, type: CheckInType, selfReported: boolean): string =>
@@ -97,4 +118,9 @@ export const EVENT_WORDS = {
   challengeDoneByGroup: "The whole group did this week's challenge.",
   // No date: a coach is given no date and no number (FR-12).
   season: 'A new season began.',
+  weekPlanned: (name: string): string => `${name} has planned their week.`,
+  bigNight: (name: string, kind: BigNightKind, date: string): string => `${name} has ${BIG_NIGHT_WORDS[kind]} on ${dayNameOf(date)}.`,
+  league: (team: string, league: string): string => `The group ${team} joined the league ${league}.`,
+  leagueCrown: (teams: readonly string[]): string =>
+    teams.length === 1 ? `The group ${teams[0] ?? ''} took the league crown.` : `The groups ${namesInWords(teams)} shared the league crown.`,
 } as const;

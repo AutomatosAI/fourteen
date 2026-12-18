@@ -46,6 +46,11 @@ export const routes = Object.freeze({
   healthPrivacy: '/health-privacy',
   /** The five tabs, in the bar's order (src/places/tabs.ts). */
   today: '/today',
+  /**
+   * Your week ahead (PRD-004 US-401): /today/week?week={Monday} (src/week-plan/paths.ts writes it),
+   * pushed on Today's stack.
+   */
+  week: '/today/week',
   group: '/group',
   boards: '/boards',
   coaches: '/coaches',
@@ -59,12 +64,23 @@ export const routes = Object.freeze({
   coachThread: '/coaches',
   /** Workouts (US-204): the person's own, the group's and the app's, pushed on Coaches's stack. */
   workouts: '/coaches/workouts',
+  /** Ask Trainer for a programme (PRD-004 US-411), from Workouts. */
+  askProgramme: '/coaches/programmes/ask',
+  /** One programme: /coaches/programmes/{id} (src/programmes/programme-path.ts writes it). */
+  programme: '/coaches/programmes',
   /** Recipes (US-205): the same, for recipes. */
   recipes: '/coaches/recipes',
   /** Ask Trainer for a workout (US-204). */
   askTrainer: '/coaches/workouts/ask',
   /** Ask Chef for a recipe (US-205). */
   askChef: '/coaches/recipes/ask',
+  /**
+   * Chef's dinners (PRD-004 US-404): a week's, and one night's recipe at /coaches/dinners/{day}
+   * (src/dinners/paths.ts writes both), pushed on Coaches's stack.
+   */
+  dinners: '/coaches/dinners',
+  /** What can I cook from this? (PRD-004 US-415): a recipe from a photo. */
+  cookFromPhoto: '/coaches/recipes/photo',
   /** One workout or recipe: /coaches/book/{id} (src/book/item-path.ts writes it). */
   bookItem: '/coaches/book',
   /** The workout player (US-204): full screen, over the tabs. */

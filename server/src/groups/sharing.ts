@@ -10,13 +10,13 @@
 // (`Member.switches`), and only their own GET and PUT /v1/me/sharing read those.
 
 /** A member's switches on what the group sees, as they set them. */
-export type Sharing = Readonly<{ checkIns: boolean; dryDays: boolean; tellOnCheckIn: boolean }>;
+export type Sharing = Readonly<{ checkIns: boolean; dryDays: boolean; tellOnCheckIn: boolean; tellOnStart: boolean }>;
 
 /** What `sharingOf` reads of a member. */
 export type SharingOfMember = Readonly<{ switches: Sharing; steppedBack: boolean }>;
 
 /** Stepped back: shares nothing the group could read. */
-const STEPPED_BACK: Sharing = Object.freeze({ checkIns: false, dryDays: false, tellOnCheckIn: false });
+const STEPPED_BACK: Sharing = Object.freeze({ checkIns: false, dryDays: false, tellOnCheckIn: false, tellOnStart: false });
 
 /** What the group sees of the member now: their switches, or nothing while they have stepped back. */
 export function sharingOf(member: SharingOfMember): Sharing {
@@ -27,6 +27,13 @@ export function sharingOf(member: SharingOfMember): Sharing {
 export function onScoreBoardOf(member: SharingOfMember): boolean {
   const sharing = sharingOf(member);
   return sharing.checkIns && sharing.dryDays;
+}
+
+/** Whether the group is told when the member starts a workout (docs/api.md, "Training now"): their
+ * switch is on and they share check-ins, so never while they have stepped back. */
+export function tellsOnStart(member: SharingOfMember): boolean {
+  const sharing = sharingOf(member);
+  return sharing.checkIns && sharing.tellOnStart;
 }
 
 /** Whether the group may see the member's shared percent on the weight board: not while they have

@@ -1,6 +1,7 @@
 // The dot numerals (C-Crown: "Only the week score on Today, the crown, the wordmark and the app icon
-// use dots"): each digit a 5 × 7 grid of dots, lit or not, as the week score is drawn on C-08. The
-// smallest allowed pitch is 7, so a digit stands 49 pt tall. Pure: which dots are lit, and where.
+// use dots"; since PRD-004 the score in the dot ring and Me's bests too): each digit a 5 × 7 grid of
+// dots, lit or not, as the week score is drawn on C-08. The smallest allowed pitch is 7, so a digit
+// stands 49 pt tall. Pure: which dots are lit, and where.
 
 /** Each digit's seven rows, five columns, '#' lit. */
 const GLYPHS: Readonly<Record<string, readonly string[]>> = Object.freeze({

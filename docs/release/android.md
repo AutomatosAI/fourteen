@@ -218,8 +218,8 @@ three buttons where marked, in light and in dark, unless it says otherwise.
 
 - The first ask for notifications comes when the person turns on the daily question or allows
   pushes, never at launch (Android 13 and later). Saying no leaves the app working.
-- The phone's notification settings for Fourteen list two channels, "Dry today? question" and
-  "Your group", each switchable.
+- The phone's notification settings for Fourteen list three channels, "Dry today? question",
+  "Your group" and "Training today", each switchable.
 - The status bar shows the crown silhouette in white (tinted orange in the shade), not a grey
   square.
 - The themed icon (Android 13 and later, "Themed icons" on) shows the crown; the launcher's mask

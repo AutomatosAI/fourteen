@@ -77,6 +77,7 @@ describe('loadSettings', () => {
         coachPhotos: false,
         androidCertFingerprints: [],
         offer: null,
+        wgerBaseUrl: 'https://wger.de',
       },
     });
   });
@@ -94,6 +95,7 @@ describe('loadSettings', () => {
       REPORTS_PER_HOUR: '3',
       REPORT_RETENTION_DAYS: '30',
       COACH_PHOTOS: 'on',
+      WGER_BASE_URL: 'https://wger.example.test/',
       ANDROID_CERT_SHA256: ` ${PRINT_A.toLowerCase()} , ,${PRINT_B.replaceAll(':', '')}`,
       AUTOMATOS_AGENT_PHYSIO_ID: PHYSIO_ID,
       AUTOMATOS_AGENT_SLEEP_ID: SLEEP_ID,
@@ -118,6 +120,7 @@ describe('loadSettings', () => {
       coachPhotos: true,
       androidCertFingerprints: [PRINT_A, PRINT_B],
       offer: { name: 'Quiet Days', iosUrl: OFFER.OFFER_APP_IOS_URL, androidUrl: OFFER.OFFER_APP_ANDROID_URL },
+      wgerBaseUrl: 'https://wger.example.test',
     });
   });
 
@@ -178,6 +181,10 @@ describe('loadSettings', () => {
     ['REPORT_RETENTION_DAYS', '0'],
     ['REPORT_RETENTION_DAYS', '3651'],
     ['COACH_PHOTOS', 'MARK'],
+    ['WGER_BASE_URL', 'http://MARK-VALUE.test'],
+    ['WGER_BASE_URL', 'https://MARK:pw@wger.test'],
+    ['WGER_BASE_URL', 'https://10.0.0.7/MARK-VALUE'],
+    ['WGER_BASE_URL', 'https://[::1]/MARK-VALUE'],
     ['ANDROID_CERT_SHA256', 'MARK-VALUE'],
     ['ANDROID_CERT_SHA256', ' , '],
     ['ANDROID_CERT_SHA256', `${PRINT_A}:MA`],

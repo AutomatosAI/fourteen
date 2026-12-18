@@ -10,7 +10,8 @@
 //    have agreed to a wording the gate takes. Writing the line is the claim, so however many servers
 //    run, a week has one round-up. The ask to Auto is opened with it.
 // Then every ask that is due is claimed (one statement: the try counted, the next one 30 minutes
-// on) and sent: Auto posts in the room, with the facts in words and no figure, under a key made of
+// on) and sent: Auto posts in the room, with the facts in words and no figure (the week's table, and
+// the week ahead as it stands at that moment: ahead-facts.ts), under a key made of
 // the group and the week, so Automatos posts it once. A week is keyed by its first day in its
 // season (round_up_asks.week_monday, chat_events.week_monday): two seasons can share a calendar
 // week, never a first day. On every send, the first and the second, the
@@ -24,12 +25,14 @@
 import type { AppDeps } from '../deps.js';
 import type { GroupState, Season } from '../groups/store.js';
 import { errorKindOf } from '../logger.js';
+import { standingWords } from '../leagues/words.js';
 import { addDays } from '../scoring/calendar.js';
 import { localNowOf, type GroupInput, type LocalNow } from '../scoring/index.js';
 import { finalCrownsOf, roundUpDue, weekTableOf } from '../scoring/week-table.js';
 import { inSeason, isFinal, weeksOf } from '../scoring/weeks.js';
 import { groupInputOf } from '../routes/today.js';
-import { audienceOf, inTableFor } from './audience.js';
+import { aheadFactsOf } from './ahead-facts.js';
+import { audienceOf, inTableFor, type Audience } from './audience.js';
 import { roundUpDataOf, type RoundUpData } from './event-data.js';
 import { roundUpContextOf, type FactTable } from './facts.js';
 import { rosterFor } from './items.js';
@@ -39,7 +42,7 @@ import { ROUND_UP_INSTRUCTION } from './words.js';
 import { pushLater } from '../push/send.js';
 import { whileAnswering } from '../live/announce.js';
 
-export type RoundUpDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'push' | 'later'> &
+export type RoundUpDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'push' | 'later' | 'safety' | 'leagues'> &
   Readonly<{ now: () => Date }>;
 
 async function writeCrowns(deps: RoundUpDeps, groupId: string, input: GroupInput, now: Date): Promise<void> {
@@ -85,9 +88,9 @@ export function rowsAllowed(rows: RoundUpData['people'], allowed: (memberId: str
 
 /** The round-up line's table, cut to the people the group's audience allows now, with each one's
  * name now, as the facts read it. */
-async function factTableOf(deps: RoundUpDeps, state: GroupState, data: RoundUpData): Promise<FactTable> {
+async function factTableOf(deps: RoundUpDeps, state: GroupState, audience: Audience, data: RoundUpData): Promise<FactTable> {
   const roster = rosterFor(await deps.chat.rooms.rosterOf(state.id), null, deps.coaches);
-  const allowed = inTableFor(await audienceOf(deps, state));
+  const allowed = inTableFor(audience);
   return {
     people: rowsAllowed(data.people, allowed).map((row) => ({ ...row, displayName: roster.member(row.memberId).displayName })),
     bars: data.bars,
@@ -97,6 +100,13 @@ async function factTableOf(deps: RoundUpDeps, state: GroupState, data: RoundUpDa
 async function roundUpDataFor(deps: RoundUpDeps, ask: Ask): Promise<RoundUpData | null> {
   const [line] = await deps.chat.events.eventLinesOf(ask.groupId, { kind: 'week', type: 'round_up', weekMonday: ask.weekMonday, limit: 1 });
   return line?.type === 'round_up' ? line.data : null;
+}
+
+/** Where the group stands in its league now, in words, on a line of its own: none in no league. */
+async function leagueLines(deps: RoundUpDeps, groupId: string, now: Date): Promise<string[]> {
+  const held = await deps.leagues.heldBy(groupId);
+  const words = held === null ? null : standingWords(await deps.leagues.tableOf(held.league, held.teams, now), held.teamId);
+  return words === null ? [] : [words];
 }
 
 async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
@@ -110,13 +120,16 @@ async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
   }
   const syncDeps: SyncDeps = { ...deps, now: () => now };
   const roomId = await madeRoomFor(syncDeps, { groupId: ask.groupId, members: state.members, make: true });
-  const appContext = roundUpContextOf(state.banter, await factTableOf(deps, state, data));
+  const audience = await audienceOf(deps, state);
+  const ahead = await aheadFactsOf(deps, state, audience, week.endsOn);
+  const appContext = roundUpContextOf(state.banter, await factTableOf(deps, state, audience, data), ahead);
+  const league = await leagueLines(deps, ask.groupId, now);
   const message = await whileAnswering(deps, ask.groupId, 'auto', () =>
     deps.automatos.agentPost({
       roomId,
       agentId: deps.coaches.auto,
       instruction: ROUND_UP_INSTRUCTION,
-      appContext,
+      appContext: [appContext, ...league].join('\n'),
       key: `round-up-${ask.groupId}-${ask.weekMonday}`,
     }),
   );

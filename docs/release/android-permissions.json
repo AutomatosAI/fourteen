@@ -1,6 +1,6 @@
 {
   "about": "The Android permissions of Fourteen, as data. allowed is exactly the uses-permission set the evaluated Android manifest keeps (npx expo config --type introspect): app.json android.permissions plus what each wired config plugin adds, each with why the app needs it and the module that asks for it. denied is what the build must never keep: the ones app.json android.blockedPermissions removes (tools:node=\"remove\", which also strips them from a library's manifest at merge time) and the ones no module declares. src/release/__tests__/permissions.test.ts holds the evaluated manifest and every installed library's AndroidManifest.xml to this file, so a plugin or library that adds a permission fails CI. Gradle dependencies (clerk-android among them, and ShortcutBadger through expo-notifications, which declares launcher badge permissions) bring manifests that are not in node_modules: only the built APK shows their merged result.",
-  "reviewed": "2026-12-16",
+  "reviewed": "2026-12-17",
   "allowed": [
     {
       "name": "android.permission.INTERNET",
@@ -24,37 +24,37 @@
     },
     {
       "name": "android.permission.health.READ_STEPS",
-      "why": "Reads the day's steps from Health Connect to show the person their steps today and this week (US-210). Read only, asked for on its own in the app's words first; a day's steps are shown only to the person and not sent. With \"Let coaches see my week\" on (off by default), the steps a day, on average, go with a private message to Auto, Trainer, Physio or Sleep, for that one reply (US-305).",
+      "why": "Reads the day's steps from Health Connect to show the person their steps today, this week and this month (US-210). Read only, asked for on its own in the app's words first; a day's steps are shown only to the person and not sent. With Steps on for a group (off by default), one total a week goes to the group's Steps board. With \"Let coaches see my week\" on (off by default), the steps a day, on average, go with a private message to Auto, Trainer, Physio or Sleep, for that one reply (US-305).",
       "module": "react-native-health-connect (declared in app.json)"
     },
     {
       "name": "android.permission.health.READ_DISTANCE",
-      "why": "Reads how far a session went from Health Connect, to show the person (US-210). Read only, asked for on its own in the app's words first; shown only to the person and not sent.",
+      "why": "Reads how far a session went from Health Connect, to show the person (US-210). Read only, asked for on its own in the app's words first; a session's distance is shown only to the person and not sent. With Distance on for a group (off by default), one total a week goes to the group's Distance board.",
       "module": "react-native-health-connect (declared in app.json)"
     },
     {
       "name": "android.permission.health.READ_SLEEP",
-      "why": "Reads sleep sessions from Health Connect to show the person their hours asleep, and the last week beside the two weeks before the season (US-210). Read only, asked for on its own first; a night's sleep is shown only to the person and not sent. With \"Let coaches see my week\" on (off by default), the hours asleep a night, on average, go with a private message to Auto, Trainer, Physio or Sleep, for that one reply (US-305).",
+      "why": "Reads sleep sessions from Health Connect to show the person their hours asleep, the last week beside the two weeks before the season, and a chart of up to the last 30 days (US-210). Read only, asked for on its own first; a night's sleep is shown only to the person and not sent. With \"Let coaches see my week\" on (off by default), the hours asleep a night, on average, go with a private message to Auto, Trainer, Physio or Sleep, for that one reply (US-305).",
       "module": "react-native-health-connect (declared in app.json)"
     },
     {
       "name": "android.permission.health.READ_RESTING_HEART_RATE",
-      "why": "Reads resting heart rate from Health Connect to show the person, and the last week beside the two weeks before the season (US-210). Read only, asked for on its own first; a reading is shown only to the person and not sent. With \"Let coaches see my week\" on (off by default), the average over the last seven days goes with a private message to Auto, Trainer, Physio or Sleep, for that one reply (US-305).",
+      "why": "Reads resting heart rate from Health Connect to show the person, the last week beside the two weeks before the season, and a chart of up to the last 30 days (US-210). Read only, asked for on its own first; a reading is shown only to the person and not sent. With \"Let coaches see my week\" on (off by default), the average over the last seven days goes with a private message to Auto, Trainer, Physio or Sleep, for that one reply (US-305).",
       "module": "react-native-health-connect (declared in app.json)"
     },
     {
       "name": "android.permission.CAMERA",
-      "why": "Takes a photo when the person chooses Take a photo, for the group, a check-in or Chef (US-209); asked for at that moment, with the app's camera words. A photo chosen from the phone goes through the system photo picker, which needs no permission.",
+      "why": "Takes a photo when the person chooses Take a photo, for the group, a check-in or Chef, a recipe from what is in the kitchen included (US-209, US-415); asked for at that moment, with the app's camera words. A photo chosen from the phone goes through the system photo picker, which needs no permission.",
       "module": "expo-image-picker (its library manifest; also declared in app.json)"
     },
     {
       "name": "android.permission.POST_NOTIFICATIONS",
-      "why": "Shows the daily \"Dry today?\" question at the time the person chooses (US-108, Android 13 and later), and the group's pushes (US-116: with it the phone's Expo push token is sent to Fourteen's server, once the EAS project is linked); asked for in the app's own words first, one ask for both.",
+      "why": "Shows the daily \"Dry today?\" question at the time the person chooses (US-108, Android 13 and later), the reminders of the days they plan to train (US-405), and the group's pushes (US-116: with it the phone's Expo push token is sent to Fourteen's server, once the EAS project is linked); asked for in the app's own words first, one ask for all of them.",
       "module": "expo-notifications (its library manifest; also declared in app.json)"
     },
     {
       "name": "android.permission.RECEIVE_BOOT_COMPLETED",
-      "why": "Keeps the scheduled daily question after the phone restarts; without it a restart would drop it.",
+      "why": "Keeps the scheduled daily question and the planned days' reminders after the phone restarts; without it a restart would drop them.",
       "module": "expo-notifications (its library manifest; also declared in app.json)"
     },
     {

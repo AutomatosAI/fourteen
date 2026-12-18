@@ -10,9 +10,15 @@ import { createGroupStore } from '../../groups/store.js';
 import { createInviteStore } from '../../invites/store.js';
 import { createLogger } from '../../logger.js';
 import { createLater } from '../../later.js';
+import { createMoveStore } from '../../moves/store.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createActivityStore } from '../../activity/store.js';
+import { createTrainingStore } from '../../training/store.js';
+import { createMarksStore } from '../../usage/marks-store.js';
+import { createTotalsStore } from '../../usage/totals-store.js';
 import { createWeightStore } from '../../weight/store.js';
+import { createGoalStore } from '../../goals/store.js';
+import { createLeagueStore } from '../../leagues/store.js';
 import { createStore } from '../../people/store.js';
 import { createPostgresBlobs } from '../../photos/blobs.js';
 import { createPhotoStore } from '../../photos/store.js';
@@ -54,6 +60,11 @@ export function bareDeps(db: TestDb): AppDeps {
     photos: { store: createPhotoStore(db, createPostgresBlobs(db)), coachPhotos: false },
     weights: createWeightStore(db),
     activity: createActivityStore(db),
+    training: createTrainingStore(db),
+    usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
+    moves: { list: [], store: createMoveStore(db), wger: { exercise: () => Promise.reject(new Error('not in this test')) } },
+    leagues: createLeagueStore(db, createDayStore(db)),
+    goals: createGoalStore(db),
     erasing: createEraseStore(db),
     later: createLater(createLogger(() => undefined)),
     inviteLinkBase: 'https://fourteen.test',

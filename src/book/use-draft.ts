@@ -2,31 +2,37 @@
 // first (ask.ts: checkBeforeSend on every free text), and only then sent. A hit sends nothing and
 // the safety card shows. One ask at a time; "Ask again" sends the last ask once more. An answer
 // that comes after the person left (src/session/generation.ts) changes nothing. The draft lives on
-// this screen only: nothing is kept until the person saves it.
+// this screen only: nothing is kept until the person saves it. Chef's recipe from a photo (PRD-004
+// US-415) goes the same way: the photo is uploaded first, once (photo-ask.ts), then the ask names it.
 
 import { useCallback, useRef, useState } from 'react';
 
+import type { ApiClient } from '../api/client';
 import { useApiClient } from '../app-state/session';
 import { COACH_NAME } from '../coaches/strings';
 import { liveNow } from '../session/generation';
 import { requestRecipeDraft, requestWorkoutDraft } from './api';
 import {
   prepareFromReply,
+  preparePhotoAsk,
   prepareRecipeAsk,
   prepareWorkoutAsk,
   type AskProblem,
+  type PhotoChoices,
   type Prepared,
   type RecipeChoices,
   type WorkoutChoices,
 } from './ask';
-import type { ContentKind, Recipe, Workout } from './content';
+import type { Content, ContentKind, Recipe, Workout } from './content';
 import { ASKING, IDLE, stateOfError, stateOfRead, type DraftState } from './draft';
+import { photoStateOfError, photoStateOfRead, type SendPhoto } from './photo-ask';
 import type { DraftRead } from './schemas';
 
-/** What can be asked: the choices of one kind, or a reply's words to lay out. */
+/** What can be asked: the choices of one kind, a photo to cook from, or a reply's words to lay out. */
 export type DraftAsk =
   | Readonly<{ kind: 'workout'; choices: WorkoutChoices }>
   | Readonly<{ kind: 'recipe'; choices: RecipeChoices }>
+  | Readonly<{ kind: 'photo'; choices: PhotoChoices; photoId: SendPhoto }>
   | Readonly<{ kind: 'reply'; text: string }>;
 
 export type Draft<T extends Workout | Recipe> = Readonly<{
@@ -35,14 +41,35 @@ export type Draft<T extends Workout | Recipe> = Readonly<{
   problem: AskProblem | null;
   ask: (ask: DraftAsk) => void;
   again: () => void;
+  /** Puts the draft shown aside: back to the choices, to ask with others. */
+  putAside: () => void;
 }>;
 
 type Send<T extends Workout | Recipe> = () => Promise<DraftRead<T>>;
+
+/** The photo uploaded (once), then the ask that names it. */
+function photoSend(client: ApiClient, ask: Extract<DraftAsk, { kind: 'photo' }>) {
+  const prepared = preparePhotoAsk(ask.choices);
+  if (!prepared.ok) return prepared;
+  const send = async () =>
+    requestRecipeDraft(client, { ...prepared.ask, photoId: await ask.photoId() });
+  return { ok: true, ask: send } as const;
+}
+
+/** What the screen shows after an answer or a refusal: a photo's has words of its own. */
+function statesOf(ask: DraftAsk, coach: string, kind: ContentKind) {
+  if (ask.kind === 'photo') return { read: photoStateOfRead, refused: photoStateOfError };
+  return {
+    read: <T extends Content>(read: DraftRead<T>) => stateOfRead(read, coach, kind),
+    refused: (error: unknown) => stateOfError<never>(error, coach, kind),
+  };
+}
 
 function useSender(kind: ContentKind) {
   const client = useApiClient();
   return useCallback(
     (ask: DraftAsk): Prepared<Send<Workout | Recipe>> => {
+      if (ask.kind === 'photo') return photoSend(client, ask);
       const prepared: Prepared<unknown> =
         ask.kind === 'workout'
           ? prepareWorkoutAsk(ask.choices)
@@ -85,9 +112,10 @@ export function useDraft<T extends Workout | Recipe>(kind: T['kind']): Draft<T> 
       setProblem(null);
       setState(ASKING);
       const live = liveNow();
+      const states = statesOf(wanted, coach, kind);
       (prepared.ask as Send<T>)()
-        .then((read) => live() && setState(stateOfRead(read, coach, kind)))
-        .catch((error: unknown) => live() && setState(stateOfError<T>(error, coach, kind)))
+        .then((read) => live() && setState(states.read(read)))
+        .catch((error: unknown) => live() && setState(states.refused(error)))
         .finally(() => {
           busy.current = false;
         });
@@ -97,5 +125,9 @@ export function useDraft<T extends Workout | Recipe>(kind: T['kind']): Draft<T> 
   const again = useCallback(() => {
     if (last.current !== null) ask(last.current);
   }, [ask]);
-  return { state, problem, ask, again };
+  const putAside = useCallback(() => {
+    setProblem(null);
+    setState(IDLE);
+  }, []);
+  return { state, problem, ask, again, putAside };
 }

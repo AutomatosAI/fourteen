@@ -33,6 +33,35 @@ What each store form is answered with, and the files that make each answer true:
 - [delete-requests.md](delete-requests.md): carrying out a delete request sent by email, the one
   way `/delete-account` offers without the app.
 
+## Before `COACH_PHOTOS` goes on
+
+`COACH_PHOTOS` is a setting of the server (`server/README.md`), off unless it is set to `on`. On, a food
+photo can go to Chef: in the private thread, for a recipe ("What can I cook from this?", PRD-004
+US-415) and with a group post that mentions a coach. The code is built. The owner turns it on when each
+of these is true:
+
+1. **Chef's persona says what to do with a picture**: [chef.md](../persona/chef.md), "When a picture
+   comes", and that text is in Chef's instructions in Automatos, not only in this repository.
+2. **The private test prompts include pictures**, and Chef passes them: a fridge, a plate, a label with
+   words on it, a picture with a person in it, and one with no food. No calories, no portion and no weight
+   in any answer ([the personas' README](../persona/README.md)).
+3. **The service-provider question for photos is settled**: [store-facts.md](store-facts.md), owner
+   decision 2, as the photos note in [play-data-safety.md](play-data-safety.md) says. Until it is, Play's
+   "Shared: No" for photos holds only with the setting off.
+4. **The words already say it.** The privacy policy names a food photo for Chef ("Who handles it for us",
+   `server/src/legal/words.ts`), the consent wording `2027-02` names photos, and the store forms list it
+   ([app-store-privacy.md](app-store-privacy.md), [play-data-safety.md](play-data-safety.md), and
+   [store-facts.md](store-facts.md) row 14). Each is read again, then left as it is or fixed in the same
+   change.
+5. **The model Chef runs on reads pictures**: with the setting on, one real photo from the test phone gets
+   a recipe, not `422 picture_refused`. If it does not, the setting goes off again.
+6. **App Review can see it**: [review-access.md](review-access.md) says where the button is, if the
+   setting is on at review.
+
+To turn it on: set `COACH_PHOTOS=on` on the server and restart it. `GET /v1/me` then says
+`capabilities.chefPhotos: true`, and the app draws the buttons the next time it reads it. To turn it
+off: take the setting away. A photo already sent to Chef stays the person's for its 90 days.
+
 ## First release
 
 A build reaches testers only through a TestFlight group. The one the delivery relies on is an
@@ -277,30 +306,36 @@ Each step says what it must show; any other result stops the release until it is
 6. Talk to all five coaches in their private threads (Auto, Trainer, Chef, Physio, Sleep), one
    message each, and check that What Auto knows lists at least one memory. Must show: a reply from
    each.
-7. Write down the account's Clerk user id (the Clerk dashboard, "Users", the throwaway address):
-   step 9 needs it.
+7. Plan a week and mark a big night for group A ("Tell the group"), keep a week of Chef's dinners and
+   one of Trainer's programmes, and, where group A is in a league or has a goal, turn on "Count me in
+   the league" and "Add my money kept". Must show: the friend sees your days, the big night's line,
+   and the team's score and the goal's total move.
+8. Write down the account's Clerk user id (the Clerk dashboard, "Users", the throwaway address):
+   step 10 needs it.
 
 **Delete:**
 
-8. Me, Settings, Delete all my data, and confirm. Must show: "Deleting your data", then the phone
+9. Me, Settings, Delete all my data, and confirm. Must show: "Deleting your data", then the phone
    back at Welcome, signed out.
 
 **Check:**
 
-9. On the server's service shell (as [delete-requests.md](delete-requests.md), step 2):
-   `npm run erase -- status USER_ID`. Must show `erase status: deleted: …` within the first hour, or
-   `erase status: none: …` after it. Never `not deleting` or `deleting` once the phone said done.
-10. The friend opens group A's chat and waits a minute (the live chat, or the poll, brings it).
+10. On the server's service shell (as [delete-requests.md](delete-requests.md), step 2):
+    `npm run erase -- status USER_ID`. Must show `erase status: deleted: …` within the first hour, or
+    `erase status: none: …` after it. Never `not deleting` or `deleting` once the phone said done.
+11. The friend opens group A's chat and waits a minute (the live chat, or the poll, brings it).
     Must show: each message you wrote says "This message was removed."; every line of yours is
     gone (check-ins and their pictures, the photo line, the joined line, and no `left` line either:
     delete all takes that too); your shared recipe is gone from the group's book (a copy the friend
-    saved stays); your percent is gone; you are off the boards. Group B shows the same. What the
+    saved stays); your percent is gone; you are off the boards; your days and
+    your big night are gone from the group's week, and your score and your figure are out of the team's
+    average and the goal's total. Group B shows the same. What the
     friend and the coaches wrote stays.
-11. In the Clerk dashboard, search for the throwaway address. Must show: no user.
-12. The server's log for the hour: `erase.step` lines (`begun`, `automatos`, `clerk`) and
+12. In the Clerk dashboard, search for the throwaway address. Must show: no user.
+13. The server's log for the hour: `erase.step` lines (`begun`, `automatos`, `clerk`) and
     `erase.done` for the person's id, no `erase.failed` left unanswered, and no line holding the
     name, the email address or a word of a message.
-13. On the test phone, enter the throwaway address on the sign-in screen. Must show: a new
+14. On the test phone, enter the throwaway address on the sign-in screen. Must show: a new
     sign-up, not a sign-in (Clerk deleted the account): the consent step asks again, and the new
     account has nothing from before: no group, no book, no memories in What Auto knows, empty
     coach threads. Delete this new account the same way when done.

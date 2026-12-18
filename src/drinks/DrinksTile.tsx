@@ -1,12 +1,13 @@
 // Me's drinks tile (PRD-002 US-208): "About 12 drinks not had. About €54 kept." over the season's
-// dry days, "Only you". Under one drink it says there is nothing to count yet (keptWords). Off
-// until the person answers, when the tile offers to set it up. Only for a person doing dry days.
+// dry days, "Only you"; while the money is added to a group's goal it says who sees that too. Under
+// one drink it says there is nothing to count yet (keptWords). Off until the person answers, when the
+// tile offers to set it up. Only for a person doing dry days.
 
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useTokens } from '../styles/theme';
-import { WhoSees } from '../today/WhoSees';
+import { WhoSees, type Seen } from '../today/WhoSees';
 import { Button, Card, Text } from '../ui';
 import { keptWords } from './drinks';
 import { DrinksSheet } from './DrinksSheet';
@@ -40,7 +41,14 @@ function KeptWords({ dryDays }: { readonly dryDays: number }) {
   );
 }
 
-export function DrinksTile({ dryDays }: { readonly dryDays: number }) {
+export function DrinksTile({
+  dryDays,
+  moneySeen = 'you',
+}: {
+  readonly dryDays: number;
+  /** Who sees the money kept: 'total' while it is in a group's goal, null while not known (src/goal). */
+  readonly moneySeen?: Seen | null;
+}) {
   const { spacing } = useTokens();
   const usual = useDrinks();
   const [open, setOpen] = useState(false);
@@ -51,7 +59,14 @@ export function DrinksTile({ dryDays }: { readonly dryDays: number }) {
           {DRINKS_COPY.row}
         </Text>
         <KeptWords dryDays={dryDays} />
-        <WhoSees seen="you" />
+        {usual === null || moneySeen === 'you' ? (
+          <WhoSees seen="you" />
+        ) : (
+          <>
+            <WhoSees seen="you" what={DRINKS_COPY.drinks} />
+            {moneySeen === null ? null : <WhoSees seen={moneySeen} what={DRINKS_COPY.money} />}
+          </>
+        )}
         <Button
           label={usual === null ? DRINKS_COPY.set : DRINKS_COPY.change}
           variant="outline"

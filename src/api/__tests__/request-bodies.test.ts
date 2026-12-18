@@ -23,13 +23,19 @@ import {
 } from '../../book/api';
 import { STARTER_RECIPES } from '../../book/starters/recipes';
 import { STARTER_WORKOUTS } from '../../book/starters/workouts';
+import { takeBackBigNight, tellBigNight } from '../../big-nights/api';
 import { swapChallenge } from '../../challenge/api';
+import { deleteDinners, keepDinners, requestDinnersDraft } from '../../dinners/api';
+import { DINNERS, MONDAY } from '../../dinners/__tests__/fixtures';
 import { setCheer } from '../../cheers/api';
 import { postChatMessage } from '../../chat/api';
 import { postChatPhoto } from '../../chat/photo-api';
 import { putCheckInPhoto, uploadPhoto } from '../../photos/api';
 import { preparedForTest } from '../../photos/__tests__/prepared';
+import { lookUpMoves } from '../../moves/api';
 import { setPlan } from '../../plans/api';
+import { keepProgramme, requestProgrammeDraft } from '../../programmes/api';
+import { PROGRAMME } from '../../programmes/__tests__/fixtures';
 import { sendTurn } from '../../coaches/api';
 import { agree } from '../../consent/consent';
 import {
@@ -51,12 +57,17 @@ import { createApiClient, type ApiClient } from '../client';
 import { fakeTransport, reply, SERVER } from './fake-transport';
 import { block, unblock } from '../../blocks/api';
 import { deleteAll } from '../../erase/api';
+import { deleteGoalShare, putGoalShare, removeGoal, saveGoal } from '../../goal/api';
+import { countInLeague, joinLeague, leaveLeague, startLeague, takeTeamOut } from '../../league/api';
 import { leaveGroup, removeMember } from '../../leaving/api';
 import { registerPushToken, saveNotifications, unregisterPushToken } from '../../push/api';
 import { sendReport } from '../../reports/api';
-import { saveSharing } from '../../sharing/api';
+import { saveSharing, saveTellOnStart } from '../../sharing/api';
+import { tellTrainingNow } from '../../training-now/tell';
+import { saveCounting } from '../../counting/api';
 import { deleteActivityShare, putActivityShare } from '../../activity-share/api';
 import { deleteWeightShare, putWeightShare } from '../../weight-share/api';
+import { askProposal, dropDays, keepWeekPlan } from '../../week-plan/api';
 
 const SRC = join(__dirname, '..', '..');
 
@@ -74,6 +85,17 @@ const BANNED_WORDS = new Set([
   'places',
   'route',
   'routes',
+]);
+/** What the phone alone holds of a programme and of a set (PRD-004 US-412): never a key of a body. */
+const PHONE_ONLY_KEYS: ReadonlySet<string> = new Set([
+  'step',
+  'upIn',
+  'doneAt',
+  'startedOn',
+  'following',
+  'hit',
+  'skipped',
+  'full',
 ]);
 /** Run together, whatever the case: "heartRate", "HEART_RATE", "bodyweight". */
 const BANNED_RUNS = ['heartrate', 'weight', 'kilo', 'percent'];
@@ -180,6 +202,7 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       friendsCheckIns: false,
       quietHours: { from: '22:00', to: '07:00' },
       muted: true,
+      friendsTrainingNow: false,
     }),
   (client) => saveSharing(client, { checkIns: false, dryDays: true, tellOnCheckIn: false }),
   // PRD-003: Step back, Share as percent and the week
@@ -191,6 +214,8 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       steppedBack: true,
       weight: { counts: -1.6 },
     }),
+  // PRD-004 US-417: a yes or a no
+  (client) => saveCounting(client, false),
   (client) => putWeightShare(client, -2.4, 'g-1'),
   (client) => putWeightShare(client, -2.4, 'g-1', { start: true }),
   (client) => deleteWeightShare(client, 'g-1'),
@@ -238,6 +263,20 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) => keepInBook(client, STARTER_RECIPES[0]!.content, 'app'),
   (client) => shareWithGroup(client, 'b-1'),
   (client) => copyToMine(client, 'b-1'),
+  // PRD-004: a recipe from a photo, and Chef's dinners
+  (client) => requestRecipeDraft(client, { photoId: 'p-1', minutes: 30, serves: 2, avoid: 'Nuts' }),
+  (client) =>
+    requestDinnersDraft(client, {
+      week: MONDAY,
+      nights: 5,
+      serves: 2,
+      minutes: 30,
+      have: 'Rice, eggs',
+      avoid: 'Nuts',
+      leftovers: true,
+    }),
+  (client) => keepDinners(client, MONDAY, DINNERS),
+  (client) => deleteDinners(client, MONDAY),
   (client) => swapChallenge(client),
   (client) => setCheer(client, 'e-1', true),
   (client) => setPlan(client, '2027-01-18', { part: 'evening', type: 'run' }),
@@ -247,6 +286,49 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
       reason: 'inaccurate',
       note: 'That is not safe.',
     }),
+  // PRD-004: how to do a workout's moves, asked for by their names alone
+  (client) => lookUpMoves(client, ['Goblet squat', 'Plank']),
+  // PRD-004 US-411: a programme asked for by choices and a line, and kept as Trainer wrote it
+  (client) =>
+    requestProgrammeDraft(client, {
+      weeks: 4,
+      sessionsAWeek: 3,
+      minutes: 30,
+      kit: 'dumbbells',
+      focus: 'full_body',
+      note: 'Bad knee, go easy on the lunges.',
+    }),
+  (client) => keepProgramme(client, PROGRAMME),
+  // PRD-004 US-413: a start told to the group carries nothing at all
+  (client) => tellTrainingNow(client),
+  (client) => saveTellOnStart(client, { checkIns: true, dryDays: true, tellOnCheckIn: true }, true),
+  // PRD-004: the week suggested, kept and taken back
+  (client) => askProposal(client, '2027-01-18', ['2027-01-22']),
+  (client) =>
+    keepWeekPlan(client, '2027-01-18', [{ date: '2027-01-20', part: 'evening', type: 'run' }]),
+  (client) => keepWeekPlan(client, '2027-01-18', []),
+  (client) => dropDays(client, ['2027-01-20']),
+  // PRD-004 US-403: a big night told to a group, and taken back. One kept as "Just me" has no call.
+  (client) => tellBigNight(client, '2027-01-23', 'night_out'),
+  (client) => takeBackBigNight(client, '2027-01-23'),
+  // PRD-004 US-408: a league, counting in it, and a report of a team's name
+  (client) => startLeague(client, { name: 'Office Cup', weeks: 4, starts: 'this_week' }),
+  (client) => joinLeague(client, 'K7M2QX'),
+  (client) => leaveLeague(client),
+  (client) => takeTeamOut(client, 't-2'),
+  (client) => countInLeague(client, true),
+  (client) =>
+    sendReport(client, {
+      target: { kind: 'team', teamId: 't-2' },
+      reason: 'offensive',
+      note: 'That name.',
+    }),
+  // PRD-004 US-410: the group's goal, and the one figure a person adds to it
+  (client) => saveGoal(client, { title: 'Porto trip', currency: '€', target: 500 }),
+  (client) => removeGoal(client),
+  (client) => putGoalShare(client, { amount: 54, currency: '€' }),
+  (client) => putGoalShare(client, { amount: 54, currency: '€' }, { start: true }),
+  (client) => deleteGoalShare(client),
 ];
 
 async function sendEveryCall() {
@@ -338,7 +420,16 @@ describe('what a request body may carry', () => {
       'PUT /v1/me/activity-share/steps',
       'PUT /v1/me/activity-share/distance',
       'POST /v1/coaches/trainer/turns',
+      // Chef's dinners name which week by its Monday (PRD-004 US-404): a date, never a figure.
+      'POST /v1/dinners/drafts',
+      // So does the week plan (PRD-004 US-401), suggested, kept and taken back.
+      'POST /v1/week-plan/proposal',
+      'PUT /v1/week-plan',
+      'PUT /v1/week-plan',
     ]);
+    expect(
+      server.bodies().find((_, index) => calls[index] === 'POST /v1/dinners/drafts'),
+    ).toMatchObject({ week: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
     expect(carrying('total')).toEqual([
       'PUT /v1/me/activity-share/steps',
       'PUT /v1/me/activity-share/distance',
@@ -349,11 +440,51 @@ describe('what a request body may carry', () => {
     expect(bannedKeys({ percent: -2.4 }, allowedFor('PUT /v1/me/sharing'))).toEqual(['percent']);
   });
 
+  it('no body says where the person is in a programme: a step, a hit, a skip or every rep', async () => {
+    const keys = (await sendEveryCall()).bodies().flatMap((body) => keysOf(body));
+    expect(keys.map((each) => each.key)).toContain('extraRoundAt');
+    expect(keys.filter((each) => PHONE_ONLY_KEYS.has(each.key))).toEqual([]);
+  });
+
+  it('no body names how many drinks or what one costs; the money kept goes to the goal alone', async () => {
+    const server = await sendEveryCall();
+    const calls = server.calls();
+    const keyed = server
+      .bodies()
+      .map((body, index) => ({ call: calls[index], keys: keysOf(body) }));
+    const named = keyed.filter((each) =>
+      each.keys.some(({ key }) => /drink|cost|price|usual|perweek|kept/i.test(key)),
+    );
+    expect(named).toEqual([]);
+    // an ingredient's amount sits inside a recipe; the money is a body's own
+    const money = keyed.filter((each) => each.keys.some(({ at }) => at === 'amount'));
+    expect(money.map((each) => each.call)).toEqual([
+      'PUT /v1/me/goal-share',
+      'PUT /v1/me/goal-share',
+    ]);
+    expect(money.map((each) => each.keys.map(({ at }) => at))).toEqual([
+      ['amount', 'currency'],
+      ['amount', 'currency', 'start'],
+    ]);
+  });
+
   it('no query string the app sends names a weight, kilos, percent, place or route', async () => {
     const transport = (await sendEveryCallWithUrls()).urls;
     const names = transport.flatMap((url) => [...new URL(url).searchParams.keys()]);
     expect(names).toContain('group');
     expect(names.filter(isBanned)).toEqual([]);
+  });
+
+  it('a big night is in no body but the telling: a suggestion has dates alone (PRD-004)', async () => {
+    const server = await sendEveryCall();
+    const calls = server.calls();
+    const bodies = server.bodies().map((body, index) => ({ body, call: calls[index] ?? '' }));
+    const saying = bodies.filter(({ body }) =>
+      /night_out|big_?night/i.test(JSON.stringify(body ?? '')),
+    );
+    expect(saying.map(({ call }) => call)).toEqual(['PUT /v1/big-nights/2027-01-23']);
+    const suggested = bodies.find(({ call }) => call === 'POST /v1/week-plan/proposal');
+    expect(suggested?.body).toEqual({ week: '2027-01-18', avoid: ['2027-01-22'] });
   });
 
   it('every route that can carry a body is run by this test', async () => {

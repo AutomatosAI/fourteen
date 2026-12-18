@@ -40,8 +40,9 @@ import { pushOnceLater } from '../push/send.js';
 import { syncChallengesLater } from '../challenges/week.js';
 import { fanOutOf } from './fan-out.js';
 import { asRead, chosenOf, groupAskOf, type GroupAsk } from './which-group.js';
+import { markLater } from '../usage/mark.js';
 
-type Deps = Pick<AppDeps, 'days' | 'chat' | 'groups' | 'push' | 'log' | 'now' | 'later' | 'photos'>;
+type Deps = Pick<AppDeps, 'days' | 'chat' | 'groups' | 'push' | 'log' | 'now' | 'later' | 'photos' | 'usage'>;
 
 /** How far a session's end may be ahead of the server's clock (a phone's clock running fast). */
 export const CHECK_IN_CLOCK_SKEW_MS = 5 * 60_000;
@@ -100,6 +101,8 @@ function dryRefusalOf(context: DayContext, date: string, now: Date): Failure | n
   return openRefusalOf(context, date, now);
 }
 
+const groupIdsOf = (takers: readonly DayContext[]): string[] => takers.map((context) => context.groupId);
+
 export function putTargets(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const targets = bodyOf(targetsBody, req);
@@ -124,6 +127,7 @@ export function putDryDay(deps: Deps) {
     await deps.days.answerDryEvery(takers.map((context) => ({ ...context, date })), answer, at);
     deps.log.info('dry_day.answered', { person: person.id, group: answering.groupId, count: takers.length, requestId: requestIdOf(res) });
     res.status(200).json({ date, answer, answeredAt: at.toISOString() });
+    markLater(deps, { personId: person.id, mark: 'answeredDry', at, groupIds: groupIdsOf(takers) });
   };
 }
 
@@ -162,6 +166,8 @@ export function postCheckIn(deps: Deps) {
       checkIn: { ...answer.checkIn, startedAt: answer.checkIn.startedAt.toISOString() },
     });
     afterCheckIn(deps, person, takers, written);
+    // One read from Apple Health or Health Connect is never counted (docs/api.md, "The weekly counts").
+    if (body.source === 'manual') markLater(deps, { personId: person.id, mark: 'checkedIn', at, groupIds: groupIdsOf(takers) });
   };
 }
 

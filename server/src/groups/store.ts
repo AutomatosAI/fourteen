@@ -117,6 +117,7 @@ const MemberRow = z.object({
   shares_check_ins: z.boolean(),
   shares_dry_days: z.boolean(),
   tell_on_check_in: z.boolean(),
+  tell_on_start: z.boolean(),
   stepped_back: z.boolean(),
   muted: z.boolean(),
   erasing: z.boolean(),
@@ -125,7 +126,7 @@ const InviteRow = z.object({ code: z.string(), expires_at: z.date() });
 
 /** A member as memberOf reads it; takes `m` as the members table's alias and `p` as people's. */
 export const MEMBER_COLUMNS =
-  'm.id, m.person_id, p.display_name, m.role, m.joined_at, m.shares_check_ins, m.shares_dry_days, m.tell_on_check_in, m.muted, ' +
+  'm.id, m.person_id, p.display_name, m.role, m.joined_at, m.shares_check_ins, m.shares_dry_days, m.tell_on_check_in, m.tell_on_start, m.muted, ' +
   '(m.stepped_back_at IS NOT NULL) AS stepped_back, ' +
   '(p.erasing_at IS NOT NULL) AS erasing';
 
@@ -149,7 +150,12 @@ function memberOf(row: Row): Member {
     displayName: parsed.display_name,
     role: parsed.role,
     joinedAt: parsed.joined_at,
-    switches: { checkIns: parsed.shares_check_ins, dryDays: parsed.shares_dry_days, tellOnCheckIn: parsed.tell_on_check_in },
+    switches: {
+      checkIns: parsed.shares_check_ins,
+      dryDays: parsed.shares_dry_days,
+      tellOnCheckIn: parsed.tell_on_check_in,
+      tellOnStart: parsed.tell_on_start,
+    },
     steppedBack: parsed.stepped_back,
     muted: parsed.muted,
     erasing: parsed.erasing,

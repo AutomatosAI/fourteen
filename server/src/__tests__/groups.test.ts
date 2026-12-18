@@ -53,6 +53,7 @@ describe('POST /v1/groups', () => {
         expiresAt: '2026-12-20T10:00:00.000Z',
       },
       nextOwner: null,
+      goal: null,
     });
     expect(group.invite?.code).toMatch(CODE_PATTERN);
     expect(JSON.stringify(group)).not.toContain(sam.id);

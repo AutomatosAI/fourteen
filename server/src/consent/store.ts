@@ -28,13 +28,19 @@ export const HEALTH_CONSENT_VERSION = '2027-03';
  * than its own. A person agrees to it, only its new lines shown, when they first turn a share on. */
 export const ACTIVITY_CONSENT_VERSION = '2027-04';
 
+/** The wording that names the week ahead (PRD-004 section 9): the week plan, big nights, dinners and
+ * programmes kept, "Count me in" a league, the goal's figure, "training now" and the weekly marks.
+ * "2027-04" with lines added. What needs it is refused without it (consent/more.ts), and nobody who
+ * has not agreed to it is counted. CURRENT_CONSENT_VERSION stays "2027-03", for the older app. */
+export const MORE_CONSENT_VERSION = '2027-05';
+
 /**
  * Every wording the gate takes, oldest first. A wording that only ADDS to the one before (2027-02
  * adds photos to 2027-01) leaves the older one taken, so a person who agreed to it is not stopped:
  * they are asked only for what is new, when they first add a photo. A wording that changes or takes
  * away from what a person agreed to starts a new list here, and everyone is asked again.
  */
-export const GATE_CONSENT_VERSIONS: readonly string[] = Object.freeze(['2027-01', '2027-02', '2027-03', '2027-04']);
+export const GATE_CONSENT_VERSIONS: readonly string[] = Object.freeze(['2027-01', '2027-02', '2027-03', '2027-04', '2027-05']);
 
 /** Whether `recorded` holds a wording the gate takes that is `first` or later: one that only adds to
  * `first` names everything it named (YYYY-MM sorts as text). */

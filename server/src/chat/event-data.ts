@@ -14,12 +14,14 @@
 //   challenge_set   { kind }: the week's challenge (no member)
 //   challenge_done  { kind }: a member, or the whole group (no member), did it
 //   season     { startsOn, endsOn }: a season the owner added has begun (no member)
+//   PRD-004's lines (the week, big nights, leagues, the goal) are in ahead-data.ts.
 
 import { z } from 'zod';
 
 import { CHALLENGE_KINDS } from '../challenges/kinds.js';
 import { CHECK_IN_SOURCES, CHECK_IN_TYPES } from '../scoring/index.js';
 import type { WeekTable } from '../scoring/week-table.js';
+import { AHEAD_SCHEMAS, AHEAD_TYPES, type AheadData } from './ahead-data.js';
 
 export const EVENT_TYPES = [
   'check_in',
@@ -34,6 +36,7 @@ export const EVENT_TYPES = [
   'challenge_done',
   'season',
   'photo',
+  ...AHEAD_TYPES,
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -120,7 +123,8 @@ export type EventData =
   | Readonly<{ type: 'challenge_set'; data: ChallengeData }>
   | Readonly<{ type: 'challenge_done'; data: ChallengeData }>
   | Readonly<{ type: 'season'; data: SeasonData }>
-  | Readonly<{ type: 'photo'; data: PhotoData }>;
+  | Readonly<{ type: 'photo'; data: PhotoData }>
+  | AheadData;
 
 /** PRD-002's line types (the book, plans, the week's challenge). */
 export const EVERY_DAY_TYPES = ['book', 'plan', 'challenge_set', 'challenge_done'] as const;
@@ -144,6 +148,7 @@ const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
   challenge_done: ChallengeData,
   season: SeasonData,
   photo: PhotoData,
+  ...AHEAD_SCHEMAS,
 };
 
 const isEventType = (type: string): type is EventType => (EVENT_TYPES as readonly string[]).includes(type);

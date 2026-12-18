@@ -23,7 +23,7 @@ import { inviteCodeOf, type InviteCode } from '../invites/codes.js';
 import { failureOfRefusal, ownedOrRefuse, refuseUnlessFree, viewFor } from './groups.js';
 import { groupAskOf } from './which-group.js';
 
-type Deps = Pick<AppDeps, 'groups' | 'invites' | 'inviteLinkBase' | 'log' | 'now'>;
+type Deps = Pick<AppDeps, 'groups' | 'goals' | 'invites' | 'inviteLinkBase' | 'log' | 'now'>;
 
 /** The code in the path, as stored, or 404 invite_not_found (logged without the code). */
 function codeOrRefuse(deps: Pick<AppDeps, 'log'>, req: Request, res: Response): InviteCode {

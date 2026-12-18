@@ -20,8 +20,12 @@ import {
   type DraftRead,
 } from './schemas';
 
-/** How long a draft may take: the coach's turn, and a second when the first did not fit. */
-export const DRAFT_WAIT_MS = 120_000;
+/**
+ * How long any draft may take: the server ends one, both asks together, within 4 minutes
+ * (docs/api.md), so the phone waits that long and a little over. Giving up sooner would leave Chef
+ * or Trainer still writing, and the next ask refused (409 turn_in_progress).
+ */
+export const DRAFT_WAIT_MS = 250_000;
 /** A draft's answer is one workout or recipe: far under this. */
 const DRAFT_MOST_BYTES = 256 * 1024;
 
@@ -35,7 +39,7 @@ export type WorkoutAsk =
     }>
   | Readonly<{ text: string }>;
 
-/** What Chef is asked for: the choices, or a reply's own words. */
+/** What Chef is asked for: the choices, a reply's own words, or the person's photo (US-415). */
 export type RecipeAsk =
   | Readonly<{
       minutes: 15 | 30 | 45 | 60;
@@ -43,7 +47,15 @@ export type RecipeAsk =
       have: string | null;
       avoid: string | null;
     }>
+  | (PhotoPicks & Readonly<{ photoId: string }>)
   | Readonly<{ text: string }>;
+
+/** What goes with a photo for Chef to cook from: the choices, less what is in the fridge. */
+export type PhotoPicks = Readonly<{
+  minutes: 15 | 30 | 45 | 60;
+  serves: number;
+  avoid: string | null;
+}>;
 
 async function readDraft<T extends Content>(
   bytes: Uint8Array,

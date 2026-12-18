@@ -31,17 +31,17 @@ import { openPrivateTurn, streamPrivateTurn, type TurnAsk } from '../chat/privat
 import { turnBody } from '../chat/schemas.js';
 import { WEEK_COACHES, weekSchema, weekSentenceOf, type Week } from '../chat/week.js';
 import { refuseWithoutHealthConsent } from '../consent/health.js';
-import { agreedSince, PHOTOS_CONSENT_VERSION } from '../consent/store.js';
 import type { Picture } from '../automatos/index.js';
-import { coachPhotosOn, pictureFailureOf, pictureFor } from '../photos/coach-picture.js';
-import { photoNotFound, photosConsentRequired } from '../photos/failures.js';
+import { pictureFailureOf, pictureFor } from '../photos/coach-picture.js';
+import { markForChef, photoForChef } from '../photos/for-chef.js';
 import type { Photo } from '../photos/store.js';
 import type { Person } from '../people/store.js';
 import { z } from 'zod';
 import { streamOut } from '../chat/stream-out.js';
 import { failureOfAutomatos, leaseOrRefuse, refuseOverLimit } from '../chat/turn-guard.js';
+import { markLater } from '../usage/mark.js';
 
-type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log' | 'now' | 'tuning' | 'photos' | 'consents'>;
+type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log' | 'now' | 'tuning' | 'photos' | 'consents' | 'later' | 'usage'>;
 
 const TurnBody = z.strictObject({ ...turnBody.shape, photoId: z.uuid().optional(), week: weekSchema.optional() });
 
@@ -54,28 +54,18 @@ async function weekContextOf(deps: Deps, coach: Coach, person: Person, week: Wee
   return weekSentenceOf(week);
 }
 
-const sendable = (photo: Photo | null, person: Person): photo is Photo =>
-  photo !== null && photo.personId === person.id && (photo.use === null || photo.use === 'coach');
-
 /** Before any lease: the photo may go with this turn. The photo as it is now, or undefined with none. */
 async function photoOf(deps: Deps, coach: Coach, person: Person, photoId: string | undefined): Promise<Photo | undefined> {
   if (photoId === undefined) return undefined;
-  if (coach !== 'chef' || !coachPhotosOn(deps)) throw invalidRequest();
-  if (!agreedSince(await deps.consents.recordedVersions(person.id), PHOTOS_CONSENT_VERSION)) throw photosConsentRequired();
-  const photo = await deps.photos.store.byId(photoId);
-  if (!sendable(photo, person)) throw photoNotFound();
-  return photo;
+  if (coach !== 'chef') throw invalidRequest();
+  return photoForChef(deps, person, photoId);
 }
 
 type Marked = Readonly<{ picture: Picture; release: () => Promise<void> }>;
 
 /** Once the lease and the limit hold: the photo marked as Chef's and its picture, and how to let go. */
 async function markedFor(deps: Deps, person: Person, before: Photo, at: Date): Promise<Marked> {
-  const photo = await deps.photos.store.attachToCoach(before.id, person.id, at);
-  if (photo === null) throw photoNotFound();
-  const release = async () => {
-    if (before.use === null) await deps.photos.store.unmarkCoach(photo.id);
-  };
+  const { photo, release } = await markForChef(deps, person, before, at);
   try {
     return { picture: await pictureFor(deps, photo), release };
   } catch (error) {
@@ -112,6 +102,7 @@ export function postCoachTurn(deps: Deps) {
         throw (marked === undefined ? null : pictureFailureOf(error)) ?? failureOfAutomatos(error);
       }
       await deps.chat.coaches.countTurn(person.id, at);
+      markLater(deps, { personId: person.id, mark: 'usedCoach', at });
       await streamPrivateTurn(deps, ask, frames, streamOut(res));
     } finally {
       await deps.chat.coaches.releaseLease(person.id, 'turn', token);

@@ -39,6 +39,34 @@ export const PROGRESS_COPY = Object.freeze({
   mostSessions: 'Most sessions in a week',
   crownsWon: 'Crowns won',
   /** A best with nothing to show yet. */
+  daysUnit: (count: number) => (count === 1 ? 'day' : 'days'),
   none: '–',
   days: (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`,
+});
+
+/** Your training (training.ts): sessions by kind as rings, and the week score as a ring of dots. */
+export const TRAINING_COPY = Object.freeze({
+  title: 'Your training',
+  period: 'Your training: today, this week or this month',
+  all: 'All',
+  /** "2 of 3" under a ring. */
+  of: (done: number, target: number) => `${done} of ${target}`,
+  /** "Gym: 2 of 3 sessions". */
+  ringSays: (label: string, done: number, target: number) =>
+    `${label}: ${done} of ${target} ${target === 1 ? 'session' : 'sessions'}`,
+  todayNote: 'Your session today, with its minutes in the ring.',
+  weekNote: (target: number) =>
+    `Each ring is out of your target this week: ${target} ${target === 1 ? 'session' : 'sessions'}.`,
+  monthNote: (total: number) =>
+    total === 1
+      ? 'Your one session this month.'
+      : `Each ring is out of your ${total} sessions this month.`,
+  noneToday: 'No session today yet.',
+  noneThisMonth: 'No sessions this month yet.',
+  noWeek: 'Your week shows here once the season starts.',
+  strip: 'Your week by day',
+  trained: 'trained',
+  notYours: 'not in your season',
+  sessions: 'Sessions',
+  target: 'Target',
 });

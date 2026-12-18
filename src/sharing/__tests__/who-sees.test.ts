@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import type { Seen } from '../../today/WhoSees';
 import type { Sharing } from '../schemas';
 import { FIGURES, whoSees, type Figure } from '../who-sees';
 
@@ -23,7 +24,7 @@ const SETTINGS: readonly Switches[] = [
   { checkIns: false, dryDays: false },
 ];
 
-const always = (seen: 'group' | 'you') => () => seen;
+const always = (seen: Seen) => () => seen;
 const whileCheckIns = (s: Switches) => (s.checkIns ? 'group' : 'you');
 const whileDryDays = (s: Switches) => (s.dryDays ? 'group' : 'you');
 const whileBoth = (s: Switches) => (s.checkIns && s.dryDays ? 'group' : 'you');
@@ -115,6 +116,26 @@ const TABLE: readonly Readonly<{
     seen: always('you'),
     most: 'group',
   },
+  {
+    row: 'GET /v1/week-plan days, your row in together: the group while checkIns is on',
+    figures: ['weekPlan.days'],
+    seen: whileCheckIns,
+  },
+  {
+    row: 'POST /v1/week-plan/proposal days: Only you',
+    figures: ['weekPlan.proposal'],
+    seen: always('you'),
+  },
+  {
+    row: 'GET /v1/leagues/current the teams’ figures: every group in the league',
+    figures: ['league.teams'],
+    seen: always('league'),
+  },
+  {
+    row: 'GET /v1/groups/current goal.total, goal.adding: the group, in the total',
+    figures: ['group.goal'],
+    seen: always('total'),
+  },
 ];
 
 describe('who sees each figure about the person', () => {
@@ -137,7 +158,9 @@ describe('who sees each figure about the person', () => {
       const fixed = TABLE.find((row) => row.figures.includes(figure));
       const yours = fixed?.seen({ checkIns: false, dryDays: false }) === 'you';
       const ever = fixed?.most ?? fixed?.seen({ checkIns: true, dryDays: true });
-      expect(whoSees(figure, undefined)).toBe(yours && ever === 'you' ? 'you' : 'group');
+      // what is never one person's own figure is named for what it is, switches read or not
+      const named = ever === 'league' || ever === 'total' ? ever : 'group';
+      expect(whoSees(figure, undefined)).toBe(yours && ever === 'you' ? 'you' : named);
     }
   });
 
@@ -145,10 +168,15 @@ describe('who sees each figure about the person', () => {
     const api = readFileSync(path.resolve(__dirname, '../../../docs/api.md'), 'utf8');
     const table = api.slice(api.indexOf('**Who sees each figure about the caller.**'));
     const rows = table.split('\n').filter((line) => line.startsWith('| `GET'));
-    expect(rows.length).toBe(20);
+    // PRD-004's week added two: the week plan, and today's told big night
+    expect(rows.length).toBe(24);
+    expect(rows.some((line) => line.includes('/v1/week-plan'))).toBe(true);
+    expect(rows.some((line) => line.includes('`bigNight`'))).toBe(true);
     expect(rows.some((line) => line.includes('`weight`'))).toBe(true);
     expect(rows.some((line) => line.includes('`steps`, `distance`'))).toBe(true);
     expect(rows.some((line) => line.includes('`history`'))).toBe(true);
+    expect(rows.some((line) => line.includes('/v1/leagues/current'))).toBe(true);
+    expect(rows.some((line) => line.includes('`goal.total`, `goal.adding`'))).toBe(true);
     for (const route of ['/v1/today', '/v1/me/days', '/v1/me`', '/v1/boards', '/v1/book']) {
       expect(rows.some((line) => line.includes(route))).toBe(true);
     }
