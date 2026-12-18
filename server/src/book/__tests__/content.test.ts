@@ -52,6 +52,40 @@ describe('a recipe', () => {
   });
 });
 
+describe('a recipe’s foods (PRD-005 US-505)', () => {
+  const withFood = (food: unknown) => ({ ...RECIPE, ingredients: [{ item: 'chicken thighs', amount: '8', food }] });
+  const FOOD = { id: 12345, grams: 800 };
+
+  it('keeps a food’s number and grams on an ingredient', () => {
+    expect(bookContent.parse(withFood(FOOD))).toMatchObject({ ingredients: [{ item: 'chicken thighs', amount: '8', food: FOOD }] });
+    expect(draftContent.parse(withFood(FOOD))).toMatchObject({ ingredients: [{ food: FOOD }] });
+  });
+
+  it('keeps a recipe with none, from an older phone or kept before, exactly as it was, hash included', () => {
+    expect(bookContent.parse(RECIPE)).toEqual(RECIPE);
+    const withNull = bookContent.parse({ ...RECIPE, ingredients: RECIPE.ingredients.map((one) => ({ ...one, food: null })) });
+    expect(withNull).toEqual(RECIPE);
+    expect(contentHashOf(withNull)).toBe(contentHashOf(bookContent.parse(RECIPE)));
+    expect(withNull.kind === 'recipe' && withNull.ingredients.every((one) => !('food' in one))).toBe(true);
+  });
+
+  it('refuses, in a person’s body, a food that does not fit', () => {
+    const bad = [{ id: 0, grams: 10 }, { id: 2_147_483_648, grams: 10 }, { id: 1, grams: 0 }, { id: 1, grams: 5001 }, { id: 1, grams: 2.5 }];
+    for (const food of [...bad, { id: 1 }, { id: '1', grams: 10 }, { ...FOOD, name: 'chicken' }, 7]) {
+      expect(bookContent.safeParse(withFood(food)).success).toBe(false);
+    }
+    expect(bookContent.safeParse(withFood({ id: 1, grams: 5000 })).success).toBe(true);
+  });
+
+  it('drops, in a coach’s draft, a food that does not fit, and keeps the rest of the recipe', () => {
+    for (const food of [{ id: 0, grams: 10 }, { id: 1, grams: 2.5 }, 'chicken', { id: 1 }]) {
+      const read = draftContent.parse(withFood(food));
+      expect(read.kind === 'recipe' && read.ingredients[0]).toEqual({ item: 'chicken thighs', amount: '8' });
+    }
+    expect(draftContent.parse(withFood({ ...FOOD, name: 'chicken' }))).toMatchObject({ ingredients: [{ food: FOOD }] });
+  });
+});
+
 describe('every text', () => {
   it('is put on one line: breaks and runs of space become one space, a blank note is null', () => {
     const parsed = bookContent.parse({ ...RECIPE, title: '  Tray\nbake now  ', note: '   ' });

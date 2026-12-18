@@ -36,6 +36,7 @@ const KNOWN_TABLES = [
   'blocks',
   'book_items',
   'book_shares',
+  'catalogue_foods',
   'challenges',
   'check_ins',
   'cheers',
@@ -221,6 +222,7 @@ describe('the erase test: delete all leaves no trace', () => {
     const rows = await everyRow();
     const holding = [...rows].filter(([, table]) => table.some((row) => ofAna(world).some((id) => row.includes(id)))).map(([name]) => name);
     const neverHers = [
+      'catalogue_foods', // the foods' values for a recipe's figure: about no person (PRD-005 US-506)
       'challenges',
       'erased_accounts',
       'group_bans',

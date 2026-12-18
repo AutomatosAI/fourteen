@@ -16,6 +16,13 @@
 //
 // Chef's dinners (dinners/content.ts) and Trainer's programmes (programmes/content.ts) are built of
 // these same recipes and workouts, with the same rules, so each one opens and saves as any does.
+//
+// An ingredient may carry the food catalogue's number for its food and its weight in grams (PRD-005
+// US-505): `food`, null or left out for none. Only numbers: the server works a dish's figure out from
+// them (catalogue/figure.ts), never a model. It is kept only when there is one, so a recipe with none
+// is the same JSON (and hashes the same) as before `food` was there, and a phone on an older update
+// keeps working. A person's body is strict about it as about any field; in a model's draft a `food`
+// that does not fit is dropped, never a reason to ask again: the recipe then shows no figure.
 
 import { createHash } from 'node:crypto';
 
@@ -85,13 +92,35 @@ function workoutOf(object: Make) {
   });
 }
 
-function recipeOf(object: Make) {
+/** A food's number in the catalogue: a Postgres integer. */
+export const FOOD_ID_MAX = 2_147_483_647;
+/** The most grams of one food in a recipe. */
+export const FOOD_GRAMS_MAX = 5000;
+
+export type Food = Readonly<{ id: number; grams: number }>;
+export type Ingredient = Readonly<{ item: string; amount: string | null; food?: Food }>;
+
+/** The catalogue's food and its grams; strict refuses one that does not fit, a draft drops it. */
+function foodOf(strict: boolean) {
+  const food = objectOf(strict)({ id: int(1, FOOD_ID_MAX), grams: int(1, FOOD_GRAMS_MAX) }).nullable().optional();
+  return strict ? food : food.catch(null);
+}
+
+/** An ingredient, with `food` only when there is one. */
+function ingredientOf(strict: boolean) {
+  return objectOf(strict)({ item: line(60), amount: maybeLine(30), food: foodOf(strict) }).transform(
+    ({ item, amount, food }): Ingredient => (food === null || food === undefined ? { item, amount } : { item, amount, food }),
+  );
+}
+
+function recipeOf(strict: boolean) {
+  const object = objectOf(strict);
   return object({
     kind: z.literal('recipe'),
     title: line(60),
     minutes: int(5, 240),
     serves: int(1, 12),
-    ingredients: z.array(object({ item: line(60), amount: maybeLine(30) })).min(1).max(25),
+    ingredients: z.array(ingredientOf(strict)).min(1).max(25),
     steps: z.array(line(280)).min(1).max(12),
     note: maybeLine(200),
   });
@@ -169,12 +198,12 @@ function canonicalOf(value: unknown): string {
  * fields gone): a draft and the same content kept in the book hash alike. */
 export const contentHashOf = (content: object): string => createHash('sha256').update(canonicalOf(content)).digest('hex');
 
-function contentOf(object: Make) {
-  return z.discriminatedUnion('kind', [workoutOf(object), recipeOf(object)]);
+function contentOf(strict: boolean) {
+  return z.discriminatedUnion('kind', [workoutOf(objectOf(strict)), recipeOf(strict)]);
 }
 
-const strictContent = contentOf(objectOf(true));
-const looseContent = contentOf(objectOf(false));
+const strictContent = contentOf(true);
+const looseContent = contentOf(false);
 
 export type Content = z.output<typeof looseContent>;
 export type Workout = Extract<Content, { kind: 'workout' }>;
@@ -196,4 +225,4 @@ export const draftContent = withRules(looseContent);
 /** One workout or one recipe inside a longer content (a programme's session, a night's dinner), with
  * every rule of its own, its size included: what fits here fits the book. */
 export const workoutIn = (strict: boolean) => withRules(workoutOf(objectOf(strict)));
-export const recipeIn = (strict: boolean) => withRules(recipeOf(objectOf(strict)));
+export const recipeIn = (strict: boolean) => withRules(recipeOf(strict));

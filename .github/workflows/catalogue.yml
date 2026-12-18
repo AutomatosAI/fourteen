@@ -1,0 +1,40 @@
+name: Catalogue
+
+# The copy of wger's catalogue (catalogue/, PRD-005). Runs when catalogue/ or this file changes. It
+# only checks: the scripts parse, and the image builds. Nothing is pushed, published or deployed.
+on:
+  pull_request:
+    paths:
+      - 'catalogue/**'
+      - '.github/workflows/catalogue.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'catalogue/**'
+      - '.github/workflows/catalogue.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalogue-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: catalogue · image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: The scripts parse
+        run: |
+          bash -n catalogue/start.sh
+          bash -n catalogue/keeper.sh
+          python3 -m py_compile catalogue/accounts.py
+
+      - name: Build the image
+        run: docker build -t fourteen-catalogue:ci catalogue
+
+      - name: Caddy reads its file
+        run: docker run --rm --entrypoint caddy fourteen-catalogue:ci validate --config /catalogue/Caddyfile --adapter caddyfile

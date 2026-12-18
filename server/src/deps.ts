@@ -3,6 +3,8 @@
 // fetch).
 
 import type { Automatos } from './automatos/index.js';
+import type { Catalogue } from './catalogue/client.js';
+import type { FoodStore } from './catalogue/store.js';
 import type { ChatStores } from './chat/stores.js';
 import type { Clerk } from './clerk/index.js';
 import type { ConsentStore } from './consent/store.js';
@@ -64,6 +66,9 @@ export type AppDeps = Readonly<{
   usage: Readonly<{ marks: MarksStore; totals: TotalsStore }>;
   /** Pictures of the moves: the list read by eye, the copy kept, and wger, where they come from (moves/). */
   moves: Readonly<{ list: readonly ListedMove[]; store: MoveStore; wger: Wger }>;
+  /** The food catalogue (PRD-005 US-506): the foods' values kept, and the copy they are read from,
+   * null while CATALOGUE_URL is not set (catalogue/). */
+  catalogue: Readonly<{ store: FoodStore; client: Catalogue | null }>;
   /** Leagues: their teams, who counts, the tables worked out live and the crowns' claims (leagues/store.ts). */
   leagues: LeagueStore;
   /** The group's goal and the figures its members add to it (goals/store.ts). */

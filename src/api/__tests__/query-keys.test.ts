@@ -29,6 +29,7 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   blocks: queryKeys.blocks(),
   book: queryKeys.book(),
   moves: queryKeys.moves(['Goblet squat']),
+  recipeFigure: queryKeys.recipeFigure(['2', '12345:200']),
   dinners: queryKeys.dinners('2027-01-18'),
   programmes: queryKeys.programmes(),
   weekPlan: queryKeys.weekPlan('2027-01-18'),

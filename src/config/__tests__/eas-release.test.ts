@@ -116,9 +116,11 @@ describe('.eas/workflows', () => {
   it('GitHub Actions only checks: no second delivery path', () => {
     // server.yml checks Fourteen's own server (server/) and pushes nothing; key-scan.yml reads the
     // repository for secret keys; native-compile.yml compiles the app unsigned and keeps nothing
-    // (native-compile.test.ts)
+    // (native-compile.test.ts); catalogue.yml builds the catalogue's image (catalogue/) and pushes
+    // nothing
     const dir = path.join(PROJECT_ROOT, '.github/workflows');
     expect(readdirSync(dir).sort()).toEqual([
+      'catalogue.yml',
       'ci.yml',
       'key-scan.yml',
       'malware-scan.yml',

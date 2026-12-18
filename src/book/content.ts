@@ -5,7 +5,9 @@
 // other people are shown (src/lib/typed-names.ts isShownLine: the forfeit's one-line rule, no
 // piled combining marks, something visible), its length counted in characters as the server
 // counts them. A field the contract does not name is dropped, never a
-// reason to refuse. Pure.
+// reason to refuse. An ingredient may carry the food catalogue's number for its food and its grams
+// (PRD-005 US-505): `food`, null or left out for none; one that does not fit is dropped, never a
+// reason to refuse the recipe (it only means no figure). Pure.
 
 import { z } from 'zod';
 
@@ -61,9 +63,20 @@ export const WorkoutSchema = z.object({
 });
 export type Workout = z.infer<typeof WorkoutSchema>;
 
+/** The most grams of one food, and the largest number the catalogue gives (docs/api.md, The book). */
+export const FOOD_GRAMS_MOST = 5000;
+export const FOOD_ID_MOST = 2_147_483_647;
+
+export const FoodSchema = z.object({
+  id: whole(1, FOOD_ID_MOST),
+  grams: whole(1, FOOD_GRAMS_MOST),
+});
+export type Food = z.infer<typeof FoodSchema>;
+
 export const IngredientSchema = z.object({
   item: line(1, 60),
   amount: line(1, 30).nullable(),
+  food: FoodSchema.nullable().optional().catch(undefined),
 });
 export type Ingredient = z.infer<typeof IngredientSchema>;
 

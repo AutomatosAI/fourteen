@@ -23,6 +23,8 @@ import { LISTED_MOVES } from './moves/list.js';
 import { createMoveStore } from './moves/store.js';
 import { createGet } from './moves/transport.js';
 import { createWger } from './moves/wger.js';
+import { createCatalogue } from './catalogue/client.js';
+import { createFoodStore } from './catalogue/store.js';
 import { pgDb } from './people/db.js';
 import { createEraseStore } from './people/erase-store.js';
 import { createActivityStore } from './activity/store.js';
@@ -97,6 +99,10 @@ function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.Pro
     training: createTrainingStore(db),
     usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
     moves: { list: LISTED_MOVES, store: createMoveStore(db), wger: createWger({ baseUrl: settings.wgerBaseUrl, get: createGet() }) },
+    catalogue: {
+      store: createFoodStore(db),
+      client: settings.catalogueUrl === null ? null : createCatalogue({ baseUrl: settings.catalogueUrl, get: createGet() }),
+    },
     leagues: createLeagueStore(db, createDayStore(db)),
     goals: createGoalStore(db),
     erasing: createEraseStore(db),

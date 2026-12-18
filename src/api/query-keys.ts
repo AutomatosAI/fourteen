@@ -47,6 +47,8 @@ export const queryKeys = Object.freeze({
   book: (groupId?: string) => withGroup(['book'], groupId),
   /** POST /v1/moves/lookup: the pictures and steps there are for these moves (src/moves/routes.ts). */
   moves: (names: readonly string[]) => Object.freeze(['moves', ...names]),
+  /** POST /v1/recipe-figures: a recipe's figure, by its portions and foods (src/recipe-figures). */
+  recipeFigure: (ask: readonly string[]) => Object.freeze(['recipe-figure', ...ask]),
   /** GET /v1/dinners/{week}: the person's dinners for a week, by its Monday (src/dinners). */
   dinners: (week: string) => ['dinners', week] as const,
   /** GET /v1/programmes: the person's programmes from Trainer (src/programmes/routes.ts). */
@@ -73,6 +75,7 @@ export type KeyFamilyName =
   | 'blocks'
   | 'book'
   | 'moves'
+  | 'recipeFigure'
   | 'dinners'
   | 'programmes'
   | 'weekPlan'
@@ -102,7 +105,8 @@ type KeyFamily = {
  * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person, and the
  * week's dinners, for the shopping list in a shop with no signal (src/dinners/schemas.ts; what is
  * ticked on it is never in this cache, src/dinners/ticks.ts), and the person's programmes, screened the
- * same way (src/programmes/schemas.ts): never where they are in one. So is
+ * same way (src/programmes/schemas.ts): never where they are in one. So are a recipe's figures, numbers
+ * about a dish and no person (src/recipe-figures). So is
  * the week plan, to see who is in with no signal; a big night kept as "Just me" is never in it
  * (src/big-nights/nights.ts). The league's table is kept as the boards are; its
  * code is only shown from an answer read since the app opened (src/league/LeagueView.tsx).
@@ -121,6 +125,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   blocks: { pattern: ['blocks'], persist: false },
   book: { pattern: ['book'], persist: true },
   moves: { pattern: ['moves'], persist: true },
+  recipeFigure: { pattern: ['recipe-figure'], persist: true },
   dinners: { pattern: ['dinners'], persist: true },
   programmes: { pattern: ['programmes'], persist: true },
   weekPlan: { pattern: ['week-plan'], persist: true },

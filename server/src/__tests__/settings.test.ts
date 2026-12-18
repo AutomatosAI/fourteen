@@ -78,6 +78,7 @@ describe('loadSettings', () => {
         androidCertFingerprints: [],
         offer: null,
         wgerBaseUrl: 'https://wger.de',
+        catalogueUrl: null,
       },
     });
   });
@@ -96,6 +97,7 @@ describe('loadSettings', () => {
       REPORT_RETENTION_DAYS: '30',
       COACH_PHOTOS: 'on',
       WGER_BASE_URL: 'https://wger.example.test/',
+      CATALOGUE_URL: 'https://catalogue.example.test/',
       ANDROID_CERT_SHA256: ` ${PRINT_A.toLowerCase()} , ,${PRINT_B.replaceAll(':', '')}`,
       AUTOMATOS_AGENT_PHYSIO_ID: PHYSIO_ID,
       AUTOMATOS_AGENT_SLEEP_ID: SLEEP_ID,
@@ -121,6 +123,7 @@ describe('loadSettings', () => {
       androidCertFingerprints: [PRINT_A, PRINT_B],
       offer: { name: 'Quiet Days', iosUrl: OFFER.OFFER_APP_IOS_URL, androidUrl: OFFER.OFFER_APP_ANDROID_URL },
       wgerBaseUrl: 'https://wger.example.test',
+      catalogueUrl: 'https://catalogue.example.test',
     });
   });
 
@@ -185,6 +188,10 @@ describe('loadSettings', () => {
     ['WGER_BASE_URL', 'https://MARK:pw@wger.test'],
     ['WGER_BASE_URL', 'https://10.0.0.7/MARK-VALUE'],
     ['WGER_BASE_URL', 'https://[::1]/MARK-VALUE'],
+    ['CATALOGUE_URL', 'http://MARK-VALUE.test'],
+    ['CATALOGUE_URL', 'https://MARK:pw@catalogue.test'],
+    ['CATALOGUE_URL', 'https://10.0.0.7/MARK-VALUE'],
+    ['CATALOGUE_URL', 'https://catalogue.test/?MARK-VALUE'],
     ['ANDROID_CERT_SHA256', 'MARK-VALUE'],
     ['ANDROID_CERT_SHA256', ' , '],
     ['ANDROID_CERT_SHA256', `${PRINT_A}:MA`],

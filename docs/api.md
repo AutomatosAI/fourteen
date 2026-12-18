@@ -870,13 +870,18 @@ A workout and a recipe are held by one schema on each side (`server/src/book/con
   "title": "Chicken and chickpea tray bake",
   "minutes": 45,
   "serves": 4,
-  "ingredients": [{ "item": "chicken thighs", "amount": "8" }],
+  "ingredients": [
+    { "item": "chicken thighs", "amount": "8", "food": { "id": 12345, "grams": 800 } },
+    { "item": "salt and pepper", "amount": null }
+  ],
   "steps": ["Heat the oven to 200°C."],
   "note": null
 }
 ```
 
 `minutes` 5 to 240; `serves` 1 to 12; `ingredients` 1 to 25, `item` 1 to 60, `amount` null or 1 to 30; `steps` 1 to 12 of 1 to 280; `note` null or 1 to 200.
+
+`food` (PRD-005 US-505) is the food catalogue's number for the ingredient's food and its weight in grams for the whole recipe: `id` a whole number from 1 to 2,147,483,647, `grams` a whole number from 1 to 5,000. It is optional: `null` or left out means none, and the server keeps and answers it only when there is one, so a recipe with none is the same as before `food` existed (and a phone on an older update keeps working). A `food` that does not fit is `400 invalid_request` in a body; in a coach's draft it is dropped and the rest of the draft stands. Chef's drafts (a recipe, a recipe from a photo, each of the week's dinners) are asked for one on each ingredient with an amount, looked up with the catalogue's `search_ingredients` tool. The app shows a figure from them ([A recipe's figure](#a-recipes-figure)).
 
 A workout or recipe is at most 16,384 bytes as the server stores it (its JSON with a space after each `:` and `,`); one over is `400 invalid_request` with the message "That's too long to keep. Make it shorter and try again." No text in one may name calories or a body measure, and a workout names no weight to lift; the server looks for those words with invisible characters (zero-width spaces, soft hyphens and the like) taken out and full-width letters read as ordinary ones.
 
@@ -1594,6 +1599,29 @@ Body `{ "names": ["Goblet squat"] }`: 1 to 36 names, each 1 to 60 characters. A 
 ### `GET /v1/moves/pictures/{id}`
 
 The picture as wger sent it: `200` with `Content-Type: image/jpeg` or `image/png`, at most 1 MiB and 800 pixels a side, and the other headers `GET /v1/photos/{id}` has. Any signed-in person who has agreed to the wording may read it. An `id` stands for the same bytes for as long as it is served: a new picture has a new one. `404 picture_not_found` for any other id.
+
+## A recipe's figure
+
+Calories and protein a portion for a recipe whose foods are known (PRD-005 US-506). The server works the figure out from the values of Fourteen's own copy of wger's food catalogue (most of them from Open Food Facts, ODbL); no model writes it. The body is numbers only: never a recipe's words, and nothing about the person.
+
+### `POST /v1/recipe-figures`
+
+```json
+{
+  "serves": 2,
+  "foods": [
+    { "id": 12345, "grams": 200 },
+    { "id": 678, "grams": 150 }
+  ]
+}
+```
+
+→ `200 { "figure": { "kcal": 520, "protein": 38 } }`: a portion, the sum of each food's values per 100 g times its grams, divided by `serves`; `kcal` rounded to the nearest 10 and `protein` (grams) to the nearest gram, a half going up. A food named twice counts twice.
+
+- `{ "figure": null }` when any food is not in the catalogue or has no value (never a part figure), and always while the server has no catalogue set (`CATALOGUE_URL`).
+- `serves` 1 to 12; `foods` 1 to 25, `id` 1 to 2,147,483,647, `grams` 1 to 5,000, each a whole number. Anything else is `400 invalid_request`.
+- `502 server_error` when the catalogue does not answer. Nothing is kept from that ask, so asking again later can answer.
+- A food's values are read from the catalogue once and kept by the server, read again after 30 days. No group is needed; nothing about the person is sent to the catalogue or kept.
 
 ## Not under `/v1`: the website
 

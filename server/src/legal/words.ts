@@ -49,7 +49,7 @@ export interface LegalPage {
 /** Where the server serves each page (app.ts). */
 export const LEGAL_PATHS = Object.freeze({ privacy: '/privacy', terms: '/terms', deleteAccount: '/delete-account' });
 
-export const UPDATED = 'Last updated: 17 December 2026';
+export const UPDATED = 'Last updated: 18 December 2026';
 
 export const PRIVACY: LegalPage = {
   title: 'Fourteen: privacy policy',
@@ -130,6 +130,7 @@ export const PRIVACY: LegalPage = {
         'When someone asks a coach something in the group, and for the Sunday round-up, Anthropic also receives the recent group chat, the names the group sees, the latest check-ins, who leads, holds the crown or met their target that week, who plans to train on which day, the big nights told to that group, and how your group stands in its league, with the name of another group in it. Never the goal’s figures.',
         'OpenRouter and Google: models that pick out, and later look up, what is worth remembering from your private chats, so they receive those words.',
         'Clerk: sign-in. Railway: the servers and databases.',
+        'wger, an open database of exercises and foods: Fourteen keeps its own copy of it, and recipes may show calories and protein a portion, worked out by Fourteen from its food data (from Open Food Facts). Fourteen sends wger nothing about anyone.',
         'Expo: app updates, which send it a random number made on this phone and not your account; and, with Apple or Google, notifications, if you allow them.',
         'Some of these companies are outside the UK and the EU, including in the United States.',
       ],

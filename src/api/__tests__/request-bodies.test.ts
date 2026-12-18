@@ -33,6 +33,7 @@ import { postChatPhoto } from '../../chat/photo-api';
 import { putCheckInPhoto, uploadPhoto } from '../../photos/api';
 import { preparedForTest } from '../../photos/__tests__/prepared';
 import { lookUpMoves } from '../../moves/api';
+import { askFigure } from '../../recipe-figures/api';
 import { setPlan } from '../../plans/api';
 import { keepProgramme, requestProgrammeDraft } from '../../programmes/api';
 import { PROGRAMME } from '../../programmes/__tests__/fixtures';
@@ -288,6 +289,8 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
     }),
   // PRD-004: how to do a workout's moves, asked for by their names alone
   (client) => lookUpMoves(client, ['Goblet squat', 'Plank']),
+  // PRD-005 US-506: a recipe's figure, asked for by its portions and foods' numbers alone
+  (client) => askFigure(client, { serves: 2, foods: [{ id: 12345, grams: 200 }] }),
   // PRD-004 US-411: a programme asked for by choices and a line, and kept as Trainer wrote it
   (client) =>
     requestProgrammeDraft(client, {

@@ -24,7 +24,10 @@
 // - OFFER_APP_NAME, OFFER_APP_IOS_URL and OFFER_APP_ANDROID_URL: the other app the offer card names
 //   (offer.ts): its addresses only on apps.apple.com and play.google.com;
 // - WGER_BASE_URL: where the pictures of the moves are fetched from (moves/wger.ts; default wger's
-//   own, https only, a name and never a number).
+//   own, https only, a name and never a number);
+// - CATALOGUE_URL: Fourteen's own copy of wger's catalogue, where a food's values are read for a
+//   recipe's figure (catalogue/client.ts; the same rules as WGER_BASE_URL). Not set: every figure is
+//   null and nothing is called.
 
 import { z } from 'zod';
 
@@ -80,6 +83,7 @@ export const OPTIONAL_SETTINGS = [
   'COACH_PHOTOS',
   'ANDROID_CERT_SHA256',
   'WGER_BASE_URL',
+  'CATALOGUE_URL',
 ] as const;
 /** Expo's push service, when EXPO_PUSH_URL is not set: its send and receipt routes hang off it. */
 export const DEFAULT_EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push';
@@ -137,6 +141,8 @@ export type Settings = Readonly<{
   offer: Offer | null;
   /** Where the pictures of the moves are fetched from, no trailing slash (moves/wger.ts). */
   wgerBaseUrl: string;
+  /** The food catalogue's https address, no trailing slash; null when not set (catalogue/client.ts). */
+  catalogueUrl: string | null;
 }>;
 
 export type PushSettings = Readonly<{
@@ -164,6 +170,10 @@ const agentId: Rule = {
 };
 
 const withoutTrailingSlash = (value: string): string => value.replace(/\/+$/, '');
+
+/** An https address on a name, never a number, with no sign-in, query or fragment: wger's and the
+ * catalogue's (both read through moves/transport.ts, which checks the name's addresses too). */
+const publicName = httpsAddress.refine((value) => !isBareAddress(new URL(value).hostname)).transform(withoutTrailingSlash);
 
 /** A whole number from 1 to `max`. */
 function wholeUpTo(max: number, what: string): Rule {
@@ -250,8 +260,12 @@ const RULES: Readonly<Record<SettingName, Rule>> = {
     reason: `must be 1 to ${MAX_CERT_FINGERPRINTS} SHA-256 certificate fingerprints (32 bytes as hex pairs joined by colons), separated by commas`,
   },
   WGER_BASE_URL: {
-    schema: httpsAddress.refine((value) => !isBareAddress(new URL(value).hostname)).transform(withoutTrailingSlash),
+    schema: publicName,
     reason: "must be wger's https address: a name, with no sign-in, query or fragment",
+  },
+  CATALOGUE_URL: {
+    schema: publicName,
+    reason: "must be the catalogue's https address: a name, with no sign-in, query or fragment",
   },
   AUTOMATOS_AGENT_AUTO_ID: agentId,
   AUTOMATOS_AGENT_TRAINER_ID: agentId,
@@ -373,6 +387,7 @@ export function loadSettings(env: Env): Loaded<Settings> {
       androidCertFingerprints: listOf(v.ANDROID_CERT_SHA256),
       offer: offerOf({ name: v.OFFER_APP_NAME, iosUrl: v.OFFER_APP_IOS_URL, androidUrl: v.OFFER_APP_ANDROID_URL }),
       wgerBaseUrl: v.WGER_BASE_URL === undefined ? DEFAULT_WGER_BASE_URL : text(v.WGER_BASE_URL),
+      catalogueUrl: v.CATALOGUE_URL === undefined ? null : text(v.CATALOGUE_URL),
     }),
   };
 }
