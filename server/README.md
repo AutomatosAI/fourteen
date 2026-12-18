@@ -279,8 +279,9 @@ programme, and the same content kept again is the one there, still its coach's a
 gone. The two routes that keep one read a body up to 64 KB, after the sign-in and the limits
 (`src/http/json-body.ts`); every other route's limit stays 16 KB.
 
-**Pictures of the moves** (`src/moves/`): a copy of wger's main picture and English steps for each
-exercise in `wger-moves.json`, with its credit (`move_pictures`, `move_steps`; nothing about a person
+**Pictures of the moves** (`src/moves/`): a copy of the picture the list names (its wger uuid: the one looked at,
+never whatever wger makes the main picture later) and the English steps for each exercise in
+`wger-moves.json`, with its credit (`move_pictures`, `move_steps`; nothing about a person
 in either). The list is read by eye: a row goes in by a pull request, once its picture was looked at.
 A second name for an exercise already listed is a second row; the first is the one Trainer is asked
 to use (`preferNamesWords` in `list.ts`, in the workout's fixed words). The fetch is the one call out

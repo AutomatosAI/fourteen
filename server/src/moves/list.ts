@@ -1,5 +1,7 @@
 // Which wger exercise shows which move (PRD-004 US-414): wger-moves.json, a list read by eye. A row
-// is a move's name as Fourteen says it and one wger exercise id. A wrong picture is worse than none,
+// is a move's name as Fourteen says it, one wger exercise id, and the uuid of the one picture of it
+// that was looked at: that picture and no other is kept, so one uploaded to wger later, however it
+// is marked, never takes its place (server/README.md, "Who a picture is from"). A wrong picture is worse than none,
 // so a name goes in only once its picture was looked at, in a pull request, and nothing here ever
 // guesses from a name that is near.
 //
@@ -19,6 +21,7 @@ export const MOVE_NAME_MAX = 60;
 const Row = z.strictObject({
   name: z.string().refine((value) => value === value.trim() && isOneLine(value, MOVE_NAME_MAX)),
   wger: z.number().int().positive().max(2_147_483_647),
+  picture: z.uuid(),
 });
 export type ListedMove = z.output<typeof Row>;
 
@@ -27,7 +30,14 @@ export const moveKeyOf = (name: string): string => name.trim().replace(/\s+/gu, 
 
 const keysDiffer = (list: readonly ListedMove[]): boolean => new Set(list.map((row) => moveKeyOf(row.name))).size === list.length;
 
-const List = z.array(Row).refine(keysDiffer, { message: 'a move is named twice' });
+/** Two names of one exercise name the same picture. */
+const picturesAgree = (list: readonly ListedMove[]): boolean =>
+  list.every((row) => list.every((other) => other.wger !== row.wger || other.picture === row.picture));
+
+const List = z
+  .array(Row)
+  .refine(keysDiffer, { message: 'a move is named twice' })
+  .refine(picturesAgree, { message: 'one exercise is given two pictures' });
 
 /** A list as the file holds it, checked. */
 export const listOf = (value: unknown): readonly ListedMove[] => Object.freeze(List.parse(value));
@@ -37,6 +47,10 @@ export const LISTED_MOVES = listOf(rows);
 
 /** The wger exercises the list names, each once, in its order. */
 export const exercisesOf = (list: readonly ListedMove[]): readonly number[] => [...new Set(list.map((row) => row.wger))];
+
+/** The picture of an exercise that was looked at, by its uuid at wger. */
+export const reviewedPictureOf = (list: readonly ListedMove[], exercise: number): string | null =>
+  list.find((row) => row.wger === exercise)?.picture ?? null;
 
 /** The names a coach is asked to use: the first the list gives each exercise. */
 export const preferredNames = (list: readonly ListedMove[] = LISTED_MOVES): readonly string[] =>

@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { firstWords } from '../drafts/asks.js';
-import { BASE, exercise, fakeWger, image, type FakeWgerWorld } from '../moves/__tests__/fake-wger.js';
+import { BASE, LOOKED_AT, UPLOADED_LATER, exercise, fakeWger, image, type FakeWgerWorld } from '../moves/__tests__/fake-wger.js';
 import { png } from '../moves/__tests__/pictures.js';
 import { refreshMoves } from '../moves/job.js';
 import { LISTED_MOVES, listOf, preferNamesWords } from '../moves/list.js';
@@ -23,9 +23,9 @@ beforeAll(async () => {
 afterAll(() => db.close());
 
 const LIST = listOf([
-  { name: 'Goblet squat', wger: 203 },
-  { name: 'Plank', wger: 238 },
-  { name: 'Front plank', wger: 238 },
+  { name: 'Goblet squat', wger: 203, picture: LOOKED_AT },
+  { name: 'Plank', wger: 238, picture: LOOKED_AT },
+  { name: 'Front plank', wger: 238, picture: LOOKED_AT },
 ]);
 const DAY_MS = 86_400_000;
 
@@ -295,14 +295,17 @@ describe('the job', () => {
 });
 
 describe('the list', () => {
-  it('is a list of names, each once, and refuses anything else', () => {
+  it('is a list of names, each once with the picture looked at, and refuses anything else', () => {
     expect(Array.isArray(LISTED_MOVES)).toBe(true);
     for (const rows of [
-      [{ name: 'Plank', wger: 1 }, { name: ' plank', wger: 2 }],
-      [{ name: 'Plank', wger: 1 }, { name: 'PLANK', wger: 2 }],
-      [{ name: '', wger: 1 }],
-      [{ name: 'Plank', wger: 0 }],
+      [{ name: 'Plank', wger: 1, picture: LOOKED_AT }, { name: ' plank', wger: 2, picture: LOOKED_AT }],
+      [{ name: 'Plank', wger: 1, picture: LOOKED_AT }, { name: 'PLANK', wger: 2, picture: LOOKED_AT }],
+      [{ name: '', wger: 1, picture: LOOKED_AT }],
+      [{ name: 'Plank', wger: 0, picture: LOOKED_AT }],
+      [{ name: 'Plank', wger: 1 }],
       [{ name: 'Plank', wger: 1, picture: 'x' }],
+      [{ name: 'Plank', wger: 1, picture: LOOKED_AT, note: 'x' }],
+      [{ name: 'Plank', wger: 1, picture: LOOKED_AT }, { name: 'Front plank', wger: 1, picture: UPLOADED_LATER }],
     ]) {
       expect(() => listOf(rows)).toThrow();
     }

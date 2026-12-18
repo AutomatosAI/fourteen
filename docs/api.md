@@ -1551,7 +1551,7 @@ Off unless the server is set: then no coach is ever sent a picture, and a photo 
 
 ## Pictures of the moves
 
-A picture of a move and how to do it, for the player and a workout's page, with their credit. They are from [wger](https://wger.de), an open exercise database: the server fetches its main picture (the 400-pixel copy) and its English steps, keeps a copy and serves it here. The app never calls wger, and nothing about a person is sent to it: only an exercise's number.
+A picture of a move and how to do it, for the player and a workout's page, with their credit. They are from [wger](https://wger.de), an open exercise database: the server fetches the picture of each exercise that was looked at (the 400-pixel copy) and its English steps, keeps a copy and serves it here. The app never calls wger, and nothing about a person is sent to it: only an exercise's number.
 
 Which move shows which exercise is a list in the repository (`server/src/moves/wger-moves.json`), read by eye, one name to one exercise; a name is compared trimmed, with one space between words and in lower case, and never guessed from one that is near. The names on the list are also in the fixed words of a [workout's draft](#post-v1workoutsdrafts-post-v1recipesdrafts), as names Trainer is asked to prefer.
 

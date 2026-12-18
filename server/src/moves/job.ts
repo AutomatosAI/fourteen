@@ -3,13 +3,14 @@
 // once a week, whether the last try worked or not. Two servers never ask at once (moves/store.ts,
 // `claim`), and with an empty list nothing is asked at all.
 //
-// A fetch that fails leaves the copy kept and is logged by its kind. One wger turned away (401, 403,
+// A fetch that fails leaves the copy kept and is logged by its kind: the steps are kept from the
+// answer before the picture is read, so a picture that fails leaves the old picture and new steps. One wger turned away (401, 403,
 // 429 or a 5xx) also holds every other for a day. A fetch that works and finds nothing Fourteen may use
-// (no main picture, one made by a model, another licence, steps the book's rules refuse) takes the
-// copy away, so a picture wger withdraws is not shown on.
+// (not the picture the list names, one made by a model, another licence, steps the book's rules
+// refuse) takes the copy away, so a picture wger withdraws or changes is not shown on.
 
 import type { AppDeps } from '../deps.js';
-import { exercisesOf } from './list.js';
+import { exercisesOf, reviewedPictureOf } from './list.js';
 import { WgerError } from './transport.js';
 
 const DAY_MS = 86_400_000;
@@ -26,8 +27,10 @@ const turnedAway = (error: WgerError): boolean =>
 type Deps = Pick<AppDeps, 'moves' | 'log'>;
 
 async function fetchOne(deps: Deps, exercise: number, at: Date): Promise<void> {
-  const { store, wger } = deps.moves;
-  const found = await wger.exercise(exercise);
+  const { store, wger, list } = deps.moves;
+  const reviewed = reviewedPictureOf(list, exercise);
+  if (reviewed === null) return;
+  const found = await wger.exercise(exercise, reviewed);
   await store.keepSteps({ exercise, source: found.source, at, what: found.steps });
   const picture = await found.picture();
   await store.keepPicture({ exercise, source: found.source, at, what: picture });
