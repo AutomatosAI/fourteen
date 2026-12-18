@@ -101,7 +101,7 @@ A recipe (in the book, a draft, the week's dinners, a starter) whose every ingre
 
 **Settings → Show calories on recipes**, on by default, kept on the phone only: off hides every line. Nothing is sent.
 
-The starters (`src/book/starters/`) gain their foods, looked up by hand in Fourteen's own copy once its foods are in: a food's number in the copy is not its number on wger.de (the sync matches by uuid). Until then the starters show no line.
+The starters (`src/book/starters/`) carry their foods, looked up by hand in Fourteen's own copy after its foods were in: a food's number in the copy is not its number on wger.de (the sync matches by uuid). Every starter ingredient with an amount has its food and grams, held by `src/book/__tests__/starters.test.ts`; the grams are ordinary UK sizes, written in the file's head.
 
 ## 6. Part D: the move pictures from our own copy
 

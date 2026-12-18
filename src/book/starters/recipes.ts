@@ -1,14 +1,27 @@
 // The six recipes that come with the app (PRD-002 US-205): ordinary British and Irish home
 // cooking, quick, high in protein and vegetables, among them a vegetarian one, a one-tray one and
 // a good alcohol-free drink. Each is held to the contract's recipe schema by a test
-// (__tests__/starters.test.ts), passed by the safety gate, and free of calories and body talk
-// (R9). Data only.
+// (__tests__/starters.test.ts), passed by the safety gate, and free of calories and body talk in
+// their words (R9). Data only.
+//
+// Every ingredient with an amount carries its food in Fourteen's own copy of the catalogue and its
+// grams for the whole recipe (PRD-005 US-505), so each shows its figure a portion. The numbers were
+// looked up by hand in the copy: the plain food where there was one, else a common shop's, its
+// values checked against the usual ones for that food. Grams are ordinary UK sizes: a
+// tin of chickpeas drained 240 g, an onion 150 g, a garlic clove 5 g, a tablespoon of oil 14 g, a
+// thumb of ginger 15 g, a lemon's juice 35 g; a chicken thigh's meat and skin 90 g.
 
 import type { Ingredient, Recipe } from '../content';
 
 export type StarterRecipe = Readonly<{ id: string; content: Recipe }>;
 
-const needs = (item: string, amount: string | null = null): Ingredient => ({ item, amount });
+/** An ingredient; with an amount, its food in the catalogue and its grams for the whole recipe. */
+const needs = (
+  item: string,
+  amount: string | null = null,
+  food?: readonly [number, number],
+): Ingredient =>
+  food === undefined ? { item, amount } : { item, amount, food: { id: food[0], grams: food[1] } };
 
 const TRAY_BAKE: Recipe = {
   kind: 'recipe',
@@ -16,16 +29,16 @@ const TRAY_BAKE: Recipe = {
   minutes: 45,
   serves: 4,
   ingredients: [
-    needs('chicken thighs, skin on', '8'),
-    needs('tins of chickpeas, drained', '2'),
-    needs('red onions, in wedges', '2'),
-    needs('peppers, in chunks', '2'),
-    needs('cherry tomatoes', '250 g'),
-    needs('olive oil', '2 tbsp'),
-    needs('smoked paprika', '2 tsp'),
-    needs('garlic cloves, crushed', '3'),
-    needs('lemon', '1'),
-    needs('spinach', '2 big handfuls'),
+    needs('chicken thighs, skin on', '8', [481429, 720]),
+    needs('tins of chickpeas, drained', '2', [483120, 480]),
+    needs('red onions, in wedges', '2', [2155070, 300]),
+    needs('peppers, in chunks', '2', [1913268, 320]),
+    needs('cherry tomatoes', '250 g', [457479, 250]),
+    needs('olive oil', '2 tbsp', [1735730, 27]),
+    needs('smoked paprika', '2 tsp', [2374866, 5]),
+    needs('garlic cloves, crushed', '3', [1011773, 15]),
+    needs('lemon', '1', [1409854, 35]),
+    needs('spinach', '2 big handfuls', [2441288, 80]),
     needs('salt and pepper'),
   ],
   steps: [
@@ -45,14 +58,14 @@ const SALMON_GREENS: Recipe = {
   minutes: 25,
   serves: 2,
   ingredients: [
-    needs('salmon fillets', '2'),
-    needs('new potatoes, halved', '400 g'),
-    needs('tenderstem broccoli', '200 g'),
-    needs('frozen peas', '150 g'),
-    needs('butter', '1 knob'),
-    needs('lemon', '1'),
-    needs('fresh dill or parsley, chopped', '1 small bunch'),
-    needs('natural yoghurt', '4 tbsp'),
+    needs('salmon fillets', '2', [2250872, 240]),
+    needs('new potatoes, halved', '400 g', [154874, 400]),
+    needs('tenderstem broccoli', '200 g', [2554031, 200]),
+    needs('frozen peas', '150 g', [1011299, 150]),
+    needs('butter', '1 knob', [351840, 10]),
+    needs('lemon', '1', [1409854, 15]),
+    needs('fresh dill or parsley, chopped', '1 small bunch', [766991, 20]),
+    needs('natural yoghurt', '4 tbsp', [1673888, 60]),
     needs('salt and pepper'),
   ],
   steps: [
@@ -72,16 +85,16 @@ const DAL: Recipe = {
   minutes: 35,
   serves: 4,
   ingredients: [
-    needs('red lentils, rinsed', '300 g'),
-    needs('onion, chopped', '1'),
-    needs('carrots, diced', '2'),
-    needs('garlic cloves, crushed', '3'),
-    needs('fresh ginger, grated', '1 thumb'),
-    needs('curry powder', '2 tbsp'),
-    needs('tin of chopped tomatoes', '1'),
-    needs('vegetable stock', '900 ml'),
-    needs('spinach or kale', '2 big handfuls'),
-    needs('vegetable oil', '1 tbsp'),
+    needs('red lentils, rinsed', '300 g', [2155002, 300]),
+    needs('onion, chopped', '1', [1744375, 150]),
+    needs('carrots, diced', '2', [419625, 160]),
+    needs('garlic cloves, crushed', '3', [1011773, 15]),
+    needs('fresh ginger, grated', '1 thumb', [1037209, 15]),
+    needs('curry powder', '2 tbsp', [723386, 14]),
+    needs('tin of chopped tomatoes', '1', [537822, 400]),
+    needs('vegetable stock', '900 ml', [2697100, 900]),
+    needs('spinach or kale', '2 big handfuls', [2441288, 80]),
+    needs('vegetable oil', '1 tbsp', [2696708, 14]),
     needs('natural yoghurt and rice, to serve'),
   ],
   steps: [
@@ -101,17 +114,17 @@ const BOLOGNESE: Recipe = {
   minutes: 30,
   serves: 4,
   ingredients: [
-    needs('turkey mince', '500 g'),
-    needs('onion, chopped', '1'),
-    needs('carrot, grated', '1'),
-    needs('courgette, grated', '1'),
-    needs('mushrooms, sliced', '200 g'),
-    needs('garlic cloves, crushed', '2'),
-    needs('tins of chopped tomatoes', '2'),
-    needs('tomato purée', '1 tbsp'),
-    needs('dried oregano', '1 tsp'),
-    needs('olive oil', '1 tbsp'),
-    needs('wholewheat spaghetti', '300 g'),
+    needs('turkey mince', '500 g', [2654132, 500]),
+    needs('onion, chopped', '1', [1744375, 150]),
+    needs('carrot, grated', '1', [419625, 80]),
+    needs('courgette, grated', '1', [652180, 200]),
+    needs('mushrooms, sliced', '200 g', [1651421, 200]),
+    needs('garlic cloves, crushed', '2', [1011773, 10]),
+    needs('tins of chopped tomatoes', '2', [537822, 800]),
+    needs('tomato purée', '1 tbsp', [2604739, 16]),
+    needs('dried oregano', '1 tsp', [1752413, 1]),
+    needs('olive oil', '1 tbsp', [1735730, 14]),
+    needs('wholewheat spaghetti', '300 g', [2767351, 300]),
     needs('parmesan, to serve'),
   ],
   steps: [
@@ -130,13 +143,13 @@ const OMELETTE: Recipe = {
   minutes: 15,
   serves: 1,
   ingredients: [
-    needs('eggs', '3'),
-    needs('cheddar, grated', '30 g'),
-    needs('spinach', '1 handful'),
-    needs('cherry tomatoes, halved', '6'),
-    needs('baked beans, warmed', '½ tin'),
-    needs('butter or oil', '1 small knob'),
-    needs('wholemeal toast, to serve', '1 slice'),
+    needs('eggs', '3', [811725, 150]),
+    needs('cheddar, grated', '30 g', [1521058, 30]),
+    needs('spinach', '1 handful', [2441288, 40]),
+    needs('cherry tomatoes, halved', '6', [457479, 90]),
+    needs('baked beans, warmed', '½ tin', [165001, 200]),
+    needs('butter or oil', '1 small knob', [351840, 7]),
+    needs('wholemeal toast, to serve', '1 slice', [2768031, 40]),
   ],
   steps: [
     'Beat the eggs with a pinch of salt and pepper.',
@@ -154,11 +167,11 @@ const GINGER_FIZZ: Recipe = {
   minutes: 5,
   serves: 1,
   ingredients: [
-    needs('fresh ginger, sliced thin', '1 thumb'),
-    needs('lime', '1'),
-    needs('honey or maple syrup', '1 tsp'),
-    needs('fresh mint', '1 sprig'),
-    needs('sparkling water, cold', '250 ml'),
+    needs('fresh ginger, sliced thin', '1 thumb', [1037209, 15]),
+    needs('lime', '1', [1431522, 30]),
+    needs('honey or maple syrup', '1 tsp', [1176481, 7]),
+    needs('fresh mint', '1 sprig', [1598109, 2]),
+    needs('sparkling water, cold', '250 ml', [2430083, 250]),
     needs('ice'),
   ],
   steps: [
