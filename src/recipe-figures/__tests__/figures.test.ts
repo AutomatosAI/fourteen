@@ -57,8 +57,15 @@ describe('which recipes ask for a figure', () => {
     expect(figureAskOf(recipe([{ item: 'salt', amount: null }]))).toBeNull();
   });
 
-  it('none from the starters, which carry no foods yet', () => {
-    for (const starter of STARTER_RECIPES) expect(figureAskOf(starter.content)).toBeNull();
+  it('one from every starter, which carry their foods', () => {
+    for (const starter of STARTER_RECIPES) {
+      const ask = figureAskOf(starter.content);
+      expect(ask, starter.id).not.toBeNull();
+      expect(ask?.serves).toBe(starter.content.serves);
+      expect(ask?.foods.length).toBe(
+        starter.content.ingredients.filter((one) => one.amount !== null).length,
+      );
+    }
   });
 
   it('is the same key for the same recipe, and another for other foods or portions', () => {

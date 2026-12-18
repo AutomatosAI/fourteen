@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { checkBeforeShow } from '../../safety/gate';
 import { CHECK_IN_TYPES } from '../../today/schemas';
-import { ContentSchema, RecipeSchema, textsOf, WorkoutSchema } from '../content';
+import { ContentSchema, FoodSchema, RecipeSchema, textsOf, WorkoutSchema } from '../content';
 import { contentPasses } from '../screen-content';
 import { startersOf, starterById, STARTER_PREFIX } from '../starters';
 import { STARTER_RECIPES } from '../starters/recipes';
@@ -76,6 +76,16 @@ describe('everything that comes with the app', () => {
       expect(ContentSchema.safeParse(each.content).success).toBe(true);
       expect(contentPasses(each.content), each.id).toBe(true);
       for (const text of textsOf(each.content)) expect(checkBeforeShow(text).ok, text).toBe(true);
+    }
+  });
+
+  it('gives every ingredient with an amount its food, so each shows its figure (PRD-005)', () => {
+    for (const each of STARTER_RECIPES) {
+      for (const one of each.content.ingredients) {
+        const label = `${each.id}: ${one.item}`;
+        if (one.amount === null) expect(one.food, label).toBeUndefined();
+        else expect(FoodSchema.safeParse(one.food).success, label).toBe(true);
+      }
     }
   });
 
