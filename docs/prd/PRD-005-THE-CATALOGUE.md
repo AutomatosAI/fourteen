@@ -63,7 +63,7 @@ In the owner's Automatos workspace, an MCP connector to catalogue-mcp, its crede
 
 Every writing tool the server offers (nutrition plans, meals, diary, the profile) is left off the list, so no coach can call one. The server marks none of its tools read-only, so this list, not a hint, is what holds the coaches to reading; the writing tools could only ever reach the coaches' own empty account in the copy. Automatos fences what a tool answers as outside text, and the app's safety gate reads every coach's words before they are shown, as now.
 
-- **Trainer** uses it to pick moves a person can do with their kit and for the muscles they name, and puts the catalogue's number of a move on a draft's move when it has one (the number US-414's checked list uses).
+- **Trainer** uses it to pick moves a person can do with their kit and for the muscles they name. A workout has no place for a catalogue number yet; that waits for its own change.
 - **Chef** uses it to look up the foods in a recipe (section 5).
 
 `docs/persona/README.md` says Trainer and Chef have this one tool; the other coaches have none. Both personas gain the lines in section 5 and section 8.
@@ -101,13 +101,13 @@ A recipe (in the book, a draft, the week's dinners, a starter) whose every ingre
 
 **Settings → Show calories on recipes**, on by default, kept on the phone only: off hides every line. Nothing is sent.
 
-The starters (`src/book/starters/`) gain their foods, looked up by hand in the catalogue, so they show the line too.
+The starters (`src/book/starters/`) gain their foods, looked up by hand in Fourteen's own copy once its foods are in: a food's number in the copy is not its number on wger.de (the sync matches by uuid). Until then the starters show no line.
 
 ## 6. Part D: the move pictures from our own copy
 
 ### US-508: Fourteen's server reads the copy
 
-`WGER_BASE_URL` on Fourteen's server points at the copy instead of wger.de, once the copy serves pictures. The checked list and its pinned pictures (`server/src/moves/wger-moves.json`) are unchanged: a sync keeps wger's uuids, so a pinned picture is the same picture. Nothing else changes; wger.de is no longer called by Fourteen's server at all.
+`WGER_BASE_URL` on Fourteen's server points at the copy instead of wger.de, once the copy serves pictures. The checked list and its pinned pictures (`server/src/moves/wger-moves.json`) are unchanged. wger's sync matches rows by uuid, not by number, so a number on wger.de is not promised to be the same in the copy. Checked on 18 Dec 2026: all ten listed numbers name the same move in the copy, and each pinned picture is among that move's pictures. A new move added to the list is checked in the copy the same way. Once this is set, wger.de is no longer called by Fourteen's server at all.
 
 ## 7. What Automatos needs
 
@@ -165,4 +165,3 @@ Each is my call until the owner says otherwise.
 
 - How often Chef finds the right food among three million, most of them branded products, and how long seven dinners take with the lookups, inside the draft time limit. Tried on the real Chef before the owner's group sees it.
 - The copy's size on Railway with the whole food set, and its monthly cost.
-- That wger's sync keeps a picture's uuid (read in its code, not yet seen in the copy).
