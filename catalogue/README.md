@@ -12,14 +12,14 @@ about any person: no sign-up, no guests, no one signs in.
 
 ## Files
 
-| File           | What it does                                                                                          |
-| -------------- | ----------------------------------------------------------------------------------------------------- |
-| `Dockerfile`   | wger's image and Caddy's, both pinned by digest                                                       |
-| `start.sh`     | wger's start-up steps, the accounts made safe, then wger, Caddy and the keeper                        |
-| `accounts.py`  | every admin account's password made unusable; the coaches' tool account and its token                 |
-| `keeper.sh`    | fills the copy and keeps it in step: exercises weekly, foods monthly; when each was last done is kept |
-| `Caddyfile`    | `/media/` and `/static/` from disk, the rest to wger                                                  |
-| `railway.json` | Railway's build and health check (`/api/v2/version/`)                                                 |
+| File           | What it does                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `Dockerfile`   | wger's image and Caddy's, both pinned by digest                                                        |
+| `start.sh`     | wger's start-up steps, the accounts made safe, then wger, Caddy and the keeper                         |
+| `accounts.py`  | every admin account's password made unusable; the coaches' tool account and its token                  |
+| `keeper.sh`    | fills the copy and keeps it in step: exercises weekly, foods monthly; when each was last done is kept  |
+| `Caddyfile`    | `/media/` and `/static/` from disk, the rest to wger; the public port refuses a token, 8081 is private |
+| `railway.json` | Railway's build and health check (`/api/v2/version/`)                                                  |
 
 ## On Railway
 
@@ -45,7 +45,7 @@ the videos and the keeper's record). A public `https` domain. Its settings, by n
 
 Service **catalogue-mcp** runs wger's MCP server (`ghcr.io/wger-project/mcp-server:2.7.1@sha256:bc8622e3f7a07fe4ba27236d3e2d843f231083be673b41a562b229fdca211a63`) with
 `MCP_TRANSPORT=http`, `MCP_AUTH=static_token`, `MCP_STATIC_TOKEN` made by Railway,
-`WGER_BASE_URL` the catalogue's private address, `WGER_API_KEY` a reference to the catalogue's
+`WGER_BASE_URL` the catalogue's private address on its private port (`http://catalogue.railway.internal:8081`; the public port refuses any token), `WGER_API_KEY` a reference to the catalogue's
 `CATALOGUE_TOOL_TOKEN`, `MCP_TOOLS=exercises,equipment,nutrition` and `MCP_PUBLIC_URL` its own
 public `https` address. The coaches reach it at that address plus `/mcp` (PRD-005 section 7).
 

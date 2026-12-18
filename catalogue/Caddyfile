@@ -1,12 +1,17 @@
-# The one public port: pictures and videos from the volume, static files from the image, the rest
-# to wger's gunicorn on 127.0.0.1:8000. Railway ends TLS before this, so the address is always
-# https outside; wger is told so (X_FORWARDED_PROTO_HEADER_SET) and builds https links.
+# Two ports. Railway ends TLS before either, so the public address is always https outside; wger is
+# told so (X_FORWARDED_PROTO_HEADER_SET) and builds https links.
+#
+# - $PORT (8080), the public address: pictures and videos from the volume, static files from the
+#   image, the rest to wger's gunicorn on 127.0.0.1:8000. A request that carries a token is refused:
+#   nobody signs in to the copy from outside, so a token that leaked cannot be used there.
+# - 8081, the private one: only Railway's private network reaches it (no public address points at
+#   it). The coaches' tool calls wger here with its token.
 {
 	admin off
 	auto_https off
 }
 
-:{$PORT:8080} {
+(files) {
 	handle_path /media/* {
 		root * /home/wger/media
 		file_server {
@@ -18,18 +23,28 @@
 		root * /home/wger/static
 		file_server
 	}
+}
 
-	# The coaches' tool reaches wger over Railway's private network. A token sent to the public
-	# address is refused, so a token that leaked could not be used from outside.
+(wger) {
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Forwarded-Proto https
+	}
+}
+
+:{$PORT:8080} {
+	import files
+
 	handle {
-		@outside_token {
-			header Authorization *
-			not host catalogue.railway.internal
-		}
-		respond @outside_token 403
+		@token header Authorization *
+		respond @token 403
+		import wger
+	}
+}
 
-		reverse_proxy 127.0.0.1:8000 {
-			header_up X-Forwarded-Proto https
-		}
+:{$PRIVATE_PORT:8081} {
+	import files
+
+	handle {
+		import wger
 	}
 }
