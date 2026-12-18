@@ -134,6 +134,7 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `DELETE /v1/check-ins/{date}/photo` | gated | Takes it off |
 | `POST /v1/moves/lookup` | gated | The moves named that have a picture or steps, each with its credit (`src/moves/routes.ts`) |
 | `GET /v1/moves/pictures/{id}` | gated | A move's picture, from the copy kept here |
+| `POST /v1/recipe-figures` | gated | A recipe's calories and protein a portion, from the food catalogue's values (`src/catalogue/routes.ts`) |
 
 Anything else is 404 `not_found`.
 
@@ -294,6 +295,15 @@ it is not used. Nothing about a person is sent: only an exercise's number, with 
 names the app. wger's `robots.txt` refuses crawlers its `/api/v2`, the path this job reads, while its API
 documentation offers public endpoints to applications: the owner chose to read it as documented
 (PRD-004, section 16). The job asks for each listed exercise once a week, nothing more.
+
+**A recipe's figure** (`src/catalogue/`, PRD-005 US-506): `POST /v1/recipe-figures` takes numbers
+only (how many a recipe serves, and each food's number in the catalogue with its grams) and answers
+the calories and protein a portion, worked out here (`figure.ts`), never by a model. A food's values
+are read from Fourteen's own copy of wger's catalogue (`CATALOGUE_URL`, `client.ts`: one GET a food,
+through the same bounded `transport.ts` as the pictures, on the copy's own origin) and kept in
+`catalogue_foods` (`store.ts`), read again after 30 days. Not set: every answer is null and nothing is
+called. A copy that does not answer is 502 `server_error`, logged as `catalogue.failed` with its kind,
+and nothing is kept. Nothing about a person is sent or kept: only a food's number.
 
 **Who a picture is from.** wger takes uploads from anyone, and the licence on an upload is the
 uploader's word. Some carry another site's watermark or a company's badge, and some are credited to
@@ -635,6 +645,7 @@ go in the host's settings.
 | `REPORT_RETENTION_DAYS` | no | Days a report is kept, 1 to 3650. Default 90. The privacy policy and the delete-account page say 90: change them together |
 | `COACH_PHOTOS` | no | `on` or `off`. Default off. On: Chef's private thread takes a food photo, Chef drafts a recipe from one, and a group post that mentions a coach takes one, sent to Automatos as a picture (`src/photos/coach-picture.ts`). Off: no coach is ever sent a picture. `GET /v1/me` tells the app (`capabilities.chefPhotos`) |
 | `WGER_BASE_URL` | no | Where the pictures of the moves are fetched from: wger's https address, a name (never an IP number), no sign-in, query or fragment. Default `https://wger.de` |
+| `CATALOGUE_URL` | no | Fourteen's own copy of wger's catalogue (PRD-005), where a recipe's figure reads a food's values: its https address, a name (never an IP number), no sign-in, query or fragment. Not set: every figure is null and nothing is called |
 | `ANDROID_CERT_SHA256` | no | The Android app's signing certificates' SHA-256, comma-separated, 1 to 4: each 32 bytes as hex pairs joined by colons (`AB:CD:…`), in either case, colons optional; kept upper-case, a repeat once. List both the EAS upload key's and Google Play's app signing key's (they differ). Not set: `/.well-known/assetlinks.json` lists none, so Android opens invite links in the browser |
 
 **Automatos's address, key and retention are required** because every route but two waits on
@@ -805,6 +816,7 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `usage_totals` | By `cohort` (the Monday of the week the groups were started), `size_band` and `week_number`: `groups`, `members` (the people counted) and how many had each mark. No group, person or name. Kept two years | A mark counted more often than there are members; an unknown band |
 | `people`, `groups` (the weekly counts) | `counting_off`, and `counting_since` (when it was last turned back on); `groups.usage_counted_to`, the last week counted, so none is counted twice | |
 | `week_plans` | A day of a member's week plan that is not a plan yet (`migrations/1797724800001_fourteen-week-plan-and-big-nights.sql`, as is the next): the day, the part of the day, the kind of session or null. Goes with the membership, at noon the day before (it becomes its `plan` line) and once the day has gone by | A second row a member a day; an unknown part or kind |
+| `catalogue_foods` | A food's values read from the catalogue, by its number there: `energy` (kcal per 100 g) and `protein` (g per 100 g), each null when it has none, both null for a food it does not have, and `read_at`; read again after 30 days (`migrations/1797811200000_fourteen-catalogue-foods.sql`). No person | A number under 1; a value out of range |
 | `big_nights` | A night told to the membership's group: the date, the kind, its line, when it was told, when its 16:00 push was claimed. Goes with the membership, with its line, and two days after its date | A second row a member a day; an unknown kind; a second row for one line |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but

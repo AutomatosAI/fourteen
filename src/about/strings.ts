@@ -43,6 +43,15 @@ export const LICENCES_COPY = Object.freeze({
     'Under each one is who made it and its licence. Tap that line to read the licence’s address.',
     'Pictures are shown as they were made, whole. Steps are shown as plain text.',
   ].join('\n\n'),
+  /** The row for the food data a recipe's calories come from (PRD-005 US-507). */
+  foods: 'Food data on recipes',
+  foodsSummary: 'wger and Open Food Facts, ODbL',
+  foodsHint: 'Shows where it comes from and its licence.',
+  foodsText: [
+    'A recipe may show its calories and protein a portion. Fourteen works them out from the food data in its own copy of wger’s catalogue (wger.de), an open database of exercises and foods.',
+    'Most of that food data comes from Open Food Facts (openfoodfacts.org), made by its contributors and shared under the Open Database License (ODbL). wger’s catalogue is shared under the same licence.',
+    'Fourteen sends wger and Open Food Facts nothing about anyone. You can hide the figures in Settings: Show calories on recipes.',
+  ].join('\n\n'),
   /** The sheet's close button. */
   close: 'Close',
 });

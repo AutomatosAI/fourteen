@@ -32,7 +32,7 @@ Two things made the first run feel empty.
 
 - Every figure on a board, an event line or a push comes from the server's own records, never from a model (FR-13).
 - Nothing new scores. The week score stays out of 14.
-- No calories, no body measure, no praise for losing weight, anywhere, in any coach's words or any built-in content (R9).
+- No calories in any coach's words, no calorie target, no count of what a person ate, and no body measure or praise for losing weight anywhere, in any coach's words or any built-in content (R9, as [PRD-005](PRD-005-THE-CATALOGUE.md) section 8 changes it). The app shows a dish's calories a portion, worked out by the server from the food catalogue, and a person can hide them.
 - Where another member's `checkIns` switch is off, or one of the two blocked the other, nothing new about them shows (docs/api.md, What the group sees, Block).
 - Muted, quiet hours and the 12 pushes a day hold for every new push.
 - "Delete all my data" and leaving the group cover every new table in the same change that adds it.
@@ -235,5 +235,5 @@ Each is my call until Gerard says otherwise.
 2. Dry days are never a challenge.
 3. A warm-up carries no forfeit.
 4. Lifted kilos, drinks and money stay on the phone.
-5. No calories anywhere.
+5. No calories in any coach's words, no calorie target and no count of what a person ate. Changed by [PRD-005](PRD-005-THE-CATALOGUE.md) section 8: the app shows a dish's calories a portion, worked out by the server, and a person can hide them.
 6. One season running and one to come, no more.

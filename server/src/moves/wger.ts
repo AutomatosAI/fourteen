@@ -58,7 +58,8 @@ const Licences = z.object({ results: z.array(z.object({ id: z.number().int(), sh
 
 type Names = ReadonlyMap<number, string>;
 
-async function json<S extends z.ZodType>(get: Get, url: URL, schema: S): Promise<z.output<S>> {
+/** A JSON answer read with `schema`; anything else is a WgerError (catalogue/client.ts reads foods with it too). */
+export async function json<S extends z.ZodType>(get: Get, url: URL, schema: S): Promise<z.output<S>> {
   const { type, bytes } = await get(url, { accept: JSON_TYPE, maxBytes: JSON_MAX_BYTES });
   if (!type.toLowerCase().startsWith(JSON_TYPE)) throw new WgerError('unreadable', 200);
   let value: unknown;
@@ -96,7 +97,7 @@ function pictureUrl(base: URL, address: string): URL {
 
 /** Every call goes through here: the address as it will be asked for must be the base's own origin.
  * The transport then holds that same address, and what its name leads to, to a public one. */
-function onlyFrom(baseUrl: string, get: Get): Get {
+export function onlyFrom(baseUrl: string, get: Get): Get {
   const { origin } = new URL(baseUrl);
   return (url, ask) => (url.origin === origin && url.username === '' && url.password === '' ? get(url, ask) : Promise.reject(new WgerError('refused')));
 }
