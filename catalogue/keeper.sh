@@ -2,8 +2,9 @@
 # Fills the copy from wger.de and keeps it in step (PRD-005 US-501), with wger's own commands:
 #   - exercises, their pictures and videos, then the exercise answers warmed: when last done a
 #     week ago or more (or never);
-#   - foods from wger's published dump (one file): inserted the first time, updated when last
-#     done thirty days ago or more.
+#   - foods from wger's published dump (one file): inserted while the copy has none, otherwise
+#     updated (an insert over foods already there fails on each one), when last done thirty days ago
+#     or more.
 # When each was last done is kept on the volume, so a restart or a deploy does not start again.
 # A run that fails is logged and tried again an hour later; the copy keeps serving what it has.
 set -uo pipefail
@@ -20,7 +21,13 @@ due() {
   local last
   [ -f "$STATE/$1" ] || return 0
   last=$(cat "$STATE/$1")
+  [[ "$last" =~ ^[0-9]+$ ]] || return 0
   [ $(( $(date +%s) - last )) -ge "$2" ]
+}
+
+# Written whole or not at all, so a stop mid-write never leaves half a time behind.
+done_now() {
+  date +%s > "$STATE/$1.new" && mv "$STATE/$1.new" "$STATE/$1"
 }
 
 run() {
@@ -28,7 +35,7 @@ run() {
   shift
   echo "catalogue: $name started"
   if "$@"; then
-    date +%s > "$STATE/$name"
+    done_now "$name"
     echo "catalogue: $name done"
   else
     echo "catalogue: $name failed, tried again in an hour" >&2
@@ -42,9 +49,15 @@ exercises() {
     python3 manage.py warmup-exercise-api-cache --force
 }
 
+has_foods() {
+  python3 manage.py shell -c \
+    'from wger.nutrition.models import Ingredient; print("yes" if Ingredient.objects.exists() else "no")' \
+    2>/dev/null | tail -n 1
+}
+
 foods() {
   local mode=update
-  [ -f "$STATE/foods" ] || mode=insert
+  [ "$(has_foods)" = "no" ] && mode=insert
   python3 manage.py sync-ingredients-bulk --set-mode "$mode"
 }
 

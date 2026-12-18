@@ -9,7 +9,9 @@
 :{$PORT:8080} {
 	handle_path /media/* {
 		root * /home/wger/media
-		file_server
+		file_server {
+			hide .catalogue
+		}
 	}
 
 	handle_path /static/* {
@@ -17,7 +19,15 @@
 		file_server
 	}
 
+	# The coaches' tool reaches wger over Railway's private network. A token sent to the public
+	# address is refused, so a token that leaked could not be used from outside.
 	handle {
+		@outside_token {
+			header Authorization *
+			not host catalogue.railway.internal
+		}
+		respond @outside_token 403
+
 		reverse_proxy 127.0.0.1:8000 {
 			header_up X-Forwarded-Proto https
 		}

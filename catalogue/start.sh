@@ -7,10 +7,20 @@
 set -euo pipefail
 cd /home/wger/src
 
+# The database may still be starting: wait for it (five minutes at most) before wger's steps.
+for _ in $(seq 60); do
+  python3 manage.py showmigrations --plan > /dev/null 2>&1 && break
+  sleep 5
+done
+
 wger bootstrap --no-process-static
 python3 manage.py collectstatic --no-input
 python3 manage.py migrate --no-input
 python3 manage.py shell < /catalogue/accounts.py
+
+# Railway stops the container with TERM: pass it on, so gunicorn and Caddy finish what they are
+# doing. A sync cut off here starts again at the keeper's next hour.
+trap 'kill -TERM $(jobs -p) 2> /dev/null; wait; exit 0' TERM INT
 
 /catalogue/keeper.sh &
 caddy run --config /catalogue/Caddyfile --adapter caddyfile &
