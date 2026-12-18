@@ -83,17 +83,43 @@ describe('the switch', () => {
     expect(source).toContain('accessibilityLabel={accessibilityLabel}');
     expect(source).toMatch(/readonly accessibilityLabel: string;/);
     expect(source).toContain('accessibilityState={switchAccessibilityState(value, disabled)}');
-    // the word and the native switch are drawn only: no touch, no second stop
+    // the word and the drawn track are drawn only: no touch, no second stop
     expect(source).toMatch(
       /accessibilityElementsHidden\s+importantForAccessibility="no-hide-descendants"/,
     );
     expect(source).toContain(
       "face: { flexDirection: 'row', alignItems: 'center', pointerEvents: 'none' }",
     );
-    expect(source).toMatch(
-      /<NativeSwitch\s+value=\{value\}\s+disabled=\{disabled\}\s+accessible=\{false\}/,
-    );
+    expect(source).toMatch(/<Animated\.View\s+accessible=\{false\}/);
+    expect(source).toContain('<SwitchTrack value={value} disabled={disabled} />');
     expect(source).not.toContain('onValueChange');
+  });
+});
+
+describe('the drawn switch (Switch.tsx, switch-motion.ts)', () => {
+  const source = read('Switch.tsx');
+
+  it("is the app's own track and thumb, painted by switchPaint, no longer React Native's", () => {
+    expect(source).not.toMatch(/import\s*\{[^}]*\bSwitch\b[^}]*\}\s*from 'react-native'/);
+    expect(source).toContain('const paint = switchPaint(colours);');
+    expect(source).toContain('const off = paint.trackColor.false;');
+    expect(source).toContain('const on = paint.trackColor.true;');
+    expect(source).toContain('backgroundColor: paint.thumbColor');
+  });
+
+  it('springs the thumb, and under Reduce Motion sets it at its end with no spring', () => {
+    expect(source).toContain('const still = useReduceMotion();');
+    expect(source).toContain(
+      'progress.value = still ? target : withSpring(target, SWITCH_SPRING);',
+    );
+  });
+
+  it('starts at its value, so the first frame is already right', () => {
+    expect(source).toContain('useSharedValue(switchTarget(value))');
+  });
+
+  it('is drawn faded when disabled, as the system switch is', () => {
+    expect(source).toContain('opacity: disabled ? DISABLED_OPACITY : 1');
   });
 });
 

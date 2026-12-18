@@ -2,12 +2,14 @@
 // which tabs the bar draws, what a press sends the router, how the bar sits at the bottom edge,
 // and its paints and sizes.
 //
-// THE CONTRACT. The app hands the bar its own list, already filtered: a tab whose feature is off
-// is not in it (rule 6.5; src/shell/tabs.ts tabsShown). The bar draws that list in that order,
-// each tab matched to the router's route of the same name. Every tab shows its word. The selected
-// one is marked by more than colour: a rule above it and a heavier face, in the accent that reads
-// (accent.ts), and VoiceOver hears it selected. Pressing a tab sends the router's own tab-press
-// event, so pressing the selected one takes its stack back to its root, as the system's bar does.
+// THE CONTRACT. The app hands the bar its own list, already filtered: a tab whose feature is off is
+// not in it (rule 6.5; src/shell/tabs.ts tabsShown). The bar draws that list in that order, each
+// tab matched to the router's route of the same name. Every tab is named by its word to VoiceOver;
+// the selected one draws its word beside its icon in a pill and the others their icon only
+// (tab-pill.ts). The selected one is marked by more than colour: the pill's shape and its word in a
+// heavier face, in the selected-tab colour that reads, and VoiceOver hears it selected. Pressing a
+// tab sends the router's own tab-press event, so pressing the selected one takes its stack back to
+// its root, as the system's bar does.
 //
 // What the bar holds the app to, and what it leaves to the app:
 //   - Five tabs at the most. A sixth is refused with an error: it belongs in one of the five.
@@ -165,11 +167,8 @@ export const TAB_LABEL_SCALING = Object.freeze({
   maxFontSizeMultiplier: 2,
 });
 
-/** The selected tab's mark: a short rule above its icon. */
-export const TAB_MARK = Object.freeze({ width: 20, height: 3 });
-
 /**
- * A tab's icon and mark: when it is the selected one, the look's selected-tab colour where the app
+ * A tab's icon: when it is the selected one, the look's selected-tab colour where the app
  * gives one (tokens/fourteen-roles.ts selectedTab), else the accent that reads; the muted ink
  * otherwise.
  */
