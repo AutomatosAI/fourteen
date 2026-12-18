@@ -59,9 +59,9 @@ A second new service, **catalogue-mcp**, runs wger's own MCP server (`ghcr.io/wg
 
 In the owner's Automatos workspace, an MCP connector to catalogue-mcp, its credential holding the bearer token, given to **Trainer** and **Chef** only. The connector's allowed tools are the reading ones, and only them:
 
-`search_exercises`, `search_exercises_batch`, `search_exercises_by_filter`, `get_exercise`, `list_categories`, `list_equipment`, `list_muscles`, `search_ingredients`, `search_ingredient_by_barcode`, `get_ingredient`, `list_ingredient_units`.
+`search_exercises`, `search_exercises_batch`, `search_exercises_by_filter`, `get_exercise`, `list_categories`, `list_muscles`, `list_gym_equipment`, `get_gym_equipment`, `search_ingredients`, `search_ingredient_by_barcode`, `get_ingredient`, `list_ingredient_units`.
 
-Every writing tool the server offers (nutrition plans, meals, diary) is left off the list, so no coach can call one. Automatos fences what a tool answers as outside text, and the app's safety gate reads every coach's words before they are shown, as now.
+Every writing tool the server offers (nutrition plans, meals, diary, the profile) is left off the list, so no coach can call one. The server marks none of its tools read-only, so this list, not a hint, is what holds the coaches to reading; the writing tools could only ever reach the coaches' own empty account in the copy. Automatos fences what a tool answers as outside text, and the app's safety gate reads every coach's words before they are shown, as now.
 
 - **Trainer** uses it to pick moves a person can do with their kit and for the muscles they name, and puts the catalogue's number of a move on a draft's move when it has one (the number US-414's checked list uses).
 - **Chef** uses it to look up the foods in a recipe (section 5).
