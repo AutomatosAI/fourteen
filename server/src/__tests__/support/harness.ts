@@ -12,6 +12,8 @@ import { runRoundUps } from '../../chat/round-up.js';
 import { runJobs } from '../../jobs.js';
 import { createLater } from '../../later.js';
 import { createMoveStore } from '../../moves/store.js';
+import { createFoodStore } from '../../catalogue/store.js';
+import type { Catalogue } from '../../catalogue/client.js';
 import { createHub, createLiveStore, type HubTuning } from '../../live/index.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createActivityStore } from '../../activity/store.js';
@@ -82,6 +84,8 @@ export type HarnessOptions = Partial<
     coachPhotos?: boolean;
     /** The moves with a picture and the wger they come from; an empty list, and no wger, unless set. */
     moves?: Partial<Pick<AppDeps['moves'], 'list' | 'wger'>>;
+    /** The food catalogue's copy; none (CATALOGUE_URL not set) unless set. */
+    catalogue?: Catalogue;
     /** A person's reports an hour (REPORTS_PER_HOUR); 10 unless set. */
     reportsPerHour?: number;
     /** The live chat's hub tuning; its wakes are 1 ms apart unless set. */
@@ -202,6 +206,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     training: createTrainingStore(db),
     usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
     moves: movesOf(options, db),
+    catalogue: { store: createFoodStore(db), client: options.catalogue ?? null },
     leagues: createLeagueStore(db, createDayStore(db)),
     goals: createGoalStore(db),
     erasing: createEraseStore(db),

@@ -124,6 +124,7 @@ export type LogEvent =
   | 'usage.expired'
   | 'move.fetched'
   | 'move.fetch_failed'
+  | 'catalogue.failed'
   | 'league.created'
   | 'league.joined'
   | 'league.left'

@@ -74,6 +74,10 @@ const SAMPLES: Readonly<
   blocks: { key: queryKeys.blocks(), data: [] },
   book: { key: queryKeys.book(), data: BOOK },
   moves: { key: queryKeys.moves(['Goblet squat']), data: [] },
+  recipeFigure: {
+    key: queryKeys.recipeFigure(['2', '12345:200']),
+    data: { kcal: 520, protein: 38 },
+  },
   dinners: { key: queryKeys.dinners('2027-01-18'), data: { kind: 'none' } },
   programmes: { key: queryKeys.programmes(), data: [] },
   weekPlan: { key: queryKeys.weekPlan('2027-01-18'), data: WEEK_PLAN },

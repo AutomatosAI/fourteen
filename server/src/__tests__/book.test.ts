@@ -169,6 +169,22 @@ describe('who wrote it (`by`): a claim the server checks', () => {
     expect((await db.query('SELECT 1 FROM draft_receipts')).rows).toHaveLength(0);
   });
 
+  it('keeps a recipe’s foods, and a recipe from a phone that sends none or null stays as before (PRD-005 US-505)', async () => {
+    const h = await harness(db, TUNING);
+    const sam = await consented(h, 'Sam');
+    const food = { id: 12345, grams: 800 };
+    const withFoods = { ...RECIPE, ingredients: [{ item: 'chicken thighs', amount: '8', food }, { item: 'salt', amount: null, food: null }] };
+    await witnessed(h, sam, withFoods, 'chef');
+    const kept = (await post(h, sam, withFoods, 'chef')).json<{ item: Item }>().item;
+    expect(kept).toMatchObject({ by: 'chef', content: { ingredients: [{ item: 'chicken thighs', amount: '8', food }, { item: 'salt', amount: null }] } });
+    expect((await post(h, sam, RECIPE, null)).json<{ item: Item }>().item.content).toEqual(RECIPE);
+    await witnessed(h, sam, RECIPE, 'chef');
+    const nulls = { ...RECIPE, ingredients: RECIPE.ingredients.map((one) => ({ ...one, food: null })) };
+    expect(await byOf(h, sam, nulls, 'chef')).toBe('chef');
+    const bad = await post(h, sam, { ...RECIPE, ingredients: [{ item: 'egg', amount: '2', food: { id: 1, grams: 0 } }] }, null);
+    expect(errorOf(bad).code).toBe('invalid_request');
+  });
+
   it('names no coach in a report of words a person labelled as the coach’s', async () => {
     const h = await harness(db, TUNING);
     const { bob, ana } = await three(h);

@@ -119,6 +119,37 @@ describe('the week ahead’s drafts', () => {
   });
 });
 
+describe('a recipe’s foods (PRD-005 US-505)', () => {
+  const recipe: DraftAsk = { kind: 'recipe', ask: { minutes: 30, serves: 2, have: null, avoid: null } };
+  const photo: DraftAsk = { kind: 'recipe', ask: { photoId: '2b4c6d8e-0f1a-4b3c-8d5e-6f7a8b9c0d1e', minutes: 30, serves: 2, avoid: null } };
+
+  it('are asked for in every recipe Chef writes: one recipe, from a photo, and each dinner', () => {
+    for (const draft of [recipe, photo, DINNERS, { kind: 'recipe', ask: { text: 'A tray bake.' } } as const]) {
+      const words = firstWords(draft);
+      expect(words).toContain('look its food up in the food catalogue with the search_ingredients tool');
+      expect(words).toContain('"grams": its weight in grams for the whole recipe');
+      expect(words).toContain('Never write a calorie figure yourself: the app shows it.');
+    }
+    expect(firstWords(PROGRAMMES)).not.toContain('search_ingredients');
+    expect(firstWords({ kind: 'workout', ask: { text: 'x' } })).not.toContain('search_ingredients');
+  });
+
+  it('come from the recipe’s own amounts, never from the picture', () => {
+    expect(firstWords(photo)).toContain("The grams of each food are the recipe's own amounts, never a guess at what is in the picture.");
+  });
+
+  it('are read from an answer, and one that does not fit costs the figure, never the draft', () => {
+    const food = { id: 12345, grams: 800 };
+    const answer = { ...RECIPE, ingredients: [{ item: 'chicken thighs', amount: '8', food }, { item: 'salt', amount: null, food: null }] };
+    expect(readDraft('recipe', JSON.stringify(answer))).toEqual({
+      ok: true,
+      content: { ...RECIPE, ingredients: [{ item: 'chicken thighs', amount: '8', food }, { item: 'salt', amount: null }] },
+    });
+    const wrong = { ...answer, ingredients: [{ item: 'chicken thighs', amount: '8', food: { id: 'chicken', grams: 800.5 } }] };
+    expect(readDraft('recipe', JSON.stringify(wrong))).toEqual({ ok: true, content: { ...RECIPE, ingredients: [{ item: 'chicken thighs', amount: '8' }] } });
+  });
+});
+
 describe('a recipe from a photo', () => {
   const ask: DraftAsk = { kind: 'recipe', ask: { photoId: '2b4c6d8e-0f1a-4b3c-8d5e-6f7a8b9c0d1e', minutes: 30, serves: 2, avoid: 'nuts' } };
 

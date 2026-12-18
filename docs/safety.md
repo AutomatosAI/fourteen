@@ -86,6 +86,18 @@ water first" and "Have a drink-free weekend" pass while "Have a pint" and "Have 
 earned it" trip. They clear that one occurrence only, and only inside the phrase's own clause:
 "Have a drink. Free yourself from the guilt." trips.
 
+## Calories (R9)
+
+R9, as PRD-005 section 8 has it: no calories in any coach's words, no calorie target, no count of
+what a person ate, and no body measure anywhere. The server holds the words a coach drafts to that:
+a workout, a recipe, a week's dinners or a programme that names calories, a body measure or (in a
+workout) a weight to lift is asked for again, and such a book item is refused
+(`server/src/book/content.ts`). The one figure the app shows is a dish's calories and protein a
+portion, under a recipe's title. The server works it out from the food catalogue's values
+(`server/src/catalogue/`), never a model, and only for a recipe whose every ingredient with an amount
+carries the catalogue's food. It is about the dish, never the person: nothing counts what anyone ate,
+and Settings → Show calories on recipes hides every one of them (`src/recipe-figures/`).
+
 ## Tests
 
 - `src/safety/__tests__/gate.test.ts`: every trip and pass case in the JSON files; `normalise`;

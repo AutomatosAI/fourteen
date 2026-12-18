@@ -44,6 +44,7 @@ import { photosConsent } from '../photos/consent.js';
 import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPhoto } from '../photos/routes.js';
 import { postPhoto } from '../photos/upload.js';
 import { getMovePicture, postMoveLookup } from '../moves/routes.js';
+import { postRecipeFigures } from '../catalogue/routes.js';
 import { deleteWeekPlanDay, getWeekPlan, postWeekProposal, putWeekPlan } from './week-plan.js';
 import { getBoards, getMyDays, getToday } from './today.js';
 import { deleteWeightShare, putWeightShare } from './weight-share.js';
@@ -193,6 +194,8 @@ function moveRoutes(deps: AppDeps): readonly V1Route[] {
   return [
     { method: 'POST', path: '/v1/moves/lookup', gated: true, handler: postMoveLookup(deps) },
     { method: 'GET', path: '/v1/moves/pictures/:id', gated: true, handler: getMovePicture(deps) },
+    // PRD-005 US-506: a recipe's figure a portion, from the catalogue's values. Numbers only; a read.
+    { method: 'POST', path: '/v1/recipe-figures', gated: true, handler: postRecipeFigures(deps) },
   ];
 }
 

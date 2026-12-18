@@ -2,7 +2,8 @@
 // package the app is built from, a row each with its version and licence id, in a list the screen
 // owns (rule 4.1: Screen's scroll is off and the list is virtualised, for nine hundred rows). A row
 // opens that package's licence on a sheet (LicenceSheet.tsx). Above them, one row for what is not a
-// package: the pictures and steps of the moves, from wger (PRD-004 US-414), on the same sheet. The head is drawn as the other
+// package: the pictures and steps of the moves, from wger (PRD-004 US-414), and then the food data
+// a recipe's figure comes from, wger's and Open Food Facts' (PRD-005 US-507), on the same sheet. The head is drawn as the other
 // settings screens draw theirs (back, then the eyebrow, the title and a lede) and scrolls with the
 // rows. Back returns to Settings, or opens it when this screen was opened first.
 //
@@ -41,9 +42,21 @@ const MOVES_VIEW: LicenceSheetView = Object.freeze({
   note: null,
 });
 
-type HeadProps = Readonly<{ count: number; onBack: () => void; onMoves: () => void }>;
+/** The food data's row, the same way: words of ours, with the licence it is shared under. */
+const FOODS_VIEW: LicenceSheetView = Object.freeze({
+  title: LICENCES_COPY.foods,
+  meta: LICENCES_COPY.foodsSummary,
+  text: LICENCES_COPY.foodsText,
+  note: null,
+});
 
-function Head({ count, onBack, onMoves }: HeadProps) {
+type HeadProps = Readonly<{
+  count: number;
+  onBack: () => void;
+  onOpen: (view: LicenceSheetView) => void;
+}>;
+
+function Head({ count, onBack, onOpen }: HeadProps) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space6, paddingBottom: spacing.space6 }}>
@@ -61,7 +74,13 @@ function Head({ count, onBack, onMoves }: HeadProps) {
         title={LICENCES_COPY.moves}
         summary={LICENCES_COPY.movesSummary}
         accessibilityHint={LICENCES_COPY.movesHint}
-        onPress={onMoves}
+        onPress={() => onOpen(MOVES_VIEW)}
+      />
+      <ListRow
+        title={LICENCES_COPY.foods}
+        summary={LICENCES_COPY.foodsSummary}
+        accessibilityHint={LICENCES_COPY.foodsHint}
+        onPress={() => onOpen(FOODS_VIEW)}
       />
     </View>
   );
@@ -80,7 +99,7 @@ export function LicencesScreen() {
   const rows = useMemo(() => licenceRows(data), [data]);
   const [open, setOpen] = useState<Open>(CLOSED);
   const close = useCallback(() => setOpen((now) => ({ ...now, visible: false })), []);
-  const openMoves = useCallback(() => setOpen({ view: MOVES_VIEW, visible: true }), []);
+  const openData = useCallback((view: LicenceSheetView) => setOpen({ view, visible: true }), []);
   const renderItem = useCallback<ListRenderItem<LicenceRowView>>(
     ({ item }) => (
       <ListRow
@@ -99,7 +118,7 @@ export function LicencesScreen() {
         keyExtractor={keyOf}
         renderItem={renderItem}
         ItemSeparatorComponent={Divider}
-        ListHeaderComponent={<Head count={rows.length} onBack={goBack} onMoves={openMoves} />}
+        ListHeaderComponent={<Head count={rows.length} onBack={goBack} onOpen={openData} />}
         contentContainerStyle={{ padding: spacing.space9 }}
       />
       <LicenceSheet visible={open.visible} view={open.view} onClose={close} />

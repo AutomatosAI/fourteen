@@ -22,7 +22,14 @@ reaches a private turn; Chef's private turns and the pint button's turn carry no
 coach has the person's words and its memories of them. The personas say the same; change both together.
 
 For each agent: paste everything under "Persona" in its file into the agent's instructions, with `{{NAME}}`
-replaced by the app's name. Give the agent **no tools** and no skills.
+replaced by the app's name. Give the agent **no tools** and no skills, but Trainer and Chef have the
+catalogue (PRD-005): one MCP connector to Fourteen's own copy of wger's catalogue, with only its reading
+tools allowed (`search_exercises`, `search_exercises_batch`, `search_exercises_by_filter`, `get_exercise`,
+`list_categories`, `list_equipment`, `list_muscles`, `search_ingredients`, `search_ingredient_by_barcode`,
+`get_ingredient`, `list_ingredient_units`). Trainer uses it for moves (facts only, the steps in its own
+words, and the catalogue's number on a draft's move when it has one); Chef looks up each food of a
+recipe and gives its number and its grams, and writes no calorie figure: the server works the figure out
+(`server/src/catalogue/`). Auto, Physio and Sleep have no tools.
 
 The app and the server do the safety work outside the model. A persona is the second line, not the first.
 

@@ -1,7 +1,8 @@
 // A workout or a recipe laid out to read (PRD-002 US-204, US-205): the same for a draft, an item
 // in the book and one that comes with the app. A workout: how long, the kit, then each part with
 // its rounds and moves (MoveRow.tsx: how to do each, where there is a picture or steps). A recipe: how long and how many
-// it serves, the allergy line every recipe carries, what it needs (ticked as you go: on this
+// it serves, its figure a portion when it has one (src/recipe-figures, PRD-005 US-507), the allergy
+// line every recipe carries, what it needs (ticked as you go: on this
 // screen only, never kept) and the steps. Only screened words reach here (schemas.ts, api.ts).
 
 import Check from 'lucide-react-native/icons/check';
@@ -10,6 +11,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { MoveHelp } from '../moves/schemas';
 import { useMoveHelp } from '../moves/use-moves';
+import { FigureLine } from '../recipe-figures/FigureLine';
 import { useTokens } from '../styles/theme';
 import { Card, Text } from '../ui';
 import { ICON_STROKE, MIN_TOUCH } from '../ui/paint';
@@ -87,6 +89,7 @@ function RecipeView({ recipe }: { readonly recipe: Recipe }) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space3 }}>
+      <FigureLine recipe={recipe} />
       <Text level={4} tone="muted">
         {`${BOOK_COPY.minutes(recipe.minutes)} · ${BOOK_COPY.serves(recipe.serves)}`}
       </Text>

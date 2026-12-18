@@ -134,6 +134,7 @@ src/dinners/          Chef's week of dinners and its shopping list (ticks kept o
 src/programmes/       Trainer's programmes: the sessions in turn, the steps kept on the phone only, the next session
 src/training-now/     "Training now" on Today, and telling the group when a workout starts (off until turned on)
 src/moves/            how to do a move: its picture and steps from the server, with who made them
+src/recipe-figures/   a recipe's calories and protein a portion (PRD-005), worked out by the server; Show calories on recipes, kept on the phone
 src/wrapped/          the week's picture for the share sheet, from what the group already sees
 src/league/           leagues between groups: the League view on Boards, its code, Count me in
 src/goal/             the group's goal: a tally of money kept; one figure worked out on the phone, never a payment
