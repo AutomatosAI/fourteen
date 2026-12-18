@@ -7,9 +7,10 @@
 // Every answer is untrusted: checked with zod, a picture read from its own bytes (picture.ts), words
 // made plain text (words.ts), a licence only from the fixed list (licences.ts). A picture's address is
 // used for its path alone, on the base's own origin: one on another host or port is refused, and the
-// address is checked again as it is asked for. A picture marked
-// as made by a model, one that is not the main one, or one whose licence is not on the list is not
-// used: the exercise then has no picture. Only an exercise's number is ever sent.
+// address is checked again as it is asked for. The picture used is the one the list names by its
+// uuid (list.ts), main or not: wger's main picture can change to an upload nobody here looked at.
+// When the named one is gone, marked as made by a model, or under a licence not on the list, the
+// exercise has no picture. Only an exercise's number is ever sent.
 
 import { z } from 'zod';
 
@@ -39,12 +40,13 @@ export type FetchedMove = Readonly<{
 }>;
 
 export interface Wger {
-  exercise(id: number): Promise<FetchedMove>;
+  /** The exercise, with the one picture of it that was looked at (`picture`, its uuid). */
+  exercise(id: number, picture: string): Promise<FetchedMove>;
 }
 
 const text = z.string().nullish();
 const Image = z.object({
-  is_main: z.boolean(),
+  uuid: z.string(),
   is_ai_generated: z.boolean(),
   license: z.number().int(),
   license_author: text,
@@ -107,8 +109,8 @@ function stepsFrom(exercise: z.output<typeof Exercise>, names: Names): FetchedSt
   return licence === null || steps === null ? null : { steps, licence, author: authorOf(english.license_author) };
 }
 
-async function pictureFrom(get: Get, base: URL, exercise: z.output<typeof Exercise>, names: Names): Promise<FetchedPicture | null> {
-  const main = exercise.images.find((one) => one.is_main);
+async function pictureFrom(get: Get, base: URL, exercise: z.output<typeof Exercise>, names: Names, picture: string): Promise<FetchedPicture | null> {
+  const main = exercise.images.find((one) => one.uuid === picture);
   if (main === undefined || main.is_ai_generated || main.thumbnails === null) return null;
   const licence = usedLicence(names, main.license);
   if (licence === null) return null;
@@ -121,7 +123,7 @@ async function pictureFrom(get: Get, base: URL, exercise: z.output<typeof Exerci
 export function createWger(options: Readonly<{ baseUrl: string; get: Get }>): Wger {
   const under = (path: string): URL => new URL(`${options.baseUrl}${path}`);
   const get = onlyFrom(options.baseUrl, options.get);
-  const exercise = async (id: number): Promise<FetchedMove> => {
+  const exercise = async (id: number, picture: string): Promise<FetchedMove> => {
     const found = await json(get, under(`/api/v2/exerciseinfo/${id}/`), Exercise);
     if (found.id !== id) throw new WgerError('unreadable', 200);
     const licences = await json(get, under('/api/v2/license/'), Licences);
@@ -129,7 +131,7 @@ export function createWger(options: Readonly<{ baseUrl: string; get: Get }>): Wg
     return {
       source: under(`/en/exercise/${id}/view`).toString(),
       steps: stepsFrom(found, names),
-      picture: () => pictureFrom(get, under('/'), found, names),
+      picture: () => pictureFrom(get, under('/'), found, names, picture),
     };
   };
   return Object.freeze({ exercise });

@@ -9,6 +9,7 @@
 // only place a colour literal may live (eslint.config.js).
 
 import { FOURTEEN_TYPE } from '../fourteen-type';
+import { depthOf } from './depth';
 import {
   FOURTEEN_DARK_SOURCE,
   FOURTEEN_LIGHT_SOURCE,
@@ -192,6 +193,11 @@ export const LOOK_COLOURS = perLook((look, scheme) =>
   look === 'classic' ? FOURTEEN_COLOURS[scheme] : colours(LOOK_SOURCES[look][scheme]),
 );
 
+/** Every look's depth, per scheme: raised from its own ink in the dark, the hairline in light. */
+export const LOOK_DEPTH = perLook((look, scheme) =>
+  depthOf(LOOK_COLOURS[look][scheme], scheme, FOURTEEN_SHADOWS[scheme].hairline),
+);
+
 const LOOK_THREAD = perLook((look, scheme) =>
   look === 'classic' ? FOURTEEN_THREAD[scheme] : thread(LOOK_SOURCES[look][scheme]),
 );
@@ -206,6 +212,7 @@ function fourteen(look: LookId, scheme: ColourScheme): Tokens {
     radii: FOURTEEN_RADII,
     spacing: FOURTEEN_SPACING,
     shadows: FOURTEEN_SHADOWS[scheme],
+    depth: LOOK_DEPTH[look][scheme],
     type: FOURTEEN_TYPE,
     thread: LOOK_THREAD[look][scheme],
   });

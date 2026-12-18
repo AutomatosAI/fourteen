@@ -1,1 +1,12 @@
-[]
+[
+  { "name": "Plank", "wger": 458, "picture": "b7bd9c28-9f1d-4647-bd17-ab6a3adf5770" },
+  { "name": "Bird dog", "wger": 957, "picture": "0fd94587-6021-4763-856e-7227f5fcba2a" },
+  { "name": "Dumbbell bench press", "wger": 75, "picture": "87a312b7-d01e-4f69-9bda-1ed2f1fcd9ab" },
+  { "name": "Shoulder press", "wger": 567, "picture": "0aecd2f4-3016-4813-b3c0-6a708ae7069a" },
+  { "name": "Bench press", "wger": 73, "picture": "08517378-bc36-4f6b-9952-1f45a02d936e" },
+  { "name": "Bent-over row", "wger": 83, "picture": "63da5c54-7f1d-4a09-9867-2bdda2a6ddeb" },
+  { "name": "Bench dips", "wger": 197, "picture": "c64a9199-5ad7-4552-abdd-491deb02296a" },
+  { "name": "Skull crushers", "wger": 246, "picture": "ad26f561-e80b-43e2-93ed-07c0fba63a3d" },
+  { "name": "T-bar row", "wger": 513, "picture": "94347272-2ea7-407f-9362-cde777bc908d" },
+  { "name": "Cable crossover", "wger": 323, "picture": "1503e8e3-b67a-4e74-b044-99288eb26f44" }
+]

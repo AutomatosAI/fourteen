@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest';
 
 import { createWger } from '../wger.js';
 import type { WgerError } from '../transport.js';
-import { BASE, english, exercise, fakeWger, image } from './fake-wger.js';
+import { BASE, LOOKED_AT, UPLOADED_LATER, english, exercise, fakeWger, image } from './fake-wger.js';
 import { jpeg, png } from './pictures.js';
 
 async function fetched(over: Readonly<Record<string, unknown>> = {}, change: (world: ReturnType<typeof fakeWger>['world']) => void = () => undefined) {
   const { world, get } = fakeWger();
   world.exercises.set(203, exercise(203, over));
   change(world);
-  const found = await createWger({ baseUrl: BASE, get }).exercise(203);
+  const found = await createWger({ baseUrl: BASE, get }).exercise(203, LOOKED_AT);
   return { found, world };
 }
 
@@ -34,10 +34,17 @@ describe('the exercise', () => {
     ]);
   });
 
-  it('has no picture when there is no main one, a model made it, its licence is not used, or it has no copy', async () => {
+  it('keeps the picture that was looked at even when wger makes another the main one', async () => {
+    const images = [image({ uuid: UPLOADED_LATER, image: `${BASE}/media/later.png`, thumbnails: { medium: `${BASE}/media/later.400.png` } }), image({ is_main: false })];
+    const { found, world } = await fetched({ images });
+    expect(await found.picture()).not.toBeNull();
+    expect(world.asked.at(-1)).toBe(`${BASE}/media/exercise-images/203/one.400.png`);
+  });
+
+  it('has no picture when the one looked at is gone, a model made it, its licence is not used, or it has no copy', async () => {
     for (const images of [
       [],
-      [image({ is_main: false })],
+      [image({ uuid: UPLOADED_LATER })],
       [image({ is_ai_generated: true })],
       [image({ license: 9 })],
       [image({ license: 4242 })],

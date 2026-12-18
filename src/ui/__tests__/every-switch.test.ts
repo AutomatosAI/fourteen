@@ -1,9 +1,10 @@
 // Every switch in the app, read from every product file (rules 10.1, 10.2 and 10.4): the Switch
-// primitive and its row (the template's styles that drew their own switches went with those styles).
-// Each is one control: it takes its state from switch-model.ts, its touch is at least
-// 44 points, and where React Native's own switch is drawn it is only drawn, out of the touch and
-// out of the accessibility tree, so it is neither a second, smaller target nor a second stop. Their
-// colours are held in the contrast test (src/styles/__tests__/contrast.test.ts).
+// primitive and its row (the template's styles that drew their own switches went with those
+// styles). Each is one control: it takes its state from switch-model.ts, its touch is at least 44
+// points, and the switch itself (the app's own track and thumb; React Native's is drawn nowhere) is
+// only drawn, out of the touch and out of the accessibility tree, so it is neither a second,
+// smaller target nor a second stop. Were React Native's switch ever drawn again, the same holds it.
+// Their colours are held in the contrast test (src/styles/__tests__/contrast.test.ts).
 
 import { describe, expect, it } from 'vitest';
 
@@ -24,7 +25,21 @@ describe('every switch is one control', () => {
     expect(switches.map(({ file }) => file)).toEqual(
       expect.arrayContaining(['src/ui/Switch.tsx', 'src/ui/SwitchRow.tsx']),
     );
-    expect(natives.map(({ file }) => file)).toEqual(expect.arrayContaining(['src/ui/Switch.tsx']));
+  });
+
+  it("draws the app's own switch: no product file draws React Native's", () => {
+    expect(natives.map(({ file }) => file)).toEqual([]);
+  });
+
+  it('draws its own track and thumb only: not touched, not heard, and never its own press', () => {
+    const source = readRepoFile('src/ui/Switch.tsx');
+    expect(source).toMatch(
+      /accessibilityElementsHidden\s+importantForAccessibility="no-hide-descendants"/,
+    );
+    expect(source).toMatch(/pointerEvents: 'none'/);
+    expect(source).toMatch(/<Animated\.View\s+accessible=\{false\}/);
+    expect(source).not.toContain('onValueChange');
+    expect(source.match(/<Pressable/g)).toHaveLength(1);
   });
 
   it('takes its state from switch-model.ts wherever a switch is heard', () => {

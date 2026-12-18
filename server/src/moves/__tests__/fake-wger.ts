@@ -11,8 +11,13 @@ export const LICENCES = [
   { id: 9, full_name: 'All rights reserved', short_name: 'ARR', url: 'https://licences.example.test/9' },
 ];
 
+/** The picture the tests' list names, and another uploaded later. */
+export const LOOKED_AT = '6f1c2b0a-4d4e-4a8e-9b1a-1f2d3c4b5a69';
+export const UPLOADED_LATER = '0c9e7d1a-2b3c-4d5e-8f60-718293a4b5c6';
+
 export const image = (over: Readonly<Record<string, unknown>> = {}) => ({
   id: 71,
+  uuid: LOOKED_AT,
   is_main: true,
   is_ai_generated: false,
   license: 2,

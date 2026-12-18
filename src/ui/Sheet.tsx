@@ -3,9 +3,11 @@
 // Android's back and VoiceOver's escape gesture close it. Under Reduce Motion it does not slide, it
 // fades in place. 14 pt top radius, a grabber, the content scrolls and the keyboard pushes it up;
 // with the keyboard up a tall sheet is no taller than the room above it (sheetMaxHeight), so its
-// top stays on screen, and the home indicator's inset is no longer a gap over the keyboard.
-// The sheet stays mounted while it animates out; the logic is in overlay.ts (pure, tested). A5: the
-// dress gives the top radius (14 Studio, 14 Play, 0 HUD) and the grabber's (HUD's square).
+// top stays on screen, and the home indicator's inset is no longer a gap over the keyboard. In a
+// dark look it wears the docked depth (tokens/depth.ts): a highlight inside its top edge and a
+// shade cast upwards; in a light look none, as before. The sheet stays mounted while it animates
+// out; the logic is in overlay.ts (pure, tested). A5: the dress gives the top radius (14 Studio, 14
+// Play, 0 HUD) and the grabber's (HUD's square).
 
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -52,7 +54,7 @@ export type SheetProps = {
 };
 
 export function Sheet({ visible, onClose, children }: SheetProps) {
-  const { colours, spacing, scheme } = useTokens();
+  const { colours, spacing, scheme, depth } = useTokens();
   const { sheetRadius, grabberRadius } = useDress();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -124,6 +126,7 @@ export function Sheet({ visible, onClose, children }: SheetProps) {
               borderColor: colours.border,
               borderTopLeftRadius: sheetRadius,
               borderTopRightRadius: sheetRadius,
+              boxShadow: depth.docked,
             },
             sheetStyle,
           ]}
