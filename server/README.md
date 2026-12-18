@@ -290,9 +290,16 @@ redirect, takes a 200 only, and bounds the time and the bytes. A picture is kept
 bytes are a whole JPEG or PNG of the type its header says (`picture.ts`), from wger's own host; the
 steps and authors are made plain text (`words.ts`); a licence not on the list of `licences.ts` means
 it is not used. Nothing about a person is sent: only an exercise's number, with a user agent that
-names the app. **Before the list is filled**: wger's `robots.txt` refuses crawlers its `/api/v2`,
-the path this job reads, though its API documentation offers public endpoints to applications; the
-owner settles that first (PRD-004, section 16). With the list empty the job asks for nothing.
+names the app. wger's `robots.txt` refuses crawlers its `/api/v2`, the path this job reads, while its API
+documentation offers public endpoints to applications: the owner chose to read it as documented
+(PRD-004, section 16). The job asks for each listed exercise once a week, nothing more.
+
+**Who a picture is from.** wger takes uploads from anyone, and the licence on an upload is the
+uploader's word. Some carry another site's watermark or a company's badge, and some are credited to
+a commercial channel. So a row goes in only when its picture is from a known open set or plainly
+the uploader's own drawing (the first list: Everkinetic's drawings and utkb's), it shows the move
+Fourteen means, and its steps say how to do it; a picture that looks made by a model is left out
+even when wger does not mark it. A move with no such picture has none: the player shows it as before.
 
 **The book** (`src/book/`): `book_items`, a person's own; sharing into a group adds a row to
 `book_shares` (the membership it is shared under, and when) and writes the `book` line in one transaction under the group's lines lock, then the member's

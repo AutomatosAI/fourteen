@@ -329,7 +329,7 @@ The player shows a picture of a move, and its steps, when the app has an open on
 
 **Where the app gets them: from Fourteen's server only** (FR-1). The server fetches each picture and its steps from wger, keeps a copy, and serves it to signed-in people. The phone never calls wger.
 
-**How a move is matched.** By a list in the repository, `server/src/moves/wger-moves.json`: a move's name as Fourteen says it ("Goblet squat"), normalised as the kilos store keys moves (`src/lifted/lifted.ts`), to one wger exercise id. Each row is checked by eye: a wrong picture is worse than none. It starts with every move in the starters (`src/book/starters/workouts.ts`) and the common ones Trainer writes. Trainer's draft words gain the list's names as "prefer these names", so drafts match more often. No guessing by similar names.
+**How a move is matched.** By a list in the repository, `server/src/moves/wger-moves.json`: a move's name as Fourteen says it ("Goblet squat"), normalised as the kilos store keys moves (`src/lifted/lifted.ts`), to one wger exercise id. Each row is checked by eye: a wrong picture is worse than none. It started (18 Dec 2026) with ten: four of the starters' moves (`src/book/starters/workouts.ts`) and six common gym moves, the only ones whose picture was clearly open (`server/README.md`, "Who a picture is from"); the rest of the starters have none until an open picture is found. Trainer's draft words gain the list's names as "prefer these names", so drafts match more often. No guessing by similar names.
 
 **What is used.** The exercise's main picture (`is_main`), its 400-pixel copy, and the English steps, as plain text with the markup taken out. A picture marked `is_ai_generated` is not used. Steps that trip the book's word rules (calories, body measure, a weight to lift) are not used.
 
@@ -527,7 +527,7 @@ Each is my call until Gerard says otherwise.
 
 ## 16. Not checked
 
-- wger's terms of service page (https://wger.de/en/software/terms-of-service) was behind a browser check when read and could not be read. The licences above come from wger's README, its API documentation and its own licence list. To be read in a browser before the first picture is fetched. wger's `robots.txt` also refuses crawlers the path its API is on, while its README and API documentation offer it to other applications: Gerard decides before the list is filled.
+- wger's terms of service page (https://wger.de/en/software/terms-of-service) was behind a browser check when read and could not be read. The licences above come from wger's README, its API documentation and its own licence list. To be read in a browser before the first picture is fetched. wger's `robots.txt` also refuses crawlers the path its API is on, while its README and API documentation offer it to other applications. Gerard chose (18 Dec 2026) to read the API as documented. The terms page refused this server again on 18 Dec (its bot check, then "Access Denied"), and its source repository holds only a placeholder: Gerard reads it in his own browser before the list's first merge.
 - Apple's rule 5.1.3 on health and fitness data used for analysis, and Health Connect's policy on the same: from memory, not read today. Decision 4 is the careful choice until they are read.
 - Whether Play files a goal's money-kept figure under "Other financial info": its help page was not read today.
 - That a PNG from the share sheet posts as a story on Instagram on both phones: a device check.

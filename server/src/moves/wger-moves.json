@@ -1,1 +1,12 @@
-[]
+[
+  { "name": "Plank", "wger": 458 },
+  { "name": "Bird dog", "wger": 957 },
+  { "name": "Dumbbell bench press", "wger": 75 },
+  { "name": "Shoulder press", "wger": 567 },
+  { "name": "Bench press", "wger": 73 },
+  { "name": "Bent-over row", "wger": 83 },
+  { "name": "Bench dips", "wger": 197 },
+  { "name": "Skull crushers", "wger": 246 },
+  { "name": "T-bar row", "wger": 513 },
+  { "name": "Cable crossover", "wger": 323 }
+]
