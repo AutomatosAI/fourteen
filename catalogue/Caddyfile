@@ -1,0 +1,25 @@
+# The one public port: pictures and videos from the volume, static files from the image, the rest
+# to wger's gunicorn on 127.0.0.1:8000. Railway ends TLS before this, so the address is always
+# https outside; wger is told so (X_FORWARDED_PROTO_HEADER_SET) and builds https links.
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT:8080} {
+	handle_path /media/* {
+		root * /home/wger/media
+		file_server
+	}
+
+	handle_path /static/* {
+		root * /home/wger/static
+		file_server
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+}
