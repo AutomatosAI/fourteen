@@ -35,7 +35,7 @@ import {
   THUMB_SIZE,
   clampProgress,
   switchTarget,
-  thumbFrame,
+  thumbTransform,
 } from './switch-motion';
 
 export type SwitchProps = {
@@ -65,7 +65,7 @@ function SwitchTrack({ value, disabled }: FaceProps) {
   const trackStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(clampProgress(progress.value), [0, 1], [off, on]),
   }));
-  const thumbStyle = useAnimatedStyle(() => thumbFrame(progress.value));
+  const thumbStyle = useAnimatedStyle(() => thumbTransform(progress.value));
   return (
     <Animated.View
       accessible={false}
@@ -128,5 +128,11 @@ export function Switch({
 const styles = StyleSheet.create({
   face: { flexDirection: 'row', alignItems: 'center', pointerEvents: 'none' },
   track: { width: SWITCH_SHAPE.width, height: SWITCH_SHAPE.height },
-  thumb: { position: 'absolute', top: SWITCH_SHAPE.inset, height: THUMB_SIZE },
+  thumb: {
+    position: 'absolute',
+    top: SWITCH_SHAPE.inset,
+    left: SWITCH_SHAPE.inset,
+    width: THUMB_SIZE,
+    height: THUMB_SIZE,
+  },
 });

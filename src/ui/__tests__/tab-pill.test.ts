@@ -154,7 +154,7 @@ describe('the bar that draws it (read from source)', () => {
 
   it('springs the pill, and under Reduce Motion does not move it', () => {
     expect(source).toContain('const still = useReduceMotion();');
-    expect(source.match(/layout=\{still \? undefined : PILL_MOTION\}/g)).toHaveLength(2);
+    expect(source.match(/layout=\{still \? undefined : PILL_MOTION\}/g)).toHaveLength(1);
   });
 
   it('never draws the name past its room: a maximum width, shrunk to fit, then cut short', () => {

@@ -86,10 +86,11 @@ type TabButtonProps = {
   readonly onLongPress: () => void;
 };
 
-type PillProps = Pick<TabButtonProps, 'item' | 'chrome' | 'fit' | 'still'>;
+type PillProps = Pick<TabButtonProps, 'item' | 'chrome' | 'fit'>;
 
-/** The tab's face: its icon, and on the selected one the pill round its icon and its name. */
-function TabPill({ item, chrome, fit, still }: PillProps) {
+/** The tab's face: its icon, and on the selected one the pill round its icon and its name. It has
+ * no motion of its own: the tab that holds it springs (TabButton), so one move, never two. */
+function TabPill({ item, chrome, fit }: PillProps) {
   const { tokens, roles } = useStyle();
   const { colours, radii } = tokens;
   const Icon = item.icon;
@@ -101,8 +102,7 @@ function TabPill({ item, chrome, fit, still }: PillProps) {
   const ink = item.selected ? pill.icon : tabInk(colours, false);
   const named = item.selected && fit.showLabel;
   return (
-    <Animated.View
-      layout={still ? undefined : PILL_MOTION}
+    <View
       style={[
         styles.pill,
         {
@@ -124,7 +124,7 @@ function TabPill({ item, chrome, fit, still }: PillProps) {
           {item.label}
         </Text>
       ) : null}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -142,7 +142,7 @@ function TabButton({ item, chrome, fit, still, onPress, onLongPress }: TabButton
         accessibilityState={{ selected: item.selected }}
         style={[styles.press, { minHeight: tabMinHeight(chrome.minHeight) }]}
       >
-        <TabPill item={item} chrome={chrome} fit={fit} still={still} />
+        <TabPill item={item} chrome={chrome} fit={fit} />
       </Pressable>
     </Animated.View>
   );

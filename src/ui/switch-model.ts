@@ -1,6 +1,6 @@
 // The Switch's logic, pure: its state in a word beside it (§4.6: never only a colour), what a press
-// does, what VoiceOver and TalkBack hear, its touch, and its paint on the tokens. React Native's own
-// switch is only drawn: the control round it takes the press and is the one element a screen reader
+// does, what VoiceOver and TalkBack hear, its touch, and its paint on the tokens. The drawn track
+// and thumb (Switch.tsx, switch-motion.ts) are only drawn: the control round them takes the press and is the one element a screen reader
 // meets. In a settings row that control is the whole row, at least the 44 pt touch target tall; on
 // its own it is the switch and its word, grown to 44 by the slop every small control takes. Its
 // paint is looked up per palette, as the accent is (accent.ts, rule 10.4): each track is the first
@@ -136,7 +136,8 @@ export function switchTokens(colours: Colours): SwitchTokens {
 export type SwitchPaint = {
   readonly trackColor: { readonly false: string; readonly true: string };
   readonly thumbColor: string;
-  /** iOS paints the off track from this, not from trackColor.false. */
+  /** The off track as React Native's own switch takes it on iOS; kept with the template's paint
+   * (the app draws its own track now, from trackColor). */
   readonly iosBackground: string;
 };
 
@@ -151,7 +152,7 @@ export function switchPaint(colours: Colours): SwitchPaint {
 }
 
 /**
- * A style that draws React Native's switch in its own paint (Candy's Motion): its own colours for
+ * A style that draws the switch in its own paint (Candy's Motion): its own colours for
  * each track in order, its thumb, the grounds the switch sits on, and an ink that always reads.
  */
 export type OwnSwitchColours = Readonly<{

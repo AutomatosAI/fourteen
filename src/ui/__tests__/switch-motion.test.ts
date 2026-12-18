@@ -13,6 +13,7 @@ import {
   clampProgress,
   switchTarget,
   thumbFrame,
+  thumbTransform,
 } from '../switch-motion';
 
 const right = (progress: number) => thumbFrame(progress).left + thumbFrame(progress).width;
@@ -55,6 +56,19 @@ describe('the drawn switch', () => {
     expect(clampProgress(1.08)).toBe(1);
     expect(clampProgress(-0.2)).toBe(0);
     expect(clampProgress(Number.NaN)).toBe(0);
+  });
+
+  it('draws the frame as a transform on the thumb at rest at the off end, never a layout', () => {
+    for (const progress of [-0.2, 0, 0.25, 0.5, 0.75, 1, 1.08, Number.NaN]) {
+      const { left, width } = thumbFrame(progress);
+      const [{ translateX }, { scaleX }] = thumbTransform(progress).transform;
+      const drawnWidth = THUMB_SIZE * scaleX;
+      const drawnCentre = SWITCH_SHAPE.inset + THUMB_SIZE / 2 + translateX;
+      expect(drawnWidth).toBeCloseTo(width);
+      expect(drawnCentre - drawnWidth / 2).toBeCloseTo(left);
+    }
+    expect(thumbTransform(0).transform).toEqual([{ translateX: 0 }, { scaleX: 1 }]);
+    expect(thumbTransform(1).transform).toEqual([{ translateX: THUMB_TRAVEL }, { scaleX: 1 }]);
   });
 
   it('moves on a spring that settles: damped, stiff, and light', () => {

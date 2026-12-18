@@ -54,3 +54,20 @@ export function thumbFrame(progress: number): ThumbFrame {
   const centre = SWITCH_SHAPE.inset + THUMB_SIZE / 2 + at * THUMB_TRAVEL;
   return { left: centre - (THUMB_SIZE + stretch) / 2, width: THUMB_SIZE + stretch };
 }
+
+export type ThumbTransform = Readonly<{
+  transform: readonly [Readonly<{ translateX: number }>, Readonly<{ scaleX: number }>];
+}>;
+
+/**
+ * The same frame as a transform on a thumb drawn at rest at the off end (left = inset, width =
+ * THUMB_SIZE): moved by translateX and stretched by scaleX about its centre. A transform is drawn
+ * by the compositor, so a moving thumb never asks for a layout on each frame.
+ */
+export function thumbTransform(progress: number): ThumbTransform {
+  'worklet';
+  const { left, width } = thumbFrame(progress);
+  const centre = left + width / 2;
+  const restCentre = SWITCH_SHAPE.inset + THUMB_SIZE / 2;
+  return { transform: [{ translateX: centre - restCentre }, { scaleX: width / THUMB_SIZE }] };
+}
