@@ -11,20 +11,27 @@ export type Figure = Readonly<{ kcal: number; protein: number }>;
 
 const PER = 100;
 const KCAL_STEP = 10;
+/** Values are counted in thousandths, so the sums are whole numbers and a half is exactly a half. */
+const MILLI = 1000;
 
-/** `value` rounded to the nearest `step`; a half goes up. */
-const nearest = (value: number, step: number): number => Math.round(value / step) * step;
+/** `top / bottom` (both whole, `bottom` above 0) rounded to the nearest whole number; a half goes up. */
+const nearest = (top: number, bottom: number): number => Math.floor((2 * top + bottom) / (2 * bottom));
 
-/** The figure a portion, or null when any food is missing or has no value. `values` holds a food's
- * values by its number; a number it does not hold is a food not found. */
+const milli = (value: number): number => Math.round(value * MILLI);
+
+/** The figure a portion, or null when any food is missing or has no value, or when the portion comes
+ * to nothing ("About 0 kcal" says nothing true). `values` holds a food's values by its number; a
+ * number it does not hold is a food not found. */
 export function figureOf(serves: number, foods: readonly FoodAmount[], values: ReadonlyMap<number, FoodValues | null>): Figure | null {
   let kcal = 0;
   let protein = 0;
   for (const { id, grams } of foods) {
     const found = values.get(id) ?? null;
     if (found === null || found.energy === null || found.protein === null) return null;
-    kcal += (found.energy * grams) / PER;
-    protein += (found.protein * grams) / PER;
+    kcal += milli(found.energy) * grams;
+    protein += milli(found.protein) * grams;
   }
-  return { kcal: nearest(kcal / serves, KCAL_STEP), protein: nearest(protein / serves, 1) };
+  const bottom = MILLI * PER * serves;
+  const figure = { kcal: nearest(kcal, bottom * KCAL_STEP) * KCAL_STEP, protein: nearest(protein, bottom) };
+  return figure.kcal === 0 && figure.protein === 0 ? null : figure;
 }

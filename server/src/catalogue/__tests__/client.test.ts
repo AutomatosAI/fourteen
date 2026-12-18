@@ -76,7 +76,14 @@ describe('figureOf', () => {
     const one = (energy: number, protein: number) => new Map([[9, { energy, protein }]]);
     expect(figureOf(1, [{ id: 9, grams: 100 }], one(514.9, 37.49))).toEqual({ kcal: 510, protein: 37 });
     expect(figureOf(1, [{ id: 9, grams: 100 }], one(515, 37.5))).toEqual({ kcal: 520, protein: 38 });
-    expect(figureOf(4, [{ id: 9, grams: 1 }], one(100, 1))).toEqual({ kcal: 0, protein: 0 });
+    // 64.6 × 250 / 100 is 161.5 exactly; floating point makes it 161.49999999999997.
+    expect(figureOf(1, [{ id: 9, grams: 250 }], one(100, 64.6))).toEqual({ kcal: 250, protein: 162 });
+  });
+
+  it('is null when a portion comes to nothing, never "About 0 kcal"', () => {
+    const one = (energy: number, protein: number) => new Map([[9, { energy, protein }]]);
+    expect(figureOf(4, [{ id: 9, grams: 1 }], one(100, 1))).toBeNull();
+    expect(figureOf(1, [{ id: 9, grams: 10 }], one(0, 0))).toBeNull();
   });
 
   it('counts a food twice when the recipe has it twice', () => {

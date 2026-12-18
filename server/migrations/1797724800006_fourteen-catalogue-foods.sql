@@ -5,8 +5,8 @@
 -- leaving a group and delete all have nothing to remove.
 --
 -- catalogue_foods: `energy` (kcal per 100 g) and `protein` (g per 100 g), each null when the
---   catalogue has no value, both null for a food the catalogue does not have; `read_at`, when it was
---   read.
+--   catalogue has no value; `read_at`, when it was read. A food the catalogue does not have is not
+--   kept: it may arrive with the copy's next foods sync, so it is asked again next time.
 
 -- Up Migration
 

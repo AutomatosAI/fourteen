@@ -43,35 +43,37 @@ type Deps = Pick<AppDeps, 'catalogue' | 'log' | 'now'>;
 
 const catalogueUnavailable = (): Failure => new Failure(502, 'server_error', MESSAGES.serverError);
 
-/** The foods not kept, read from the copy a few at a time. */
-async function readFoods(deps: Deps, ids: readonly number[]): Promise<ReadFood[]> {
-  const { client } = deps.catalogue;
+/** The foods not kept, read from the copy a few at a time. Each batch is kept as soon as it is read,
+ * so a later failure does not throw away the reads that worked. */
+async function readFoods(deps: Deps, ids: readonly number[], at: Date): Promise<ReadFood[]> {
+  const { client, store } = deps.catalogue;
   if (client === null) return [];
   const read: ReadFood[] = [];
-  for (let at = 0; at < ids.length; at += AT_ONCE) {
-    const some = ids.slice(at, at + AT_ONCE);
+  for (let from = 0; from < ids.length; from += AT_ONCE) {
+    const some = ids.slice(from, from + AT_ONCE);
     const values = await Promise.all(some.map((id) => client.food(id)));
-    read.push(...some.map((id, index) => ({ id, values: values[index] ?? null })));
+    const batch = some.map((id, index) => ({ id, values: values[index] ?? null }));
+    await store.keep(batch, at);
+    read.push(...batch);
   }
   return read;
 }
 
-/** Every food's values, from what is kept and what is read now; a failed read throws. */
+/** Every food's values, from what is kept and what is read now (null: not in the catalogue); a failed
+ * read throws. */
 async function valuesOf(deps: Deps, ids: readonly number[]): Promise<ReadonlyMap<number, FoodValues | null>> {
   const now = deps.now();
   const kept = await deps.catalogue.store.kept(ids, new Date(now.getTime() - READ_AGAIN_MS));
   const missing = ids.filter((id) => !kept.has(id));
   if (missing.length === 0) return kept;
-  let read: ReadFood[];
   try {
-    read = await readFoods(deps, missing);
+    const read = await readFoods(deps, missing, now);
+    return new Map<number, FoodValues | null>([...kept, ...read.map(({ id, values }) => [id, values] as const)]);
   } catch (error) {
     if (!(error instanceof WgerError)) throw error;
     deps.log.warn('catalogue.failed', { kind: error.kind, ...(error.status === null ? {} : { status: error.status }) });
     throw catalogueUnavailable();
   }
-  await deps.catalogue.store.keep(read, now);
-  return new Map([...kept, ...read.map(({ id, values }) => [id, values] as const)]);
 }
 
 export function postRecipeFigures(deps: Deps) {

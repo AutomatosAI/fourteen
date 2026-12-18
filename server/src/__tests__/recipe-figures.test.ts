@@ -18,7 +18,12 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-type FakeCatalogue = Catalogue & { asked: number[]; foods: Map<number, FoodValues>; failing: WgerError | null };
+type FakeCatalogue = Catalogue & {
+  asked: number[];
+  foods: Map<number, FoodValues>;
+  failing: WgerError | null;
+  failingOn: ReadonlySet<number>;
+};
 
 function fakeCatalogue(): FakeCatalogue {
   const foods = new Map<number, FoodValues>([
@@ -30,9 +35,11 @@ function fakeCatalogue(): FakeCatalogue {
     asked: [],
     foods,
     failing: null,
+    failingOn: new Set(),
     food: (id: number) => {
       fake.asked.push(id);
       if (fake.failing !== null) return Promise.reject(fake.failing);
+      if (fake.failingOn.has(id)) return Promise.reject(new WgerError('timeout'));
       return Promise.resolve(foods.get(id) ?? null);
     },
   };
@@ -76,12 +83,30 @@ describe('POST /v1/recipe-figures', () => {
     expect(catalogue.asked).toEqual([12345, 678, 12345]);
   });
 
-  it('is null when a food is not in the catalogue or has no value, and keeps that too', async () => {
+  it('is null when a food is not in the catalogue or has no value; a food not there is asked again', async () => {
     const { h, ana, catalogue } = await world();
     expect(await figure(h, ana, { serves: 1, foods: [{ id: 12345, grams: 100 }, { id: 4242, grams: 10 }] })).toBeNull();
     expect(await figure(h, ana, { serves: 1, foods: [{ id: 12345, grams: 100 }, { id: 9, grams: 10 }] })).toBeNull();
-    expect(await figure(h, ana, { serves: 1, foods: [{ id: 4242, grams: 10 }] })).toBeNull();
+    expect(await figure(h, ana, { serves: 1, foods: [{ id: 9, grams: 10 }] })).toBeNull();
     expect(catalogue.asked).toEqual([12345, 4242, 9]);
+    // The copy's foods sync brings 4242: it is not hidden for 30 days.
+    catalogue.foods.set(4242, { energy: 50, protein: 5 });
+    expect(await figure(h, ana, { serves: 1, foods: [{ id: 4242, grams: 100 }] })).toEqual({ kcal: 50, protein: 5 });
+    expect(catalogue.asked).toEqual([12345, 4242, 9, 4242]);
+    const ids = (await db.query('SELECT id FROM catalogue_foods ORDER BY id')).rows.map((row) => row.id);
+    expect(ids).toEqual([9, 4242, 12345]);
+  });
+
+  it('keeps the foods read before a failure, so a second ask reads only the rest', async () => {
+    const { h, ana, catalogue } = await world();
+    const six = [1, 2, 3, 4, 5, 6].map((id) => ({ id, grams: 100 }));
+    [1, 2, 3, 4, 5, 6].forEach((id) => catalogue.foods.set(id, { energy: 100, protein: 1 }));
+    catalogue.failingOn = new Set([6]);
+    expect((await ask(h, ana, { serves: 1, foods: six })).statusCode).toBe(502);
+    catalogue.failingOn = new Set();
+    catalogue.asked.length = 0;
+    expect(await figure(h, ana, { serves: 1, foods: six })).toEqual({ kcal: 600, protein: 6 });
+    expect(catalogue.asked).toEqual([6]);
   });
 
   it('is always null with no catalogue set, and calls nothing', async () => {
