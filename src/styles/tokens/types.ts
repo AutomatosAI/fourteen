@@ -48,6 +48,16 @@ export type ShadowLayer = {
 export type ShadowName = 'hairline' | 'card' | 'active' | 'toast' | 'dialog';
 export type Shadows = Readonly<Record<ShadowName, readonly ShadowLayer[]>>;
 
+/** One layer of a surface's depth (depth.ts): a boxShadow layer with its spread, inset or not. */
+export type DepthLayer = ShadowLayer & {
+  readonly spreadDistance: number;
+  readonly inset: boolean;
+};
+
+/** A surface's depth by meaning (depth.ts): a card at rest and pressed, the docked bar, a thumb. */
+export type DepthName = 'raised' | 'raisedPressed' | 'docked' | 'knob';
+export type Depth = Readonly<Record<DepthName, readonly DepthLayer[]>>;
+
 /** The chat thread's two boxes and Auto's avatar (D72), resolved opaque as #RRGGBB. */
 export type ThreadPaint = {
   /** Auto's box: a Studio card. */
@@ -72,6 +82,8 @@ export type Tokens = {
   readonly radii: Radii;
   readonly spacing: Spacing;
   readonly shadows: Shadows;
+  /** How far a surface stands off the page, by meaning (depth.ts). */
+  readonly depth: Depth;
   readonly type: TypeScale;
   readonly thread: ThreadPaint;
 };

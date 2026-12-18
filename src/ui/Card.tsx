@@ -1,5 +1,7 @@
-// A card: --card ground, 1 pt --border, the hairline shadow; 8 pt radius (board and needs cards)
-// or 10 (panels). Pressable cards take the hover look while pressed and must say what they open.
+// A card: --card ground, 1 pt --border, and the look's depth (tokens/depth.ts): raised off the page
+// in a dark look (a soft drop and a highlight inside its top edge), the hairline shadow in a light
+// one; a pressed card sinks. 8 pt radius (board and needs cards) or 10 (panels). Pressable cards
+// take the hover look while pressed and must say what they open.
 // A5: the dress paints it (Fourteen's one look, src/styles/dress). A header is the panel's header
 // row, its label on the left and a value on the right, in the scale's eyebrow. Buttons inside know
 // they are in a panel. A pressable card is one button to VoiceOver,
@@ -65,7 +67,7 @@ function frame(tokens: Tokens, dress: Dress, input: FrameInput) {
     backgroundColor: tone.background,
     borderColor: tone.border,
     borderWidth: tone.borderWidth,
-    boxShadow: tone.glow ?? tokens.shadows.hairline,
+    boxShadow: tone.glow ?? (input.pressed ? tokens.depth.raisedPressed : tokens.depth.raised),
   };
 }
 

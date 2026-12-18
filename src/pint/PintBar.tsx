@@ -1,7 +1,8 @@
 // The pint button on Today (C-08, C-09; US-115): "Thinking about a drink?" with who sees it ("Only
 // you", asked of src/sharing like every other label, never written here), held at the foot of
 // Today above the tab bar, so it is in reach without scrolling on the smallest phone. It opens the
-// pint sheet, and so does the Pint button widget's link (link.ts), once.
+// pint sheet, and so does the Pint button widget's link (link.ts), once. Docked there, it wears the
+// docked depth (tokens/depth.ts: lifted in a dark look, none in a light).
 
 import Beer from 'lucide-react-native/icons/beer';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -19,7 +20,7 @@ import { PINT_COPY } from './strings';
 const ICON = 20;
 
 export function PintBar() {
-  const { colours, spacing } = useTokens();
+  const { colours, spacing, depth } = useTokens();
   const { dry } = useRoles();
   const [open, setOpen] = useState(false);
   const seen = useWhoSees();
@@ -38,6 +39,7 @@ export function PintBar() {
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colours.border,
         backgroundColor: colours.background,
+        boxShadow: depth.docked,
       }}
     >
       <Pressable

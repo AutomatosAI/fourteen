@@ -1,8 +1,10 @@
-// The message box (C-14, C-10, Components 2): the field ("Message {name}") and Send, and Add a photo
-// where the screen offers one (US-209: the group chat; Chef's thread while the server lets Chef
-// read pictures). The text is the caller's: a refusal never empties it, and only a send the caller
-// says went clears it. A photo attached may go without words. What a screen adds above the field
-// (the mention list, a refusal's words, the photo's preview) comes in as children.
+// The message box (C-14, C-10, Components 2): the field ("Message {name}") and Send, and Add a
+// photo where the screen offers one (US-209: the group chat; Chef's thread while the server lets
+// Chef read pictures). The text is the caller's: a refusal never empties it, and only a send the
+// caller says went clears it. A photo attached may go without words. What a screen adds above the
+// field (the mention list, a refusal's words, the photo's preview) comes in as children. Held at
+// the foot of the screen, it wears the docked depth (tokens/depth.ts: lifted in a dark look, none
+// in a light).
 
 import ImagePlus from 'lucide-react-native/icons/image-plus';
 import SendHorizontal from 'lucide-react-native/icons/send-horizontal';
@@ -34,7 +36,7 @@ export type ComposerProps = {
 };
 
 export function Composer(props: ComposerProps) {
-  const { colours, spacing } = useTokens();
+  const { colours, spacing, depth } = useTokens();
   const empty = props.value.trim() === '' && props.attached !== true;
   return (
     <View
@@ -44,6 +46,7 @@ export function Composer(props: ComposerProps) {
         borderTopWidth: StyleSheet.hairlineWidth,
         borderTopColor: colours.border,
         backgroundColor: colours.background,
+        boxShadow: depth.docked,
       }}
     >
       {props.children}
