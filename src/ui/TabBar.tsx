@@ -230,7 +230,11 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row' },
   tab: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: MIN_TAB },
   selectedTab: { flexGrow: 0, flexShrink: 0, minWidth: MIN_TAB },
-  press: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // The touch area sits in the tab's own column (the view that springs): its height is its least
+  // height, never a flex share. In a column with no set height `flex: 1` measures from 0, so the bar
+  // kept room only for the home indicator and drew its tabs below the screen's edge, over the swipe
+  // home (18 Dec 2026). It still fills the tab's width: a column stretches its children across.
+  press: { alignItems: 'center', justifyContent: 'center' },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

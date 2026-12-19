@@ -162,4 +162,13 @@ describe('the bar that draws it (read from source)', () => {
     expect(source).toContain('maxWidth: fit.labelMaxWidth');
     expect(source).toContain('{...TAB_LABEL_SCALING}');
   });
+
+  it("takes each tab's height from its least height, never a flex share of a column", () => {
+    // In the tab's own column (the view that springs) `flex: 1` measures from 0: the bar then keeps
+    // room for no tab and draws them below the screen's edge, over the swipe home.
+    const press = source.match(/press: \{[^}]*\}/)?.[0] ?? '';
+    expect(press).not.toBe('');
+    expect(press).not.toMatch(/\bflex(Basis)?:/);
+    expect(source).toContain('minHeight: tabMinHeight(chrome.minHeight)');
+  });
 });
