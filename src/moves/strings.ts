@@ -12,9 +12,12 @@ export const MOVES_COPY = Object.freeze({
   step: (number: number) => `${number}.`,
   pictureCredit: (author: string, licence: string) => `Picture: ${author}, ${licence}`,
   stepsCredit: (author: string, licence: string) => `Steps: ${author}, ${licence}`,
+  /** A library move's name and words, where it has no steps to carry their credit (PRD-006). */
+  wordsCredit: (author: string, licence: string) => `Words: ${author}, ${licence}`,
   creditHint: 'Shows who made it and its licence.',
   pictureTitle: 'About this picture',
   stepsTitle: 'About these steps',
+  wordsTitle: 'About these words',
   madeBy: 'Made by',
   licence: 'Licence',
   source: 'From',

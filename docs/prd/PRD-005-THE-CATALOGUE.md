@@ -25,7 +25,7 @@ PRD-002 section 3, PRD-003 section 2 and PRD-004 section 2 hold. And:
 
 - **Nobody's data goes to wger.** The copy is filled from wger.de; nothing Fourteen holds about a person goes to it, to wger.de or to the MCP server. The coaches ask the catalogue about exercises and foods, never about a person.
 - **Read-only.** The copy takes no sign-ups and no guests. The coaches reach it only through tools that read (section 4's list). Nothing the coaches do writes to it.
-- **wger's text and pictures stay wger's.** A coach uses the catalogue for facts (a move's name, its muscles, its kit; a food's values) and writes its own words. A picture or a video reaches a person only from the checked list (PRD-004 US-414), with its credit, never from a coach.
+- **wger's text and pictures stay wger's.** A coach uses the catalogue for facts (a move's name, its muscles, its kit; a food's values) and writes its own words. A picture reaches a person only from the checked list (PRD-004 US-414) or from the moves library ([PRD-006](PRD-006-THE-MOVES-LIBRARY.md)), always with its credit, never from a coach. No video reaches a person.
 - **The server writes every number; a model writes words** (R6). The calories of a dish are worked out by Fourteen's server from the catalogue's values, never written by a model.
 - **Licences.** The copy runs wger unchanged, built from wger's own image. If wger's code is ever changed, the change is published (AGPL-3.0). The food data's credit (wger and Open Food Facts, ODbL) is shown wherever a figure from it is.
 
@@ -157,7 +157,7 @@ Each is my call until the owner says otherwise.
 ## 12. Not on this page
 
 - A person's own food diary, a calorie target or a count of what they ate: never (R9 as changed in section 8).
-- Pictures or videos shown from the catalogue beyond the checked list.
+- Videos shown from the catalogue. (Pictures beyond the checked list are the moves library's, [PRD-006](PRD-006-THE-MOVES-LIBRARY.md).)
 - Other coaches with the catalogue.
 - Barcode scanning in the app.
 

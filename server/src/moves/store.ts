@@ -73,8 +73,13 @@ async function kept(db: Db, exercises: readonly number[]): Promise<ReadonlyMap<n
   return new Map(found.map((id) => [id, { picture: pictureOf.get(id) ?? null, steps: stepsOf.get(id) ?? null }]));
 }
 
+/** The checked list's picture by its id, or else the moves library's (library/store.ts). */
 async function pictureBytes(db: Db, id: string): Promise<PictureBytes | null> {
-  const result = await db.query('SELECT media_type, bytes FROM move_pictures WHERE id = $1', [id]);
+  const result = await db.query(
+    `SELECT media_type, bytes FROM move_pictures WHERE id = $1
+     UNION ALL SELECT media_type, bytes FROM library_pictures WHERE id = $1 LIMIT 1`,
+    [id],
+  );
   const [row] = result.rows;
   if (row === undefined) return null;
   const { media_type: type, bytes } = BytesRow.parse(row);

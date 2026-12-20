@@ -75,6 +75,7 @@ describe('POST /v1/moves/lookup', () => {
         steps: { author: 'A Writer', licence: 'CC-BY-SA 3', licenceUrl: 'https://creativecommons.org/licenses/by-sa/3.0/deed.en' },
         source: `${BASE}/en/exercise/203/view`,
       },
+      library: null,
     });
   });
 

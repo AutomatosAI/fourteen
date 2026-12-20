@@ -74,6 +74,7 @@ const SAMPLES: Readonly<
   blocks: { key: queryKeys.blocks(), data: [] },
   book: { key: queryKeys.book(), data: BOOK },
   moves: { key: queryKeys.moves(['Goblet squat']), data: [] },
+  library: { key: queryKeys.library(['filters']), data: { muscles: [], kit: [] } },
   recipeFigure: {
     key: queryKeys.recipeFigure(['2', '12345:200']),
     data: { kcal: 520, protein: 38 },

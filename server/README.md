@@ -132,8 +132,11 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `POST /v1/groups/current/chat/photos` | gated, photos | A photo line in the group's chat |
 | `PUT /v1/check-ins/{date}/photo` | gated, photos | The picture on the person's check-in for an open day |
 | `DELETE /v1/check-ins/{date}/photo` | gated | Takes it off |
-| `POST /v1/moves/lookup` | gated | The moves named that have a picture or steps, each with its credit (`src/moves/routes.ts`) |
-| `GET /v1/moves/pictures/{id}` | gated | A move's picture, from the copy kept here |
+| `POST /v1/moves/lookup` | gated | The moves named that have a picture or steps, each with its credit, and the moves library's move each means (`src/moves/routes.ts`) |
+| `GET /v1/moves/pictures/{id}` | gated | A move's picture, from the copy kept here: the checked list's or the library's |
+| `POST /v1/moves/library/search` | gated | The moves library a page at a time, by words in the name, a muscle and a kind of kit (`src/library/routes.ts`) |
+| `GET /v1/moves/library/filters` | gated | The muscles and the kit the library's moves name |
+| `GET /v1/moves/library/{id}` | gated | One move of the library, its picture read from the copy and kept the first time it is opened |
 | `POST /v1/recipe-figures` | gated | A recipe's calories and protein a portion, from the food catalogue's values (`src/catalogue/routes.ts`) |
 
 Anything else is 404 `not_found`.
@@ -304,6 +307,18 @@ through the same bounded `transport.ts` as the pictures, on the copy's own origi
 `catalogue_foods` (`store.ts`), read again after 30 days. Not set: every answer is null and nothing is
 called. A copy that does not answer is 502 `server_error`, logged as `catalogue.failed` with its kind,
 and nothing is kept. Nothing about a person is sent or kept: only a food's number.
+
+**The moves library** (`src/library/`, PRD-006): every move of Fourteen's own copy of wger
+(`CATALOGUE_URL`) that may be shown, read a page of 50 a run by its job (`job.ts`, `client.ts`:
+`/api/v2/exerciseinfo/` by offset and number, never the page's own `next` address) through the same
+bounded `transport.ts`, on the copy's own origin. Each exercise is read on its own (`read.ts`): its
+English name, muscles, kit and steps made plain text (`words.ts`), its words and its picture under a
+licence of `licences.ts` only, the picture not marked as made by a model and on the copy's origin. Kept
+in `library_moves`; a round's end deletes what the copy no longer gives. The search, the filters and
+a move answer from that (`reads.ts`; the search's words matched as text, never a pattern). A move's
+picture is read from the copy the first time anyone opens it and kept in `library_pictures` (`store.ts`),
+served by `GET /v1/moves/pictures/{id}`. Unlike the checked list's, nobody looked at these by eye. Not
+set: the library is empty and nothing is read. Nothing about a person is sent or kept.
 
 **Who a picture is from.** wger takes uploads from anyone, and the licence on an upload is the
 uploader's word. Some carry another site's watermark or a company's badge, and some are credited to
@@ -817,6 +832,7 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `people`, `groups` (the weekly counts) | `counting_off`, and `counting_since` (when it was last turned back on); `groups.usage_counted_to`, the last week counted, so none is counted twice | |
 | `week_plans` | A day of a member's week plan that is not a plan yet (`migrations/1797724800001_fourteen-week-plan-and-big-nights.sql`, as is the next): the day, the part of the day, the kind of session or null. Goes with the membership, at noon the day before (it becomes its `plan` line) and once the day has gone by | A second row a member a day; an unknown part or kind |
 | `catalogue_foods` | A food's values read from the catalogue, by its number there: `energy` (kcal per 100 g) and `protein` (g per 100 g), each null when it has none, and `read_at`; a food the catalogue does not have is not kept, so it is asked again next time; read again after 30 days (`migrations/1797724800006_fourteen-catalogue-foods.sql`). No person | A number under 1; a value out of range |
+| `library_moves`, `library_pictures`, `library_reads` | The moves library (`migrations/1797897600000_fourteen-moves-library.sql`): each move of the copy that may be shown (its name and the name's key, muscles, `also`, kit, steps, the credit of its words, its picture's uuid, address and credit, `read_at`); the pictures read from the copy by wger's uuid, with an `id` of their own; and one row, the job's place and claim. No person | A name over 100 characters; a picture without its whole credit; steps that are not 1 to 20 lines; a second `library_reads` row |
 | `big_nights` | A night told to the membership's group: the date, the kind, its line, when it was told, when its 16:00 push was claimed. Goes with the membership, with its line, and two days after its date | A second row a member a day; an unknown kind; a second row for one line |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
@@ -872,6 +888,10 @@ once by a claim in the database, and one's failure never stops the others:
   the list a run, each about once a week, claimed in `move_fetches` so one server asks at a time. A
   failure leaves the copy kept and is logged by its kind (`move.fetch_failed`); wger turning a call
   away (401, 403, 429 or a 5xx) stops them all for a day. What the list no longer names is deleted.
+- **The moves library** (`src/library/job.ts`), after the pictures, as it waits on the copy: one page
+  of 50 a run, a round about once a week, claimed in `library_reads`. A page that fails is read again
+  ten minutes later (a day when the copy turned the call away), logged by its kind
+  (`library.read_failed`); a round's end (`library.read`) deletes the moves the copy no longer gives.
 - **Erased accounts**: the hashes in `erased_accounts` past their time are deleted.
 - **The week's challenge** (`src/challenges/week.ts`): from 08:00 on a week's first day in the
   season, however short the week, the week's row and its `challenge_set` line, then the

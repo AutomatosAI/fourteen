@@ -67,7 +67,7 @@ describe('where they are', () => {
 
   it('behind a button on a workout’s page, whose room is always kept', () => {
     const row = source('book/MoveRow.tsx');
-    expect(row).toMatch(/<View style=\{styles\.button\}>\s*\{help === null \? null/);
+    expect(row).toMatch(/<View style=\{styles\.button\}>\s*\{how === null \? null/);
     expect(row).toMatch(/button: \{ width: MIN_TOUCH, height: MIN_TOUCH/);
   });
 

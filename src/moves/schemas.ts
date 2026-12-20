@@ -3,13 +3,14 @@
 // whole credit (who made it, its licence and the licence's address) is left out, never shown bare;
 // steps are screened as a coach's words are before anything holds them
 // (src/book/screen-content.ts), and one line held back takes the whole list with it. A move with
-// neither left is not in the answer.
+// neither left is not in the answer, unless the moves library has it (PRD-006: `library`, the
+// library's number for the move, which its name on a workout's page opens).
 
 import { z } from 'zod';
 
 import { screenedLine } from '../book/screen-content';
 
-const CreditSchema = z.object({
+export const CreditSchema = z.object({
   author: z.string().min(1).max(300),
   licence: z.string().min(1).max(60),
   licenceUrl: z.string().min(1).max(300),
@@ -31,21 +32,32 @@ const MoveSchema = z.object({
     steps: CreditSchema.nullable().catch(null),
     source: z.string().min(1).max(300),
   }),
+  /** The moves library's move the name means; an older server sends none. */
+  library: z.number().int().positive().max(2_147_483_647).nullable().optional().catch(null),
 });
 
 export type MovePicture = z.infer<typeof PictureSchema> & Readonly<{ credit: Credit }>;
 export type MoveSteps = Readonly<{ lines: readonly string[]; credit: Credit }>;
-/** What the app shows for a move: a picture, steps, or both, each with its credit. */
+/** What the app shows for a move: a picture, steps, or both, each with its credit, and the moves
+ * library's move it opens, if any. */
 export type MoveHelp = Readonly<{
   name: string;
   source: string;
   picture: MovePicture | null;
   steps: MoveSteps | null;
+  library: number | null;
 }>;
 
 function screened(lines: readonly string[]): readonly string[] | null {
   const shown = lines.map(screenedLine).filter((line): line is string => line !== null);
   return shown.length === lines.length ? shown : null;
+}
+
+type ReadMove = z.infer<typeof MoveSchema>;
+
+function stepsOf({ steps, credit }: ReadMove): MoveSteps | null {
+  const lines = steps === null || credit.steps === null ? null : screened(steps);
+  return lines === null || credit.steps === null ? null : { lines, credit: credit.steps };
 }
 
 /** One move, or null when nothing of it may be shown. */
@@ -57,12 +69,11 @@ export function moveHelpOf(value: unknown): MoveHelp | null {
     read.data.picture === null || credit.picture === null
       ? null
       : { ...read.data.picture, credit: credit.picture };
-  const lines =
-    read.data.steps === null || credit.steps === null ? null : screened(read.data.steps);
-  const steps = lines === null || credit.steps === null ? null : { lines, credit: credit.steps };
-  return picture === null && steps === null
+  const steps = stepsOf(read.data);
+  const library = read.data.library ?? null;
+  return picture === null && steps === null && library === null
     ? null
-    : { name, source: credit.source, picture, steps };
+    : { name, source: credit.source, picture, steps, library };
 }
 
 /** As many moves as one workout holds (3 parts of 12). */

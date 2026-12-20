@@ -64,6 +64,11 @@ export const routes = Object.freeze({
   coachThread: '/coaches',
   /** Workouts (US-204): the person's own, the group's and the app's, pushed on Coaches's stack. */
   workouts: '/coaches/workouts',
+  /**
+   * The moves library (PRD-006), from Workouts: every move, and one at /coaches/moves/{id}
+   * (src/library/paths.ts writes it).
+   */
+  moves: '/coaches/moves',
   /** Ask Trainer for a programme (PRD-004 US-411), from Workouts. */
   askProgramme: '/coaches/programmes/ask',
   /** One programme: /coaches/programmes/{id} (src/programmes/programme-path.ts writes it). */
