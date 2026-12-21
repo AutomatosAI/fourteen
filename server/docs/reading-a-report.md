@@ -23,7 +23,9 @@ SELECT r.id, r.reported_at::text AS reported_at, r.target, r.target_id, r.reason
 A `private_reply` report keeps no words: Automatos holds the report of it (its own report route,
 for the person), and `automatos_status` says it took it. A `team` report is of another group's name in
 a league: `words` is the name, `target_id` the team's id there (`league_teams.team_id`), and `group_name`
-the reporter's own group. Dates are read as text, never turned into
+the reporter's own group. A `library` report is of a recipe or a workout in the library everyone has:
+`words` is every text in it as it stood, `author_coach` the coach who wrote it, `target_id` its id in
+`book_library`, and no author or group is named. Dates are read as text, never turned into
 a date in your own time zone.
 
 ## The reported picture

@@ -17,8 +17,10 @@
 //
 // `by` is a claim the server checks: an item is kept as Trainer's or Chef's only when the server
 // answered that coach's draft of the same content to the same person in the last day (a receipt:
-// drafts/receipts.ts). Otherwise, an edited draft or `app` included, it is kept with `by` null; the
-// claim is never refused. A copy keeps the `by` of the item it copies, which was checked so.
+// drafts/receipts.ts), or when the recipes and workouts library holds that content as the coach's
+// (book/library-store.ts); as `app` only by the library. Otherwise, an edited one included, it is
+// kept with `by` null; the claim is never refused. A copy keeps the `by` of the item it copies,
+// which was checked so.
 
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -52,11 +54,12 @@ function addBodyOf(req: Request): z.output<typeof addBody> {
   throw isTooLong(parsed.error) ? contentTooLong() : invalidRequest();
 }
 
-/** The writer kept: a coach only when the server holds its receipt of that coach's draft of this
- * content for the person; anything else, `app` included, is null. */
+/** The writer kept: the one claimed when the server holds its receipt of that coach's draft of this
+ * content for the person, or when the library holds this content as theirs; anything else is null. */
 async function provenWriterOf(deps: Deps, personId: PersonId, content: Content, claimed: Writer | null, at: Date): Promise<Writer | null> {
-  if (claimed !== 'trainer' && claimed !== 'chef') return null;
-  return (await deps.chat.receipts.holds(personId, claimed, content, at)) ? claimed : null;
+  if (claimed === null) return null;
+  if (claimed !== 'app' && (await deps.chat.receipts.holds(personId, claimed, content, at))) return claimed;
+  return (await deps.chat.bookLibrary.holds(content, claimed)) ? claimed : null;
 }
 
 /** The item's id as the database writes it: its chat line holds it as text, compared letter by letter. */

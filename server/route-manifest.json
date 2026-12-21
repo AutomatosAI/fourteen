@@ -58,6 +58,8 @@
   { "method": "DELETE", "path": "/v1/programmes/{id}" },
   { "method": "GET", "path": "/v1/book" },
   { "method": "POST", "path": "/v1/book" },
+  { "method": "GET", "path": "/v1/book/library" },
+  { "method": "GET", "path": "/v1/book/library/{id}" },
   { "method": "DELETE", "path": "/v1/book/{id}" },
   { "method": "PUT", "path": "/v1/book/{id}/share" },
   { "method": "DELETE", "path": "/v1/book/{id}/share" },

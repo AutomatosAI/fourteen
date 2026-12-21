@@ -3,7 +3,7 @@
 // thread, and "What Auto knows about me" with its count, read from the same answer the memories
 // screen shows (use-memories.ts). A count not yet read, or that did not load, is not drawn.
 // Under the coaches, Workouts and Recipes (PRD-002 US-204, US-205): the person's own, the group's
-// and the ones that come with the app (src/book).
+// and the library everyone has (PRD-007; src/book).
 
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import CookingPot from 'lucide-react-native/icons/cooking-pot';

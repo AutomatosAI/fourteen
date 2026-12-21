@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { STARTER_WORKOUTS } from '../../book/starters/workouts';
+import { WORKOUT } from '../../book/__tests__/fixtures';
 import type { CheckIn } from '../../today/schemas';
 import { CHECK_IN_COPY } from '../../today/strings';
 import { finishOffer, finishSession, sendFinish, type FinishPorts } from '../finish';
@@ -23,7 +23,7 @@ function finishedAfter(minutes: number, pausedMinutes = 0) {
   const started = startPlayer({
     itemId: 'app-bodyweight-20',
     type: 'strength',
-    workout: STARTER_WORKOUTS[0]!.content,
+    workout: WORKOUT,
     now: START,
   });
   const paused = playerReducer(started, { type: 'pause', now: START + MIN });

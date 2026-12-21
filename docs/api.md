@@ -912,7 +912,7 @@ An item: `{ "id", "content": <workout or recipe>, "by": "trainer" | "chef" | "ap
 
 - `GET /v1/book` → `{ "mine": [item], "group": [item] }`. `mine` newest first; `group` the items current members shared, latest shared first, less those of a person the caller blocked or who blocked the caller. `group` is `[]` with no group.
 - `POST /v1/book` `{ "content", "by" }` → `201 { "item" }`. At most 100 a person: `409 book_full`.
-- `by` is a claim the server checks, never taken on trust. The item is kept as `"trainer"` or `"chef"` only when that coach drafted this same content for this person in the last day (the server's receipt, [Drafts](#post-v1workoutsdrafts-post-v1recipesdrafts)); the content is compared after the schema's tidying, so spacing does not matter, but any edit does. A draft laid out from `{ text }` counts too: the coach wrote the layout, though the person chose the text, and what a model wrote keeps its AI caption. Anything else is kept with `by` `null`, and so is `"app"`, which the server cannot prove. The claim is never refused: the answer's `item.by` says what was kept. A report names the coach only for an item kept so.
+- `by` is a claim the server checks, never taken on trust. The item is kept as `"trainer"` or `"chef"` only when that coach drafted this same content for this person in the last day (the server's receipt, [Drafts](#post-v1workoutsdrafts-post-v1recipesdrafts)), or when [the library](#the-recipes-and-workouts-library) holds this same content as that coach's; as `"app"` only when the library holds it as the app's. The content is compared after the schema's tidying, so spacing does not matter, but any edit does. A draft laid out from `{ text }` counts too: the coach wrote the layout, though the person chose the text, and what a model wrote keeps its AI caption. Anything else is kept with `by` `null`. The claim is never refused: the answer's `item.by` says what was kept. A report names the coach only for an item kept so.
 - `DELETE /v1/book/{id}` → `204` (also when the person has no such item). A shared one leaves the group's book and its line is taken back.
 - An item can be in the book of several of the person's groups, each shared and taken out on its own. `shared` and `addedBy` are about the group asked for; `sharedIn` (in `mine` only) lists the ids of the groups it is shared in.
 - `PUT /v1/book/{id}/share` → `204`, the person's own item into the group's book, with a `book` line. `404 no_group`; `404 item_not_found` for one that is not theirs.
@@ -920,6 +920,51 @@ An item: `{ "id", "content": <workout or recipe>, "by": "trainer" | "chef" | "ap
 - `POST /v1/book/{id}/copy` → `201 { "item" }`, a copy of one in the group's book as the caller's own: `by` stays, nothing of who added it is kept. `404 item_not_found`; `409 book_full`.
 - A shared item leaves the group's book when the one who added it leaves, is removed, deletes everything or takes it out; copies others saved stay, with no name on them.
 - `{id}` is a UUID: anything else is `400 invalid_request`.
+
+## The recipes and workouts library
+
+Recipes and workouts written once for everyone (PRD-007): Chef's recipes and Trainer's workouts, with the ones that came with the app before it. They are data on the server, the same for every person, and more are added there with no app update. No group is needed, nothing about the caller is read or kept, and none of it is a coach turn. [The moves library](#the-moves-library) is another thing: wger's moves, each with how to do it.
+
+### `GET /v1/book/library`
+
+```json
+{
+  "recipes": [
+    {
+      "id": "chef-red-lentil-and-carrot-soup",
+      "title": "Red lentil and carrot soup",
+      "by": "chef",
+      "minutes": 30,
+      "serves": 4,
+      "course": "lunch",
+      "figure": { "kcal": 370, "protein": 20 }
+    }
+  ],
+  "workouts": [
+    {
+      "id": "trainer-fifteen-minute-easy-mobility",
+      "title": "Fifteen-minute easy mobility",
+      "by": "trainer",
+      "minutes": 15,
+      "kit": "none",
+      "focus": "mobility",
+      "checkIn": "yoga"
+    }
+  ]
+}
+```
+
+- Every item in one answer, a row each: recipes by course, then title; workouts by kit, then length, then title.
+- `id` is the item's for good: who wrote it, then words and numbers, joined by dashes, 64 characters at most. It is never a UUID, so it is never taken for an item in the book.
+- `by` is `"chef"`, `"trainer"` or `"app"` (it came with the app), never `null`. A coach's carries the AI caption in the app.
+- `course` is `breakfast`, `lunch`, `dinner`, `snack` or `drink`. `kit` and `focus` are the words a [workout's draft](#post-v1workoutsdrafts-post-v1recipesdrafts) is asked for in. `checkIn` is the check-in `type` its finish offers first.
+- `figure` is calories and protein a portion, by the sum of [A recipe's figure](#a-recipes-figure) and from the same values, however long ago the server read them. It is `null` when one of the recipe's foods has no value kept, and always while the server has no catalogue set. The server reads the library's foods ahead of time, so this never waits on the catalogue.
+
+### `GET /v1/book/library/{id}`
+
+`200 { "item": { "id", "by", "content": <workout or recipe>, "checkIn" } }`: one of them whole, `content` in [the book's shape](#workouts-recipes-and-the-book), `checkIn` `null` for a recipe. `404 item_not_found` for any other `{id}`, whatever its shape.
+
+Keeping one is [`POST /v1/book`](#the-book) with its `content` and its `by`; reporting one is [`POST /v1/reports`](#report).
 
 ## Chef's dinners
 
@@ -1481,7 +1526,7 @@ The blocked person is not told and sees nothing different apart from those. The 
 
 ### `POST /v1/reports`
 
-Four kinds of target. An item in the group chat:
+Five kinds of target. An item in the group chat:
 
 ```json
 { "itemId": "…", "reason": "offensive", "note": "Not on." }
@@ -1499,6 +1544,12 @@ A workout or a recipe in the caller's book or their group's:
 { "target": { "type": "book", "id": "…" }, "reason": "inaccurate" }
 ```
 
+A recipe or a workout in [the library](#the-recipes-and-workouts-library):
+
+```json
+{ "target": { "type": "library", "id": "chef-red-lentil-and-carrot-soup" }, "reason": "inaccurate" }
+```
+
 A team in the league the caller's group plays:
 
 ```json
@@ -1509,6 +1560,7 @@ A team in the league the caller's group plays:
 - `itemId` is a timeline item's `id`, a member's message, a coach's message or an event line, that the caller can read in their current group (`404 no_group` with no group). One that is not there is `404 item_not_found`. The server keeps the report: who made it, the group, the item, its author, the item's words as they stood, the reason, the note and the time. For a photo line, a check-in with a picture or a message a picture went with, it keeps a copy of the picture with the report, for the report's life only (deleted with the report, even when the photo went before).
 - `replyId` is the `replyId` of the private turn's `end` frame ([`POST /v1/coaches/{coach}/turns`](#post-v1coachescoachturns)). The server passes the report on to Automatos for that person, and keeps a record with no words. A reply Automatos does not find for that person is `404 item_not_found`; Automatos down is `502 automatos_unavailable`.
 - A book item is one of the caller's own, or one in their group's book as they see it; any other is `404 item_not_found`. The report keeps every text in the item and its writer (`by`, when a coach wrote it).
+- A library item is one the library has, by its `id`: one it does not have is `404 item_not_found`, and an `id` of another shape `400 invalid_request`. The report keeps every text in it and the coach who wrote it, with no group and no author who is a person.
 - A team is one `GET /v1/leagues/current` shows the caller now, by its `teamId`; any other id is `404 item_not_found`. The report keeps the team's name as it stands and the reporter's own group: nothing says which group the team is.
 - `201 { "reportId": "…" }` for a new report; `200` with the same `reportId` when the person already reported that item.
 - At most `REPORTS_PER_HOUR` reports a person in any hour (10 unless set): `429 limit_reached` with `Retry-After`.
@@ -1593,7 +1645,7 @@ Body `{ "names": ["Goblet squat"] }`: 1 to 36 names, each 1 to 60 characters. A 
 ```
 
 - `name` is the name as it was asked, each answered once. A name with no match, or with nothing kept for it yet and no move in [the moves library](#the-moves-library), is left out.
-- `library` is the moves library's number for the move the name means, or `null` (PRD-006 US-605): for a name on the list, the exercise the list gives it, when the library has it; for any other, a library move of the same name, compared as above, never one that is only near (of two, the one with a picture, then the lower number). A name with a library move and nothing kept from the list is in the answer with `picture` and `steps` `null` and their credits `null`, and `source` the library move's page. An older server sends no `library`.
+- `library` is the moves library's number for the move the name means, or `null` (PRD-006 US-605, PRD-007 US-705): for a name on the list, or else on the list of the moves' other names (`server/src/library/other-names.json`, read by eye too), the exercise that list gives it, when the library has it; for any other, a library move of the same name, compared as above, never one that is only near (of two, the one with a picture, then the lower number). A name with a library move and nothing kept from the list is in the answer with `picture` and `steps` `null` and their credits `null`, and `source` the library move's page. An older server sends no `library`.
 - `picture` and `steps` are each `null` when there is none, and then so is its credit. One is never sent without its credit.
 - `author` is plain text, at most 300 characters (a longer one cut with "…"), and "wger contributors" when wger names nobody. `steps` is 1 to 20 lines of plain text, each at most 1,000 characters. The app shows both as text and opens nothing from them.
 - `400 invalid_request` for any other body. No group is needed, and no name asked for is kept or logged.
@@ -1692,6 +1744,7 @@ Calories and protein a portion for a recipe whose foods are known (PRD-005 US-50
 - `serves` 1 to 12; `foods` 1 to 25, `id` 1 to 2,147,483,647, `grams` 1 to 5,000, each a whole number. Anything else is `400 invalid_request`.
 - `502 server_error` when the catalogue does not answer. Nothing is kept from that ask, so asking again later can answer.
 - A food's values are read from the catalogue once and kept by the server, read again after 30 days. No group is needed; nothing about the person is sent to the catalogue or kept.
+- The recipes in [the library](#the-recipes-and-workouts-library) have theirs in its list, worked out from the same values.
 
 ## Not under `/v1`: the website
 

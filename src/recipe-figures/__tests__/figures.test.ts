@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 
 import { LICENCES_COPY } from '../../about/strings';
 import { RecipeSchema, type Recipe } from '../../book/content';
-import { STARTER_RECIPES } from '../../book/starters/recipes';
 import { readKept, writeKept, type KeptStore } from '../../lib/kept';
 import { fakeServer } from '../../onboarding/__tests__/fake-server';
 import { askFigure } from '../api';
@@ -55,17 +54,6 @@ describe('which recipes ask for a figure', () => {
     ).toBeNull();
     expect(figureAskOf(recipe([{ item: 'lentils', amount: '300 g', food: null }]))).toBeNull();
     expect(figureAskOf(recipe([{ item: 'salt', amount: null }]))).toBeNull();
-  });
-
-  it('one from every starter, which carry their foods', () => {
-    for (const starter of STARTER_RECIPES) {
-      const ask = figureAskOf(starter.content);
-      expect(ask, starter.id).not.toBeNull();
-      expect(ask?.serves).toBe(starter.content.serves);
-      expect(ask?.foods.length).toBe(
-        starter.content.ingredients.filter((one) => one.amount !== null).length,
-      );
-    }
   });
 
   it('is the same key for the same recipe, and another for other foods or portions', () => {
@@ -128,10 +116,19 @@ describe('the words', () => {
     expect(FIGURES_COPY.switchTitle).toBe('Show calories on recipes');
   });
 
+  it('are shorter on a row of a list, with whose figure it is and the credit under the list', () => {
+    expect(FIGURES_COPY.short(1250, 7)).toBe('1,250 kcal · 7 g protein');
+    expect(FIGURES_COPY.underList).toContain('one portion');
+    expect(FIGURES_COPY.underList).toContain(FIGURES_COPY.credit);
+  });
+
   it('never speak of the person, a target, what they ate or a body', () => {
-    const all = [FIGURES_COPY.line(520, 38), FIGURES_COPY.credit, FIGURES_COPY.switchDetail].join(
-      ' ',
-    );
+    const all = [
+      FIGURES_COPY.line(520, 38),
+      FIGURES_COPY.short(520, 38),
+      FIGURES_COPY.underList,
+      FIGURES_COPY.switchDetail,
+    ].join(' ');
     expect(all).not.toMatch(/\byou\b|target|goal|ate|eaten|weight|lose|slim|diet|burn|body|daily/i);
   });
 });
@@ -166,7 +163,7 @@ describe('the switch, kept on the phone', () => {
 });
 
 describe('where the line is', () => {
-  it('is under every recipe’s title: a draft, the book, a dinner and a starter all lay it out here', () => {
+  it('is under every recipe’s title: a draft, the book’s, the library’s and a dinner all lay it out here', () => {
     const view = source('book/ContentView.tsx');
     expect(view).toMatch(
       /function RecipeView[\s\S]*?<View[^>]*>\s*<FigureLine recipe=\{recipe\} \/>/,

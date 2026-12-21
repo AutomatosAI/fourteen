@@ -59,10 +59,15 @@ const note = z
 
 const fromText = z.strictObject({ text: typed(DRAFT_TEXT_MAX) });
 
+/** The kit a workout is asked for with, and what it is for; the library's workouts have the same
+ * (book/library-store.ts). */
+export const KITS = ['none', 'band', 'dumbbells', 'gym'] as const;
+export const FOCUSES = ['full_body', 'legs', 'upper_body', 'core', 'cardio', 'mobility'] as const;
+
 const workoutPicks = z.strictObject({
   minutes: z.union([z.literal(15), z.literal(20), z.literal(30), z.literal(45), z.literal(60)]),
-  kit: z.enum(['none', 'band', 'dumbbells', 'gym']),
-  focus: z.enum(['full_body', 'legs', 'upper_body', 'core', 'cardio', 'mobility']),
+  kit: z.enum(KITS),
+  focus: z.enum(FOCUSES),
   note,
 });
 

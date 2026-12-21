@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Catalogue, FoodValues } from '../catalogue/client.js';
-import { READ_AGAIN_MS } from '../catalogue/routes.js';
+import { READ_AGAIN_MS } from '../catalogue/read.js';
 import { WgerError } from '../moves/transport.js';
 import { errorOf, harness, type Harness } from './support/harness.js';
 import { consented, signedUp, type Someone } from './support/people.js';

@@ -7,11 +7,10 @@ import type { ContentKind } from './content';
 export const BOOK_COPY = Object.freeze({
   workouts: 'Workouts',
   recipes: 'Recipes',
-  workoutsLine: 'Follow one move at a time, or ask Trainer for one.',
-  recipesLine: 'Something good to cook, or ask Chef for one.',
+  workoutsLine: 'Ready-made ones to follow move by move, or ask Trainer for one.',
+  recipesLine: 'Ready-made ones to cook, or ask Chef for one.',
   yours: 'Yours',
   groupBook: 'The group’s book',
-  withTheApp: 'With the app',
   noneYours: (kind: ContentKind) =>
     kind === 'workout' ? 'Workouts you save show here.' : 'Recipes you save show here.',
   noneGroup: 'Nothing shared yet. Add one of yours from its page.',

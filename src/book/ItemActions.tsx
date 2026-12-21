@@ -1,5 +1,6 @@
 // What one workout or recipe offers under it (item.ts offersOf): save it, add it to the group's
-// book or take it out, save a copy, delete it (after asking), report it. Each change reads the book
+// book or take it out, save a copy, delete it (after asking), report it (as an item of the book or of
+// the library, whichever it was read from). Each change reads the book
 // again; a refusal says why in a toast (refusals.ts). Deleting goes back to the list. With several
 // groups (PRD-003 US-301) Share on the person's own item asks which group (the ones it is not in
 // yet), and a line says where it is shared (ShareSheet.tsx ShareChoice).
@@ -11,7 +12,7 @@ import { useOneAtATime } from '../lib/one-at-a-time';
 import { ReportSheet } from '../reports/ReportSheet';
 import { useTokens } from '../styles/theme';
 import { Button, Sheet, Text, useToast } from '../ui';
-import { byOf, contentOf, idOf, offersOf, type Found } from './item';
+import { contentOf, offersOf, type Found } from './item';
 import { bookRefusalWords } from './refusals';
 import { ShareChoice } from './ShareSheet';
 import { ASK_COPY, ITEM_COPY } from './strings';
@@ -64,7 +65,7 @@ export function ItemActions({ found, group, onRemoved }: ItemActionsProps) {
   const [reporting, setReporting] = useState(false);
   const offers = offersOf(found, group);
   const content = contentOf(found);
-  const id = idOf(found);
+  const { id, by } = found.item;
   const run = (wanted: ItemChange, groupId?: string) =>
     once((settled) =>
       change.mutate(
@@ -82,7 +83,7 @@ export function ItemActions({ found, group, onRemoved }: ItemActionsProps) {
   const save = () =>
     once((settled) =>
       keep.mutate(
-        { content, by: byOf(found) },
+        { content, by },
         {
           onSuccess: () => toast.show(ASK_COPY.saved(content.kind)),
           onError: (error) => toast.show(bookRefusalWords(error)),
@@ -148,7 +149,7 @@ export function ItemActions({ found, group, onRemoved }: ItemActionsProps) {
       />
       <ReportSheet
         visible={reporting}
-        target={{ kind: 'book', itemId: id }}
+        target={{ kind: found.kind === 'library' ? 'library' : 'book', itemId: id }}
         onClose={() => setReporting(false)}
       />
     </View>

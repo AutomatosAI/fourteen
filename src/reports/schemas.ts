@@ -15,12 +15,13 @@ export { COACHES, type Coach };
 
 /**
  * What is reported: an item in the group chat, a coach's private reply, a workout or recipe in the
- * book (PRD-002 US-205), or a team's name in the league (PRD-004 US-408).
+ * book (PRD-002 US-205) or in the library (PRD-007), or a team's name in the league (PRD-004 US-408).
  */
 export type ReportTarget =
   | Readonly<{ kind: 'item'; itemId: string }>
   | Readonly<{ kind: 'reply'; coach: Coach; replyId: string }>
   | Readonly<{ kind: 'book'; itemId: string }>
+  | Readonly<{ kind: 'library'; itemId: string }>
   | Readonly<{ kind: 'team'; teamId: string }>;
 
 export const ReportAnswerSchema = z.object({ reportId: z.string().min(1) });

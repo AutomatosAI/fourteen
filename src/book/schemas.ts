@@ -11,7 +11,7 @@ import { MemberRefSchema } from '../group/member-ref';
 import { ContentSchema, RecipeSchema, WorkoutSchema, type Content } from './content';
 import { screenedContent } from './screen-content';
 
-/** Who wrote it: a coach, the app (the ones that come with it), or nobody named. */
+/** Who wrote it: a coach, the app (the library's own that came with it), or nobody named. */
 export const BY = ['trainer', 'chef', 'app'] as const;
 export const BySchema = z.enum(BY).nullable();
 export type By = z.infer<typeof BySchema>;

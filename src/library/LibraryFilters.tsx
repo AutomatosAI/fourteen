@@ -3,44 +3,12 @@
 // (GET /v1/moves/library/filters); while they load or fail, there are no filters to pick and the list
 // still shows every move.
 
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useTokens } from '../styles/theme';
-import { Pill, Text } from '../ui';
+import { FilterRow } from '../ui';
 import { LIBRARY_COPY } from './strings';
 import { useLibraryFilters } from './use-library';
-
-type RowProps = Readonly<{
-  title: string;
-  options: readonly string[];
-  value: string | null;
-  onChange: (value: string | null) => void;
-}>;
-
-function FilterRow({ title, options, value, onChange }: RowProps) {
-  const { spacing } = useTokens();
-  if (options.length === 0) return null;
-  return (
-    <View style={{ gap: spacing.space2 }}>
-      <Text variant="eyebrow" accessibilityRole="header">
-        {title}
-      </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={[styles.row, { gap: spacing.space2 }]}>
-          <Pill label={LIBRARY_COPY.any} selected={value === null} onPress={() => onChange(null)} />
-          {options.map((option) => (
-            <Pill
-              key={option}
-              label={option}
-              selected={option === value}
-              onPress={() => onChange(option === value ? null : option)}
-            />
-          ))}
-        </View>
-      </ScrollView>
-    </View>
-  );
-}
 
 export type LibraryFiltersProps = Readonly<{
   muscle: string | null;
@@ -49,6 +17,9 @@ export type LibraryFiltersProps = Readonly<{
   onKit: (kit: string | null) => void;
 }>;
 
+/** wger's own words for a muscle or a kind of kit. */
+const asItIs = (label: string): string => label;
+
 export function LibraryFilters({ muscle, kit, onMuscle, onKit }: LibraryFiltersProps) {
   const { spacing } = useTokens();
   const filters = useLibraryFilters().data;
@@ -56,20 +27,20 @@ export function LibraryFilters({ muscle, kit, onMuscle, onKit }: LibraryFiltersP
     <View style={{ gap: spacing.space3 }}>
       <FilterRow
         title={LIBRARY_COPY.muscle}
+        any={LIBRARY_COPY.any}
         options={filters?.muscles ?? []}
+        words={asItIs}
         value={muscle}
         onChange={onMuscle}
       />
       <FilterRow
         title={LIBRARY_COPY.kit}
+        any={LIBRARY_COPY.any}
         options={filters?.kit ?? []}
+        words={asItIs}
         value={kit}
         onChange={onKit}
       />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row' },
-});

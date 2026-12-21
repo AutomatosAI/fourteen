@@ -3,9 +3,10 @@
 // (the moves library, PRD-006, src/library), "Carry on" while a workout is under way and their
 // programmes (PRD-004, src/programmes), and on Recipes "What can I cook from this?" (US-415,
 // CookEntry.tsx) and "Plan my dinners" (PRD-004 US-404, src/dinners); then the
-// person's own, the group's book (while they are in a group) and the ones that come with the app,
-// each opening its page. The book is the server's (GET /v1/book): while it loads or fails the app's
-// own still show, and after a failed refresh the lists stay under the out-of-date line.
+// person's own, the group's book (while they are in a group) and the library, the ones there for
+// everyone (PRD-007, library/BookLibrarySection.tsx), each opening its page. The book and the library
+// are the server's, read apart: while one loads or fails the other still shows, and after a failed
+// refresh the lists stay under one out-of-date line.
 
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
@@ -30,11 +31,12 @@ import {
   Text,
 } from '../ui';
 import { CarryOnCard } from '../workouts/CarryOnCard';
-import type { Content, ContentKind } from './content';
+import type { ContentKind } from './content';
 import { CookEntry } from './CookEntry';
 import { itemPath } from './item-path';
+import { BookLibrarySection } from './library/BookLibrarySection';
+import { useBookLibrary } from './library/use-book-library';
 import type { BookItem } from './schemas';
-import { startersOf } from './starters';
 import { BOOK_COPY } from './strings';
 import { useBook } from './use-book';
 
@@ -52,11 +54,7 @@ function itemSummary(item: BookItem): string {
   return length;
 }
 
-function Rows({
-  items,
-}: {
-  readonly items: readonly Readonly<{ id: string; content: Content; summary: string }>[];
-}) {
+function Rows({ items }: { readonly items: readonly BookItem[] }) {
   const router = useRouter();
   return (
     <Card padding="space2">
@@ -64,7 +62,7 @@ function Rows({
         <ListRow
           key={item.id}
           title={item.content.title}
-          summary={item.summary}
+          summary={itemSummary(item)}
           onPress={() => router.push(itemPath(item.id))}
         />
       ))}
@@ -73,8 +71,6 @@ function Rows({
 }
 
 const ofKind = (kind: ContentKind) => (item: BookItem) => item.content.kind === kind;
-const asRows = (items: readonly BookItem[]) =>
-  items.map((item) => ({ id: item.id, content: item.content, summary: itemSummary(item) }));
 
 function Empty({ words }: { readonly words: string }) {
   return (
@@ -95,36 +91,30 @@ function Lists({ kind }: { readonly kind: ContentKind }) {
   const group = book.data.group.filter(ofKind(kind));
   return (
     <>
-      {book.isRefetchError ? <OutOfDateNote words={BOOK_COPY.outOfDate} /> : null}
       <Section title={BOOK_COPY.yours}>
-        {mine.length === 0 ? (
-          <Empty words={BOOK_COPY.noneYours(kind)} />
-        ) : (
-          <Rows items={asRows(mine)} />
-        )}
+        {mine.length === 0 ? <Empty words={BOOK_COPY.noneYours(kind)} /> : <Rows items={mine} />}
       </Section>
       {inGroup ? (
         <Section title={BOOK_COPY.groupBook}>
-          {group.length === 0 ? (
-            <Empty words={BOOK_COPY.noneGroup} />
-          ) : (
-            <Rows items={asRows(group)} />
-          )}
+          {group.length === 0 ? <Empty words={BOOK_COPY.noneGroup} /> : <Rows items={group} />}
         </Section>
       ) : null}
     </>
   );
 }
 
+/** One line over the lists when the last read of the book or of the library failed. */
+function OutOfDate() {
+  const book = useBook();
+  const library = useBookLibrary();
+  if (!book.isRefetchError && !library.isRefetchError) return null;
+  return <OutOfDateNote words={BOOK_COPY.outOfDate} />;
+}
+
 export function BookScreen({ kind }: { readonly kind: ContentKind }) {
   const router = useRouter();
   const { spacing } = useTokens();
   const title = kind === 'workout' ? BOOK_COPY.workouts : BOOK_COPY.recipes;
-  const starters = startersOf(kind).map((each) => ({
-    id: each.id,
-    content: each.content,
-    summary: BOOK_COPY.minutes(each.content.minutes),
-  }));
   return (
     <Screen scroll>
       <Header title={title} backFallback={routes.coaches} />
@@ -150,10 +140,9 @@ export function BookScreen({ kind }: { readonly kind: ContentKind }) {
         {kind === 'workout' ? <CarryOnCard /> : null}
         {kind === 'recipe' ? <DinnersEntry /> : null}
         {kind === 'workout' ? <ProgrammesSection /> : null}
+        <OutOfDate />
         <Lists kind={kind} />
-        <Section title={BOOK_COPY.withTheApp}>
-          <Rows items={starters} />
-        </Section>
+        <BookLibrarySection kind={kind} />
       </View>
     </Screen>
   );

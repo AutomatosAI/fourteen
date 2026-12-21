@@ -1,5 +1,5 @@
 // A workout and a recipe as the contract shapes them (PRD-002 US-204, US-205; docs/api.md, The
-// book): one schema for what a coach drafts, what the book holds and what comes with the app. A
+// book): one schema for what a coach drafts, what the book holds and what is in the library. A
 // workout's parts are each `warm_up`, `main` or `cool_down`, at most once, in that order, with
 // `main` always there; each move has exactly one of `reps` and `seconds`. Every text is a line
 // other people are shown (src/lib/typed-names.ts isShownLine: the forfeit's one-line rule, no

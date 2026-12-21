@@ -19,10 +19,18 @@ import {
 } from '../ask';
 import { stateOfError, stateOfRead } from '../draft';
 import { holdReply, takeReply } from '../from-reply';
-import { checkInTypeOf, findItem, itemLines, offersOf } from '../item';
+import { checkInTypeOf, findItem, itemLines, offersOf, type Found } from '../item';
+import { libraryRecipe, libraryWorkout, workoutRow } from '../library/__tests__/fixtures';
+import { BookLibrarySchema, LibraryItemAnswerSchema } from '../library/schemas';
 import { ASK_COPY, BOOK_COPY } from '../strings';
 import { BookSchema } from '../schemas';
 import { BOB, bookItem, RECIPE, SAM, WORKOUT } from './fixtures';
+
+/** An item of the library, as its page has it. */
+const fromLibrary = (item: unknown): Found => ({
+  kind: 'library',
+  item: LibraryItemAnswerSchema.parse({ item }),
+});
 
 describe('an ask for a workout or a recipe', () => {
   it('sends the choices with an empty note as null', () => {
@@ -64,7 +72,6 @@ describe('an ask for a workout or a recipe', () => {
     expect(checkInTypeOfFocus('mobility')).toBe('yoga');
     expect(checkInTypeOfFocus('legs')).toBe('strength');
     expect(checkInTypeOfFocus(null)).toBe('strength');
-    expect(checkInTypeOf(WORKOUT)).toBe('strength');
   });
 });
 
@@ -106,15 +113,15 @@ describe('what an item offers', () => {
   const offers = (id: string, group: { owner: boolean } | null) =>
     offersOf(findItem(id, book)!, group);
 
-  it('the app’s own: save it, nothing to report', () => {
-    expect(offers('app-bodyweight-20', null)).toEqual({
-      save: true,
-      share: false,
-      unshare: false,
-      remove: false,
-      copy: false,
-      report: false,
-    });
+  it('the library’s: save it, and report what a coach wrote, never the app’s own', () => {
+    const save = { save: true, share: false, unshare: false, remove: false, copy: false };
+    for (const group of [null, { owner: true }]) {
+      expect(offersOf(fromLibrary(libraryRecipe()), group)).toEqual({ ...save, report: true });
+      expect(offersOf(fromLibrary(libraryRecipe({ by: 'app', id: 'app-dal' })), group)).toEqual({
+        ...save,
+        report: false,
+      });
+    }
   });
 
   it('the person’s own: share or take out in a group, delete, report what a coach wrote', () => {
@@ -139,6 +146,27 @@ describe('what an item offers', () => {
   });
 });
 
+describe('the check-in a workout’s finish offers first', () => {
+  const library = BookLibrarySchema.parse({
+    recipes: [],
+    workouts: [workoutRow({ title: WORKOUT.title, checkIn: 'hiit' })],
+  });
+  const inBook = (overrides: Record<string, unknown> = {}) =>
+    findItem('b-1', BookSchema.parse({ mine: [bookItem('b-1', overrides)], group: [] }))!;
+
+  it('is the library’s own for one of its workouts, and for a copy kept from it', () => {
+    expect(checkInTypeOf(fromLibrary(libraryWorkout({ checkIn: 'yoga' })), undefined)).toBe('yoga');
+    expect(checkInTypeOf(inBook(), library)).toBe('hiit');
+  });
+
+  it('is gym for any other, and while the library is not read', () => {
+    const renamed = inBook({ content: { ...WORKOUT, title: 'My twenty minutes' } });
+    expect(checkInTypeOf(renamed, library)).toBe('strength');
+    expect(checkInTypeOf(inBook(), undefined)).toBe('strength');
+    expect(checkInTypeOf(fromLibrary(libraryWorkout({ checkIn: null })), library)).toBe('strength');
+  });
+});
+
 describe('the lines under an item’s title (review: `by` kept only for a coach’s own draft)', () => {
   const read = (overrides: Record<string, unknown>) =>
     BookSchema.parse({ mine: [bookItem('b-1', overrides)], group: [] });
@@ -154,7 +182,10 @@ describe('the lines under an item’s title (review: `by` kept only for a coach�
     expect(itemLines(findItem('b-1', read({ by: 'trainer' }))!)).toEqual([
       BOOK_COPY.writtenByAi('Trainer'),
     ]);
-    expect(itemLines(findItem('app-bodyweight-20', undefined)!)).toEqual([BOOK_COPY.fromApp]);
+    expect(itemLines(fromLibrary(libraryRecipe()))).toEqual([BOOK_COPY.writtenByAi('Chef')]);
+    expect(itemLines(fromLibrary(libraryRecipe({ by: 'app', id: 'app-dal' })))).toEqual([
+      BOOK_COPY.fromApp,
+    ]);
   });
 
   it('shows the AI caption on a draft before it is saved', () => {

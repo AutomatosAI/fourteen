@@ -121,6 +121,7 @@ export const MESSAGES = {
   programmesFull: 'You have 5 programmes, the most there can be. Delete one first.',
   contentTooLong: "That's too long to keep. Make it shorter and try again.",
   bookItemNotFound: "That isn't in your book or your group's.",
+  libraryItemNotFound: "That isn't in the library.",
   challengeSettled: "This week's challenge can't be swapped now: someone has done it, or it was swapped already.",
   seasonOverlaps: 'Those dates share a day with another season. Pick other dates.',
   seasonWaiting: 'A season is already to come. Change its dates, or add the next one once it has started.',

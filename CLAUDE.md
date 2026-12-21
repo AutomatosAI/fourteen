@@ -32,7 +32,8 @@ coach may see, the way-out card, the chat live, the widgets and the store's age 
 week ahead: the week plan and the group's week, big nights, Chef's dinners and shopping list, Trainer's
 programmes, training now, how to do a move, the week's picture, leagues between groups, the group's
 goal, and the weekly marks (a count of what is used, with no person in it). PRD-005 is the catalogue
-(Fourteen's own copy of wger, the coaches reading it, calories per dish); PRD-006 the moves library.
+(Fourteen's own copy of wger, the coaches reading it, calories per dish); PRD-006 the moves library;
+PRD-007 the recipes and workouts library (written once by Chef and Trainer, data on the server).
 Anything past it (real trainers first) only on the owner's word.
 
 ## The rule
@@ -124,7 +125,8 @@ src/chat/             the group chat (the Group place): the timeline and its mer
 src/coaches/          the Coaches place, the private threads (kept per person and coach in the encrypted store), the one reply reducer
 src/pint/             the pint button on Today, its sheet and the next morning's follow-up
 src/memories/         What Auto knows: the person's memories, forget one or all
-src/book/             workouts and recipes (PRD-002): the content schema, the ones with the app (starters/), the book, drafts from Trainer and Chef
+src/book/             workouts and recipes (PRD-002): the content schema, the book, drafts from Trainer and Chef; library/ is the recipes and
+                      workouts library (PRD-007), the same for everyone, its items the server's data (server/README.md)
 src/workouts/         the workout player: a pure reducer over kept times, kept in the encrypted store, the finish's check-in
 src/lifted/           the kilos lifted on a move, private: kept in the encrypted store only
 src/challenge/        the week's challenge card on Today, and its swap
