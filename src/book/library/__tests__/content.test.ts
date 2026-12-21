@@ -27,9 +27,10 @@ const recipes = CONTENTS.filter((content): content is Recipe => content.kind ===
 const workouts = CONTENTS.filter((content): content is Workout => content.kind === 'workout');
 
 describe('every item the server puts in the library', () => {
-  it('is read from the migrations: the first seventy-four, and each row’s own content', () => {
+  it('is read from the migrations: the first seventy-four, each a row under an id of its own', () => {
     expect(SEEDED_ROWS.length).toBeGreaterThanOrEqual(74);
-    expect(SEEDED_CONTENTS.length).toBeGreaterThanOrEqual(SEEDED_ROWS.length);
+    expect(SEEDED_CONTENTS).toHaveLength(SEEDED_ROWS.length);
+    expect(new Set(SEEDED_ROWS.map((row) => row.id)).size).toBe(SEEDED_ROWS.length);
   });
 
   it('is content the book reads whole, with nothing dropped', () => {

@@ -8,6 +8,7 @@
 // author, as it does for anything but a coach's own draft or a library item saved as it was) and who
 // added it to the group's book. Pure.
 
+import { isApiError } from '../api/errors';
 import { COACH_NAME } from '../coaches/strings';
 import type { CheckInType } from '../today/schemas';
 import type { Content } from './content';
@@ -26,6 +27,23 @@ export function findItem(id: string, book: Book | undefined): Found | null {
   if (mine !== undefined) return { kind: 'mine', item: mine };
   const group = book?.group.find((item) => item.id === id);
   return group === undefined ? null : { kind: 'group', item: group };
+}
+
+/** An item's page while its item is read: the item, or why there is none to show (the read's failure,
+ * that it is under way, or neither: it is gone). */
+export type ItemRead = Readonly<{ found: Found | null; error: unknown; loading: boolean }>;
+
+/**
+ * The library's item as it was read. Once the library answers that it has no such item it is gone, not a
+ * failure to try again, though the phone may still hold it from before; any other failure leaves the
+ * one held.
+ */
+export function readOfLibrary(data: LibraryItem | undefined, error: unknown): ItemRead {
+  if (isApiError(error) && error.kind === 'not_found') {
+    return { found: null, error: null, loading: false };
+  }
+  const found: Found | null = data === undefined ? null : { kind: 'library', item: data };
+  return { found, error, loading: found === null && error === null };
 }
 
 export type ItemOffers = Readonly<{

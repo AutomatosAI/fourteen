@@ -20,7 +20,7 @@ const word = (sql: string | undefined): string | null =>
   sql === undefined || sql === 'NULL' ? null : sql.slice(1, -1);
 const json = (text: string | undefined): unknown => JSON.parse(text ?? '');
 
-/** Every content any migration writes, a new item's or a coach's new version of one. */
+/** Every content any migration writes, wherever it is in one. */
 export const SEEDED_CONTENTS: readonly unknown[] = SQL.flatMap((sql) =>
   [...sql.matchAll(CONTENT)].map((match) => json(match[1])),
 );

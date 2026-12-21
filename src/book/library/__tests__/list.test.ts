@@ -10,6 +10,7 @@ import {
   kitsIn,
   recipeLine,
   recipeShelves,
+  stillOffered,
   workoutLine,
   workoutShelves,
 } from '../list';
@@ -80,6 +81,14 @@ describe('the workouts', () => {
   it('say how long and what for, and that the app’s own come with it', () => {
     expect(workoutLine(workouts[0]!)).toBe('20 min · Legs');
     expect(workoutLine(workouts[2]!)).toBe(`20 min · Legs · ${BOOK_COPY.fromApp}`);
+  });
+});
+
+describe('a pick', () => {
+  it('is kept while the list still offers it, and is none once a refreshed list does not', () => {
+    expect(stillOffered('drink', coursesIn(recipes))).toBe('drink');
+    expect(stillOffered('drink', coursesIn(recipes.slice(0, 3)))).toBeNull();
+    expect(stillOffered(null, coursesIn(recipes))).toBeNull();
   });
 });
 

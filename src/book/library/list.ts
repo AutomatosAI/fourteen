@@ -32,6 +32,12 @@ export const coursesIn = (rows: readonly RecipeRow[]) => keysOf(rows, COURSES, (
 export const kitsIn = (rows: readonly WorkoutRow[]) => keysOf(rows, KITS, (row) => row.kit);
 export const focusesIn = (rows: readonly WorkoutRow[]) => keysOf(rows, FOCUSES, (row) => row.focus);
 
+/** What is picked, while its filter still offers it: a refreshed list may have no row of it left. */
+export const stillOffered = <K extends string>(
+  picked: K | null,
+  options: readonly K[],
+): K | null => (picked !== null && options.includes(picked) ? picked : null);
+
 const lineOf = (parts: readonly (string | null)[]): string =>
   parts.filter((part): part is string => part !== null).join(' · ');
 

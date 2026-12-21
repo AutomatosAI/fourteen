@@ -51,7 +51,7 @@ A row opens the page the book's items have: the title, who wrote it, **Start the
 - **A saved one still says who wrote it.** Saving is `POST /v1/book`, as for a draft. The server keeps the writer when the library holds that very content as theirs; a changed one is kept with no writer.
 - **The check-in.** Each workout in the library has the kind of check-in its finish offers first: a run for the walk-run, yoga for mobility. A copy saved from it is told by its title.
 - **A report** keeps the item's words and names the coach. It needs no group, and there is no author to block.
-- One the library no longer has says so, with the way back.
+- One the library no longer has says so, with the way back, though the phone may still hold it from before.
 
 ### US-703: Calories and protein on every recipe's row
 
@@ -59,7 +59,7 @@ With **Show calories on recipes** on (Settings, PRD-005 US-507), each recipe's r
 
 ### US-704: The library is data, and grows with no app update
 
-One table, `book_library`, made and filled by a migration: an id that never changes and starts with who wrote it, who that is, what it is for (a recipe's meal; a workout's kit, focus and check-in) and the content. More are added, and a coach's new version takes the place of an old one, by another migration, so a pull request holds every word before a person reads it (`server/README.md`, "Adding to the recipes and workouts library", has the steps). A phone shows them the next time it reads the list.
+One table, `book_library`, made and filled by a migration: an id that never changes and starts with who wrote it, who that is, what it is for (a recipe's meal; a workout's kit, focus and check-in) and the content. More are added by another migration, so a pull request holds every word before a person reads it (`server/README.md`, "Adding to the recipes and workouts library", has the steps). A coach's new version of an item is a new item with an id of its own, and the old one is taken out: a report is kept by the item's id, once a person, so an id never comes to name other words. A phone shows them the next time it reads the list.
 
 - [ ] The server's tests read every row with the book's reader, and the phone's tests with the phone's, so an item neither can show fails before it ships
 

@@ -869,9 +869,10 @@ again. To add some, or to put a coach's new version in place of an old one:
    ginger 15 g, a lemon's juice 35 g).
 3. Write a new migration, never a change to one that has run. A new item is a row on a line of its
    own, in the columns and the `$item$` quotes the first one has: the app's tests read them so. Its id is
-   who wrote it and its title's words, joined by dashes, and stays the same for good; its title is one
-   no other item has, as a saved workout finds its check-in by it. A new version is an `UPDATE` of
-   `content` by the item's id, in the same quotes, and one taken out a `DELETE`. The Down undoes each.
+   who wrote it and its title's words, joined by dashes; its title is one no other item has, as a saved
+   workout finds its check-in by it. An id never comes to name other words, as a report of an item is
+   kept by its id, once a person: a coach's new version is a new row under an id of its own (the old
+   one's and `-2`), with a `DELETE` of the old row. The Down undoes each.
 4. Put the new counts in `src/__tests__/book-library.test.ts`, then run the server's tests and the
    app's: `src/book/library/__tests__/content.test.ts` in the app holds every item to the phone's schema
    and safety gate, and to the words no recipe or workout may have.
@@ -938,7 +939,8 @@ once by a claim in the database, and one's failure never stops the others:
   ten minutes, the foods the recipes in `book_library` name that were never read, or not for 30 days,
   five at a time and 200 at most a run. One that cannot be read is logged as `catalogue.failed` with its
   kind and holds up no other; when none of the five can, the run ends, and the rest are asked for ten
-  minutes later. It needs no claim: two servers reading one food keep the same values.
+  minutes later, beginning one food further on. It needs no claim: two servers reading one food keep the
+  same values.
 - **Erased accounts**: the hashes in `erased_accounts` past their time are deleted.
 - **The week's challenge** (`src/challenges/week.ts`): from 08:00 on a week's first day in the
   season, however short the week, the week's row and its `challenge_set` line, then the

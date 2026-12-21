@@ -937,7 +937,7 @@ Recipes and workouts written once for everyone (PRD-007): Chef's recipes and Tra
       "minutes": 30,
       "serves": 4,
       "course": "lunch",
-      "figure": { "kcal": 370, "protein": 20 }
+      "figure": { "kcal": 390, "protein": 19 }
     }
   ],
   "workouts": [
@@ -955,7 +955,7 @@ Recipes and workouts written once for everyone (PRD-007): Chef's recipes and Tra
 ```
 
 - Every item in one answer, a row each: recipes by course, then title; workouts by kit, then length, then title.
-- `id` is the item's for good: who wrote it, then words and numbers, joined by dashes, 64 characters at most. It is never a UUID, so it is never taken for an item in the book.
+- `id` is the item's for good: who wrote it, then words and numbers, joined by dashes, 64 characters at most. It is never a UUID, so it is never taken for an item in the book, and it never comes to name other words: a coach's new version of an item is another item, and the old one is gone.
 - `by` is `"chef"`, `"trainer"` or `"app"` (it came with the app), never `null`. A coach's carries the AI caption in the app.
 - `course` is `breakfast`, `lunch`, `dinner`, `snack` or `drink`. `kit` and `focus` are the words a [workout's draft](#post-v1workoutsdrafts-post-v1recipesdrafts) is asked for in. `checkIn` is the check-in `type` its finish offers first.
 - `figure` is calories and protein a portion, by the sum of [A recipe's figure](#a-recipes-figure) and from the same values, however long ago the server read them. It is `null` when one of the recipe's foods has no value kept, and always while the server has no catalogue set. The server reads the library's foods ahead of time, so this never waits on the catalogue.

@@ -32,6 +32,7 @@ import {
   focusesIn,
   kitsIn,
   recipeShelves,
+  stillOffered,
   workoutShelves,
   type Shelf,
   type WorkoutPicks,
@@ -82,17 +83,19 @@ function Shelves({ shelves, coach }: Readonly<{ shelves: readonly Shelf[]; coach
 function Recipes({ rows }: { readonly rows: readonly RecipeRow[] }) {
   const { spacing } = useTokens();
   const figures = useShowFigures();
-  const [course, setCourse] = useState<Course | null>(null);
+  const [picked, setPicked] = useState<Course | null>(null);
+  const courses = coursesIn(rows);
+  const course = stillOffered(picked, courses);
   return (
     <View style={{ gap: spacing.space3 }}>
       <WrittenBy coach="chef" />
       <FilterRow
         title={COPY.course}
         any={COPY.any}
-        options={coursesIn(rows)}
+        options={courses}
         words={(each) => COPY.courses[each]}
         value={course}
-        onChange={setCourse}
+        onChange={setPicked}
       />
       <Shelves shelves={recipeShelves(rows, course, figures)} coach="chef" />
       {figures ? <SectionNote>{FIGURES_COPY.underList}</SectionNote> : null}
@@ -104,25 +107,31 @@ const ANY: WorkoutPicks = Object.freeze({ focus: null, kit: null });
 
 function Workouts({ rows }: { readonly rows: readonly WorkoutRow[] }) {
   const { spacing } = useTokens();
-  const [picks, setPicks] = useState(ANY);
+  const [picked, setPicked] = useState(ANY);
+  const focuses = focusesIn(rows);
+  const kits = kitsIn(rows);
+  const picks: WorkoutPicks = {
+    focus: stillOffered(picked.focus, focuses),
+    kit: stillOffered(picked.kit, kits),
+  };
   return (
     <View style={{ gap: spacing.space3 }}>
       <WrittenBy coach="trainer" />
       <FilterRow
         title={ASK_COPY.focus}
         any={COPY.any}
-        options={focusesIn(rows)}
+        options={focuses}
         words={(each) => ASK_COPY.focuses[each]}
         value={picks.focus}
-        onChange={(focus) => setPicks({ ...picks, focus })}
+        onChange={(focus) => setPicked({ ...picks, focus })}
       />
       <FilterRow
         title={ASK_COPY.kit}
         any={COPY.any}
-        options={kitsIn(rows)}
+        options={kits}
         words={(each) => ASK_COPY.kits[each]}
         value={picks.kit}
-        onChange={(kit) => setPicks({ ...picks, kit })}
+        onChange={(kit) => setPicked({ ...picks, kit })}
       />
       <Shelves shelves={workoutShelves(rows, picks)} coach="trainer" />
     </View>

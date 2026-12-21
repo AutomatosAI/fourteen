@@ -2,7 +2,8 @@
 -- Chef and Trainer wrote once for everyone, and the fourteen that came with the app before it, as
 -- data. Nothing here is about a person, so leaving a group and delete all have nothing to remove.
 --
--- book_library: one a recipe or a workout. `id` is a name of its own that never changes. It starts with
+-- book_library: one a recipe or a workout. `id` is the item's for good, and never comes to name other
+--   words: a coach's new version is a row of its own (reports are kept by it, once a person). It starts with
 --   who wrote it, so it is never a uuid, which an item in someone's book has. `content` is the book's shape
 --   (src/book/content.ts), as a draft leaves it. `written_by` is the coach who wrote it, or `app` for
 --   one that came with the app. A recipe has its `course`; a workout the `kit` it needs and its

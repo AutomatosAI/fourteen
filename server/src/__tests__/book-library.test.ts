@@ -243,6 +243,17 @@ describe('the job that keeps the foods ready', () => {
     expect(catalogue.asked).toHaveLength(all.length);
     expect(await keptFoods()).toBe(all.length - 1);
   });
+
+  it('comes to every other food within a few runs, though the first five always fail', async () => {
+    const { h, catalogue, items } = await world();
+    const all = foodIdsOf(items);
+    catalogue.broken = new Set(all.slice(0, 5));
+    for (let run = 0; run < 6; run += 1) {
+      await h.jobs();
+      later(h, FOODS_EVERY_MINUTES * MINUTE_MS);
+    }
+    expect(await keptFoods()).toBe(all.length - 5);
+  });
 });
 
 describe('an item kept in a person’s book', () => {

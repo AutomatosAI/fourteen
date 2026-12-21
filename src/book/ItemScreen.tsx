@@ -7,7 +7,6 @@
 
 import { View } from 'react-native';
 
-import { ApiError } from '../api/errors';
 import { routes } from '../navigation/routes';
 import { useGoBack } from '../navigation/use-go-back';
 import { useMe } from '../onboarding/use-me';
@@ -15,7 +14,15 @@ import { useTokens } from '../styles/theme';
 import { EmptyState, ErrorState, Header, LoadingState, Screen, Text } from '../ui';
 import { StartWorkout } from '../workouts/StartWorkout';
 import { ContentView } from './ContentView';
-import { checkInTypeOf, contentOf, findItem, itemLines, type Found } from './item';
+import {
+  checkInTypeOf,
+  contentOf,
+  findItem,
+  itemLines,
+  readOfLibrary,
+  type Found,
+  type ItemRead,
+} from './item';
 import { ItemActions } from './ItemActions';
 import { isLibraryId } from './library/id';
 import { BOOK_LIBRARY_COPY } from './library/strings';
@@ -61,14 +68,11 @@ function Body({ found }: { readonly found: Found }) {
   );
 }
 
-type FrameProps = Readonly<{
-  found: Found | null;
-  /** While there is nothing to show: the read's failure, that it is under way, or neither (gone). */
-  error: unknown;
-  loading: boolean;
-  onRetry: () => void;
-  words: Readonly<{ loading: string; gone: string; back: string }>;
-}>;
+type FrameProps = ItemRead &
+  Readonly<{
+    onRetry: () => void;
+    words: Readonly<{ loading: string; gone: string; back: string }>;
+  }>;
 
 function Frame({ found, error, loading, onRetry, words }: FrameProps) {
   const goBack = useGoBack(routes.coaches);
@@ -113,19 +117,10 @@ function FromBook({ id }: { readonly id: string | null }) {
   );
 }
 
-/** The library answered that it has no such item: gone, not a failure to try again. */
-const isGone = (error: unknown): boolean => error instanceof ApiError && error.kind === 'not_found';
-
 function FromLibrary({ id }: { readonly id: string }) {
   const { data, error, refetch } = useLibraryItem(id);
   return (
-    <Frame
-      found={data === undefined ? null : { kind: 'library', item: data }}
-      error={isGone(error) ? null : error}
-      loading={data === undefined && error === null}
-      onRetry={() => void refetch()}
-      words={IN_LIBRARY}
-    />
+    <Frame {...readOfLibrary(data, error)} onRetry={() => void refetch()} words={IN_LIBRARY} />
   );
 }
 
