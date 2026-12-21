@@ -891,7 +891,10 @@ once by a claim in the database, and one's failure never stops the others:
 - **The moves library** (`src/library/job.ts`), after the pictures, as it waits on the copy: one page
   of 50 a run, a round about once a week, claimed in `library_reads`. A page that fails is read again
   ten minutes later (a day when the copy turned the call away), logged by its kind
-  (`library.read_failed`); a round's end (`library.read`) deletes the moves the copy no longer gives.
+  (`library.read_failed`); a first page with no exercises is a failure. A round's end (`library.read`)
+  deletes the moves the copy no longer gives, unless the round kept none or under half the moves held
+  (`library.read_short`): then nothing is deleted. Every write names the page claimed, so a stalled
+  server's late write changes nothing.
 - **Erased accounts**: the hashes in `erased_accounts` past their time are deleted.
 - **The week's challenge** (`src/challenges/week.ts`): from 08:00 on a week's first day in the
   season, however short the week, the week's row and its `challenge_set` line, then the

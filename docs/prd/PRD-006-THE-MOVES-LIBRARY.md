@@ -50,8 +50,9 @@ PRD-004 section 2 and PRD-005 section 2 hold. And:
 
 A job with the minute's jobs reads the copy one page of 50 exercises a run (`GET /api/v2/exerciseinfo/?limit=50&offset=…&ordering=id`, and the licence names), so a round of about a thousand moves takes some twenty minutes, and starts again about once a week. Each exercise is kept in `library_moves` as it may be shown (section 2). At a round's end, a move the copy no longer gives, or now gives under words or a licence that may not be shown, is deleted, with any picture no move uses.
 
-- One server reads at a time: a claim in `library_reads` (one row), as the pictures' job claims in `move_fetches`.
-- A page that fails leaves what is kept and is read again ten minutes later; after a day when the copy turned the call away (401, 403, 429, a 5xx). Logged by its kind only (`library.read_failed`).
+- One server reads at a time: a claim in `library_reads` (one row), as the pictures' job claims in `move_fetches`. A server that stalled past its claim changes nothing when it writes late: each write names the page and round it claimed.
+- A page that fails leaves what is kept and is read again ten minutes later; after a day when the copy turned the call away (401, 403, 429, a 5xx). Logged by its kind and offset only (`library.read_failed`). A first page with no exercises at all is a failure too, never an empty copy.
+- A round that kept no move, or fewer than half the moves held, deletes nothing: a copy that answers but gives far less than before (a short licence list, a change of shape) has gone wrong, and the library stays as it was. Logged with the number kept (`library.read_short`); a full round logs it too (`library.read`).
 - The search, the filters and one move answer from what is kept: no route waits on the copy, but opening a move whose picture is not kept yet (US-604).
 
 ### US-603: One move

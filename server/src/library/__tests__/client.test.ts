@@ -49,6 +49,13 @@ describe('a page', () => {
     });
     expect(await kindOf(tooMany.page(0))).toBe('unreadable');
   });
+
+  it('fails as unreadable on a first page with no exercises at all, never as a copy with no moves', async () => {
+    const { copy } = copyOf(0);
+    expect(await kindOf(copy.page(0))).toBe('unreadable');
+    const { copy: full } = copyOf(PAGE_SIZE);
+    expect(await full.page(PAGE_SIZE)).toEqual({ moves: [], more: false });
+  });
 });
 
 describe('a picture', () => {

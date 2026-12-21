@@ -7,6 +7,12 @@
 // claim still holds (`hold_until`) and a round is under way or due, starting a round when none is,
 // so two servers at the same instant reach for it and one of them gets nothing. The row is made by
 // the first claim, so a database with none (a new one, or a test's after its reset) starts a round.
+// `advance`, `hold` and `finish` write only while the row still names the page claimed, so a server
+// that stalled past its claim cannot move another server's round, or start a new one, late.
+//
+// A round that kept no move, or fewer than KEPT_SHARE_MIN of the moves held, ends without deleting
+// anything: a copy that answers but gives far less than before (a short licence list, a change of
+// shape) is a copy gone wrong, never a library to empty.
 
 import { randomUUID } from 'node:crypto';
 
@@ -20,24 +26,35 @@ import type { LibraryMove } from './read.js';
 export type LibraryClaim = Readonly<{ now: Date; holdUntil: Date; roundDueBefore: Date }>;
 /** A page to read: from `offset`, in the round that began at `roundStartedAt`. */
 export type Claimed = Readonly<{ offset: number; roundStartedAt: Date }>;
+/** How a round ended: whether the claim still held, the moves it kept and held, and whether it deleted. */
+export type Finished = Readonly<{ fenced: boolean; kept: number; held: number; pruned: boolean }>;
+
+/** The least share of the moves held a round must keep before it deletes what it did not read. */
+export const KEPT_SHARE_MIN = 0.5;
 
 export interface LibraryStore extends LibraryReads {
   /** The page to read now, claimed; null when a claim holds or no round is under way or due. */
   claim(ask: LibraryClaim): Promise<Claimed | null>;
   /** Keeps the moves read, in place of what was kept for them. */
   keep(moves: readonly LibraryMove[], at: Date): Promise<void>;
-  /** The next page is read from `offset`, by the next run. */
-  advance(offset: number, now: Date): Promise<void>;
-  /** The round is done: the moves it did not read, and the pictures no move uses, are deleted. */
-  finish(roundStartedAt: Date, now: Date): Promise<void>;
-  /** No server reads a page until then. */
-  hold(until: Date): Promise<void>;
+  /** The next page is read from `offset`, by the next run; nothing when the claim no longer holds. */
+  advance(claimed: Claimed, offset: number, now: Date): Promise<void>;
+  /** The round is done: unless it kept too few, the moves it did not read, and the pictures no move
+   * uses, are deleted. Nothing at all when the claim no longer holds. */
+  finish(claimed: Claimed, now: Date): Promise<Finished>;
+  /** No server reads a page until then; nothing when the claim no longer holds. */
+  hold(claimed: Claimed, until: Date): Promise<void>;
   /** Keeps a picture read from the copy, by wger's uuid for it; one kept already stays as it is. */
   keepPicture(picture: string, read: ReadLibraryPicture, at: Date): Promise<PictureShape>;
 }
 
 const ClaimRow = z.object({ next_offset: z.number().int().min(0), round_started_at: z.date() });
 const ShapeRow = z.object({ id: z.string(), width: z.number().int(), height: z.number().int() });
+const CountRow = z.object({ kept: z.number().int().min(0), held: z.number().int().min(0) });
+
+/** The claimed row, as the WHERE of a write: `$n` the offset, `$n+1` the round's start. */
+const fenceFrom = (n: number): string => `next_offset = $${n} AND round_started_at = $${n + 1}`;
+const fenceOf = (claimed: Claimed): readonly [number, Date] => [claimed.offset, claimed.roundStartedAt];
 
 async function claim(db: Db, { now, holdUntil, roundDueBefore }: LibraryClaim): Promise<Claimed | null> {
   const result = await db.query(
@@ -76,10 +93,26 @@ async function keepOne(db: Db, move: LibraryMove, at: Date): Promise<void> {
   );
 }
 
-async function finish(db: Db, roundStartedAt: Date, now: Date): Promise<void> {
-  await db.query('DELETE FROM library_moves WHERE read_at < $1', [roundStartedAt]);
-  await db.query('DELETE FROM library_pictures p WHERE NOT EXISTS (SELECT 1 FROM library_moves m WHERE m.picture = p.picture)');
-  await db.query('UPDATE library_reads SET next_offset = NULL, hold_until = $1', [now]);
+/** Whether a round that kept `kept` of the `held` moves may delete the rest. */
+export const mayPrune = (kept: number, held: number): boolean => kept > 0 && kept >= held * KEPT_SHARE_MIN;
+
+async function finish(db: Db, claimed: Claimed, now: Date): Promise<Finished> {
+  const counted = await db.query(
+    'SELECT (count(*) FILTER (WHERE read_at >= $1))::int AS kept, count(*)::int AS held FROM library_moves',
+    [claimed.roundStartedAt],
+  );
+  const { kept, held } = CountRow.parse(counted.rows[0]);
+  const ended = await db.query(`UPDATE library_reads SET next_offset = NULL, hold_until = $1 WHERE ${fenceFrom(2)} RETURNING one`, [
+    now,
+    ...fenceOf(claimed),
+  ]);
+  if (ended.rows.length === 0) return { fenced: false, kept, held, pruned: false };
+  const pruned = mayPrune(kept, held);
+  if (pruned) {
+    await db.query('DELETE FROM library_moves WHERE read_at < $1', [claimed.roundStartedAt]);
+    await db.query('DELETE FROM library_pictures p WHERE NOT EXISTS (SELECT 1 FROM library_moves m WHERE m.picture = p.picture)');
+  }
+  return { fenced: true, kept, held, pruned };
 }
 
 async function keepPicture(db: Db, picture: string, read: ReadLibraryPicture, at: Date): Promise<PictureShape> {
@@ -99,12 +132,12 @@ export function createLibraryStore(db: Db): LibraryStore {
     keep: async (moves: readonly LibraryMove[], at: Date) => {
       for (const move of moves) await keepOne(db, move, at);
     },
-    advance: async (offset: number, now: Date) => {
-      await db.query('UPDATE library_reads SET next_offset = $1, hold_until = $2', [offset, now]);
+    advance: async (claimed: Claimed, offset: number, now: Date) => {
+      await db.query(`UPDATE library_reads SET next_offset = $1, hold_until = $2 WHERE ${fenceFrom(3)}`, [offset, now, ...fenceOf(claimed)]);
     },
-    finish: (roundStartedAt: Date, now: Date) => finish(db, roundStartedAt, now),
-    hold: async (until: Date) => {
-      await db.query('UPDATE library_reads SET hold_until = $1', [until]);
+    finish: (claimed: Claimed, now: Date) => finish(db, claimed, now),
+    hold: async (claimed: Claimed, until: Date) => {
+      await db.query(`UPDATE library_reads SET hold_until = $1 WHERE ${fenceFrom(2)}`, [until, ...fenceOf(claimed)]);
     },
     keepPicture: (picture: string, read: ReadLibraryPicture, at: Date) => keepPicture(db, picture, read, at),
   });

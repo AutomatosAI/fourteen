@@ -9,12 +9,13 @@
 // public addresses only, a time limit and a size cap, no redirect), held to the copy's origin
 // (moves/wger.ts, `onlyFrom`). Every answer is untrusted: the page is read with zod, each exercise on
 // its own (read.ts), so one that cannot be read takes no other with it. The page's own `next` address
-// is never followed: the next offset is worked out here. Only a page's offset is ever sent.
+// is never followed: the next offset is worked out here. Only a page's offset is ever sent. A first page
+// with no exercises at all is a copy that cannot be read, never a copy with no moves (job.ts).
 
 import { z } from 'zod';
 
 import type { ReadPicture } from '../moves/picture.js';
-import type { Get } from '../moves/transport.js';
+import { WgerError, type Get } from '../moves/transport.js';
 import { json, licenceNames, onlyFrom, pictureBytesFrom } from '../moves/wger.js';
 import { libraryMoveOf, type LibraryMove } from './read.js';
 
@@ -33,7 +34,8 @@ export type LibraryPage = Readonly<{
 export type ReadLibraryPicture = ReadPicture & Readonly<{ bytes: Buffer }>;
 
 export interface LibraryCopy {
-  /** The page of exercises from `offset`, in the copy's order of numbers. A failure is a WgerError. */
+  /** The page of exercises from `offset`, in the copy's order of numbers. A failure is a WgerError, and
+   * so is an empty first page. */
   page(offset: number): Promise<LibraryPage>;
   /** A picture's bytes, from its address on the copy (read.ts), checked as a picture (moves/picture.ts). */
   picture(address: string): Promise<ReadLibraryPicture>;
@@ -48,6 +50,7 @@ export function createLibraryCopy(options: Readonly<{ baseUrl: string; get: Get 
     const url = under('/api/v2/exerciseinfo/');
     url.search = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset), ordering: 'id' }).toString();
     const found = await json(get, url, Page);
+    if (offset === 0 && found.results.length === 0) throw new WgerError('unreadable');
     const names = await licenceNames(get, under);
     const moves = found.results.map((one) => libraryMoveOf(one, names, under)).filter(isMove);
     return { moves, more: found.next !== null && found.results.length > 0 };

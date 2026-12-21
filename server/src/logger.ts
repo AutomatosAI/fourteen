@@ -127,6 +127,7 @@ export type LogEvent =
   | 'catalogue.failed'
   | 'library.read'
   | 'library.read_failed'
+  | 'library.read_short'
   | 'library.picture_failed'
   | 'league.created'
   | 'league.joined'

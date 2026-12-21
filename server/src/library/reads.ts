@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 import type { Db } from '../people/db.js';
+import { licenceAddressOf } from '../moves/licences.js';
 import type { Credited } from '../moves/wger.js';
 import type { LibraryPicture } from './read.js';
 
@@ -26,7 +27,8 @@ export type Filters = Readonly<{ muscles: readonly string[]; kit: readonly strin
 export type KeptLibraryMove = Omit<LibrarySummary, 'picture'> &
   Readonly<{ also: readonly string[]; words: Credited; steps: readonly string[] | null; picture: LibraryPicture | null; source: string }>;
 export type PictureShape = Readonly<{ id: string; width: number; height: number }>;
-/** A move a name or a number can mean: its number, its name's key, and whether it has a picture. */
+/** A move a name or a number can mean: its number, its name's key, and whether it has a picture. Only
+ * a move whose words are under a licence still used is one (the move's own route would answer 404). */
 export type Named = Readonly<{ id: number; key: string; picture: boolean; source: string }>;
 
 export interface LibraryReads {
@@ -59,7 +61,13 @@ const MoveRow = SummaryRow.extend({
   source: z.string(),
 });
 const ShapeRow = z.object({ id: z.string(), width: z.number().int(), height: z.number().int() });
-const NamedRow = z.object({ wger_exercise: z.number().int(), name_key: z.string(), has_picture: z.boolean(), source: z.string() });
+const NamedRow = z.object({
+  wger_exercise: z.number().int(),
+  name_key: z.string(),
+  has_picture: z.boolean(),
+  source: z.string(),
+  words_licence: z.string(),
+});
 const LabelRow = z.object({ label: z.string() });
 
 /** The words as a LIKE pattern that matches them anywhere in a name, and nothing else. */
@@ -127,14 +135,14 @@ async function one(db: Db, id: number): Promise<KeptLibraryMove | null> {
 async function named(db: Db, keys: readonly string[], ids: readonly number[]): Promise<readonly Named[]> {
   if (keys.length === 0 && ids.length === 0) return [];
   const result = await db.query(
-    `SELECT wger_exercise, name_key, picture IS NOT NULL AS has_picture, source FROM library_moves
+    `SELECT wger_exercise, name_key, picture IS NOT NULL AS has_picture, source, words_licence FROM library_moves
       WHERE name_key = ANY($1::text[]) OR wger_exercise = ANY($2::int[])`,
     [[...keys], [...ids]],
   );
-  return result.rows.map((row) => {
-    const read = NamedRow.parse(row);
-    return { id: read.wger_exercise, key: read.name_key, picture: read.has_picture, source: read.source };
-  });
+  return result.rows
+    .map((row) => NamedRow.parse(row))
+    .filter((read) => licenceAddressOf(read.words_licence) !== null)
+    .map((read) => ({ id: read.wger_exercise, key: read.name_key, picture: read.has_picture, source: read.source }));
 }
 
 export function createLibraryReads(db: Db): LibraryReads {

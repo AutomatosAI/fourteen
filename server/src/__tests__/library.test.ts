@@ -83,7 +83,7 @@ describe('the job', () => {
     later(h, ROUND_EVERY_MS);
     await minutes(h, 1);
     expect(pages(copy)).toBe(4);
-    expect(h.logs.join('\n')).toContain('"event":"library.read"');
+    expect(h.logs.join('\n')).toContain(`"event":"library.read","count":${PAGE_SIZE * 2 + 1}`);
   });
 
   it('runs on one server at a time: two at the same instant read once', async () => {
@@ -95,10 +95,10 @@ describe('the job', () => {
   it('deletes at a round’s end a move the copy no longer gives, or no longer may be shown', async () => {
     const { h, copy, ana } = await world();
     await minutes(h, 1);
-    copy.exercises = [FOUR[0], named(5, 'Plank', { translations: [english({ name: 'Plank', license: 9 })] })];
+    copy.exercises = [FOUR[0], named(5, 'Plank', { translations: [english({ name: 'Plank', license: 9 })] }), FOUR[2]];
     later(h, ROUND_EVERY_MS);
     await minutes(h, 1);
-    expect(await names(h, ana)).toEqual(['Goblet squat']);
+    expect(await names(h, ana)).toEqual(['Bench press', 'Goblet squat']);
   });
 
   it('keeps what it has when a page fails, and reads that page again ten minutes later', async () => {
@@ -257,7 +257,7 @@ describe('GET /v1/moves/library/{id}', () => {
     await minutes(h, 1);
     expect((await open(h, ana, 5)).json()).toMatchObject({ move: { name: 'Plank', picture: null, credit: { picture: null } } });
     const id = (await open(h, ana, 3)).json<{ move: { picture: { id: string } } }>().move.picture.id;
-    copy.exercises = [named(3, 'Goblet squat', { images: [] })];
+    copy.exercises = [named(3, 'Goblet squat', { images: [] }), FOUR[1], FOUR[2]];
     later(h, ROUND_EVERY_MS);
     await minutes(h, 1);
     expect((await h.request({ method: 'GET', url: `/v1/moves/pictures/${id}`, headers: ana.headers })).statusCode).toBe(404);
