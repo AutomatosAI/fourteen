@@ -2,7 +2,8 @@
 // text it holds goes through the gate's screen whole (src/safety/screen.ts screenReply, done: the
 // content is complete). One text that trips holds the whole piece back: a screen draws the fixed
 // line instead and the phone keeps none of it, in memory past this file or in the persisted
-// cache. What the app ships is held to the same gate by a test. Pure.
+// cache. Every item the server puts in the library is held to the same gate by a test, before it is
+// deployed (library/__tests__/content.test.ts). Pure.
 
 import { screenReply } from '../safety/screen';
 import { textsOf, type Content } from './content';

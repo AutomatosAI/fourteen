@@ -8,10 +8,13 @@
 //                    { target: { type: "team", id }, reason, note? }
 //                                                         a team in the league the caller's group plays
 //                                                         (leagues/), by its id there
+//                    { target: { type: "library", id }, reason, note? }
+//                                                         a recipe or a workout in the library
+//                                                         (book/library-store.ts); no group is needed
 //
 // A group item is kept here with its words as they stood (safety/find-item.ts finds it), and its
 // picture when it has one (photos/report-picture.ts), for as long as the report is kept; a book item
-// with every text in it, and its writer when a coach wrote it; a team with its group's name as it
+// or a library one with every text in it, and its writer when a coach wrote it; a team with its group's name as it
 // is now, and no more: which group it is is never kept with it. A private
 // reply is passed on to Automatos's report route for the person, and kept here with no words. 201
 // with the report's id; 200 with the same id when the person already reported that item. At most
@@ -30,7 +33,15 @@ import { logAutomatosFailure } from '../chat/private-turn.js';
 import type { AppDeps } from '../deps.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
-import { automatosBusy, invalidRequest, itemNotFound, noGroup, reportLimitReached, reportUnavailable } from '../http/failure.js';
+import {
+  automatosBusy,
+  invalidRequest,
+  itemNotFound,
+  libraryItemNotFound,
+  noGroup,
+  reportLimitReached,
+  reportUnavailable,
+} from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import { errorKindOf } from '../logger.js';
 import type { PersonId } from '../people/ids.js';
@@ -38,8 +49,9 @@ import type { Person } from '../people/store.js';
 import { WebhookError, type ReportNotice } from '../safety/webhook.js';
 import { findItem, type Found, type ItemDeps } from '../safety/find-item.js';
 import { REPORT_REASONS, type Kept, type NewReport, type ReportTarget } from '../safety/reports-store.js';
+import { libraryId } from '../book/library-store.js';
 import { groupBookFor, reportWordsOf } from '../book/view.js';
-import type { BookItem } from '../book/store.js';
+import type { BookItem, Writer } from '../book/store.js';
 import { reportedPictureOf } from '../photos/report-picture.js';
 import { inGroupOrRefuse } from './chat.js';
 import { chosenOf, groupAskOf, type GroupAsk } from './which-group.js';
@@ -56,7 +68,8 @@ const ItemBody = z.strictObject({ itemId: z.string().min(1).max(256), ...common 
 const ReplyBody = z.strictObject({ coach: coachSchema, replyId: z.uuid(), ...common });
 const BookBody = z.strictObject({ target: z.strictObject({ type: z.literal('book'), id: z.uuid() }), ...common });
 const TeamBody = z.strictObject({ target: z.strictObject({ type: z.literal('team'), id: z.uuid() }), ...common });
-const ReportBody = z.union([ItemBody, ReplyBody, BookBody, TeamBody]);
+const LibraryBody = z.strictObject({ target: z.strictObject({ type: z.literal('library'), id: libraryId }), ...common });
+const ReportBody = z.union([ItemBody, ReplyBody, BookBody, TeamBody, LibraryBody]);
 
 type Common = Pick<NewReport, 'reporter' | 'reason' | 'note' | 'at'>;
 
@@ -130,20 +143,38 @@ async function bookItemFor(deps: Deps, person: Person, id: string, ask: GroupAsk
   throw itemNotFound();
 }
 
+const coachOf = (by: Writer | null): 'trainer' | 'chef' | null => (by === 'app' ? null : by);
+
 async function reportBook(deps: Deps, person: Person, id: string, base: Common, ask: GroupAsk): Promise<Made> {
   const { item, groupId } = await bookItemFor(deps, person, id, ask);
-  const authorCoach = item.by === 'trainer' || item.by === 'chef' ? item.by : null;
   const kept = await deps.safety.reports.add({
     ...base,
     groupId,
     target: 'book',
     targetId: item.id,
     authorPersonId: item.personId,
-    authorCoach,
+    authorCoach: coachOf(item.by),
     words: reportWordsOf(item.content),
     automatosStatus: null,
   });
   return { ...kept, target: 'book' };
+}
+
+/** An item of the library, the same for everyone: no group and no person goes with it. */
+async function reportLibrary(deps: Deps, id: string, base: Common): Promise<Made> {
+  const item = await deps.chat.bookLibrary.one(id);
+  if (item === null) throw libraryItemNotFound();
+  const kept = await deps.safety.reports.add({
+    ...base,
+    groupId: null,
+    target: 'library',
+    targetId: item.id,
+    authorPersonId: null,
+    authorCoach: coachOf(item.by),
+    words: reportWordsOf(item.content),
+    automatosStatus: null,
+  });
+  return { ...kept, target: 'library' };
 }
 
 /** A team's name, looked for in the league of the group named, else of each of the person's groups. */
@@ -162,11 +193,11 @@ type Asked = Readonly<{ body: z.infer<typeof ReportBody>; ask: GroupAsk }>;
 
 async function reportOf(deps: Deps, person: Person, { body, ask }: Asked, base: Common, res: Response): Promise<Made> {
   if ('itemId' in body) return reportItem(deps, person, body.itemId, base, res, ask);
-  if ('target' in body) {
-    const { type, id } = body.target;
-    return type === 'team' ? reportTeam(deps, person, id, base, ask) : reportBook(deps, person, id, base, ask);
-  }
-  return reportReply(deps, body, base, res);
+  if (!('target' in body)) return reportReply(deps, body, base, res);
+  const { type, id } = body.target;
+  if (type === 'team') return reportTeam(deps, person, id, base, ask);
+  if (type === 'library') return reportLibrary(deps, id, base);
+  return reportBook(deps, person, id, base, ask);
 }
 
 function tellContact(deps: Deps, notice: ReportNotice): void {

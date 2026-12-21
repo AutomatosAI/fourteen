@@ -91,7 +91,7 @@ The first look is black, white and one orange, and orange is only on training. T
 
 ### US-204: Workouts you can follow
 
-Coaches gains **Workouts**: the person's own, the group's, and eight that come with the app.
+Coaches gains **Workouts**: the person's own, the group's, and eight that come with the app (since [PRD-007](PRD-007-THE-RECIPES-AND-WORKOUTS-LIBRARY.md) in the library on the server, with Trainer's).
 
 - **Ask Trainer.** The person picks minutes, kit and focus, and may add a line ("sore left knee"). Trainer writes the session; the person reads it, then starts it, saves it or asks again.
 - **From a chat.** A reply of Trainer's has "Make it a workout", and one of Chef's "Make it a recipe": the coach lays its own words out the same way.
@@ -105,7 +105,7 @@ Coaches gains **Workouts**: the person's own, the group's, and eight that come w
 
 ### US-205: Recipes, and the group's book
 
-Coaches gains **Recipes**, the same way: ask Chef with minutes, how many it serves, what is in the fridge and what to avoid; six come with the app. A recipe shows what it needs (tick as you go) and the steps. Every recipe says "Check labels if anyone has an allergy."
+Coaches gains **Recipes**, the same way: ask Chef with minutes, how many it serves, what is in the fridge and what to avoid; six come with the app (since PRD-007 in the library, with Chef's). A recipe shows what it needs (tick as you go) and the steps. Every recipe says "Check labels if anyone has an allergy."
 
 **The group's book** is what its members shared: "Add to the group's book" on one's own workout or recipe. The group sees the title, who added it and a line in the chat. Anyone can open it, start it and save a copy. The one who added it, and the owner, can take it out.
 

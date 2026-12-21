@@ -97,11 +97,11 @@ answers `{ "figure": { "kcal": 520, "protein": 38 } }` (a portion: the sum of ea
 
 ### US-507: The app shows it
 
-A recipe (in the book, a draft, the week's dinners, a starter) whose every ingredient with an amount carries a `food` shows one line under its title: **"About 520 kcal · 38 g protein a portion"**, and under it, small, **"Food data: wger, Open Food Facts (ODbL)"**. A recipe with any amount lacking a `food`, or a `null` figure, shows no line and nothing says why. The figure is asked once per recipe and kept with the query cache.
+A recipe (in the book, a draft, the week's dinners, one that comes with the app) whose every ingredient with an amount carries a `food` shows one line under its title: **"About 520 kcal · 38 g protein a portion"**, and under it, small, **"Food data: wger, Open Food Facts (ODbL)"**. A recipe with any amount lacking a `food`, or a `null` figure, shows no line and nothing says why. The figure is asked once per recipe and kept with the query cache.
 
 **Settings → Show calories on recipes**, on by default, kept on the phone only: off hides every line. Nothing is sent.
 
-The starters (`src/book/starters/`) carry their foods, looked up by hand in Fourteen's own copy after its foods were in: a food's number in the copy is not its number on wger.de (the sync matches by uuid). Every starter ingredient with an amount has its food and grams, held by `src/book/__tests__/starters.test.ts`; the grams are ordinary UK sizes, written in the file's head.
+The six recipes that come with the app carry their foods, looked up by hand in Fourteen's own copy after its foods were in: a food's number in the copy is not its number on wger.de (the sync matches by uuid). Every ingredient of theirs with an amount has its food and its grams, in ordinary UK sizes. Since [PRD-007](PRD-007-THE-RECIPES-AND-WORKOUTS-LIBRARY.md) they are in the library on the server, where a test holds every recipe to the same rule (`src/book/library/__tests__/content.test.ts`).
 
 ## 6. Part D: the move pictures from our own copy
 

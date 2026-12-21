@@ -21,8 +21,7 @@ import {
   requestWorkoutDraft,
   shareWithGroup,
 } from '../../book/api';
-import { STARTER_RECIPES } from '../../book/starters/recipes';
-import { STARTER_WORKOUTS } from '../../book/starters/workouts';
+import { RECIPE, WORKOUT } from '../../book/__tests__/fixtures';
 import { takeBackBigNight, tellBigNight } from '../../big-nights/api';
 import { swapChallenge } from '../../challenge/api';
 import { deleteDinners, keepDinners, requestDinnersDraft } from '../../dinners/api';
@@ -261,8 +260,8 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) =>
     requestRecipeDraft(client, { minutes: 30, serves: 4, have: 'Chicken, rice', avoid: 'Nuts' }),
   (client) => requestRecipeDraft(client, { text: 'A quick dinner with lots of veg.' }),
-  (client) => keepInBook(client, STARTER_WORKOUTS[0]!.content, 'trainer'),
-  (client) => keepInBook(client, STARTER_RECIPES[0]!.content, 'app'),
+  (client) => keepInBook(client, WORKOUT, 'trainer'),
+  (client) => keepInBook(client, RECIPE, 'app'),
   (client) => shareWithGroup(client, 'b-1'),
   (client) => copyToMine(client, 'b-1'),
   // PRD-004: a recipe from a photo, and Chef's dinners
@@ -285,6 +284,12 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) =>
     sendReport(client, {
       target: { kind: 'book', itemId: 'b-1' },
+      reason: 'inaccurate',
+      note: 'That is not safe.',
+    }),
+  (client) =>
+    sendReport(client, {
+      target: { kind: 'library', itemId: 'chef-lentil-soup' },
       reason: 'inaccurate',
       note: 'That is not safe.',
     }),

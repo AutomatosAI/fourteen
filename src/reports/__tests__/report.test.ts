@@ -39,6 +39,16 @@ describe('what a report sends', () => {
     });
   });
 
+  it('a workout or a recipe: its id, as type book, or library when it is the library’s', () => {
+    for (const kind of ['book', 'library'] as const) {
+      const target = { kind, itemId: 'chef-lentil-soup' };
+      expect(reportBody({ target, reason: 'inaccurate', note: '' })).toEqual({
+        target: { type: kind, id: 'chef-lentil-soup' },
+        reason: 'inaccurate',
+      });
+    }
+  });
+
   it('a team’s name in the league: its own id in the league, as type team', () => {
     const target = { kind: 'team', teamId: 't-2' } as const;
     expect(reportBody({ target, reason: 'offensive', note: '' })).toEqual({

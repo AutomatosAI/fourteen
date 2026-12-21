@@ -32,6 +32,7 @@ import { deleteMe, deleteMember, postLeave } from './leaving.js';
 import { deletePushToken, putPushToken } from './push-tokens.js';
 import { postReport } from './reports.js';
 import { deleteBookItem, deleteBookShare, getBook, postBook, postBookCopy, putBookShare } from './book.js';
+import { getBookLibrary, getBookLibraryItem } from './book-library.js';
 import { postChallengeSwap } from './challenge.js';
 import { deleteCheer, putCheer } from './cheers.js';
 import { deleteBigNight, getBigNights, putBigNight } from './big-nights.js';
@@ -134,6 +135,9 @@ function everyDayRoutes(deps: AppDeps): readonly V1Route[] {
     { method: 'POST', path: '/v1/recipes/drafts', gated: true, handler: postRecipeDraft(deps) },
     { method: 'GET', path: '/v1/book', gated: true, handler: getBook(deps) },
     { method: 'POST', path: '/v1/book', gated: true, before: writes, handler: postBook(deps) },
+    // PRD-007: the recipes and workouts library, the same for everyone. Reads, so no write limit.
+    { method: 'GET', path: '/v1/book/library', gated: true, handler: getBookLibrary(deps) },
+    { method: 'GET', path: '/v1/book/library/:id', gated: true, handler: getBookLibraryItem(deps) },
     { method: 'DELETE', path: '/v1/book/:id', gated: true, before: writes, handler: deleteBookItem(deps) },
     { method: 'PUT', path: '/v1/book/:id/share', gated: true, before: writes, handler: putBookShare(deps) },
     { method: 'DELETE', path: '/v1/book/:id/share', gated: true, before: writes, handler: deleteBookShare(deps) },

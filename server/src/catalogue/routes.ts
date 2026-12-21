@@ -5,9 +5,10 @@
 // POST /v1/recipe-figures  { serves, foods: [{ id, grams }] } → { figure: { kcal, protein } | null }
 //
 // A food's values are read from the copy once (catalogue/client.ts) and kept (catalogue/store.ts),
-// read again after 30 days. With CATALOGUE_URL unset every answer is null and nothing is called. A
-// food the copy does not have, or one with no value, makes the figure null. A copy that does not
-// answer is 502 server_error, with nothing kept, so the phone keeps no null and asks again later.
+// read again after 30 days (catalogue/read.ts). With CATALOGUE_URL unset every answer is null and
+// nothing is called. A food the copy does not have, or one with no value, makes the figure null. A
+// copy that does not answer is 502 server_error, with nothing kept, so the phone keeps no null and
+// asks again later.
 
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -20,15 +21,11 @@ import { WgerError } from '../moves/transport.js';
 import { MESSAGES } from '../strings.js';
 import type { FoodValues } from './client.js';
 import { figureOf } from './figure.js';
-import type { ReadFood } from './store.js';
+import { logCatalogueFailure, READ_AGAIN_MS, readFoods } from './read.js';
 
 /** As many foods as a recipe has ingredients. */
 export const FOODS_MAX = 25;
 export const SERVES_MAX = 12;
-/** A food is read from the copy again after this. */
-export const READ_AGAIN_MS = 30 * 86_400_000;
-/** Foods asked of the copy at once. */
-const AT_ONCE = 5;
 
 const whole = (max: number) => z.number().int().min(1).max(max);
 const FiguresBody = z.strictObject({
@@ -43,22 +40,6 @@ type Deps = Pick<AppDeps, 'catalogue' | 'log' | 'now'>;
 
 const catalogueUnavailable = (): Failure => new Failure(502, 'server_error', MESSAGES.serverError);
 
-/** The foods not kept, read from the copy a few at a time. Each batch is kept as soon as it is read,
- * so a later failure does not throw away the reads that worked. */
-async function readFoods(deps: Deps, ids: readonly number[], at: Date): Promise<ReadFood[]> {
-  const { client, store } = deps.catalogue;
-  if (client === null) return [];
-  const read: ReadFood[] = [];
-  for (let from = 0; from < ids.length; from += AT_ONCE) {
-    const some = ids.slice(from, from + AT_ONCE);
-    const values = await Promise.all(some.map((id) => client.food(id)));
-    const batch = some.map((id, index) => ({ id, values: values[index] ?? null }));
-    await store.keep(batch, at);
-    read.push(...batch);
-  }
-  return read;
-}
-
 /** Every food's values, from what is kept and what is read now (null: not in the catalogue); a failed
  * read throws. */
 async function valuesOf(deps: Deps, ids: readonly number[]): Promise<ReadonlyMap<number, FoodValues | null>> {
@@ -71,7 +52,7 @@ async function valuesOf(deps: Deps, ids: readonly number[]): Promise<ReadonlyMap
     return new Map<number, FoodValues | null>([...kept, ...read.map(({ id, values }) => [id, values] as const)]);
   } catch (error) {
     if (!(error instanceof WgerError)) throw error;
-    deps.log.warn('catalogue.failed', { kind: error.kind, ...(error.status === null ? {} : { status: error.status }) });
+    logCatalogueFailure(deps, error);
     throw catalogueUnavailable();
   }
 }

@@ -309,4 +309,19 @@ describe('a workout’s move, looked up', () => {
       ['Bench press', 7],
     ]);
   });
+
+  it('names the move the list of other names gives it, before one of its own name, or that one when the library lacks it', async () => {
+    const moves = [named(615, 'Squats'), named(1951, 'Slow Squat'), named(1002, "Child's pose")];
+    const both = await world(moves);
+    await minutes(both.h, 1);
+    const found = await lookup(both.h, both.ana, ['squats', 'Child’s pose', 'Slow Squat', 'Hopping']);
+    expect(found.map((move) => [move.name, move.library])).toEqual([
+      ['squats', 1951],
+      ['Child’s pose', 1002],
+      ['Slow Squat', 1951],
+    ]);
+    const without = await world(moves.slice(0, 1));
+    await minutes(without.h, 1);
+    expect((await lookup(without.h, without.ana, ['Squats', 'Child’s pose'])).map((move) => [move.name, move.library])).toEqual([['Squats', 615]]);
+  });
 });

@@ -70,7 +70,7 @@ Which picture: the exercise's main one, else the first, that wger does not mark 
 
 ### US-605: A workout's move opens its page
 
-`POST /v1/moves/lookup` (PRD-004 US-414) gains `library` on each move: the library's number for the move the name means, or `null`. A name on the checked list means the exercise the list gives it; any other means a library move of the same name, compared as the list compares names (trimmed, one space, lower case), never one that is only near; of two of one name, the one with a picture, then the lower number. A name with a library move and nothing kept from the checked list is now in the answer, with `picture` and `steps` `null`.
+`POST /v1/moves/lookup` (PRD-004 US-414) gains `library` on each move: the library's number for the move the name means, or `null`. A name on the checked list means the exercise the list gives it; any other means a library move of the same name, compared as the list compares names (trimmed, one space, lower case), never one that is only near ([PRD-007](PRD-007-THE-RECIPES-AND-WORKOUTS-LIBRARY.md) US-705 puts a second list between the two: the moves' other names); of two of one name, the one with a picture, then the lower number. A name with a library move and nothing kept from the checked list is now in the answer, with `picture` and `steps` `null`.
 
 On a workout's page (the book, a programme's session), a move the library has shows its name as a link, which opens its page. An older phone reads the new field as nothing; an older server sends none, and the names are plain as before.
 
@@ -97,7 +97,7 @@ On a workout's page (the book, a programme's session), a move the library has sh
 
 - Videos (178 in the copy): not shown.
 - Adding a library move to a workout, or Trainer drawing on the library's numbers: a workout has no place for a catalogue number yet (PRD-005 US-504).
-- Recipes from the copy: wger's catalogue holds foods and their values, not recipes; Chef still writes recipes (PRD-005).
+- Recipes from the copy: wger's catalogue holds foods and their values, not recipes; Chef still writes recipes (PRD-005), and PRD-007 has a library of them.
 - Moves in other languages.
 
 ## 8. Not checked

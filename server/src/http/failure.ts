@@ -96,6 +96,8 @@ export const bookFull = (): Failure => new Failure(409, 'book_full', MESSAGES.bo
 export const programmesFull = (): Failure => new Failure(409, 'programmes_full', MESSAGES.programmesFull);
 /** A book item that is not the person's own or in their group's book. */
 export const bookItemNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.bookItemNotFound);
+/** An id the recipes and workouts library does not have (book/library-store.ts). */
+export const libraryItemNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.libraryItemNotFound);
 /** The week's challenge was done, swapped already, or there is none. */
 export const challengeSettled = (): Failure => new Failure(409, 'challenge_settled', MESSAGES.challengeSettled);
 

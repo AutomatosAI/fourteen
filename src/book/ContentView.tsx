@@ -1,5 +1,5 @@
 // A workout or a recipe laid out to read (PRD-002 US-204, US-205): the same for a draft, an item
-// in the book and one that comes with the app. A workout: how long, the kit, then each part with
+// in the book and one in the library. A workout: how long, the kit, then each part with
 // its rounds and moves (MoveRow.tsx: how to do each, where there is a picture or steps). A recipe: how long and how many
 // it serves, its figure a portion when it has one (src/recipe-figures, PRD-005 US-507), the allergy
 // line every recipe carries, what it needs (ticked as you go: on this

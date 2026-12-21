@@ -9,6 +9,7 @@ export { CountBadge, type CountBadgeProps } from './CountBadge';
 export { Divider, type DividerProps } from './Divider';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
+export { FilterRow, type FilterRowProps } from './FilterRow';
 export { Header, type HeaderAction, type HeaderActions, type HeaderProps } from './Header';
 export { SCROLL_EVENT_THROTTLE_MS, type CollapsingTitle } from './header-model';
 export { useCollapsingTitle, type CollapsingTitleHandlers } from './use-collapsing-title';

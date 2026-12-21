@@ -1,5 +1,5 @@
-// The app path of one workout or recipe: /coaches/book/{id}, an id from the book or one that comes
-// with the app; and the route's one parameter read back. Pure.
+// The app path of one workout or recipe: /coaches/book/{id}, an id from the book or from the library
+// (library/id.ts tells them apart); and the route's one parameter read back. Pure.
 
 import { routes } from '../navigation/routes';
 

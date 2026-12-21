@@ -15,6 +15,7 @@ import type { AppDeps } from '../deps.js';
 import { bodyOf } from '../http/body.js';
 import { Failure } from '../http/failure.js';
 import { libraryMatchOf } from '../library/match.js';
+import { OTHER_NAMES } from '../library/other-names.js';
 import type { Named } from '../library/reads.js';
 import { MOVE_NAME_MAX, moveKeyOf } from './list.js';
 import { licenceAddressOf } from './licences.js';
@@ -69,18 +70,22 @@ function answerOf(name: string, view: MoveView | null, library: Named | null) {
   return [{ name, picture: null, steps: null, credit: { picture: null, steps: null, source: library.source }, library: library.id }];
 }
 
+const eachOnce = (ids: readonly (number | undefined)[]): readonly number[] => [...new Set(ids.filter((id) => id !== undefined))];
+
 export function postMoveLookup(deps: LookupDeps) {
   return async (req: Request, res: Response): Promise<void> => {
     const asked = [...new Set(bodyOf(LookupBody, req).names)];
     const byKey = new Map(deps.moves.list.map((row) => [moveKeyOf(row.name), row.wger]));
-    const listed = asked.map((one) => ({ asked: one, exercise: byKey.get(moveKeyOf(one)) }));
-    const exercises = [...new Set(listed.flatMap(({ exercise }) => (exercise === undefined ? [] : [exercise])))];
-    const kept = await deps.moves.store.kept(exercises);
-    const found = await deps.library.store.named([...new Set(asked.map(moveKeyOf))], exercises);
-    const moves = listed.flatMap(({ asked: one, exercise }) => {
+    const listed = asked.map((one) => {
+      const exercise = byKey.get(moveKeyOf(one));
+      return { asked: one, exercise, means: exercise ?? OTHER_NAMES.get(moveKeyOf(one)) };
+    });
+    const kept = await deps.moves.store.kept(eachOnce(listed.map(({ exercise }) => exercise)));
+    const found = await deps.library.store.named([...new Set(asked.map(moveKeyOf))], eachOnce(listed.map(({ means }) => means)));
+    const moves = listed.flatMap(({ asked: one, exercise, means }) => {
       const keptOne = exercise === undefined ? undefined : kept.get(exercise);
       const view = keptOne === undefined ? null : moveView(one, keptOne);
-      return answerOf(one, view, libraryMatchOf(one, exercise, found));
+      return answerOf(one, view, libraryMatchOf(one, means, found));
     });
     res.status(200).json({ moves });
   };

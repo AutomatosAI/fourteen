@@ -28,6 +28,7 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   notifications: queryKeys.notifications(),
   blocks: queryKeys.blocks(),
   book: queryKeys.book(),
+  bookLibrary: queryKeys.bookLibrary(['item', 'chef-red-lentil-soup']),
   moves: queryKeys.moves(['Goblet squat']),
   library: queryKeys.library(['search', 'squat', '', '']),
   recipeFigure: queryKeys.recipeFigure(['2', '12345:200']),
@@ -86,6 +87,11 @@ describe('query keys', () => {
   it('keeps the book, so a saved workout can be followed with no signal', () => {
     expect(isPersistableKey(SAMPLES.book)).toBe(true);
     expect(queryKeys.book()).toEqual(['book']);
+  });
+
+  it('keeps the recipes and workouts library, so a workout opened before can be followed too', () => {
+    expect(isPersistableKey(SAMPLES.bookLibrary)).toBe(true);
+    expect(queryKeys.bookLibrary(['list'])).toEqual(['book-library', 'list']);
   });
 
   it('keeps the week’s dinners, so the shopping list is there in a shop with no signal', () => {

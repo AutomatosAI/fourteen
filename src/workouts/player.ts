@@ -38,7 +38,7 @@ export const ProgrammeSessionSchema = z.object({
 export type ProgrammeSession = z.infer<typeof ProgrammeSessionSchema>;
 
 export const PlayerSchema = z.object({
-  /** The book's id, or an app workout's; null for a draft that was not saved. */
+  /** The book's id or the library's; null for a draft that was not saved. */
   itemId: z.string().min(1).max(200).nullable(),
   /** The check-in the finish offers first. */
   type: CheckInTypeSchema,

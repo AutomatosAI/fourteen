@@ -110,6 +110,8 @@ export const GROUP_DATA: Readonly<Record<KeyFamilyName, GroupDataRule>> = Object
   notifications: REMOVE,
   blocks: REMOVE,
   book: { leave: bookWithoutGroup, block: bookWithout },
+  /** The recipes and workouts library: the same for everyone, in no group and about no person. */
+  bookLibrary: KEEP,
   /** How to do a move is about no person, but its key names the moves of the group's workouts. */
   moves: REMOVE,
   /** The moves library: every move, in no group and about no person. */

@@ -45,6 +45,11 @@ export const queryKeys = Object.freeze({
   blocks: (groupId?: string) => withGroup(['blocks'], groupId),
   /** GET /v1/book: the person's own workouts and recipes and the group's book (src/book). */
   book: (groupId?: string) => withGroup(['book'], groupId),
+  /**
+   * The recipes and workouts library (src/book/library/routes.ts): its list, or one item by its id.
+   * About no person and no group.
+   */
+  bookLibrary: (segments: readonly string[]) => Object.freeze(['book-library', ...segments]),
   /** POST /v1/moves/lookup: the pictures and steps there are for these moves (src/moves/routes.ts). */
   moves: (names: readonly string[]) => Object.freeze(['moves', ...names]),
   /**
@@ -79,6 +84,7 @@ export type KeyFamilyName =
   | 'notifications'
   | 'blocks'
   | 'book'
+  | 'bookLibrary'
   | 'moves'
   | 'library'
   | 'recipeFigure'
@@ -108,7 +114,9 @@ type KeyFamily = {
  * person's settings (sharing, notifications, blocks) are read afresh too: a switch must never
  * show a saved state the server no longer holds. The book is kept, so a saved workout can be
  * followed at a gym with no signal; its words are screened when parsed (src/book/schemas.ts). So are
- * the steps of its moves and their credits (src/moves/schemas.ts), which are about no person, and the
+ * the recipes and workouts library's list and the items opened from it, screened the same way
+ * (src/book/library/schemas.ts), and the steps of a workout's moves and their credits
+ * (src/moves/schemas.ts), all about no person, and the
  * week's dinners, for the shopping list in a shop with no signal (src/dinners/schemas.ts; what is
  * ticked on it is never in this cache, src/dinners/ticks.ts), and the person's programmes, screened the
  * same way (src/programmes/schemas.ts): never where they are in one. So are a recipe's figures, numbers
@@ -131,6 +139,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   notifications: { pattern: ['notifications'], persist: false },
   blocks: { pattern: ['blocks'], persist: false },
   book: { pattern: ['book'], persist: true },
+  bookLibrary: { pattern: ['book-library'], persist: true },
   moves: { pattern: ['moves'], persist: true },
   library: { pattern: ['library'], persist: false },
   recipeFigure: { pattern: ['recipe-figure'], persist: true },

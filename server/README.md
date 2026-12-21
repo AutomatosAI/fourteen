@@ -97,7 +97,7 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `GET /v1/blocks` | gated | The people the caller blocked who are in any of their groups, each once |
 | `PUT /v1/blocks/{memberId}` | gated | Blocks the person who holds that membership (in any of the caller's groups); it holds in every group |
 | `DELETE /v1/blocks/{memberId}` | gated | Unblocks them |
-| `POST /v1/reports` | gated | Reports a group chat item, a book item or a team in the group's league (kept here) or a coach's private reply (passed on to Automatos) |
+| `POST /v1/reports` | gated | Reports a group chat item, a book item, an item of the recipes and workouts library or a team in the group's league (kept here) or a coach's private reply (passed on to Automatos) |
 | `POST /v1/workouts/drafts` | gated | Trainer drafts a workout: a coach turn in a conversation of its own, read with the book's schema (below) |
 | `POST /v1/recipes/drafts` | gated | Chef drafts a recipe, the same way; from the person's own photo too, while `COACH_PHOTOS` is on |
 | `POST /v1/dinners/drafts` | gated | Chef drafts a week's dinners and one shopping list, the same way; needs the wording `2027-05` |
@@ -114,6 +114,8 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `PUT /v1/book/{id}/share` | gated | Shares the person's own item into the group named, with a `book` line there |
 | `DELETE /v1/book/{id}/share` | gated | Takes an item out of the group's book: the one who added it, or the owner |
 | `POST /v1/book/{id}/copy` | gated | Saves a copy of one in the group's book as the person's own |
+| `GET /v1/book/library` | gated | The recipes and workouts library: every item as a row, a recipe's with its figure (`src/routes/book-library.ts`) |
+| `GET /v1/book/library/{id}` | gated | One item of it whole, with who wrote it |
 | `POST /v1/groups/current/challenge/swap` | gated | The owner swaps the week's challenge, once a week, while nobody has done it |
 | `PUT /v1/groups/current/chat/events/{id}/cheer` | gated | Cheers a line about a friend |
 | `DELETE /v1/groups/current/chat/events/{id}/cheer` | gated | Takes the cheer back |
@@ -318,7 +320,10 @@ in `library_moves`; a round's end deletes what the copy no longer gives. The sea
 a move answer from that (`reads.ts`; the search's words matched as text, never a pattern). A move's
 picture is read from the copy the first time anyone opens it and kept in `library_pictures` (`store.ts`),
 served by `GET /v1/moves/pictures/{id}`. Unlike the checked list's, nobody looked at these by eye. Not
-set: the library is empty and nothing is read. Nothing about a person is sent or kept.
+set: the library is empty and nothing is read. Nothing about a person is sent or kept. A workout's
+move opens its page by its name (`match.ts`): by the checked list, else by `other-names.json` (what a
+workout calls a move that wger names another way; a row goes in by a pull request, by the rules at the
+head of `other-names.ts`), else by the same name.
 
 **Who a picture is from.** wger takes uploads from anyone, and the licence on an upload is the
 uploader's word. Some carry another site's watermark or a company's badge, and some are credited to
@@ -334,8 +339,19 @@ emptied, its cheers deleted); copies are the copier's own rows and stay. A delet
 every group the item's line is or could be in (where it is shared, where its line is, the person's
 own) before the item's row, as a share does, and takes any line of the item back after it, so a
 share that ended just before leaves no line. `by` is a claim the server checks: a coach is kept only
-when a receipt of that coach's draft of the same content for the person is under a day old;
-anything else, `app` included, is kept as null, never refused.
+when a receipt of that coach's draft of the same content for the person is under a day old, or the
+library below holds that content as the coach's; `app` only when the library holds it as the app's.
+Anything else is kept as null, never refused.
+
+**The recipes and workouts library** (`src/book/library-store.ts`, `library-view.ts`, PRD-007): what
+Chef and Trainer wrote once for everyone, with the ones that came with the app before it, in
+`book_library`. No route writes there: its rows come from migrations
+([Adding to the recipes and workouts library](#adding-to-the-recipes-and-workouts-library)). Each
+row read is checked with the book's own schema, and one that does not fit is left out. The list is a
+row an item, a recipe's with its figure by the same sum as **A recipe's figure** above, from the
+values kept in `catalogue_foods` however old: a job (`src/catalogue/library-foods.ts`) reads the
+library's foods ahead of it, so the list never waits on the copy. Nothing in it is about a person, and
+nothing about the caller is read, kept or sent.
 
 **The week's challenge** (`src/challenges/`): pure scoring (`score.ts`) and a pick fixed by the
 group and the week (`pick.ts`); the `challenges` row is the claim. The `challenge_done` lines are
@@ -660,7 +676,7 @@ go in the host's settings.
 | `REPORT_RETENTION_DAYS` | no | Days a report is kept, 1 to 3650. Default 90. The privacy policy and the delete-account page say 90: change them together |
 | `COACH_PHOTOS` | no | `on` or `off`. Default off. On: Chef's private thread takes a food photo, Chef drafts a recipe from one, and a group post that mentions a coach takes one, sent to Automatos as a picture (`src/photos/coach-picture.ts`). Off: no coach is ever sent a picture. `GET /v1/me` tells the app (`capabilities.chefPhotos`) |
 | `WGER_BASE_URL` | no | Where the pictures of the moves are fetched from: wger's https address, a name (never an IP number), no sign-in, query or fragment. Default `https://wger.de` |
-| `CATALOGUE_URL` | no | Fourteen's own copy of wger's catalogue (PRD-005), where a recipe's figure reads a food's values: its https address, a name (never an IP number), no sign-in, query or fragment. Not set: every figure is null and nothing is called |
+| `CATALOGUE_URL` | no | Fourteen's own copy of wger's catalogue (PRD-005), where the recipes' figures read a food's values and the moves library its moves: its https address, a name (never an IP number), no sign-in, query or fragment. Not set: every figure is null, the moves library is empty and nothing is called |
 | `ANDROID_CERT_SHA256` | no | The Android app's signing certificates' SHA-256, comma-separated, 1 to 4: each 32 bytes as hex pairs joined by colons (`AB:CD:…`), in either case, colons optional; kept upper-case, a repeat once. List both the EAS upload key's and Google Play's app signing key's (they differ). Not set: `/.well-known/assetlinks.json` lists none, so Android opens invite links in the browser |
 
 **Automatos's address, key and retention are required** because every route but two waits on
@@ -833,11 +849,35 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `week_plans` | A day of a member's week plan that is not a plan yet (`migrations/1797724800001_fourteen-week-plan-and-big-nights.sql`, as is the next): the day, the part of the day, the kind of session or null. Goes with the membership, at noon the day before (it becomes its `plan` line) and once the day has gone by | A second row a member a day; an unknown part or kind |
 | `catalogue_foods` | A food's values read from the catalogue, by its number there: `energy` (kcal per 100 g) and `protein` (g per 100 g), each null when it has none, and `read_at`; a food the catalogue does not have is not kept, so it is asked again next time; read again after 30 days (`migrations/1797724800006_fourteen-catalogue-foods.sql`). No person | A number under 1; a value out of range |
 | `library_moves`, `library_pictures`, `library_reads` | The moves library (`migrations/1797897600000_fourteen-moves-library.sql`): each move of the copy that may be shown (its name and the name's key, muscles, `also`, kit, steps, the credit of its words, its picture's uuid, address and credit, `read_at`); the pictures read from the copy by wger's uuid, with an `id` of their own; and one row, the job's place and claim. No person | A name over 100 characters; a picture without its whole credit; steps that are not 1 to 20 lines; a second `library_reads` row |
+| `book_library` | The recipes and workouts library (`migrations/1797984000000_fourteen-book-library.sql`): an item's id, `kind`, `written_by` (`chef`, `trainer`, or `app` for one that came with the app), a recipe's `course`, a workout's `kit`, `focus` and `check_in`, and `content` (the book's JSON). Its rows come from migrations only. The same migration adds the `library` report target. No person | An id that does not start with who wrote it, or over 64 characters; an unknown word in any of them; a recipe with no course or a workout with no kit, focus or check-in, or either with the other's; content over 16 KB |
 | `big_nights` | A night told to the membership's group: the date, the kind, its line, when it was told, when its 16:00 push was claimed. Goes with the membership, with its line, and two days after its date | A second row a member a day; an unknown kind; a second row for one line |
 
 Every table that names a person or a member is deleted with them (`ON DELETE CASCADE`), but
 `reports`, which keeps its words with the reporter and the author set to null, and `seasons.added_by`,
 set to null (the season stays the group's).
+
+### Adding to the recipes and workouts library
+
+An item is a coach's own answer, and nobody edits its words: one that is not right is asked for
+again. To add some, or to put a coach's new version in place of an old one:
+
+1. Ask Chef or Trainer for it in Automatos, in the words a draft is asked for in (`firstWords`,
+   `src/drafts/asks.ts`), and read the answer as a draft's is (`readAnswer`, `src/drafts/read.ts`).
+2. Look at a recipe's foods: every ingredient with an amount has one, each number is that food in
+   Fourteen's copy with the usual values for it, and the grams are ordinary UK sizes (a tin of
+   chickpeas drained 240 g, an onion 150 g, a garlic clove 5 g, a tablespoon of oil 14 g, a thumb of
+   ginger 15 g, a lemon's juice 35 g).
+3. Write a new migration, never a change to one that has run. A new item is a row on a line of its
+   own, in the columns and the `$item$` quotes the first one has: the app's tests read them so. Its id is
+   who wrote it and its title's words, joined by dashes; its title is one no other item has, as a saved
+   workout finds its check-in by it. An id never comes to name other words, as a report of an item is
+   kept by its id, once a person: a coach's new version is a new row under an id of its own (the old
+   one's and `-2`), with a `DELETE` of the old row. The Down undoes each.
+4. Put the new counts in `src/__tests__/book-library.test.ts`, then run the server's tests and the
+   app's: `src/book/library/__tests__/content.test.ts` in the app holds every item to the phone's schema
+   and safety gate, and to the words no recipe or workout may have.
+5. When a new workout names a move the moves library has under another name, add the name to
+   `src/library/other-names.json`.
 
 ## Jobs
 
@@ -895,6 +935,12 @@ once by a claim in the database, and one's failure never stops the others:
   deletes the moves the copy no longer gives, unless the round kept none or under half the moves held
   (`library.read_short`): then nothing is deleted. Every write names the page claimed, so a stalled
   server's late write changes nothing.
+- **The library's foods** (`src/catalogue/library-foods.ts`), last, as it waits on the copy too: every
+  ten minutes, the foods the recipes in `book_library` name that were never read, or not for 30 days,
+  five at a time and 200 at most a run. One that cannot be read is logged as `catalogue.failed` with its
+  kind and holds up no other; when none of the five can, the run ends, and the rest are asked for ten
+  minutes later, beginning one food further on. It needs no claim: two servers reading one food keep the
+  same values.
 - **Erased accounts**: the hashes in `erased_accounts` past their time are deleted.
 - **The week's challenge** (`src/challenges/week.ts`): from 08:00 on a week's first day in the
   season, however short the week, the week's row and its `challenge_set` line, then the

@@ -10,11 +10,13 @@
 // day (drafts/receipts.ts), the dinners of old weeks (dinners/store.ts), photos past their time (photos/jobs.ts) or the hashes of erased
 // accounts past theirs (people/erased.ts), or shared percents and shared steps and distance past theirs (weight/store.ts, activity/store.ts), or
 // starts of a workout past theirs (training/store.ts), or a season's goal past its own (goals/store.ts), twice
-// deletes nothing more; the pictures of the moves (moves/job.ts: one exercise a run, by a claim) and
-// the moves library (library/job.ts: one page of the copy a run, by a claim), last, as they wait on
-// another site. One job's failure never stops the others.
+// deletes nothing more; the pictures of the moves (moves/job.ts: one exercise a run, by a claim),
+// the moves library (library/job.ts: one page of the copy a run, by a claim) and the foods of the
+// library's recipes (catalogue/library-foods.ts: reading one twice keeps the same values), last, as
+// they wait on another site. One job's failure never stops the others.
 
 import { forgetBigNights, pushBigNights } from './big-nights/jobs.js';
+import { readLibraryFoods } from './catalogue/library-foods.js';
 import { runChallenges } from './challenges/week.js';
 import { expirePhotos } from './photos/jobs.js';
 import { runRoundUps } from './chat/round-up.js';
@@ -108,6 +110,7 @@ export async function runJobs(deps: AppDeps, now: Date): Promise<void> {
     ['goals', () => expireGoals(deps, now)],
     ['moves', () => refreshMoves(deps, now)],
     ['library', () => refreshLibrary(deps, now)],
+    ['library-foods', () => readLibraryFoods(deps, now)],
   ];
   for (const [call, job] of jobs) {
     try {

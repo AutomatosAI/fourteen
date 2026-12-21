@@ -1,8 +1,9 @@
 // The report call (docs/api.md POST /v1/reports) through the one client, its answer parsed by zod:
-// the four bodies, an item in the group chat ({ itemId, reason, note? }), a coach's private reply
+// the five bodies, an item in the group chat ({ itemId, reason, note? }), a coach's private reply
 // ({ coach, replyId, reason, note? }), a workout or recipe in the book ({ target: { type: "book",
-// id }, reason, note? }, PRD-002 US-205) and a league's team (type "team", US-408). A note left empty is not sent. 201 (a new report) and 200
-// (already reported) both answer the report's id.
+// id }, reason, note? }, PRD-002 US-205) or in the library (type "library", PRD-007), and a league's
+// team (type "team", US-408). A note left empty is not sent. 201 (a new report) and 200 (already
+// reported) both answer the report's id.
 
 import type { ApiClient } from '../api/client';
 import { reportRoutes } from './routes';
@@ -25,7 +26,8 @@ export function reportBody({ target, reason, note }: Report): Readonly<Record<st
     case 'reply':
       return { coach: target.coach, replyId: target.replyId, reason, ...said };
     case 'book':
-      return { target: { type: 'book', id: target.itemId }, reason, ...said };
+    case 'library':
+      return { target: { type: target.kind, id: target.itemId }, reason, ...said };
     case 'team':
       return { target: { type: 'team', id: target.teamId }, reason, ...said };
   }
