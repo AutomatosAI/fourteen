@@ -1,6 +1,7 @@
-// Who made a picture or wrote the steps, and its licence (PRD-004 US-414): one small line under what
-// it is for, always there, as the licence asks. A tap opens a sheet with the author, the licence's
-// name and address and where it came from, all as text: nothing here opens anything else.
+// Who made a picture or wrote the steps, and its licence (PRD-004 US-414), or a library move's words
+// (PRD-006): one small line under what it is for, always there, as the licence asks. A tap opens a
+// sheet with the author, the licence's name and address and where it came from, all as text:
+// nothing here opens anything else.
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -16,7 +17,7 @@ const TITLE_LEVEL = 3;
 const WORDS_LEVEL = 4;
 
 export type MoveCreditProps = Readonly<{
-  kind: 'picture' | 'steps';
+  kind: 'picture' | 'steps' | 'words';
   credit: Credit;
   source: string;
 }>;
@@ -28,6 +29,7 @@ const WORDS = {
     note: MOVES_COPY.unchanged,
   },
   steps: { line: MOVES_COPY.stepsCredit, title: MOVES_COPY.stepsTitle, note: MOVES_COPY.asText },
+  words: { line: MOVES_COPY.wordsCredit, title: MOVES_COPY.wordsTitle, note: MOVES_COPY.asText },
 } as const;
 
 function Fact({ label, lines }: Readonly<{ label: string; lines: readonly string[] }>) {

@@ -337,6 +337,8 @@ The player shows a picture of a move, and its steps, when the app has an open on
 
 **With none.** A move with no match, or one whose picture has not been fetched, shows as it does today. Nothing waits on wger: a fetch that fails leaves the copy kept, and the server tries again the next week.
 
+**The checked list is a workout's, not the only source.** The list above is still the one place a workout's picture of a move comes from. Since [PRD-006](PRD-006-THE-MOVES-LIBRARY.md), the moves library shows every move of Fourteen's own copy of wger, with pictures chosen by rule rather than looked at by eye (not made by a model, a licence on the list, the copy's own origin), each with its credit; and a workout's move whose name the library has links to its page there.
+
 - [ ] Every picture and every steps text shown has its credit, and a test fails on a credit with no licence
 - [ ] The phone makes no call outside Fourteen's server (`check:routes` and the existing outside-link rules)
 - [ ] A new name in the list is a pull request, read by eye

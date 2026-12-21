@@ -21,7 +21,8 @@ export const CLAIM_MS = 50_000;
 /** How long nothing is asked for once wger has turned a call away. */
 export const TURNED_AWAY_MS = DAY_MS;
 
-const turnedAway = (error: WgerError): boolean =>
+/** wger said no (401, 403, 429 or a 5xx): ask nothing more for a while. The library's job reads it too. */
+export const turnedAway = (error: WgerError): boolean =>
   error.kind === 'refused' && error.status !== null && (error.status === 401 || error.status === 403 || error.status === 429 || error.status >= 500);
 
 type Deps = Pick<AppDeps, 'moves' | 'log'>;

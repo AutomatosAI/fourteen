@@ -112,6 +112,8 @@ export const GROUP_DATA: Readonly<Record<KeyFamilyName, GroupDataRule>> = Object
   book: { leave: bookWithoutGroup, block: bookWithout },
   /** How to do a move is about no person, but its key names the moves of the group's workouts. */
   moves: REMOVE,
+  /** The moves library: every move, in no group and about no person. */
+  library: KEEP,
   /** A recipe's figure: numbers about a dish, in no group and about no person. */
   recipeFigure: KEEP,
   /** The person's own, the same in every group (PRD-004 US-411): leaving one leaves them. */

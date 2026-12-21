@@ -31,8 +31,9 @@ had, photos, and steps, sleep and heart rate. PRD-003 is the full app: up to fiv
 coach may see, the way-out card, the chat live, the widgets and the store's age signal. PRD-004 is the
 week ahead: the week plan and the group's week, big nights, Chef's dinners and shopping list, Trainer's
 programmes, training now, how to do a move, the week's picture, leagues between groups, the group's
-goal, and the weekly marks (a count of what is used, with no person in it). Anything past it (real
-trainers first) only on the owner's word.
+goal, and the weekly marks (a count of what is used, with no person in it). PRD-005 is the catalogue
+(Fourteen's own copy of wger, the coaches reading it, calories per dish); PRD-006 the moves library.
+Anything past it (real trainers first) only on the owner's word.
 
 ## The rule
 
@@ -111,7 +112,7 @@ No Automatos address, key, token or workspace id is ever in the app.
 ```
 app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join,your-targets,health},
                       (app)/(tabs)/{today,group,boards,coaches,me}, coaches/[coach], coaches/memories,
-                      coaches/{workouts,recipes}/{index,ask}, coaches/book/[id], (app)/workout (the player),
+                      coaches/{workouts,recipes}/{index,ask}, coaches/book/[id], coaches/moves/{index,[id]}, (app)/workout (the player),
                       group/settings, me/settings, invite/[code], health-privacy (Health Connect's privacy link)
 src/api/              the one API client: the bearer, the error taxonomy, the one retry after a 401 (reauth.ts)
 src/auth/             AuthRoot (ClerkProvider), the sign-up/sign-in screens and machine, providers/ (the seam, Clerk)
@@ -134,6 +135,7 @@ src/dinners/          Chef's week of dinners and its shopping list (ticks kept o
 src/programmes/       Trainer's programmes: the sessions in turn, the steps kept on the phone only, the next session
 src/training-now/     "Training now" on Today, and telling the group when a workout starts (off until turned on)
 src/moves/            how to do a move: its picture and steps from the server, with who made them
+src/library/          the moves library (PRD-006): every move in Fourteen's copy of wger, searched by name, muscle and kit, each with its credit
 src/recipe-figures/   a recipe's calories and protein a portion (PRD-005), worked out by the server; Show calories on recipes, kept on the phone
 src/wrapped/          the week's picture for the share sheet, from what the group already sees
 src/league/           leagues between groups: the League view on Boards, its code, Count me in

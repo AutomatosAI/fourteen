@@ -25,6 +25,8 @@ import { createGet } from './moves/transport.js';
 import { createWger } from './moves/wger.js';
 import { createCatalogue } from './catalogue/client.js';
 import { createFoodStore } from './catalogue/store.js';
+import { createLibraryCopy } from './library/client.js';
+import { createLibraryStore } from './library/store.js';
 import { pgDb } from './people/db.js';
 import { createEraseStore } from './people/erase-store.js';
 import { createActivityStore } from './activity/store.js';
@@ -70,6 +72,16 @@ function startJobs(deps: AppDeps): NodeJS.Timeout {
   return timer;
 }
 
+/** What reads wger or Fourteen's copy of it: the pictures of the moves, the foods and the moves library. */
+function fromWger(settings: Settings, db: ReturnType<typeof pgDb>): Pick<AppDeps, 'moves' | 'catalogue' | 'library'> {
+  const copy = settings.catalogueUrl;
+  return {
+    moves: { list: LISTED_MOVES, store: createMoveStore(db), wger: createWger({ baseUrl: settings.wgerBaseUrl, get: createGet() }) },
+    catalogue: { store: createFoodStore(db), client: copy === null ? null : createCatalogue({ baseUrl: copy, get: createGet() }) },
+    library: { store: createLibraryStore(db), copy: copy === null ? null : createLibraryCopy({ baseUrl: copy, get: createGet() }) },
+  };
+}
+
 function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.ProcessEnv, live: Live): AppDeps {
   return {
     store: createStore(db),
@@ -98,11 +110,7 @@ function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.Pro
     activity: createActivityStore(db),
     training: createTrainingStore(db),
     usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
-    moves: { list: LISTED_MOVES, store: createMoveStore(db), wger: createWger({ baseUrl: settings.wgerBaseUrl, get: createGet() }) },
-    catalogue: {
-      store: createFoodStore(db),
-      client: settings.catalogueUrl === null ? null : createCatalogue({ baseUrl: settings.catalogueUrl, get: createGet() }),
-    },
+    ...fromWger(settings, db),
     leagues: createLeagueStore(db, createDayStore(db)),
     goals: createGoalStore(db),
     erasing: createEraseStore(db),

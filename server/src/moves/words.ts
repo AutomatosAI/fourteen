@@ -61,6 +61,15 @@ export function stepsOf(html: string): readonly string[] | null {
   return breaksWordRules(lines) ? null : lines;
 }
 
+/** Words from outside (a move's name, a muscle, a kind of kit) as one line of plain text; null when
+ * nothing is left, or more than `max` characters are. */
+export function plainLineOf(text: string, max: number): string | null {
+  if (text.length > HTML_MAX_CHARS) return null;
+  const line = oneLineOf(plainOf(text));
+  const length = [...line].length;
+  return length === 0 || length > max ? null : line;
+}
+
 /** Who made it, on one line of plain text; "wger contributors" when wger names nobody. */
 export function authorOf(text: string | null | undefined): string {
   const characters = [...oneLineOf(plainOf((text ?? '').slice(0, HTML_MAX_CHARS)))];

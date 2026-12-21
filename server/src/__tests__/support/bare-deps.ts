@@ -12,6 +12,7 @@ import { createLogger } from '../../logger.js';
 import { createLater } from '../../later.js';
 import { createMoveStore } from '../../moves/store.js';
 import { createFoodStore } from '../../catalogue/store.js';
+import { createLibraryStore } from '../../library/store.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createActivityStore } from '../../activity/store.js';
 import { createTrainingStore } from '../../training/store.js';
@@ -65,6 +66,7 @@ export function bareDeps(db: TestDb): AppDeps {
     usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
     moves: { list: [], store: createMoveStore(db), wger: { exercise: () => Promise.reject(new Error('not in this test')) } },
     catalogue: { store: createFoodStore(db), client: null },
+    library: { store: createLibraryStore(db), copy: null },
     leagues: createLeagueStore(db, createDayStore(db)),
     goals: createGoalStore(db),
     erasing: createEraseStore(db),

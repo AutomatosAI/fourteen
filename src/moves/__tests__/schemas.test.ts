@@ -13,7 +13,23 @@ describe('one move', () => {
       source: SOURCE,
       picture: { ...PICTURE, credit: SA3 },
       steps: { lines: STEPS, credit: SA4 },
+      library: null,
     });
+  });
+
+  it('carries the moves library’s move it opens, and is kept for that alone', () => {
+    expect(moveHelpOf(answered({ library: 3 }))?.library).toBe(3);
+    const none = { picture: null, steps: null, source: SOURCE };
+    expect(moveHelpOf(answered({ picture: null, steps: null, credit: none, library: 3 }))).toEqual({
+      name: 'Goblet squat',
+      source: SOURCE,
+      picture: null,
+      steps: null,
+      library: 3,
+    });
+    for (const library of [0, -1, 1.5, '3', 2_147_483_648]) {
+      expect(moveHelpOf(answered({ credit: none, library }))).toBeNull();
+    }
   });
 
   it('may have only one of the two', () => {

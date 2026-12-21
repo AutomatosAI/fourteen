@@ -14,6 +14,8 @@ import { createLater } from '../../later.js';
 import { createMoveStore } from '../../moves/store.js';
 import { createFoodStore } from '../../catalogue/store.js';
 import type { Catalogue } from '../../catalogue/client.js';
+import type { LibraryCopy } from '../../library/client.js';
+import { createLibraryStore } from '../../library/store.js';
 import { createHub, createLiveStore, type HubTuning } from '../../live/index.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createActivityStore } from '../../activity/store.js';
@@ -86,6 +88,8 @@ export type HarnessOptions = Partial<
     moves?: Partial<Pick<AppDeps['moves'], 'list' | 'wger'>>;
     /** The food catalogue's copy; none (CATALOGUE_URL not set) unless set. */
     catalogue?: Catalogue;
+    /** The moves library's copy; none (CATALOGUE_URL not set) unless set. */
+    library?: LibraryCopy;
     /** A person's reports an hour (REPORTS_PER_HOUR); 10 unless set. */
     reportsPerHour?: number;
     /** The live chat's hub tuning; its wakes are 1 ms apart unless set. */
@@ -138,6 +142,12 @@ const movesOf = (options: HarnessOptions, db: TestDb): AppDeps['moves'] => ({
   list: options.moves?.list ?? [],
   store: createMoveStore(db),
   wger: options.moves?.wger ?? { exercise: () => Promise.reject(new Error('no wger in this test')) },
+});
+
+/** The moves library the test sets: its store, and no copy (CATALOGUE_URL not set) unless it does. */
+const libraryOf = (options: HarnessOptions, db: TestDb): AppDeps['library'] => ({
+  store: createLibraryStore(db),
+  copy: options.library ?? null,
 });
 
 export const bearer = (token: string): Record<string, string> => ({ authorization: `Bearer ${token}` });
@@ -207,6 +217,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
     moves: movesOf(options, db),
     catalogue: { store: createFoodStore(db), client: options.catalogue ?? null },
+    library: libraryOf(options, db),
     leagues: createLeagueStore(db, createDayStore(db)),
     goals: createGoalStore(db),
     erasing: createEraseStore(db),

@@ -45,6 +45,7 @@ import { deleteCheckInPhoto, deletePhoto, getPhoto, postChatPhoto, putCheckInPho
 import { postPhoto } from '../photos/upload.js';
 import { getMovePicture, postMoveLookup } from '../moves/routes.js';
 import { postRecipeFigures } from '../catalogue/routes.js';
+import { getLibraryFilters, getLibraryMove, postLibrarySearch } from '../library/routes.js';
 import { deleteWeekPlanDay, getWeekPlan, postWeekProposal, putWeekPlan } from './week-plan.js';
 import { getBoards, getMyDays, getToday } from './today.js';
 import { deleteWeightShare, putWeightShare } from './weight-share.js';
@@ -189,11 +190,15 @@ function photoRoutes(deps: AppDeps, chat: AppDeps & Readonly<{ reads: ReturnType
   ];
 }
 
-/** PRD-004 US-414: pictures of the moves, from the copy this server keeps. A read, so no write limit. */
+/** PRD-004 US-414: pictures of the moves, and PRD-006's library, from what this server keeps. Reads, so no write limit. */
 function moveRoutes(deps: AppDeps): readonly V1Route[] {
   return [
     { method: 'POST', path: '/v1/moves/lookup', gated: true, handler: postMoveLookup(deps) },
     { method: 'GET', path: '/v1/moves/pictures/:id', gated: true, handler: getMovePicture(deps) },
+    // PRD-006: the moves library, every move of the copy kept here. Reads; filters before the id.
+    { method: 'POST', path: '/v1/moves/library/search', gated: true, handler: postLibrarySearch(deps) },
+    { method: 'GET', path: '/v1/moves/library/filters', gated: true, handler: getLibraryFilters(deps) },
+    { method: 'GET', path: '/v1/moves/library/:id', gated: true, handler: getLibraryMove(deps) },
     // PRD-005 US-506: a recipe's figure a portion, from the catalogue's values. Numbers only; a read.
     { method: 'POST', path: '/v1/recipe-figures', gated: true, handler: postRecipeFigures(deps) },
   ];

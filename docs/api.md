@@ -1585,20 +1585,90 @@ Body `{ "names": ["Goblet squat"] }`: 1 to 36 names, each 1 to 60 characters. A 
           "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/deed.en"
         },
         "source": "https://wger.de/en/exercise/…/view"
-      }
+      },
+      "library": 75
     }
   ]
 }
 ```
 
-- `name` is the name as it was asked, each answered once. A name with no match, or with nothing kept for it yet, is left out.
+- `name` is the name as it was asked, each answered once. A name with no match, or with nothing kept for it yet and no move in [the moves library](#the-moves-library), is left out.
+- `library` is the moves library's number for the move the name means, or `null` (PRD-006 US-605): for a name on the list, the exercise the list gives it, when the library has it; for any other, a library move of the same name, compared as above, never one that is only near (of two, the one with a picture, then the lower number). A name with a library move and nothing kept from the list is in the answer with `picture` and `steps` `null` and their credits `null`, and `source` the library move's page. An older server sends no `library`.
 - `picture` and `steps` are each `null` when there is none, and then so is its credit. One is never sent without its credit.
 - `author` is plain text, at most 300 characters (a longer one cut with "…"), and "wger contributors" when wger names nobody. `steps` is 1 to 20 lines of plain text, each at most 1,000 characters. The app shows both as text and opens nothing from them.
 - `400 invalid_request` for any other body. No group is needed, and no name asked for is kept or logged.
 
 ### `GET /v1/moves/pictures/{id}`
 
-The picture as wger sent it: `200` with `Content-Type: image/jpeg` or `image/png`, at most 1 MiB and 800 pixels a side, and the other headers `GET /v1/photos/{id}` has. Any signed-in person who has agreed to the wording may read it. An `id` stands for the same bytes for as long as it is served: a new picture has a new one. `404 picture_not_found` for any other id.
+The picture as wger sent it: `200` with `Content-Type: image/jpeg` or `image/png`, at most 1 MiB and 800 pixels a side, and the other headers `GET /v1/photos/{id}` has. Any signed-in person who has agreed to the wording may read it. An `id` stands for the same bytes for as long as it is served: a new picture has a new one. `404 picture_not_found` for any other id. It serves the list's pictures and [the moves library's](#get-v1moveslibraryid) alike.
+
+## The moves library
+
+Every move in Fourteen's own copy of wger (PRD-006), to browse and search without a coach. The server reads the copy (`CATALOGUE_URL`) a page at a time and keeps each move that may be shown: its English name, its muscles, the muscles it works besides, its kit, its steps and the credit of each, under a licence on the list above, with markup taken out and the book's word rules held, and a picture wger does not mark as made by a model. A round of reading starts about once a week; a move the copy no longer gives is deleted at its end. The app never calls the copy, and nothing about a person is sent to it: only a page's offset and a picture's address. With `CATALOGUE_URL` not set the library is empty and nothing is read. None of it needs a group, and none of it is about a person.
+
+### `POST /v1/moves/library/search`
+
+Body `{ "search": "squat", "muscle": "Quads", "kit": "Barbell", "from": 0 }`, each optional: `search` up to 60 characters or `null`, `muscle` and `kit` 1 to 60 or `null`, `from` a whole number 0 to 5,000 (0 when left out). A body, as the search is the person's own words, which belong in no address or log.
+
+```json
+{
+  "moves": [
+    {
+      "id": 75,
+      "name": "Goblet squat",
+      "muscles": ["Quads"],
+      "kit": ["Kettlebell"],
+      "picture": true
+    }
+  ],
+  "next": 40
+}
+```
+
+- The moves by name, 40 at a time, from `from`; `next` is where the next page starts, `null` after the last.
+- `search` is found anywhere in a name, compared trimmed, one space between words and in lower case; a `%`, `_` or `\` is a character, never a pattern. Blank is no search.
+- `muscle` matches a move that works it mainly or besides; `kit` a move that names it. Each must be a value as `GET /v1/moves/library/filters` gives it.
+- `picture` says the move has a picture to show; `muscles` and `kit` may be empty. All of it is plain text, shown as text.
+- `400 invalid_request` for any other body. Nothing searched for is kept or logged.
+
+### `GET /v1/moves/library/filters`
+
+`{ "muscles": ["Abs", "Biceps", …], "kit": ["Barbell", "Bench", …] }`: every muscle (mainly or besides) and kind of kit the library's moves name, each once, in order, at most 100 of each.
+
+### `GET /v1/moves/library/{id}`
+
+`{id}` is the move's number from the search.
+
+```json
+{
+  "move": {
+    "id": 75,
+    "name": "Goblet squat",
+    "muscles": ["Quads"],
+    "also": ["Glutes"],
+    "kit": ["Kettlebell"],
+    "picture": { "id": "…", "width": 400, "height": 300 },
+    "steps": ["Hold it at your chest.", "Sit down between your knees."],
+    "credit": {
+      "picture": {
+        "author": "Everkinetic",
+        "licence": "CC-BY-SA 4",
+        "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/deed.en"
+      },
+      "words": {
+        "author": "wger contributors",
+        "licence": "CC-BY-SA 3",
+        "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
+      },
+      "source": "https://…/en/exercise/75/view"
+    }
+  }
+}
+```
+
+- `words` is the credit of the move's name and steps, always there; `picture` and its credit are `null` together. `steps` is `null` when the move has none that may be used, as for the list's.
+- The first time anyone opens a move whose picture is not kept yet, the server reads it from the copy, checks it as it checks the list's, and keeps it; [`GET /v1/moves/pictures/{id}`](#get-v1movespicturesid) then serves it. A picture the copy cannot give makes `picture` `null` this time; it is asked for again next time.
+- `404 not_found` for a move the library does not have, and for an `id` that is not a whole number from 1.
 
 ## A recipe's figure
 

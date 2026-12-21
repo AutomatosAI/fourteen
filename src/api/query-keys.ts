@@ -47,6 +47,11 @@ export const queryKeys = Object.freeze({
   book: (groupId?: string) => withGroup(['book'], groupId),
   /** POST /v1/moves/lookup: the pictures and steps there are for these moves (src/moves/routes.ts). */
   moves: (names: readonly string[]) => Object.freeze(['moves', ...names]),
+  /**
+   * The moves library (src/library/routes.ts): a search by its words and filters, the filters, or one
+   * move by its number. About no person and no group.
+   */
+  library: (segments: readonly string[]) => Object.freeze(['library', ...segments]),
   /** POST /v1/recipe-figures: a recipe's figure, by its portions and foods (src/recipe-figures). */
   recipeFigure: (ask: readonly string[]) => Object.freeze(['recipe-figure', ...ask]),
   /** GET /v1/dinners/{week}: the person's dinners for a week, by its Monday (src/dinners). */
@@ -75,6 +80,7 @@ export type KeyFamilyName =
   | 'blocks'
   | 'book'
   | 'moves'
+  | 'library'
   | 'recipeFigure'
   | 'dinners'
   | 'programmes'
@@ -109,7 +115,8 @@ type KeyFamily = {
  * about a dish and no person (src/recipe-figures). So is
  * the week plan, to see who is in with no signal; a big night kept as "Just me" is never in it
  * (src/big-nights/nights.ts). The league's table is kept as the boards are; its
- * code is only shown from an answer read since the app opened (src/league/LeagueView.tsx).
+ * code is only shown from an answer read since the app opened (src/league/LeagueView.tsx). The moves
+ * library is not kept: it is a thousand moves to browse, read again when it is opened (src/library).
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -125,6 +132,7 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   blocks: { pattern: ['blocks'], persist: false },
   book: { pattern: ['book'], persist: true },
   moves: { pattern: ['moves'], persist: true },
+  library: { pattern: ['library'], persist: false },
   recipeFigure: { pattern: ['recipe-figure'], persist: true },
   dinners: { pattern: ['dinners'], persist: true },
   programmes: { pattern: ['programmes'], persist: true },

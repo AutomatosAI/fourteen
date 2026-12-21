@@ -32,6 +32,7 @@ import { postChatMessage } from '../../chat/api';
 import { postChatPhoto } from '../../chat/photo-api';
 import { putCheckInPhoto, uploadPhoto } from '../../photos/api';
 import { preparedForTest } from '../../photos/__tests__/prepared';
+import { searchLibrary } from '../../library/api';
 import { lookUpMoves } from '../../moves/api';
 import { askFigure } from '../../recipe-figures/api';
 import { setPlan } from '../../plans/api';
@@ -289,6 +290,8 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
     }),
   // PRD-004: how to do a workout's moves, asked for by their names alone
   (client) => lookUpMoves(client, ['Goblet squat', 'Plank']),
+  // PRD-006: the moves library's search, its words and two filters, about no person
+  (client) => searchLibrary(client, { search: 'squat', muscle: 'Quads', kit: 'Barbell' }, 40),
   // PRD-005 US-506: a recipe's figure, asked for by its portions and foods' numbers alone
   (client) => askFigure(client, { serves: 2, foods: [{ id: 12345, grams: 200 }] }),
   // PRD-004 US-411: a programme asked for by choices and a line, and kept as Trainer wrote it

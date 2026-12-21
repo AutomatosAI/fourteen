@@ -2,10 +2,11 @@
 // the consent gate. They are no person's, so no group is named and nothing of the caller is read.
 //
 // POST /v1/moves/lookup          { names } → the moves Fourteen has a picture or steps for, each with
-//                                its credit (a body, not a query: names may come from a draft)
-// GET  /v1/moves/pictures/{id}   the picture
+//                                its credit, and the moves library's move each name means (PRD-006
+//                                US-605; a body, not a query: names may come from a draft)
+// GET  /v1/moves/pictures/{id}   the picture: the checked list's, or the library's (library/)
 //
-// Both answer from the copy this server keeps (moves/job.ts): nothing here calls wger.
+// Both answer from what this server keeps (moves/job.ts, library/job.ts): nothing here calls wger.
 
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -13,6 +14,8 @@ import { z } from 'zod';
 import type { AppDeps } from '../deps.js';
 import { bodyOf } from '../http/body.js';
 import { Failure } from '../http/failure.js';
+import { libraryMatchOf } from '../library/match.js';
+import type { Named } from '../library/reads.js';
 import { MOVE_NAME_MAX, moveKeyOf } from './list.js';
 import { licenceAddressOf } from './licences.js';
 import type { KeptMove, KeptPicture } from './store.js';
@@ -27,6 +30,7 @@ const PictureId = z.uuid();
 const pictureNotFound = (): Failure => new Failure(404, 'picture_not_found', "That picture isn't here.");
 
 type Deps = Pick<AppDeps, 'moves'>;
+type LookupDeps = Pick<AppDeps, 'moves' | 'library'>;
 
 export type CreditView = Readonly<{ author: string; licence: string; licenceUrl: string }>;
 
@@ -34,7 +38,7 @@ type Shown<T> = Readonly<{ what: T; credit: CreditView }>;
 
 /** What is kept, with its credit as the licence asks for it. One whose licence has no address here
  * has no credit, so it is not shown. */
-function credited<T extends Credited>(kept: T | null): Shown<T> | null {
+export function credited<T extends Credited>(kept: T | null): Shown<T> | null {
   const licenceUrl = kept === null ? null : licenceAddressOf(kept.licence);
   if (kept === null || licenceUrl === null) return null;
   return { what: kept, credit: { author: kept.author, licence: kept.licence, licenceUrl } };
@@ -56,19 +60,27 @@ export function moveView(asked: string, kept: KeptMove) {
   };
 }
 
-export function postMoveLookup(deps: Deps) {
+type MoveView = NonNullable<ReturnType<typeof moveView>>;
+
+/** One name's answer: what is kept for it, and the library's move it means; nothing with neither. */
+function answerOf(name: string, view: MoveView | null, library: Named | null) {
+  if (view !== null) return [{ ...view, library: library?.id ?? null }];
+  if (library === null) return [];
+  return [{ name, picture: null, steps: null, credit: { picture: null, steps: null, source: library.source }, library: library.id }];
+}
+
+export function postMoveLookup(deps: LookupDeps) {
   return async (req: Request, res: Response): Promise<void> => {
     const asked = [...new Set(bodyOf(LookupBody, req).names)];
     const byKey = new Map(deps.moves.list.map((row) => [moveKeyOf(row.name), row.wger]));
-    const listed = asked.flatMap((one) => {
-      const exercise = byKey.get(moveKeyOf(one));
-      return exercise === undefined ? [] : [{ asked: one, exercise }];
-    });
-    const kept = await deps.moves.store.kept([...new Set(listed.map((one) => one.exercise))]);
+    const listed = asked.map((one) => ({ asked: one, exercise: byKey.get(moveKeyOf(one)) }));
+    const exercises = [...new Set(listed.flatMap(({ exercise }) => (exercise === undefined ? [] : [exercise])))];
+    const kept = await deps.moves.store.kept(exercises);
+    const found = await deps.library.store.named([...new Set(asked.map(moveKeyOf))], exercises);
     const moves = listed.flatMap(({ asked: one, exercise }) => {
-      const found = kept.get(exercise);
-      const view = found === undefined ? null : moveView(one, found);
-      return view === null ? [] : [view];
+      const keptOne = exercise === undefined ? undefined : kept.get(exercise);
+      const view = keptOne === undefined ? null : moveView(one, keptOne);
+      return answerOf(one, view, libraryMatchOf(one, exercise, found));
     });
     res.status(200).json({ moves });
   };
