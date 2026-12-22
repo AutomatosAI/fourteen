@@ -52,6 +52,8 @@ export const routes = Object.freeze({
    */
   week: '/today/week',
   group: '/group',
+  /** A group's shared dinners and one list (PRD-009 US-904), pushed on Group's stack. */
+  groupDinners: '/group/dinners',
   boards: '/boards',
   coaches: '/coaches',
   me: '/me',

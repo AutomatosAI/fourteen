@@ -8,6 +8,7 @@ import { View } from 'react-native';
 
 import { BOOK_COPY } from '../book/strings';
 import { COACH_NAME } from '../coaches/strings';
+import { ShareWeek } from '../group-dinners/ShareWeek';
 import { useOneAtATime } from '../lib/one-at-a-time';
 import { useTokens } from '../styles/theme';
 import { Button, SegmentedControl, Sheet, Text, useToast } from '../ui';
@@ -100,6 +101,7 @@ export function KeptView({ week, dinners, tonight, onPlanAgain }: KeptViewProps)
       ) : (
         <ShoppingList week={week} dinners={dinners} />
       )}
+      <ShareWeek week={week} />
       <View style={{ gap: spacing.space2 }}>
         <Button label={DINNERS_COPY.planAgain} variant="outline" onPress={onPlanAgain} fullWidth />
         <Button

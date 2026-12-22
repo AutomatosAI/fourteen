@@ -6,6 +6,7 @@
 
 import Check from 'lucide-react-native/icons/check';
 import Share2 from 'lucide-react-native/icons/share-2';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTokens } from '../styles/theme';
@@ -22,14 +23,15 @@ const TICK = 22;
 const ROW_LEAST = 56;
 const WORDS_LEVEL = 2;
 
-function TickRow({ item, ticked, onPress }: TickRowProps) {
+/** One thing to tick. A group's list draws it too (src/group-dinners), with who ticked it. */
+export function TickRow({ item, ticked, onPress, label, trailing }: TickRowProps) {
   const { colours, radii, spacing } = useTokens();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: ticked }}
-      accessibilityLabel={item.words}
+      accessibilityLabel={label ?? item.words}
       style={[styles.row, { gap: spacing.space4, paddingVertical: spacing.space2 }]}
     >
       <View
@@ -51,11 +53,19 @@ function TickRow({ item, ticked, onPress }: TickRowProps) {
       >
         {item.words}
       </Text>
+      {trailing}
     </Pressable>
   );
 }
 
-type TickRowProps = Readonly<{ item: ListItem; ticked: boolean; onPress: () => void }>;
+export type TickRowProps = Readonly<{
+  item: Pick<ListItem, 'words'>;
+  ticked: boolean;
+  onPress: () => void;
+  /** VoiceOver's name when the row says more than the thing. */
+  label?: string;
+  trailing?: ReactNode;
+}>;
 
 export type ShoppingListProps = Readonly<{ week: string; dinners: Dinners }>;
 
