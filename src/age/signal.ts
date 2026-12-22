@@ -30,11 +30,14 @@ export type AgeDecision = 'under-18' | 'no-answer' | 'carry-on';
 const isAge = (value: number | null): value is number =>
   value !== null && Number.isFinite(value) && value >= 0;
 
-/** The one rule: under 18 only when the store says the top of the person's range is under 18. */
+/**
+ * The one rule: under 18 only when the store says the top of the person's range is under 18. A range
+ * that starts at 18 is an adult's whatever its top, so that is read first.
+ */
 export function decideAge(reading: AgeReading): AgeDecision {
   if (reading.kind !== 'range') return 'no-answer';
-  if (isAge(reading.upperBound) && reading.upperBound < ADULT_AGE) return 'under-18';
   if (isAge(reading.lowerBound) && reading.lowerBound >= ADULT_AGE) return 'carry-on';
+  if (isAge(reading.upperBound) && reading.upperBound < ADULT_AGE) return 'under-18';
   return 'no-answer';
 }
 

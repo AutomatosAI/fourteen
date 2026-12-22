@@ -18,8 +18,13 @@ afterEach(() => {
 });
 
 describe('on iPhone: Apple’s Declared Age Range', () => {
-  it('under 18: the range’s top is under 18, so the app stops', async () => {
-    const request = vi.fn(async () => ({ lowerBound: 13, upperBound: 17 }));
+  it.each([
+    ['the gate above the person, as its reference says', { upperBound: 18 }],
+    ['the last age of the range, as its sample code and sandbox say', { upperBound: 17 }],
+    ['the last age of a range the law sets', { lowerBound: 16, upperBound: 17 }],
+    ['the last age of a younger range', { lowerBound: 13, upperBound: 15 }],
+  ])('under 18: Apple’s upper bound is %s, and the app stops', async (_what, answer) => {
+    const request = vi.fn(async () => answer);
     const reading = await readApple('26.1', request);
     expect(request).toHaveBeenCalledWith({ threshold1: 18 });
     expect(decideAge(reading)).toBe('under-18');
@@ -28,6 +33,11 @@ describe('on iPhone: Apple’s Declared Age Range', () => {
   it('18 and over: Apple answers 18 with no top, and the app carries on', async () => {
     const reading = await readApple('26.0', async () => ({ lowerBound: 18 }));
     expect(reading).toEqual({ kind: 'range', lowerBound: 18, upperBound: null });
+    expect(decideAge(reading)).toBe('carry-on');
+  });
+
+  it('18 and over: a range that starts at 18 is an adult’s, whatever its top', async () => {
+    const reading = await readApple('26.0', async () => ({ lowerBound: 18, upperBound: 18 }));
     expect(decideAge(reading)).toBe('carry-on');
   });
 
@@ -65,6 +75,11 @@ describe('on Android: Google’s Play Age Signals', () => {
   it('under 18: a supervised account in a range under 18 stops the app', async () => {
     const reading = await readGoogle(async () => ({ lowerBound: 13, upperBound: 15 }));
     expect(decideAge(reading)).toBe('under-18');
+  });
+
+  it('Google’s top is the last age of the range, read as it is: up to 18 is not under 18', async () => {
+    const reading = await readGoogle(async () => ({ lowerBound: 16, upperBound: 18 }));
+    expect(decideAge(reading)).toBe('no-answer');
   });
 
   it('18 and over: a verified adult carries on', async () => {
