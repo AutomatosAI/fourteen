@@ -30,7 +30,7 @@ Get fit with your mates: dry days and sessions, scored weekly. Win the crown.
 
 ### Full description
 
-Limit 4,000 (this text: 3,290 characters). The Android text names Health Connect; the App Store's
+Limit 4,000 (this text: 3,375 characters). The Android text names Health Connect; the App Store's
 names Apple Health. Physio and Sleep show in the app only once the server has their agents set
 (PRD-003 US-304): until then, say "THREE AI COACHES" and drop their two lines, in both stores.
 
@@ -75,7 +75,7 @@ THINKING ABOUT A DRINK?
 
 PRIVATE BY DESIGN
 - Your weight in kilos, if you switch it on, is kept on your phone only. If you choose, your group sees only the change since the season began, as a percent.
-- If you choose, Auto, Trainer, Physio and Sleep get your week's averages from Health Connect with your private messages to them. Never your weight, never Chef, never the group.
+- Nothing the app reads from Health Connect goes to a coach.
 - Your photos are kept for 90 days at most, and you can delete one at any time. A photo goes to a coach only when you send it to one.
 - Before anything is kept, the app tells you what goes where, and which AI companies run the coaches.
 - Delete all your data from Settings at any time.
@@ -87,6 +87,11 @@ WHO IT'S FOR
 
 Powered by Automatos AI.
 ```
+
+### Countries
+
+Every country Google Play offers except mainland China, which asks for separate declarations and
+approvals of its own (Play Console, "Production", "Countries / regions"; check the name on screen).
 
 ### Category and contact
 
@@ -124,8 +129,8 @@ Run a season of training and dry days with your friends. Scored every week, top 
 
 ### Description
 
-Limit 4,000 (this text: 3,284 characters). The same as Play's, with Apple Health for Health Connect,
-and the same rule for Physio and Sleep:
+Limit 4,000 (this text: 3,486 characters). The same as Play's, with Apple Health for Health Connect
+and the line on the week's averages, which only the iPhone offers, and the same rule for Physio and Sleep:
 
 ```text
 Fourteen is for a group of friends who want to get fit together. Start a group, send your mates the invite, and run a season of training and dry days. Every week is scored, and the top of the table takes the crown.
@@ -196,6 +201,9 @@ fitness,friends,group,dry,sober,workout,training,challenge,streak,leaderboard,co
 - **Support URL:** owed (see Play's contact above). Apple requires one.
 - **Privacy policy URL:** `https://<server>/privacy`.
 - **Copyright:** the owner's to fill in.
+- **Countries:** every country and region except mainland China, which asks for separate
+  declarations and approvals of its own (App Store Connect, "Pricing and Availability"; check the
+  name on screen). Google Play's are the same (above).
 - **iPad:** none: `ios.supportsTablet` is false (`app.json`), so only iPhone screenshots.
 
 ### Screenshots (App Store)

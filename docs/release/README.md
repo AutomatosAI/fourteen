@@ -29,7 +29,9 @@ What each store form is answered with, and the files that make each answer true:
   AI-generated content answer and Apple's age rating.
 - [health-declaration.md](health-declaration.md): Play's health apps declaration and the Health
   Connect permissions.
-- [store-listing.md](store-listing.md): names, descriptions, categories and the graphics to make.
+- [store-listing.md](store-listing.md): names, descriptions, categories, countries and the graphics to make.
+- [testflight-external.md](testflight-external.md): external TestFlight testers: the group, the beta
+  description, what to test, the review and the order of the steps.
 - [delete-requests.md](delete-requests.md): carrying out a delete request sent by email, the one
   way `/delete-account` offers without the app.
 
@@ -119,6 +121,9 @@ Apple ID on the prompt. Then commit the new `ascAppId` in `eas.json` (a native c
 moves the fingerprint) and run `first-release.mjs`, which finds the group and counts its testers.
 Never give eas an Apple ID password through a variable or a script: scripted sign-ins lock the
 Apple ID.
+
+**External testers** are another group, with Apple's review before the first build:
+[testflight-external.md](testflight-external.md).
 
 ## Signing and capabilities
 
