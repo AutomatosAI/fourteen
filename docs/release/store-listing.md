@@ -6,6 +6,11 @@ words; "Powered by Automatos AI"; 18 and over; no health claim (nothing about lo
 treating anything or curing drinking); no medical advice; nothing about plans or prices (the app
 sells nothing). Limits marked "check on screen" were not read in the consoles here.
 
+Keep the disclaimer under WHO IT'S FOR whole. Google asks a health app that is not a medical device to
+say so in its description, and to send people to a healthcare professional ([Health content and
+services](https://support.google.com/googleplay/android-developer/answer/12261419), read on 22
+December 2026). The App Store's text carries the same.
+
 ## Name
 
 Limit 30 on both stores.
@@ -30,7 +35,7 @@ Get fit with your mates: dry days and sessions, scored weekly. Win the crown.
 
 ### Full description
 
-Limit 4,000 (this text: 3,375 characters). The Android text names Health Connect; the App Store's
+Limit 4,000 (this text: 3,592 characters). The Android text names Health Connect; the App Store's
 names Apple Health. Physio and Sleep show in the app only once the server has their agents set
 (PRD-003 US-304): until then, say "THREE AI COACHES" and drop their two lines, in both stores.
 
@@ -44,7 +49,7 @@ YOUR DAY
 - Plan your week from a suggestion, and see which days your mates are in.
 - Mark a big night ahead, just for you or for the group to back you.
 - Follow a workout step by step, and write down the kilos you lifted. They stay on your phone.
-- See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Health Connect and are shown only to you.
+- See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Health Connect. Only you see them, unless you share your week's steps or distance with a group.
 - The group's owner can start a season on any day, with a warm-up first.
 - Two home-screen widgets: your week, and the pint button.
 
@@ -83,7 +88,7 @@ PRIVATE BY DESIGN
 WHO IT'S FOR
 - Adults, 18 and over.
 - This is for cutting out social drinking. If you drink heavily most days, talk to a doctor before you stop: stopping suddenly can be dangerous.
-- Fourteen is not medical advice.
+- Fourteen is not a medical device and does not diagnose, treat, cure or prevent any medical condition. For medical advice, diagnosis or treatment, ask a doctor or another healthcare professional.
 
 Powered by Automatos AI.
 ```
@@ -129,7 +134,7 @@ Run a season of training and dry days with your friends. Scored every week, top 
 
 ### Description
 
-Limit 4,000 (this text: 3,486 characters). The same as Play's, with Apple Health for Health Connect
+Limit 4,000 (this text: 3,703 characters). The same as Play's, with Apple Health for Health Connect
 and the line on the week's averages, which only the iPhone offers, and the same rule for Physio and Sleep:
 
 ```text
@@ -142,7 +147,7 @@ YOUR DAY
 - Plan your week from a suggestion, and see which days your mates are in.
 - Mark a big night ahead, just for you or for the group to back you.
 - Follow a workout step by step, and write down the kilos you lifted. They stay on your phone.
-- See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Apple Health and are shown only to you.
+- See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Apple Health. Only you see them, unless you share your week's steps or distance with a group.
 - The group's owner can start a season on any day, with a warm-up first.
 - Two home-screen widgets: your week, and the pint button.
 
@@ -181,7 +186,7 @@ PRIVATE BY DESIGN
 WHO IT'S FOR
 - Adults, 18 and over.
 - This is for cutting out social drinking. If you drink heavily most days, talk to a doctor before you stop: stopping suddenly can be dangerous.
-- Fourteen is not medical advice.
+- Fourteen is not a medical device and does not diagnose, treat, cure or prevent any medical condition. For medical advice, diagnosis or treatment, ask a doctor or another healthcare professional.
 
 Powered by Automatos AI.
 ```
