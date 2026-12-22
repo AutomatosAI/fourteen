@@ -100,8 +100,7 @@ describe('eas.json: the Android profiles', () => {
     });
   });
 
-  // A person rolls each one out, once the built file has been scanned. Until the app has been
-  // published once, Google takes nothing but drafts from EAS.
+  // A person rolls each one out, once the built file has been scanned.
   it('submits to each Play track as a draft', () => {
     expect(SUBMIT['play-internal']?.android).toEqual({ track: 'internal', releaseStatus: 'draft' });
     expect(SUBMIT['play-closed']?.android).toEqual({ track: 'alpha', releaseStatus: 'draft' });

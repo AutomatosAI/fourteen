@@ -145,12 +145,14 @@ number is.
    - Government apps, financial features, news: No.
 4. **The store listing.** "Grow", "Store presence", "Main store listing": the words and the list of
    graphics in [store-listing.md](store-listing.md).
-5. **The first upload, by hand.** Google takes API uploads only after the app's first release
-   exists. Run `npx eas-cli build --platform android --profile play-internal`, download the AAB
-   from the build's page, scan it as in (a4) (`scan-apk.mjs` reads an AAB too; PASS), then in Play
-   Console "Test and release", "Testing", "Internal testing", "Create new release", upload it. Play
-   App Signing is on by default: Google keeps the app signing key and the EAS keystore stays the
-   upload key.
+5. **The first upload.** The workflow can make it (step 9), once the service account is in place
+   (6): `eas submit` makes an app's first release itself, on the internal testing track ([Expo's
+   page](https://docs.expo.dev/submit/android/), read 22 December 2026). By hand works too and needs
+   no service account: run `npx eas-cli build --platform android --profile play-internal`, download
+   the AAB from the build's page, scan it as in (a4) (`scan-apk.mjs` reads an AAB too; PASS), then
+   in Play Console "Test and release", "Testing", "Internal testing", "Create new release", upload
+   it. Play App Signing is on by default: Google keeps the app signing key and the EAS keystore
+   stays the upload key.
 6. **The service account for submissions.** In Google Cloud (the project Play Console links, or a
    new one): "IAM & Admin", "Service accounts", create one, then "Keys", "Add key", JSON. In Play
    Console "Users and permissions", invite the service account's address with access to Fourteen:
@@ -313,8 +315,7 @@ three buttons where marked, in light and in dark, unless it says otherwise.
    would cut them off until their next native build. The other choice, a channel per destination,
    costs one update run per destination per change.
 2. **Every Play upload is a draft**, as in Automatos Go. A person rolls it out in Play Console, after
-   the scan; no workflow releases anything on its own. Until the app has been published once, Google
-   takes nothing but drafts from EAS.
+   the scan; no workflow releases anything on its own.
 3. **Play production updates are Android only.** No App Store production workflow exists yet.
 4. **No native ripple.** The shared primitives draw the same pressed colour on both platforms.
 5. **Clerk's native module is left out of the Android app** (`docs/native-modules.md`, Clerk on
