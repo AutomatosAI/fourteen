@@ -21,7 +21,7 @@ release audits (`src/release/__tests__/`), the scans of the built file (`scan-ip
 It fails on:
 
 - a **critical** or **high** finding nobody has answered;
-- a scan that did not see both phones, or that skipped a part;
+- a scan that did not see both phones, that skipped a part, or whose report is missing;
 - a waiver that no longer fits.
 
 **Medium** findings are advice: listed, never a failure. The run's summary page shows the verdict; the
