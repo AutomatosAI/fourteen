@@ -1,0 +1,25 @@
+{
+  "app": "Fourteen",
+  "platforms": ["ios", "android"],
+  "ships": [
+    "app.json",
+    "package.json",
+    "package-lock.json",
+    "index.ts",
+    "app",
+    "src",
+    "assets",
+    "shims",
+    "targets",
+    "ios",
+    "android"
+  ],
+  "leaves_out": ["src/about/licences.json"],
+  "native": [
+    "ios/Fourteen.xcodeproj/project.pbxproj",
+    "ios/Fourteen/Info.plist",
+    "ios/Fourteen/PrivacyInfo.xcprivacy",
+    "android/app/build.gradle",
+    "android/app/src/main/AndroidManifest.xml"
+  ]
+}

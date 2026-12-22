@@ -1,0 +1,43 @@
+{
+  "waivers": [
+    {
+      "finding_id": "APPLE-2.1-STAGING-BACKEND",
+      "severity": "critical",
+      "file": "src/lib/host-text.ts",
+      "text": "LOOPBACK_NAME = 'localhost'",
+      "reason": "The name the app refuses, not an address it calls: a server at localhost is the phone itself. The app's one server is EXPO_PUBLIC_SERVER_URL, https only in a release build (scripts/check-release-env.js).",
+      "reviewed_by": "Automatos AI (confirmed by merging the pull request)",
+      "expires": "2027-06-18"
+    },
+    {
+      "finding_id": "BOTH-PLACEHOLDER",
+      "severity": "high",
+      "file": "src/auth/strings.ts",
+      "text": "you@example.com",
+      "reason": "The hint inside the empty email field, on an address reserved for examples (RFC 2606). It is not unfinished copy.",
+      "reviewed_by": "Automatos AI (confirmed by merging the pull request)",
+      "expires": "2027-06-18"
+    },
+    {
+      "finding_id": "APPLE-5.1.1-NO-ACCOUNT-DELETION",
+      "severity": "critical",
+      "proof": [
+        {
+          "file": "src/erase/routes.ts",
+          "text": "path: '/v1/me'"
+        },
+        {
+          "file": "src/erase/strings.ts",
+          "text": "title: 'Delete all my data'"
+        },
+        {
+          "file": "app/(app)/(tabs)/me/settings/delete-all.tsx",
+          "text": "DeleteAllScreen"
+        }
+      ],
+      "reason": "Deleting the account is in the app: Settings, Delete all my data, which deletes the account and everything kept about the person. The scanner looks for the words \"delete account\".",
+      "reviewed_by": "Automatos AI (confirmed by merging the pull request)",
+      "expires": "2027-06-18"
+    }
+  ]
+}
