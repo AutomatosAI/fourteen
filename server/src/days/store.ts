@@ -27,7 +27,7 @@ import {
   type Targets,
   type TargetsFrom,
 } from '../scoring/index.js';
-import { CHECK_IN_COLUMNS, CheckInRow, checkInOf, UPSERT_CHECK_IN, UpsertedRow, type CheckInOutcome } from './check-in-rows.js';
+import { CHECK_IN_COLUMNS, checkInParams, CheckInRow, checkInOf, UPSERT_CHECK_IN, UpsertedRow, type CheckInOutcome } from './check-in-rows.js';
 import {
   answerDryEvery,
   checkInEvery,
@@ -151,8 +151,7 @@ async function recordCheckIn(
   at: Date,
   attempt = 1,
 ): Promise<Readonly<{ outcome: CheckInOutcome; checkIn: CheckIn }>> {
-  const params = [memberId, checkIn.date, checkIn.startedAt, checkIn.minutes, checkIn.type, checkIn.source, at];
-  const [written] = (await db.query(UPSERT_CHECK_IN, params)).rows;
+  const [written] = (await db.query(UPSERT_CHECK_IN, checkInParams(memberId, checkIn, at))).rows;
   if (written !== undefined) {
     const parsed = UpsertedRow.parse(written);
     return { outcome: parsed.inserted ? 'created' : 'replaced', checkIn: checkInOf(parsed) };

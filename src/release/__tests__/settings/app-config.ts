@@ -132,7 +132,9 @@ export const ANDROID_BLOCKED: readonly string[] = Object.freeze([
 // and what the person writes to the coaches and the group (OtherUserContent: private turns, group
 // posts, the pint button's press), and the photos the person chooses to add (US-209: to the group,
 // a check-in or Chef; redrawn without metadata, kept at most 90 days), all linked to the person,
-// for the app to work. Weight never leaves the phone: not collected.
+// for the app to work. Weight never leaves the phone: not collected. Since PRD-004: the money kept
+// that a person adds to a group's goal (OtherFinancialInfo) and the weekly marks, a count of what
+// is used (ProductInteraction).
 /** The manifest's full names for the data types listed by their suffixes, frozen. */
 const dataTypes = (names: readonly string[]): readonly string[] =>
   Object.freeze(names.map((name) => `NSPrivacyCollectedDataType${name}`));
@@ -149,11 +151,26 @@ export const LINKED_TYPES: readonly string[] = dataTypes([
   // ('EAS-Client-ID', expo-updates) is the same type and goes to Expo without the account; a type is
   // declared once, so as linked.
   'DeviceID',
+  'OtherFinancialInfo',
+  'ProductInteraction',
 ]);
 export const NOT_LINKED_TYPES: readonly string[] = dataTypes([]);
-// No analytics, no performance tracing, no location and no crash reporting: the app collects none.
+
+const APP_FUNCTIONALITY = 'NSPrivacyCollectedDataTypePurposeAppFunctionality';
+const ANALYTICS = 'NSPrivacyCollectedDataTypePurposeAnalytics';
+/** Every type is for App Functionality only, but for these. */
+export const DEFAULT_PURPOSES: readonly string[] = Object.freeze([APP_FUNCTIONALITY]);
+/**
+ * The weekly marks (PRD-004 US-416, US-417) are Analytics, and so is what they count: a check-in by
+ * hand and the dry question answered.
+ */
+export const PURPOSES_BY_TYPE: ReadonlyMap<string, readonly string[]> = new Map([
+  ['NSPrivacyCollectedDataTypeFitness', Object.freeze([APP_FUNCTIONALITY, ANALYTICS])],
+  ['NSPrivacyCollectedDataTypeHealth', Object.freeze([APP_FUNCTIONALITY, ANALYTICS])],
+  ['NSPrivacyCollectedDataTypeProductInteraction', Object.freeze([ANALYTICS])],
+]);
+// No performance tracing, no location and no crash reporting: the app collects none.
 export const NEVER_DECLARED: readonly string[] = dataTypes([
-  'ProductInteraction',
   'PerformanceData',
   'PreciseLocation',
   'CoarseLocation',

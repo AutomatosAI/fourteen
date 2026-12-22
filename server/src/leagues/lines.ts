@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 
 import { z } from 'zod';
 
+import type { LeagueCrownData } from '../chat/ahead-data.js';
 import { NEXT_SEQ } from '../chat/events-store.js';
 import type { Queryable } from '../people/db.js';
 import type { League, Team } from './read.js';
@@ -32,7 +33,7 @@ export async function joinedLines(tx: Queryable, groupIds: readonly string[], da
 }
 
 /** A week's crown in a group's timeline: the line's id; null when the group has one for that week already. */
-export async function crownLine(tx: Queryable, groupId: string, data: Readonly<{ week: string; teams: readonly string[] }>, at: Date): Promise<string | null> {
+export async function crownLine(tx: Queryable, groupId: string, data: LeagueCrownData, at: Date): Promise<string | null> {
   const written = await tx.query(
     `INSERT INTO chat_events (id, group_id, type, week_monday, data, created_at) VALUES ($1, $2, 'league_crown', $3, $4, $5)
      ON CONFLICT (group_id, week_monday) WHERE type = 'league_crown' AND removed_at IS NULL DO NOTHING

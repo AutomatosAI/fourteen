@@ -12,6 +12,9 @@ import { agreedSince, HEALTH_CONSENT_VERSION } from './store.js';
 
 export const healthConsentRequired = (): Failure => new Failure(403, 'health_consent_required', MESSAGES.healthConsentRequired);
 
+/** The week's averages from an Android phone: Health Connect's figures never go to a coach. */
+export const weekNotTaken = (): Failure => new Failure(403, 'week_not_taken', MESSAGES.weekNotTaken);
+
 /** Throws 403 health_consent_required unless the person agreed to the wording that names the figures. */
 export async function refuseWithoutHealthConsent(deps: Pick<AppDeps, 'consents'>, personId: PersonId): Promise<void> {
   if (!agreedSince(await deps.consents.recordedVersions(personId), HEALTH_CONSENT_VERSION)) throw healthConsentRequired();

@@ -8,7 +8,8 @@
 //
 // The claim is the week's row in league_crowns, written in the lines' own transaction, so a job run
 // twice, or on two servers, gives a crown once; it is written for a week with no crown too, so such a
-// week is never worked out again. The lines are what was true when it was given: the table
+// week is never worked out again. A crown that goes to other teams without what was read from Health
+// Connect marks its lines, so no coach is given them (chat/audience.ts). The lines are what was true when it was given: the table
 // (GET /v1/leagues/current) is worked out live, as the boards are. Weeks missed while no server ran
 // each get their line; only the latest is pushed. One league's failure never stops the others.
 
@@ -21,6 +22,7 @@ import { sendPushOnce } from '../push/send.js';
 import { crownLine } from './lines.js';
 import { lockEveryLine, lockGroups } from './locks.js';
 import { leagueById, teamsOf, type League, type Team } from './read.js';
+import type { LeagueTable } from './score.js';
 
 const DAY_MS = 86_400_000;
 const ISO_DATE = 10;
@@ -48,10 +50,10 @@ export async function weeksGiven(db: Db, leagueId: string): Promise<ReadonlySet<
   return new Set(found.rows.map((row) => MondayRow.parse(row).monday));
 }
 
-export type CrownAsk = Readonly<{ leagueId: string; week: string; /** The teamIds that took it; none for no crown. */ teams: readonly string[]; at: Date }>;
+export type CrownAsk = Readonly<{ leagueId: string; week: string; /** The teamIds that took it; none for no crown. */ teams: readonly string[]; /** It rests on Health Connect. */ healthConnect?: boolean; at: Date }>;
 
 /** Gives a week's crown, once: the lines of the teams that took it, or null when it was given already. */
-export function giveCrown(db: Db, { leagueId, week, teams: winners, at }: CrownAsk): Promise<readonly Crowned[] | null> {
+export function giveCrown(db: Db, { leagueId, week, teams: winners, healthConnect = false, at }: CrownAsk): Promise<readonly Crowned[] | null> {
   return db.transaction(async (tx) => {
     if ((await leagueById(tx, leagueId, true)) === null) return null;
     const claimed = await tx.query(
@@ -72,7 +74,7 @@ export function giveCrown(db: Db, { leagueId, week, teams: winners, at }: CrownA
     await lockEveryLine(tx, teams.map((team) => team.groupId));
     const crowned: Crowned[] = [];
     for (const team of teams) {
-      const itemId = await crownLine(tx, team.groupId, { week, teams: names }, at);
+      const itemId = await crownLine(tx, team.groupId, { week, teams: names, ...(healthConnect ? { healthConnect } : {}) }, at);
       if (itemId !== null && winners.includes(team.teamId)) crowned.push({ groupId: team.groupId, itemId });
     }
     return crowned;
@@ -84,10 +86,12 @@ type CrownDeps = Pick<AppDeps, 'leagues' | 'groups' | 'push' | 'later' | 'log' |
 async function giveCrownsOf(deps: CrownDeps, league: League, teams: readonly Team[], now: Date): Promise<void> {
   const weeks = await deps.leagues.weeksToGive(league, teams, now);
   if (weeks.length === 0) return;
-  const { crowns } = await deps.leagues.tableOf(league, teams, now);
+  const { table, forCoach } = await deps.leagues.tablesOf(league, teams, now);
+  const winnersIn = (from: LeagueTable, week: string): readonly string[] => from.crowns.find((crown) => crown.week === week)?.teams ?? [];
   for (const week of weeks) {
-    const winners = crowns.find((crown) => crown.week === week)?.teams ?? [];
-    const crowned = await deps.leagues.giveCrown({ leagueId: league.id, week, teams: winners, at: now });
+    const winners = winnersIn(table, week);
+    const healthConnect = [...winners].sort().join() !== [...winnersIn(forCoach, week)].sort().join();
+    const crowned = await deps.leagues.giveCrown({ leagueId: league.id, week, teams: winners, healthConnect, at: now });
     if (crowned === null || crowned.length === 0) continue;
     deps.log.info('league_crown.written', { count: crowned.length });
     if (week !== weeks.at(-1)) continue;

@@ -9,6 +9,11 @@
 //    gets its `round_up` line, once: the week's table as it stands, among the current members who
 //    have agreed to a wording the gate takes. Writing the line is the claim, so however many servers
 //    run, a week has one round-up. The ask to Auto is opened with it.
+// Auto is given nothing that rests on what was read from Health Connect (facts.ts, audience.ts): the
+// table's words are held against the same week worked out without it when the ask is sent, the league's
+// standing goes only when it is the same without it, and a crown line that needs it is marked, so no
+// coach is given it later.
+//
 // Then every ask that is due is claimed (one statement: the try counted, the next one 30 minutes
 // on) and sent: Auto posts in the room, with the facts in words and no figure (the week's table, and
 // the week ahead as it stands at that moment: ahead-facts.ts), under a key made of
@@ -27,14 +32,14 @@ import type { GroupState, Season } from '../groups/store.js';
 import { errorKindOf } from '../logger.js';
 import { standingWords } from '../leagues/words.js';
 import { addDays } from '../scoring/calendar.js';
-import { localNowOf, type GroupInput, type LocalNow } from '../scoring/index.js';
-import { finalCrownsOf, roundUpDue, weekTableOf } from '../scoring/week-table.js';
-import { inSeason, isFinal, weeksOf } from '../scoring/weeks.js';
+import { inputForCoach, localNowOf, type GroupInput, type LocalNow } from '../scoring/index.js';
+import { finalCrownsOf, roundUpDue, weekTableOf, type FinalCrown } from '../scoring/week-table.js';
+import { inSeason, isFinal, weeksOf, type Week } from '../scoring/weeks.js';
 import { groupInputOf } from '../routes/today.js';
 import { aheadFactsOf } from './ahead-facts.js';
 import { audienceOf, inTableFor, type Audience } from './audience.js';
 import { roundUpDataOf, type RoundUpData } from './event-data.js';
-import { roundUpContextOf, type FactTable } from './facts.js';
+import { roundUpContextOf, type FactTable, type Without } from './facts.js';
 import { rosterFor } from './items.js';
 import { madeRoomFor, type SyncDeps } from './room-sync.js';
 import type { Ask } from './round-up-store.js';
@@ -45,9 +50,17 @@ import { whileAnswering } from '../live/announce.js';
 export type RoundUpDeps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'groups' | 'days' | 'log' | 'push' | 'later' | 'safety' | 'leagues'> &
   Readonly<{ now: () => Date }>;
 
+const sameHolders = (one: FinalCrown, other: FinalCrown | undefined): boolean =>
+  other !== undefined && one.holders.length === other.holders.length && one.holders.every((holder) => other.holders.includes(holder));
+
 async function writeCrowns(deps: RoundUpDeps, groupId: string, input: GroupInput, now: Date): Promise<void> {
-  for (const crown of finalCrownsOf(input)) {
-    const written = await deps.chat.events.crownLine(groupId, crown.startsOn, { week: crown.week, holders: [...crown.holders] }, now);
+  const crowns = finalCrownsOf(input);
+  const forCoach = inputForCoach(input);
+  const without = forCoach === input ? crowns : finalCrownsOf(forCoach);
+  for (const crown of crowns) {
+    const same = sameHolders(crown, without.find((one) => one.startsOn === crown.startsOn));
+    const data = { week: crown.week, holders: [...crown.holders], ...(same ? {} : { healthConnect: true as const }) };
+    const written = await deps.chat.events.crownLine(groupId, crown.startsOn, data, now);
     if (written) deps.log.info('crown.written', { group: groupId, count: crown.week });
   }
 }
@@ -102,11 +115,24 @@ async function roundUpDataFor(deps: RoundUpDeps, ask: Ask): Promise<RoundUpData 
   return line?.type === 'round_up' ? line.data : null;
 }
 
-/** Where the group stands in its league now, in words, on a line of its own: none in no league. */
-async function leagueLines(deps: RoundUpDeps, groupId: string, now: Date): Promise<string[]> {
+type LeaguePart = Readonly<{ lines: readonly string[]; leftOut: boolean }>;
+
+/** Where the group stands in its league now, in words, on a line of its own: none in no league, and
+ * none when it stands there only by what Health Connect gave (any team's). */
+async function leaguePartOf(deps: RoundUpDeps, groupId: string, now: Date): Promise<LeaguePart> {
   const held = await deps.leagues.heldBy(groupId);
-  const words = held === null ? null : standingWords(await deps.leagues.tableOf(held.league, held.teams, now), held.teamId);
-  return words === null ? [] : [words];
+  if (held === null) return { lines: [], leftOut: false };
+  const { table, forCoach } = await deps.leagues.tablesOf(held.league, held.teams, now);
+  const words = standingWords(table, held.teamId);
+  if (words === null) return { lines: [], leftOut: false };
+  return standingWords(forCoach, held.teamId) === words ? { lines: [words], leftOut: false } : { lines: [], leftOut: true };
+}
+
+/** The week's table worked out without what Health Connect gave; nothing when it gave none of it. */
+async function tableWithout(deps: RoundUpDeps, state: GroupState, audience: Audience, week: Week, season: Season, now: Date): Promise<Without> {
+  const input = await groupInputOf(deps, state, now, season);
+  const forCoach = inputForCoach(input);
+  return forCoach === input ? {} : { table: weekTableOf(forCoach, inTableFor(audience), week.startsOn) };
 }
 
 async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
@@ -114,7 +140,7 @@ async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
   const season = state.seasons.find((one) => inSeason(one, ask.weekMonday));
   const week = season === undefined ? undefined : weeksOf(season).find((one) => one.startsOn === ask.weekMonday);
   const data = await roundUpDataFor(deps, ask);
-  if (week === undefined || data === null || isFinal(week, localNowOf(now, state.timeZone))) {
+  if (season === undefined || week === undefined || data === null || isFinal(week, localNowOf(now, state.timeZone))) {
     deps.log.info('round_up.failed', { group: ask.groupId, kind: 'too-late' });
     return;
   }
@@ -122,14 +148,15 @@ async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
   const roomId = await madeRoomFor(syncDeps, { groupId: ask.groupId, members: state.members, make: true });
   const audience = await audienceOf(deps, state);
   const ahead = await aheadFactsOf(deps, state, audience, week.endsOn);
-  const appContext = roundUpContextOf(state.banter, await factTableOf(deps, state, audience, data), ahead);
-  const league = await leagueLines(deps, ask.groupId, now);
+  const league = await leaguePartOf(deps, ask.groupId, now);
+  const without: Without = { ...(await tableWithout(deps, state, audience, week, season, now)), more: league.leftOut };
+  const appContext = roundUpContextOf(state.banter, await factTableOf(deps, state, audience, data), ahead, without);
   const message = await whileAnswering(deps, ask.groupId, 'auto', () =>
     deps.automatos.agentPost({
       roomId,
       agentId: deps.coaches.auto,
       instruction: ROUND_UP_INSTRUCTION,
-      appContext: [appContext, ...league].join('\n'),
+      appContext: [appContext, ...league.lines].join('\n'),
       key: `round-up-${ask.groupId}-${ask.weekMonday}`,
     }),
   );

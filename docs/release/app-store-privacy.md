@@ -4,9 +4,7 @@ The answers for App Store Connect > Fourteen (`com.automatos.fourteen`) > App Pr
 [store-facts.md](store-facts.md). They match the app's privacy manifest, `app.json`
 `ios.privacyManifests` (`docs/native-modules.md`, "Privacy manifest"): the same collected types, each
 linked to the person, none used for tracking. A change to one changes the other, and a manifest
-change costs an iOS build: so PRD-004's two types (Other Financial Info and Product Interaction) and
-its Analytics purpose are on this page first, and go into `app.json` with the next native build,
-before the app is sent to App Review.
+change costs an iOS build.
 
 ## Before you start
 
@@ -91,13 +89,12 @@ No App Tracking Transparency prompt is needed.
 | Photos or Videos     | `PhotosorVideos`              |
 | Other User Content   | `OtherUserContent`            |
 | Device ID            | `DeviceID`                    |
-| Other Financial Info | `OtherFinancialInfo` (owed)   |
-| Product Interaction  | `ProductInteraction` (owed)   |
+| Other Financial Info | `OtherFinancialInfo`          |
+| Product Interaction  | `ProductInteraction`          |
 
 `docs/native-modules.md` describes `Health` as the check-in read from Apple Health; this page also
 files the dry-day answers there (store-facts.md, owner decision 1). The manifest's entry does not
-change either way. The last two rows, and the purpose Analytics on `Health` and `Fitness`, are owed to
-`app.json` with the next native build (PRD-004 section 10).
+change either way.
 
 **The percent and the week's averages (PRD-003) need no new type.** Both are optional and off until
 the person turns them on, linked to the person, for App Functionality, and fall under types already
@@ -109,14 +106,14 @@ even though the averages are used for one reply and not kept by Fourteen or Auto
 "collect" covers data a third-party partner can reach for longer than the request takes, and what a
 coach says back is kept and may mention a figure. Apple's optional-disclosure exemption does not
 apply: these are not infrequent, and a switch turned on once sends them with every message. So the
-privacy manifest keeps the same eight types and no native build is needed for this.
+privacy manifest needs no new type for them and no native build is needed for this.
 
 **Steps and distance shared with a group need no new type either.** A week's total of steps, or of
 the kilometres of the week's sessions, leaves the phone only when the person turns on Steps or
 Distance for a group (off by default, after the wording `2027-04`); the server keeps it while the
 switch is on, linked to the person, for App Functionality, and the group sees it on that board. It
 is "Fitness and exercise data", the Fitness type already ticked (store-facts row 19). The privacy
-manifest keeps the same eight types; no native change.
+manifest needs no new type for them; no native change.
 
 **The week ahead (PRD-004) needs two.** The money kept that a person adds to a group's goal is Other
 Financial Info, and the weekly marks are Product Interaction, for Analytics; what they count of dry

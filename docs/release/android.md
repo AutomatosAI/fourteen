@@ -59,7 +59,9 @@ iOS build number is.
    upload key for Play later. Never download it into the repository.
 2. **The EAS environment.** `preview` already holds the four `EXPO_PUBLIC_*` values TestFlight
    uses: nothing to add for an APK with no push.
-3. **Build.** `npx eas-cli workflow:run .eas/workflows/android-apk.yml`. The first run builds (no
+3. **Build.** First the label `native-compile` on the pull request (or Actions, Native compile): it
+   compiles the release build with R8 and scans the APK, for nothing. Then
+   `npx eas-cli workflow:run .eas/workflows/android-apk.yml`. The first run builds (no
    Android build has this fingerprint yet).
 4. **Scan.** Download the APK from the build's page on expo.dev and run
    `node scripts/release/scan-apk.mjs <app.apk>` from a checkout of the same commit. It must say
@@ -228,6 +230,15 @@ three buttons where marked, in light and in dark, unless it says otherwise.
   square.
 - The themed icon (Android 13 and later, "Themed icons" on) shows the crown; the launcher's mask
   never cuts the crown. The splash shows the crown on near black.
+
+**After the first build shrunk by R8** (`docs/native-modules.md`, R8: what it breaks shows only here)
+
+- The app opens, signs in and draws every tab; the drawings, charts and moving parts show.
+- The daily question set before this build was installed still arrives after it, and one set on it
+  arrives too.
+- A workout from Health Connect is found; weight and steps read.
+- Both home-screen widgets add, draw and refresh.
+- A photo is chosen and sent; a file shared from the app opens.
 
 **Push (after b)**
 

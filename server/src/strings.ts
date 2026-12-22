@@ -52,6 +52,7 @@ export const ERROR_CODES = [
   'too_many_groups',
   // health figures: the shared percent and the week's averages (src/consent/health.ts)
   'health_consent_required',
+  'week_not_taken',
   'not_sharing',
   // steps and distance shared with a group (src/activity/)
   'activity_consent_required',
@@ -89,6 +90,7 @@ export const MESSAGES = {
   consentRequired: 'Agree to how Fourteen uses your data before you carry on.',
   consentStale: 'The wording has changed. Read it again, then agree.',
   healthConsentRequired: 'Agree to the new lines on your health figures before you share one.',
+  weekNotTaken: 'Nothing from Health Connect goes to the coaches. Send the message without your week.',
   activityConsentRequired: 'Agree to the new lines on sharing your steps and distance before you share them.',
   moreConsentRequired: 'Agree to the new lines on what Fourteen keeps and shows before you carry on.',
   weekClosed: 'That week has closed, so its total can no longer change.',

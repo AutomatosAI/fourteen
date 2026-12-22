@@ -78,6 +78,12 @@ export const FACT_WORDS = {
     onCourse ? "The group's training total is on course." : "The group's training total is behind.",
   dryBar: (onCourse: boolean): string =>
     onCourse ? "The group's dry days total is on course." : "The group's dry days total is behind.",
+  /** Said when anything was left out for resting on Health Connect: the coach is told there is a gap,
+   * so it takes no silence for a person who did nothing, and never what was in it or whose it was. */
+  leftOut:
+    "Some of the group's training is not in these facts: the coaches are not given what Health Connect reads. " +
+    'Say who leads, who holds the crown or who has met a target only if a line here says it, and never say that ' +
+    'anyone has not trained, is behind or did nothing.',
   aheadHeading: 'The week ahead:',
   inTogether: (names: string, day: string): string => `${names} are in on ${day}.`,
   eventsHeading: 'Recent events in the group, oldest first:',

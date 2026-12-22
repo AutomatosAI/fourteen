@@ -23,10 +23,15 @@
 // removes it, its picture with it. A day's first check-in is pushed to the group after the answer
 // (push/send.ts). After a check-in is written or taken back, the week's challenge lines are put right
 // (challenges/week.ts).
+//
+// A check-in read from Health Connect is kept with its origin, which no app is answered with: the
+// Android app names it, and a health check-in from an Android phone that names none is taken as one
+// (an app before this), so it never reaches a coach (scoring/health-connect.ts).
 
 import type { Request, Response } from 'express';
 
 import type { AppDeps } from '../deps.js';
+import { fromAndroid } from '../http/android.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
 import { dayClosed, invalidRequest, noGroup, notDoingDry, notInSeason, sessionNotFinished, type Failure } from '../http/failure.js';
@@ -35,7 +40,18 @@ import type { Person } from '../people/store.js';
 import type { DayContext } from '../days/store.js';
 import type { CheckInWritten, TakeBack } from '../days/every-group.js';
 import { checkInBody, dateSchema, dryDayBody, targetsBody } from '../days/schemas.js';
-import { dayRefusalOf, joinedOnOf, localDateOf, localNowOf, mondayOf, targetsIn, type DayRefusal } from '../scoring/index.js';
+import {
+  CHECK_IN_ORIGIN,
+  dayRefusalOf,
+  joinedOnOf,
+  localDateOf,
+  localNowOf,
+  mondayOf,
+  targetsIn,
+  type CheckIn,
+  type CheckInOrigin,
+  type DayRefusal,
+} from '../scoring/index.js';
 import { pushOnceLater } from '../push/send.js';
 import { syncChallengesLater } from '../challenges/week.js';
 import { fanOutOf } from './fan-out.js';
@@ -144,6 +160,14 @@ function afterCheckIn(deps: Deps, person: Person, takers: readonly DayContext[],
   for (const context of takers) syncChallengesLater(deps, context.groupId);
 }
 
+/** Where a health check-in was read from, when that was Health Connect. */
+function originOf(req: Request, body: Readonly<{ source: CheckIn['source']; origin?: CheckInOrigin }>): Pick<CheckIn, 'origin'> {
+  return body.source === 'health' && (body.origin !== undefined || fromAndroid(req)) ? { origin: CHECK_IN_ORIGIN } : {};
+}
+
+/** A check-in as the app is answered: its day, start, minutes, type and source, and nothing more. */
+const checkInView = ({ date, startedAt, minutes, type, source }: CheckIn) => ({ date, startedAt: startedAt.toISOString(), minutes, type, source });
+
 export function postCheckIn(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
     const body = bodyOf(checkInBody, req);
@@ -157,13 +181,13 @@ export function postCheckIn(deps: Deps) {
     const dayIn = (context: DayContext): string => localDateOf(startedAt, context.zone);
     const { takers, answering } = fanOutOf(contexts, ask, (context) => openRefusalOf(context, dayIn(context), at));
     const targets = takers.map((context) => ({ ...context, date: dayIn(context) }));
-    const written = await deps.days.checkInEvery(targets, { ...body, startedAt }, at);
+    const written = await deps.days.checkInEvery(targets, { ...body, ...originOf(req, body), startedAt }, at);
     const answer = written[takers.indexOf(answering)] ?? written.find((one) => one !== null) ?? null;
     if (answer === null) throw noGroup();
     const fields = { person: person.id, group: answering.groupId, count: takers.length, kind: answer.outcome };
     deps.log.info('check_in.recorded', { ...fields, requestId: requestIdOf(res) });
     res.status(answer.outcome === 'created' ? 201 : 200).json({
-      checkIn: { ...answer.checkIn, startedAt: answer.checkIn.startedAt.toISOString() },
+      checkIn: checkInView(answer.checkIn),
     });
     afterCheckIn(deps, person, takers, written);
     // One read from Apple Health or Health Connect is never counted (docs/api.md, "The weekly counts").

@@ -15,12 +15,13 @@ import { errorKindOf } from '../logger.js';
 import { groupInputOf } from '../routes/today.js';
 import { sendPush } from '../push/send.js';
 import { dayStateOf, localNowOf, type LocalNow } from '../scoring/calendar.js';
+import { peopleForCoach } from '../scoring/health-connect.js';
 import type { PersonRecord } from '../scoring/person.js';
 import { currentWeekOf, seasonStateOf, weeksOf, type Week } from '../scoring/weeks.js';
 import type { ChallengeKind } from './kinds.js';
 import { pickKind, swapKind } from './pick.js';
 import { isSettledForGroup, weekDoneOf } from './score.js';
-import type { Challenge } from './store.js';
+import type { Challenge, DoneLines } from './store.js';
 
 export type WeekDeps = Pick<AppDeps, 'chat' | 'days' | 'groups' | 'push' | 'log' | 'now' | 'later'>;
 
@@ -61,8 +62,12 @@ function openWeeksOf(state: GroupState, local: LocalNow): Week[] {
 }
 
 async function syncWeek(deps: WeekDeps, state: GroupState, challenge: Challenge, week: Week, people: readonly PersonRecord[], at: Date) {
-  const done = weekDoneOf(challenge.kind, people, state.timeZone, week);
-  await deps.chat.challenges.syncDone(state.id, week.startsOn, challenge.kind, { members: done.members, group: done.group?.met === true }, at);
+  const linesOf = (from: readonly PersonRecord[]): DoneLines => {
+    const done = weekDoneOf(challenge.kind, from, state.timeZone, week);
+    return { members: done.members, group: done.group?.met === true };
+  };
+  const [done, forCoach] = [linesOf(people), linesOf(peopleForCoach(people))];
+  await deps.chat.challenges.syncDone(state.id, week.startsOn, challenge.kind, { ...done, forCoach }, at);
 }
 
 /** Puts the open weeks' `challenge_done` lines right for the group. */

@@ -28,12 +28,20 @@ export type Answer = 'dry' | 'drink';
 export type Targets = Readonly<{ sessionsAWeek: number; dry: boolean }>;
 export type TargetsFrom = Targets & Readonly<{ fromMonday: string }>;
 export type DryAnswer = Readonly<{ answer: Answer; answeredAt: Date }>;
+/** What a check-in with an origin was read from. Kept here and never answered to an app. */
+export const CHECK_IN_ORIGIN = 'health_connect';
+export type CheckInOrigin = typeof CHECK_IN_ORIGIN;
+export type TypedSession = Readonly<{ startedAt: Date; minutes: number; type: CheckInType }>;
 export type CheckIn = Readonly<{
   date: string;
   startedAt: Date;
   minutes: number;
   type: CheckInType;
   source: CheckInSource;
+  /** Read from Health Connect: never a coach's to know (health-connect.ts). None: Apple Health, or typed. */
+  origin?: CheckInOrigin;
+  /** The typed check-in a Health Connect one took the place of. */
+  typed?: TypedSession;
 }>;
 
 /** A current member and everything they have answered this season. */
