@@ -3,7 +3,7 @@
 // medical claim, nothing about calories or the body's shape. The store is named as the phone has
 // it ("Apple Health" or "Health Connect").
 
-import type { MoreKind } from '../health/types';
+import type { HealthSource, MoreKind } from '../health/types';
 
 export type KindCopy = Readonly<{
   title: string;
@@ -44,7 +44,13 @@ export const KIND_COPY: Readonly<Record<MoreKind, KindCopy>> = Object.freeze({
 
 export const MORE_COPY = Object.freeze({
   title: (store: string) => `From ${store}`,
-  kept: 'Read on this phone and shown only to you. Not sent to your group. Your week’s averages go to the coaches only if you let coaches see your week.',
+  /** On an iPhone the week can go to the coaches; nothing read from Health Connect does. */
+  kept: Object.freeze({
+    apple:
+      'Read on this phone and shown only to you. Not sent to your group. Your week’s averages go to the coaches only if you let coaches see your week.',
+    'health-connect':
+      'Read on this phone and shown only to you. Not sent to your group, and never to a coach.',
+  } satisfies Record<HealthSource, string>),
   refused: (store: string) => `${store} didn’t allow it. You can allow it in ${store}.`,
   promptFailed: (store: string) => `${store} didn’t open. Try again later.`,
   appleHint: 'If you didn’t allow it, change it in the Health app: Sharing, Apps, Fourteen.',

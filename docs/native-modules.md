@@ -380,21 +380,21 @@ reason shows up in CI.
 `tools:node="remove"`, which also strips the permission from a library's manifest at merge time.
 `docs/release/android-permissions.json` holds the same lists as data, with a reason for each.
 
-| Declared                                     | Why                                                                                                                 |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `INTERNET`                                   | the server and Clerk                                                                                                |
-| `ACCESS_NETWORK_STATE`                       | connectivity checks in `expo-updates` and React Native                                                              |
-| `health.READ_EXERCISE`                       | Health Connect: finished workouts, to check in (US-106)                                                             |
-| `health.READ_WEIGHT`                         | Health Connect: weight, only with weight on (US-109); the kilos stay on the phone                                   |
-| `health.READ_STEPS`                          | Health Connect: steps today and this week, shown to the person (US-210); the average to a coach if allowed (US-305) |
-| `health.READ_DISTANCE`                       | Health Connect: how far a session went, shown to the person only (US-210)                                           |
-| `health.READ_SLEEP`                          | Health Connect: hours asleep, shown to the person (US-210); the average to a coach if allowed (US-305)              |
-| `health.READ_RESTING_HEART_RATE`             | Health Connect: resting heart rate, shown to the person (US-210); the average to a coach if allowed (US-305)        |
-| `POST_NOTIFICATIONS`                         | the daily question (US-108); `expo-notifications` declares it too                                                   |
-| `RECEIVE_BOOT_COMPLETED`                     | keeps the daily question through a restart; `expo-notifications` declares it too                                    |
-| `CAMERA`                                     | Take a photo, when the person chooses it (US-209); `expo-image-picker` declares it too                              |
-| `WAKE_LOCK`                                  | wakes the phone to receive a push (US-116); `firebase-messaging`                                                    |
-| `com.google.android.c2dm.permission.RECEIVE` | receives the group's pushes (US-116); `firebase-messaging`                                                          |
+| Declared                                     | Why                                                                                       |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `INTERNET`                                   | the server and Clerk                                                                      |
+| `ACCESS_NETWORK_STATE`                       | connectivity checks in `expo-updates` and React Native                                    |
+| `health.READ_EXERCISE`                       | Health Connect: finished workouts, to check in (US-106); never told to a coach            |
+| `health.READ_WEIGHT`                         | Health Connect: weight, only with weight on (US-109); the kilos stay on the phone         |
+| `health.READ_STEPS`                          | Health Connect: steps today and this week, shown to the person (US-210), never to a coach |
+| `health.READ_DISTANCE`                       | Health Connect: how far a session went, shown to the person only (US-210)                 |
+| `health.READ_SLEEP`                          | Health Connect: hours asleep, shown to the person (US-210), never to a coach              |
+| `health.READ_RESTING_HEART_RATE`             | Health Connect: resting heart rate, shown to the person (US-210), never to a coach        |
+| `POST_NOTIFICATIONS`                         | the daily question (US-108); `expo-notifications` declares it too                         |
+| `RECEIVE_BOOT_COMPLETED`                     | keeps the daily question through a restart; `expo-notifications` declares it too          |
+| `CAMERA`                                     | Take a photo, when the person chooses it (US-209); `expo-image-picker` declares it too    |
+| `WAKE_LOCK`                                  | wakes the phone to receive a push (US-116); `firebase-messaging`                          |
+| `com.google.android.c2dm.permission.RECEIVE` | receives the group's pushes (US-116); `firebase-messaging`                                |
 
 Health Connect's write permissions are not declared, and the app never asks for them. US-210's four (steps, distance, sleep, resting heart rate) are asked for one at a time, each after the app's own words on Me (`src/health-more`); what they read is shown only to the person. Distance never leaves the phone; steps, sleep and resting heart rate leave it only as the week's averages, with a private message to a coach, once the person has turned on "Let coaches see my week" (`src/coach-week`). Health Connect lets an app read only the 30 days before the person granted it access, so on Android "Since you stopped" shows nothing when access was granted more than 30 days after the two weeks before the season.
 

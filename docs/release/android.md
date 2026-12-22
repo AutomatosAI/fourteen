@@ -60,7 +60,7 @@ iOS build number is.
 2. **The EAS environment.** `preview` already holds the four `EXPO_PUBLIC_*` values TestFlight
    uses: nothing to add for an APK with no push.
 3. **Build.** First the label `native-compile` on the pull request (or Actions, Native compile): it
-   compiles the release build with R8 and scans the APK, for nothing. Then
+   compiles the release build with R8 and scans the APK, at no cost. Then
    `npx eas-cli workflow:run .eas/workflows/android-apk.yml`. The first run builds (no
    Android build has this fingerprint yet).
 4. **Scan.** Download the APK from the build's page on expo.dev and run
@@ -158,10 +158,12 @@ iOS build number is.
 4. **Build and submit.** `npx eas-cli workflow:run .eas/workflows/play-production.yml`. It
    uploads the AAB to the production track as a **draft**: nobody gets it yet. Scan the AAB from
    the build's page (`scan-apk.mjs`, PASS).
-5. **Release.** Play Console, "Production", the draft release: add the release notes, "Next",
+5. **Countries.** "Production", "Countries / regions" (check the name on screen): every country except
+   mainland China ([store-listing.md](store-listing.md), Countries). Testing tracks have their own list.
+6. **Release.** Play Console, "Production", the draft release: add the release notes, "Next",
    "Save", then "Send changes for review" on "Publishing overview" (check the names on screen). A
    staged rollout percentage can be set before rolling out.
-6. **Updates after release.** `play-production.yml` again: with no native change it publishes an
+7. **Updates after release.** `play-production.yml` again: with no native change it publishes an
    Android update on channel `production`. An iPhone production update belongs to an App Store
    workflow, which this repository does not have yet.
 

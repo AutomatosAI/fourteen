@@ -117,7 +117,7 @@ export function HealthMoreCards(props: { readonly season: SeasonSeen | null }) {
             />
           ))}
           <Text level={5} tone="muted">
-            {MORE_COPY.kept}
+            {MORE_COPY.kept[port.source]}
           </Text>
           <WhoSees seen="you" />
         </View>

@@ -89,6 +89,11 @@ describe('the words', () => {
       'go to Automatos AI and Anthropic with each private message to Auto, Trainer, Physio or Sleep, for that one reply. We do not keep them.',
     );
     expect(words).toContain('Your weight never goes, and Chef and your group never get any of it.');
+    expect(words).toContain('Nothing Fourteen reads from Health Connect, on Android, goes to a coach.');
+    expect(words).toContain('A check-in you type in by hand is not, and nor is what you write yourself.');
+    expect(words).toContain('On an iPhone, if you let the coaches see your week');
+    expect(words).toContain('and nothing that rests on a workout read from Health Connect');
+    expect(words).toContain('letting the coaches see your week (on an iPhone only)');
     expect(words).toContain(
       'Any other photo you post to your group, and any you add to a check-in, is never sent to a coach.',
     );

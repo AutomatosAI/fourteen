@@ -8,6 +8,7 @@ import { fakeTransport, jsonReply, reply, SERVER } from '../../api/__tests__/fak
 import { memoryStorage } from '../../storage/encrypted-storage';
 import { advanceGeneration, ALWAYS_LIVE, liveNow, type Live } from '../../session/generation';
 import { createSyncGate, readSent, rememberSent, SENT_MOST, syncWorkouts } from '../sync';
+import type { HealthSource } from '../types';
 import { fakePort, workout } from './fake-port';
 
 const NOW = new Date(2027, 0, 17, 20, 0).getTime();
@@ -46,13 +47,14 @@ type RunOptions = {
   live?: Live;
   allowed?: boolean;
   nowMs?: number;
+  store?: HealthSource;
 };
 
 async function run(answers: readonly Answer[], options: RunOptions = {}) {
   const store = memoryStorage();
   if (options.sent) rememberSent(store, options.sent);
   const fake = server(answers);
-  const port = fakePort({ workouts: [YESTERDAY, TODAY] });
+  const port = fakePort({ workouts: [YESTERDAY, TODAY] }, 'available', options.store);
   if (options.allowed === false) port.allowed.delete('workouts');
   const result = await syncWorkouts({
     port,
@@ -77,6 +79,25 @@ describe('sending workouts found in Health', () => {
     expect(bodies).toEqual([
       { startedAt: YESTERDAY.startedAt.toISOString(), minutes: 30, type: 'run', source: 'health' },
       { startedAt: TODAY.startedAt.toISOString(), minutes: 52, type: 'strength', source: 'health' },
+    ]);
+  });
+
+  it('names Health Connect as the origin on Android, so the server can keep it from the coaches', async () => {
+    const { bodies } = await run(
+      [{ status: 201, body: checkIn(TODAY.startedAt, 52, 'strength') }],
+      {
+        checkInDays: ['2027-01-17'],
+        store: 'health-connect',
+      },
+    );
+    expect(bodies).toEqual([
+      {
+        startedAt: TODAY.startedAt.toISOString(),
+        minutes: 52,
+        type: 'strength',
+        source: 'health',
+        origin: 'health_connect',
+      },
     ]);
   });
 

@@ -3,8 +3,9 @@
 // is read and why (src/health/native.android.ts, src/health/sync.ts), that weight in kilos never
 // leaves the phone and only a percent goes, if the person shares one (src/weight/, src/weight-share/),
 // that steps, distance, hours asleep and resting heart rate are each asked for on their own, shown
-// only to the person and sent only as the week's averages to the coaches the person lets see their
-// week (src/health-more/, src/coach-week/), and that nothing is written. The privacy policy carries the rest
+// only to the person (src/health-more/), that nothing read from Health Connect goes to a coach
+// (src/coach-week/week.ts weekOffered; server/src/scoring/health-connect.ts), and that nothing is
+// written. The privacy policy carries the rest
 // (server/src/legal/words.ts, "What stays on your phone").
 
 import { APP_NAME } from '../../brand/strings';
@@ -33,7 +34,13 @@ export const HEALTH_PRIVACY_COPY = Object.freeze({
       lines: Object.freeze([
         `${APP_NAME} asks for each one on its own, only when you choose to see it: your steps, how far a session went, your hours asleep and your resting heart rate.`,
         'They are shown only to you, on this phone, and never sent to your group.',
-        'If you let coaches see your week, your week’s sessions and minutes, and its averages (hours asleep, resting heart rate and steps), go with each message you send Auto, Trainer, Physio or Sleep. They are used for that one reply and not kept, but a reply may mention them.',
+      ]),
+    }),
+    Object.freeze({
+      heading: 'The coaches',
+      lines: Object.freeze([
+        `Nothing ${APP_NAME} reads from Health Connect goes to a coach. The coaches are AI, and they are not told about a workout that checked in by itself.`,
+        'A check-in you type in by hand, and what you write to a coach yourself, do reach them.',
       ]),
     }),
     Object.freeze({

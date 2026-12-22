@@ -6,7 +6,8 @@
 // with them). Each later version only adds lines to the one before: "2027-02" the photo lines
 // (US-209), "2027-03" the health lines (PRD-003 section 8: the weight percent, the week's averages,
 // Physio and Sleep), and it says "in kilos" of the weight that stays on the phone, since a percent
-// may now be shared.
+// may now be shared. On Android one line of a version differs, the week's averages, which are not
+// offered there (HEALTH_CONNECT_LINE); each phone's words have their own recorded digest.
 
 import aiCompaniesList from './ai-companies.json';
 
@@ -115,6 +116,17 @@ export const PHOTO_LINES: AddedLines = Object.freeze({
   ]),
 });
 
+/** The line on the week's averages: an iPhone's, where they are read from Apple Health. */
+export const WEEK_AVERAGES_LINE =
+  'Your week’s averages from Health (sessions, sleep, resting heart rate and steps) go with each message to Auto, Trainer, Physio or Sleep, if you let coaches see your week. They are used for that one reply and not kept, but a reply may mention them';
+
+/**
+ * What the same place says on Android, in every version from "2027-03" (wording.ts forStore): the
+ * week is not offered there, and nothing read from Health Connect goes to a coach.
+ */
+export const HEALTH_CONNECT_LINE =
+  'Nothing Fourteen reads from Health Connect goes to a coach. A check-in you type in by hand does';
+
 /**
  * What "2027-03" added to "2027-02" (PRD-003 section 8): the group sees a weight percent if the
  * person shares one; a coach can be sent the week's averages if they let it; Physio and Sleep are
@@ -127,7 +139,7 @@ export const HEALTH_LINES: AddedLines = Object.freeze({
   serversKeep: Object.freeze([]),
   coachesRead: Object.freeze([
     'Physio and Sleep are AI too, run by Automatos AI in the same way',
-    'Your week’s averages from Health (sessions, sleep, resting heart rate and steps) go with each message to Auto, Trainer, Physio or Sleep, if you let coaches see your week. They are used for that one reply and not kept, but a reply may mention them',
+    WEEK_AVERAGES_LINE,
   ]),
 });
 

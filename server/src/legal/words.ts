@@ -12,7 +12,11 @@
 //   only while COACH_PHOTOS is on (src/photos/coach-picture.ts);
 // - the shared percent: one figure a membership, gone when sharing stops, on leaving, on delete all,
 //   when the next season begins and 30 days after its season ends (weight/store.ts);
-// - the week's averages: passed on with one private message and kept nowhere here (US-305);
+// - the week's averages: from an iPhone only, passed on with one private message and kept nowhere here
+//   (US-305); a phone that reads Health Connect is refused one (routes/coaches.ts);
+// - nothing read from Health Connect reaches a coach: a check-in from there is kept with its origin and
+//   left out of what a coach mentioned in a group and Auto's round-up are given, and out of who leads,
+//   holds the crown or met a target there (scoring/health-connect.ts, chat/facts.ts, chat/audience.ts);
 // - steps and distance shared: one total a week a kind, gone when sharing stops, on leaving, on
 //   delete all and 30 days after its season ends (activity/store.ts); never scored, never sent on;
 // - the week ahead (PRD-004): a week plan's days go at noon the day before or once gone by
@@ -49,7 +53,7 @@ export interface LegalPage {
 /** Where the server serves each page (app.ts). */
 export const LEGAL_PATHS = Object.freeze({ privacy: '/privacy', terms: '/terms', deleteAccount: '/delete-account' });
 
-export const UPDATED = 'Last updated: 18 December 2026';
+export const UPDATED = 'Last updated: 22 December 2026';
 
 export const PRIVACY: LegalPage = {
   title: 'Fourteen: privacy policy',
@@ -66,7 +70,7 @@ export const PRIVACY: LegalPage = {
       heading: 'What we keep',
       lines: [
         'Your email, to sign you in. Clerk, our sign-in provider, holds it.',
-        'The name your groups see, the groups you are in (five at most), your targets, your dry-day answers, your check-ins (the kind of session, how long and when) and the scores worked out from them.',
+        'The name your groups see, the groups you are in (five at most), your targets, your dry-day answers, your check-ins (the kind of session, how long and when, and that it came from Health Connect if it did) and the scores worked out from them.',
         'What you post in a group, and what you say to the coaches: Auto, Trainer, Chef, Physio and Sleep.',
         'If you share your weight as a percent with a group: the figure its board shows and the week before’s, only while you share it. Never your weight itself.',
         'If you share your steps or your distance with a group: one total a week (your steps, or the kilometres of your sessions), only while you share it. Never a single day or session.',
@@ -89,14 +93,14 @@ export const PRIVACY: LegalPage = {
       lines: [
         'We use it to run Fourteen for you and your group, and the weekly totals above to see whether Fourteen works. We use it for nothing else. We do not sell it, show ads or track you across other apps.',
         'Dry days and training say something about your health, so we ask for your consent after you sign in, before any of your answers, check-ins or chats are kept. You can withdraw it at any time by deleting your data in Settings.',
-        'Some things are asked for on their own, and stay off until you turn them on: sharing your weight with a group as a percent, sharing your steps or your distance with a group, letting the coaches see your week, telling a group when you start a workout, counting for your group’s team in a league, and adding the money you kept to a group’s goal. You can turn each off again at any time.',
+        'Some things are asked for on their own, and stay off until you turn them on: sharing your weight with a group as a percent, sharing your steps or your distance with a group, letting the coaches see your week (on an iPhone only), telling a group when you start a workout, counting for your group’s team in a league, and adding the money you kept to a group’s goal. You can turn each off again at any time.',
       ],
     },
     {
       heading: 'What stays on your phone',
       lines: [
         'Your weight in kilos. It is never sent to us. If you choose to share it with a group as a percent, your phone works out the change since the season began and sends only that.',
-        'Your steps, the distance of a session, your hours asleep and your resting heart rate, if you choose to see them. Fourteen asks for each one on its own, reads it on your phone and shows it only to you. None of it is sent to us unless you let the coaches see your week, and then only as averages, or you share your steps or your distance with a group, and then only that week’s total. Your hours asleep and your resting heart rate are never shared with a group.',
+        'Your steps, the distance of a session, your hours asleep and your resting heart rate, if you choose to see them. Fourteen asks for each one on its own, reads it on your phone and shows it only to you. None of it is sent to us unless you let the coaches see your week, which only an iPhone offers, and then only as averages, or you share your steps or your distance with a group, and then only that week’s total. Your hours asleep and your resting heart rate are never shared with a group.',
         'The kilos you lifted, how far you have stepped up a programme, the drinks you did not have and what one costs. The money you kept too, unless you add it to a group’s goal, and then only that one figure is sent.',
         'A big night you keep to yourself. If you ask for a plan of a week with one in it, your phone sends its date and nothing else, so the plan can leave the next morning free, and we do not keep it.',
         'What you tick on a shopping list, and the reminders of the days you plan to train.',
@@ -124,10 +128,11 @@ export const PRIVACY: LegalPage = {
       lines: [
         'The Automatos AI platform runs the coaches, the group chat and what the coaches remember.',
         "Anthropic: its models write the coaches' replies, so it receives what you say to them. A press of the pint button is sent to Auto as a message from you, saying you are thinking about having a drink.",
-        'If you let the coaches see your week, your averages for the last seven days (sessions and minutes, hours asleep, resting heart rate and steps) go to Automatos AI and Anthropic with each private message to Auto, Trainer, Physio or Sleep, for that one reply. We do not keep them. What a coach says back is kept, as every reply is, and may mention one. Your weight never goes, and Chef and your group never get any of it.',
+        'Nothing Fourteen reads from Health Connect, on Android, goes to a coach. A workout it reads there makes a check-in for you and your groups, and that check-in is left out of what we send Automatos AI and Anthropic. A check-in you type in by hand is not, and nor is what you write yourself.',
+        'On an iPhone, if you let the coaches see your week, your averages for the last seven days (sessions and minutes, hours asleep, resting heart rate and steps) go to Automatos AI and Anthropic with each private message to Auto, Trainer, Physio or Sleep, for that one reply. We do not keep them. What a coach says back is kept, as every reply is, and may mention one. Your weight never goes, and Chef and your group never get any of it.',
         'A photo you send a coach (a food photo for Chef, one of what is in your kitchen for a recipe, or one with a group post that asks a coach) goes to Automatos AI and Anthropic with that one message, so the coach can see it. Automatos AI does not keep it. Any other photo you post to your group, and any you add to a check-in, is never sent to a coach.',
         'When you ask Trainer or Chef for a workout, a programme, a recipe or a week of dinners, Automatos AI and Anthropic receive what you chose and typed on that form.',
-        'When someone asks a coach something in the group, and for the Sunday round-up, Anthropic also receives the recent group chat, the names the group sees, the latest check-ins, who leads, holds the crown or met their target that week, who plans to train on which day, the big nights told to that group, and how your group stands in its league, with the name of another group in it. Never the goal’s figures.',
+        'When someone asks a coach something in the group, and for the Sunday round-up, Anthropic also receives the recent group chat, the names the group sees, the latest check-ins, who leads, holds the crown or met their target that week, who plans to train on which day, the big nights told to that group, and how your group stands in its league, with the name of another group in it. Never the goal’s figures, and nothing that rests on a workout read from Health Connect.',
         'OpenRouter and Google: models that pick out, and later look up, what is worth remembering from your private chats, so they receive those words.',
         'Clerk: sign-in. Railway: the servers and databases.',
         'wger, an open database of exercises and foods: Fourteen keeps its own copy of it, and recipes may show calories and protein a portion, worked out by Fourteen from its food data (from Open Food Facts). Fourteen sends wger nothing about anyone.',

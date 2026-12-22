@@ -111,7 +111,14 @@ describe('the copy', () => {
 
   it('says what each kind is read for before it is asked for, and that only the person sees it', () => {
     for (const kind of MORE_KINDS) expect(KIND_COPY[kind].ask(store)).toContain(store);
-    expect(MORE_COPY.kept).toContain('shown only to you');
-    expect(MORE_COPY.kept).toContain('only if you let coaches see your week');
+    expect(MORE_COPY.kept.apple).toContain('shown only to you');
+    expect(MORE_COPY.kept.apple).toContain('only if you let coaches see your week');
+  });
+
+  it('on Android says it never goes to a coach, and offers no way for it to', () => {
+    const android = MORE_COPY.kept['health-connect'];
+    expect(android).toContain('shown only to you');
+    expect(android).toContain('never to a coach');
+    expect(android).not.toContain('let coaches');
   });
 });
