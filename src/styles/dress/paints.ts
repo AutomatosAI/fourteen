@@ -1,50 +1,42 @@
 // What the style paints the shared controls with (D-ONE-SET), as colour strings, pure: the
-// foundation's own paints (src/ui/variants.ts: buttonPaint, pillPaint, segmentPaint, cardPaint) on
+// foundation's own paints (src/ui/variants.ts: buttonPaint, pillPaint, segmentInk, cardPaint) on
 // Fourteen's tokens, so the primitives draw the template's plain controls in Fourteen's palette.
 // The other styles' paints (Play's, HUD's, Arcade's, Candy's) went with them; the types keep their
 // fields, unused ones null.
 
 import {
-  BUTTON_PAINTS,
+  BUTTON_VARIANTS,
   buttonPaint,
   cardPaint,
   pillPaint,
-  segmentPaint,
+  segmentInk,
   type ButtonVariant,
   type ControlPaint,
+  type KeyTokens,
 } from '../../ui/variants';
-import type { Colours } from '../tokens/types';
-
-export const NONE = 'transparent';
+import type { DepthLayer } from '../tokens/types';
 
 export type Paint = {
   readonly background: string;
   readonly border: string;
+  readonly borderStyle: 'solid' | 'dashed';
   readonly foreground: string;
+  readonly shadow: readonly DepthLayer[];
 };
 
-export type PaintSet = {
-  readonly rest: Paint;
-  readonly pressed: Paint;
-  readonly pressedOpacity: number;
-};
+/** A control at rest, held down, and off. */
+export type PaintSet = { readonly rest: Paint; readonly pressed: Paint; readonly off: Paint };
 
-export type PillPaints = {
-  readonly rest: Paint;
-  readonly pressed: Paint;
-  readonly selected: Paint;
-  readonly borderWidth: number;
-  readonly selectedBorderWidth: number;
-};
+export type PillPaints = PaintSet & { readonly selected: Paint; readonly borderWidth: number };
 
-export type SegmentPaint = { readonly background: string; readonly foreground: string };
-
+/** A part switch: its well, and its words' two inks. The chosen part's key is a plain key. */
 export type SegmentPaints = {
   readonly track: string;
-  readonly rest: SegmentPaint;
-  readonly selected: SegmentPaint;
-  /** The chosen segment lifts on Studio's hairline shadow (cc-seg). */
-  readonly selectedShadow: boolean;
+  readonly line: string;
+  readonly well: readonly DepthLayer[];
+  readonly key: Paint;
+  readonly restInk: string;
+  readonly selectedInk: string;
 };
 
 /**
@@ -90,59 +82,51 @@ export type DressPaints = {
   readonly slider: SliderPaints | null;
 };
 
-/** A solid button's pressed opacity (at-btn--default:hover, as the foundation's primary). */
-export const SOLID_PRESSED_OPACITY = BUTTON_PAINTS.primary.pressedOpacity;
 export const HAIRLINE = 1;
 
-const paintOf = (control: Pick<ControlPaint, 'backgroundColor' | 'borderColor' | 'color'>) => ({
+const paintOf = (control: ControlPaint): Paint => ({
   background: control.backgroundColor,
   border: control.borderColor,
+  borderStyle: control.borderStyle,
   foreground: control.color,
+  shadow: control.boxShadow,
 });
 
-/** A filled control: the fill, its ink on it, pressed at the solid opacity. */
-export const solid = (fill: string, ink: string): PaintSet => {
-  const rest = { background: fill, border: fill, foreground: ink };
-  return { rest, pressed: rest, pressedOpacity: SOLID_PRESSED_OPACITY };
-};
-
-const variants = Object.keys(BUTTON_PAINTS) as ButtonVariant[];
-
-function foundationButtons(colours: Colours): Record<ButtonVariant, PaintSet> {
-  const entries = variants.map((variant) => {
+function buttons(tokens: KeyTokens): Record<ButtonVariant, PaintSet> {
+  const entries = BUTTON_VARIANTS.map((variant) => {
     const set: PaintSet = {
-      rest: paintOf(buttonPaint(colours, variant)),
-      pressed: paintOf(buttonPaint(colours, variant, { pressed: true })),
-      pressedOpacity: BUTTON_PAINTS[variant].pressedOpacity,
+      rest: paintOf(buttonPaint(tokens, variant)),
+      pressed: paintOf(buttonPaint(tokens, variant, { pressed: true })),
+      off: paintOf(buttonPaint(tokens, variant, { disabled: true })),
     };
     return [variant, set] as const;
   });
   return Object.fromEntries(entries) as Record<ButtonVariant, PaintSet>;
 }
 
-/** The foundation's paints on the style's tokens. */
-export function foundationPaints(colours: Colours): DressPaints {
+/** The shared controls' paints on the look's tokens. */
+export function foundationPaints(tokens: KeyTokens): DressPaints {
+  const { colours, relief, depth } = tokens;
   const rest = cardPaint(colours, false);
   const card = { background: rest.backgroundColor, border: rest.borderColor };
   const pressed = cardPaint(colours, true);
-  const segment = (selected: boolean) => {
-    const { backgroundColor, color } = segmentPaint(colours, selected);
-    return { background: backgroundColor, foreground: color };
-  };
+  const button = buttons(tokens);
   return {
-    button: foundationButtons(colours),
+    button,
     pill: {
-      rest: paintOf(pillPaint(colours, false)),
-      pressed: paintOf(pillPaint(colours, false, { pressed: true })),
-      selected: paintOf(pillPaint(colours, true)),
+      rest: paintOf(pillPaint(tokens, false)),
+      pressed: paintOf(pillPaint(tokens, false, { pressed: true })),
+      selected: paintOf(pillPaint(tokens, true)),
+      off: paintOf(pillPaint(tokens, false, { disabled: true })),
       borderWidth: HAIRLINE,
-      selectedBorderWidth: HAIRLINE,
     },
     segment: {
-      track: colours.muted,
-      rest: segment(false),
-      selected: segment(true),
-      selectedShadow: true,
+      track: relief.well,
+      line: colours.border,
+      well: depth.well,
+      key: button.outline.rest,
+      restInk: segmentInk(colours, false),
+      selectedInk: segmentInk(colours, true),
     },
     panel: {
       rest: card,

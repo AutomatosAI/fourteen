@@ -4,6 +4,7 @@
 // Fourteen's own roles sit beside it in fourteen-roles.ts (docs/app-standard.md rule 1.2).
 
 import type { TypeScale } from '../type';
+import type { Relief } from './depth-source';
 import type { STUDIO_LIGHT_SOURCE } from './studio-source';
 
 export type ColourScheme = 'light' | 'dark';
@@ -54,8 +55,8 @@ export type DepthLayer = ShadowLayer & {
   readonly inset: boolean;
 };
 
-/** A surface's depth by meaning (depth.ts): a card at rest and pressed, the docked bar, a thumb. */
-export type DepthName = 'raised' | 'raisedPressed' | 'docked' | 'knob';
+/** A surface's depth by meaning (depth.ts). */
+export type DepthName = 'raised' | 'raisedPressed' | 'key' | 'keyHeld' | 'well' | 'docked' | 'knob';
 export type Depth = Readonly<Record<DepthName, readonly DepthLayer[]>>;
 
 /** The chat thread's two boxes and Auto's avatar (D72), resolved opaque as #RRGGBB. */
@@ -84,6 +85,8 @@ export type Tokens = {
   readonly shadows: Shadows;
   /** How far a surface stands off the page, by meaning (depth.ts). */
   readonly depth: Depth;
+  /** The fills and lines those surfaces and the lit drawings wear (depth-source.ts). */
+  readonly relief: Relief;
   readonly type: TypeScale;
   readonly thread: ThreadPaint;
 };

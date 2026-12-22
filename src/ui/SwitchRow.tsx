@@ -21,7 +21,10 @@ import {
   switchRowLines,
 } from './switch-model';
 
-export type SwitchRowProps = Omit<SwitchProps, 'accessibilityLabel' | 'accessibilityHint'> & {
+export type SwitchRowProps = Omit<
+  SwitchProps,
+  'accessibilityLabel' | 'accessibilityHint' | 'held'
+> & {
   readonly title: string;
   readonly detail?: string;
   readonly note?: string | null;
@@ -40,23 +43,27 @@ export function SwitchRow({ title, detail, note, ...control }: SwitchRowProps) {
       accessibilityState={switchAccessibilityState(value, disabled)}
       style={[styles.row, { gap: spacing.space4, paddingVertical: spacing.space3 }]}
     >
-      <View style={[styles.text, { gap: spacing.space1 }]}>
-        <Text variant="title" level={SWITCH_TITLE_LEVEL}>
-          {title}
-        </Text>
-        {switchRowLines(detail, note).map((line, index) => (
-          <Text key={index} level={SWITCH_DETAIL_LEVEL} tone="muted">
-            {line}
-          </Text>
-        ))}
-      </View>
-      <View
-        style={styles.drawnOnly}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Switch {...control} accessibilityLabel={title} />
-      </View>
+      {({ pressed }) => (
+        <>
+          <View style={[styles.text, { gap: spacing.space1 }]}>
+            <Text variant="title" level={SWITCH_TITLE_LEVEL}>
+              {title}
+            </Text>
+            {switchRowLines(detail, note).map((line, index) => (
+              <Text key={index} level={SWITCH_DETAIL_LEVEL} tone="muted">
+                {line}
+              </Text>
+            ))}
+          </View>
+          <View
+            style={styles.drawnOnly}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Switch {...control} accessibilityLabel={title} held={pressed} />
+          </View>
+        </>
+      )}
     </Pressable>
   );
 }

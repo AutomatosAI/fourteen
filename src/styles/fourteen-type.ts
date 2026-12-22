@@ -58,14 +58,23 @@ export const FOURTEEN_STYLE_SPECS: Readonly<Record<FourteenStyleName, TypeSpec>>
   tab: spec('textSans', 600, 12, 14), // tab words only
 });
 
+/** The depth design's titles (PRD-008): the file's display and title, set tighter, and a smaller
+ * title for a card, so a card's name is still told from a row's. */
+const TITLE_TRACKING = -0.03;
+const DEPTH_TITLES = Object.freeze({
+  screen: Object.freeze({ ...FOURTEEN_STYLE_SPECS.display, tracking: TITLE_TRACKING }),
+  sheet: Object.freeze({ ...FOURTEEN_STYLE_SPECS.title, tracking: TITLE_TRACKING }),
+  card: Object.freeze({ ...spec('headingSans', HEADING_WEIGHT, 20, 24), tracking: TITLE_TRACKING }),
+});
+
 const S = FOURTEEN_STYLE_SPECS;
 
 /** The shape's roles (type.ts TypeRole), each from the named style beside it. */
 export const FOURTEEN_TYPE_SPECS: TypeSpecs = Object.freeze({
-  title1: S.display,
-  title2: S.title,
-  title3: S.title,
-  title4: S.headline,
+  title1: DEPTH_TITLES.screen,
+  title2: DEPTH_TITLES.sheet,
+  title3: DEPTH_TITLES.sheet,
+  title4: DEPTH_TITLES.card,
   title5: S.headline,
   title6: S.callout,
   body1: S.body,

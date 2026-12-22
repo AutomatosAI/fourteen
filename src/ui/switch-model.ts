@@ -3,17 +3,16 @@
 // and thumb (Switch.tsx, switch-motion.ts) are only drawn: the control round them takes the press and is the one element a screen reader
 // meets. In a settings row that control is the whole row, at least the 44 pt touch target tall; on
 // its own it is the switch and its word, grown to 44 by the slop every small control takes. Its
-// paint is looked up per palette, as the accent is (accent.ts, rule 10.4): each track is the first
-// token in its list that reads at 3 to 1 on the page and on a card (so the primary track on, as
-// before, wherever it reads), and the thumb is the card, which therefore reads on both tracks. The
-// row's title, detail and note are Title 6 and Body 6, as Settings → Notifications drew them.
+// paint is a small key in a well (PRD-008, switchFace): on, the well is filled with the main key's
+// colour; off, its edge line reads at 3 to 1 on a card. The row's title, detail and note are Title 6
+// and Body 6, as Settings → Notifications drew them.
 
-import type { ColourName, Colours } from '../styles/tokens';
+import type { DepthLayer } from '../styles/tokens';
 import { blendOver } from '../styles/tokens/colour-read';
-import { firstMark, firstMarkColour } from './accent';
+import { firstMarkColour } from './accent';
 import { MIN_TOUCH, hitSlopFor, type HitSlop } from './paint';
 import { UI_COPY } from './strings';
-import type { TextLevel } from './variants';
+import type { KeyTokens, TextLevel } from './variants';
 
 /** The row a switch sits in takes no slop: the whole row is the touch target, at least 44 tall. */
 export const SWITCH_ROW_MIN_HEIGHT = MIN_TOUCH;
@@ -86,52 +85,35 @@ export function switchRowHint(
   return lines.map((line) => (ENDS_PUNCTUATED.test(line) ? line : `${line}.`)).join(' ');
 }
 
-/** The tokens a switch is painted in, in one palette. */
-export type SwitchTokens = Readonly<{
-  onTrack: ColourName;
-  thumb: ColourName;
-  offTrack: ColourName;
+/** A switch drawn: its track on and off, and its thumb at rest and held down (PRD-008). */
+export type SwitchFace = Readonly<{
+  /** On: the main key's fill. Off: a well, its edge line telling it from the card. */
+  on: string;
+  off: string;
+  edge: string;
+  wellShadow: readonly DepthLayer[];
+  thumb: string;
+  thumbHeld: string;
+  thumbShadow: readonly DepthLayer[];
+  thumbHeldShadow: readonly DepthLayer[];
 }>;
 
-/**
- * What each track is measured against: the page and a card, which a switch sits on, and the card
- * is also the thumb, so a track that reads on a card reads under the thumb too.
- */
-const GROUNDS: readonly ColourName[] = ['background', 'card'];
-const THUMB: ColourName = 'card';
-/** On: the palette's strong ink, else its main ink. */
-const ON_TRACKS: readonly ColourName[] = ['primary', 'foreground'];
-/** Off, from the quietest: the muted ground, the strong border, the quietest ink, the muted ink. */
-const OFF_TRACKS: readonly ColourName[] = ['muted', 'border2', 'fg3', 'mutedForeground'];
-/** The main ink reads on the page and on a card in every palette (the contrast test holds it). */
-const LAST_RESORT: ColourName = 'foreground';
-
-const found = new WeakMap<Colours, SwitchTokens>();
+/** The switch in the look on screen: a small key in a well, the well filled when it is on. */
+export function switchFace({ colours, relief, depth }: KeyTokens): SwitchFace {
+  return {
+    on: colours.primary,
+    off: relief.well,
+    edge: relief.edge,
+    wellShadow: depth.well,
+    thumb: relief.key,
+    thumbHeld: relief.keyHeld,
+    thumbShadow: depth.knob,
+    thumbHeldShadow: depth.keyHeld,
+  };
+}
 
 /** A colour as it shows on the page, so two ways of writing one colour count as one. */
 const drawn = (colour: string, page: string) => blendOver(colour, page) ?? colour;
-
-/**
- * The switch's tokens in this palette, decided once per palette object: the first on track that
- * reads at 3 to 1 on the page and on a card (and so under the card's thumb), then the first off
- * track that reads and is not the on track's colour. Past each list, every token of the palette in
- * the shape's order, so the two tracks differ wherever the palette has two colours that read.
- */
-export function switchTokens(colours: Colours): SwitchTokens {
-  const known = found.get(colours);
-  if (known !== undefined) return known;
-  const page = colours.background;
-  const every = Object.keys(colours) as ColourName[];
-  const onTrack = firstMark(colours, [...ON_TRACKS, ...every], GROUNDS, LAST_RESORT);
-  const on = drawn(colours[onTrack], page);
-  const left = [...OFF_TRACKS, LAST_RESORT, ...every].filter(
-    (each) => drawn(colours[each], page) !== on,
-  );
-  const offTrack = firstMark(colours, left, GROUNDS, LAST_RESORT);
-  const tokens: SwitchTokens = Object.freeze({ onTrack, thumb: THUMB, offTrack });
-  found.set(colours, tokens);
-  return tokens;
-}
 
 export type SwitchPaint = {
   readonly trackColor: { readonly false: string; readonly true: string };
@@ -140,16 +122,6 @@ export type SwitchPaint = {
    * (the app draws its own track now, from trackColor). */
   readonly iosBackground: string;
 };
-
-/** The switch on the tokens switchTokens chose for this palette. */
-export function switchPaint(colours: Colours): SwitchPaint {
-  const { onTrack, thumb, offTrack } = switchTokens(colours);
-  return {
-    trackColor: { false: colours[offTrack], true: colours[onTrack] },
-    thumbColor: colours[thumb],
-    iosBackground: colours[offTrack],
-  };
-}
 
 /**
  * A style that draws the switch in its own paint (Candy's Motion): its own colours for
@@ -164,7 +136,7 @@ export type OwnSwitchColours = Readonly<{
 }>;
 
 /**
- * The same rule as switchTokens on a style's own colours: each track the first of its colours that
+ * A style's own switch colours: each track the first of its colours that
  * reads at 3 to 1 on every ground (the first of them the page) and under the thumb, the off track
  * never the on track's colour where another reads; else the fallback.
  */

@@ -6,11 +6,10 @@
 
 import type { FontWeight } from '../styles/fonts';
 import type { Dress } from '../styles/dress/dress';
-import type { PanelPaint, Paint, SegmentPaint, SliderPaints } from '../styles/dress/paints';
+import type { Paint, PaintSet, PanelPaint, SliderPaints } from '../styles/dress/paints';
 import type { ResolvedStyle } from '../styles/provider/resolve';
 import type { Colours } from '../styles/tokens/types';
 import type { TypeOverrides, TypeRole, TypeStyle } from '../styles/type';
-import { DISABLED_OPACITY } from './paint';
 import {
   textFace,
   textRole,
@@ -82,43 +81,39 @@ export function dressedRow(dress: Dress, colours: Pick<Colours, 'border'>): Dres
 
 // ── Paints ──────────────────────────────────────────────────────────────────────────────────
 
-function control(chosen: Paint, opacity: number): ControlPaint {
+function control(chosen: Paint): ControlPaint {
   return {
     backgroundColor: chosen.background,
     borderColor: chosen.border,
+    borderStyle: chosen.borderStyle,
     color: chosen.foreground,
-    opacity,
+    boxShadow: chosen.shadow,
   };
 }
 
-/** A button's paint in the dress (Studio: variants.ts buttonPaint, unchanged). */
+const chosenOf = (set: PaintSet, state: ControlState): Paint =>
+  state.disabled ? set.off : state.pressed ? set.pressed : set.rest;
+
+/** A button's paint in the dress (variants.ts buttonPaint). */
 export function dressedButtonPaint(
   dress: Dress,
   variant: ButtonVariant,
   state: ControlState = {},
 ): ControlPaint {
-  const set = dress.paints.button[variant];
-  const pressed = Boolean(state.pressed) && !state.disabled;
-  const opacity = state.disabled ? DISABLED_OPACITY : pressed ? set.pressedOpacity : 1;
-  return control(pressed ? set.pressed : set.rest, opacity);
+  return control(chosenOf(dress.paints.button[variant], state));
 }
 
 export type PillPaint = ControlPaint & { readonly borderWidth: number };
 
-/** A filter pill's paint (Studio: variants.ts pillPaint, unchanged), with its border's width. */
+/** A filter pill's paint (variants.ts pillPaint), with its border's width. */
 export function dressedPillPaint(
   dress: Dress,
   selected: boolean,
   state: ControlState = {},
 ): PillPaint {
   const { pill } = dress.paints;
-  const pressed = Boolean(state.pressed) && !selected;
-  const chosen = selected ? pill.selected : pressed ? pill.pressed : pill.rest;
-  const opacity = state.disabled ? DISABLED_OPACITY : 1;
-  return {
-    ...control(chosen, opacity),
-    borderWidth: selected ? pill.selectedBorderWidth : pill.borderWidth,
-  };
+  const chosen = selected && !state.disabled ? pill.selected : chosenOf(pill, state);
+  return { ...control(chosen), borderWidth: pill.borderWidth };
 }
 
 /** The slider's colours: the dress's (Candy's accent on its chip), else primary on muted, the page past its cap. */
@@ -133,12 +128,6 @@ export function dressedSliderPaint(
       past: colours.background,
     }
   );
-}
-
-/** A segment's paint (Studio: variants.ts segmentPaint, unchanged). */
-export function dressedSegmentPaint(dress: Dress, selected: boolean): SegmentPaint {
-  const { segment } = dress.paints;
-  return selected ? segment.selected : segment.rest;
 }
 
 export type PanelState = { readonly pressed?: boolean; readonly selected?: boolean };

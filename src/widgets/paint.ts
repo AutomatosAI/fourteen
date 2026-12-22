@@ -7,7 +7,7 @@
 // AA and the marks at 3 to 1 on the card in every look and scheme.
 
 import { solidOver } from '../styles/contrast';
-import { LOOK_COLOURS } from '../styles/tokens/fourteen';
+import { FILE_COLOURS } from '../styles/tokens/fourteen';
 import { LOOK_ROLES } from '../styles/tokens/fourteen-roles';
 import { perLook } from '../styles/tokens/looks';
 import type { ColourScheme, LookId } from '../styles/tokens/types';
@@ -20,7 +20,7 @@ export type WidgetPaint = Readonly<Record<WidgetPaintName, `#${string}`>>;
 const solid = (colour: string, ground: string) => solidOver(colour, ground) as `#${string}`;
 
 function paintOf(look: LookId, scheme: ColourScheme): WidgetPaint {
-  const colours = LOOK_COLOURS[look][scheme];
+  const colours = FILE_COLOURS[look][scheme];
   const roles = LOOK_ROLES[look][scheme];
   // the page is solid in every look (contrast.test.ts); a card over it is blended if it is not
   const ground = solid(colours.card, colours.background);

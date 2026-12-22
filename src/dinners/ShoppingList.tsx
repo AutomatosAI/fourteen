@@ -73,7 +73,7 @@ export function ShoppingList({ week, dinners }: ShoppingListProps) {
   return (
     <View style={{ gap: spacing.space4 }}>
       <View style={{ gap: spacing.space1 }}>
-        <Text variant="title" level={4}>
+        <Text variant="title" level={5}>
           {SHOPPING_COPY.count(done, keys.length)}
         </Text>
         <Text level={5} tone="muted">

@@ -1,5 +1,6 @@
-// The text field (at-input): card ground, 1 pt border, 6 pt radius, 40 tall or a multiline area
-// from 80; the olive focus ring, an orange border with the error's words when invalid. It always
+// The text field: a well (PRD-008), its line the edge colour, the accent's while in use, the warning
+// ink's with a mark and the error's words when they are wrong; off, it lies flat with a dashed line.
+// The well is the frame's, round one line and card-cornered round a multiline area. It always
 // has a label: shown above the field, or only to VoiceOver when hidden (the composer's 'Message
 // Auto'). The error, else the helper, is the accessibility hint. A5: the dress gives the field's
 // radius (the style's input: Play's 12, HUD's 0) and the label's face, case and tracking (Play's
@@ -12,6 +13,7 @@
 // frame, not the input, because Android's text input does not read hitSlop (React Native reads it
 // only on a view); the field's own box makes room for it, so nothing is drawn or laid out anew.
 
+import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import { useRef, useState } from 'react';
 import {
   StyleSheet,
@@ -24,15 +26,25 @@ import {
 
 import { useDress } from '../styles/dress/use-dress';
 import { keyboardAppearanceFor } from '../styles/ground/ground';
+import type { FieldMetrics } from '../styles/controls';
 import { useStyle } from '../styles/theme';
 import type { Tokens } from '../styles/tokens';
 import { Text } from './Text';
 import { fieldLabelStyle } from './dressed';
+import { ICON_STROKE } from './paint';
 import { fieldEditable } from './text-field-model';
-import { fieldNote, fieldPaint, fieldTouch, textFace, type FieldPaint } from './variants';
+import {
+  FIELD_LINE_MOST,
+  fieldNote,
+  fieldPaint,
+  fieldTouch,
+  textFace,
+  type FieldPaint,
+} from './variants';
 import { selectionProps } from './selection';
 
-const NOTE_LEVEL = 5;
+const NOTE_LEVEL = 3;
+const NOTE_ICON = 16;
 
 type FocusEvent = NativeSyntheticEvent<TargetedEvent>;
 
@@ -49,22 +61,51 @@ export type TextFieldProps = Omit<
   readonly disabled?: boolean;
 };
 
-function inputStyle(tokens: Tokens, tone: FieldPaint, multiline: boolean, radius: number) {
+/** The words' own face and room: the well itself is the frame's (wellStyle). */
+function inputStyle(tokens: Tokens, tone: FieldPaint, multiline: boolean) {
   const face = textFace(tokens.type, 'body1');
+  // the line is 1 pt or 2: the words keep their place whichever it is
+  const spare = FIELD_LINE_MOST - tone.borderWidth;
   return {
     fontFamily: face.fontFamily,
     fontSize: face.fontSize,
     // a single-line iOS field drifts off centre with a lineHeight; a multiline area needs one
     lineHeight: multiline ? face.lineHeight : undefined,
     color: tone.color,
+    paddingHorizontal: tokens.spacing.space5 + spare,
+    paddingVertical: tokens.spacing.space3 + spare,
+  };
+}
+
+/** The words' least height: the field's, less the well's own line above and below. */
+function wordsHeight(field: FieldMetrics, tone: FieldPaint, multiline: boolean): number {
+  return (multiline ? field.multilineMinHeight : field.height) - tone.borderWidth * 2;
+}
+
+function wellStyle(tone: FieldPaint, radius: number) {
+  return {
     backgroundColor: tone.backgroundColor,
     borderColor: tone.borderColor,
-    opacity: tone.opacity,
+    borderStyle: tone.borderStyle,
+    borderWidth: tone.borderWidth,
     borderRadius: radius,
-    paddingHorizontal: tokens.spacing.space5,
-    paddingVertical: tokens.spacing.space3,
     boxShadow: tone.boxShadow,
   };
+}
+
+/** What is wrong, with its own mark, or the helper. */
+function Note({ note }: { readonly note: NonNullable<ReturnType<typeof fieldNote>> }) {
+  const { colours, spacing } = useStyle().tokens;
+  return (
+    <View style={[styles.note, { gap: spacing.space2 }]}>
+      {note.tone === 'warning' ? (
+        <CircleAlert size={NOTE_ICON} color={colours.warnInk} strokeWidth={ICON_STROKE} />
+      ) : null}
+      <Text level={NOTE_LEVEL} tone={note.tone} style={styles.noteWords}>
+        {note.text}
+      </Text>
+    </View>
+  );
 }
 
 export function TextField({
@@ -88,7 +129,7 @@ export function TextField({
   const inputRef = useRef<TextInput>(null);
   const touch = fieldTouch(field, multiline);
   const canEdit = fieldEditable({ disabled, readOnly, editable });
-  const tone = fieldPaint(tokens.colours, { focused, invalid: error !== undefined, disabled });
+  const tone = fieldPaint(tokens, { focused, invalid: error !== undefined, disabled });
   const note = fieldNote(error, helper);
   const handleFocus = (event: FocusEvent) => {
     setFocused(true);
@@ -114,6 +155,7 @@ export function TextField({
         hitSlop={touch.slop}
         onStartShouldSetResponder={takesTouch}
         onResponderRelease={focus}
+        style={wellStyle(tone, multiline ? tokens.radii.card : dress.radii.input)}
       >
         <TextInput
           {...input}
@@ -130,25 +172,20 @@ export function TextField({
           placeholderTextColor={tone.placeholder}
           {...selectionProps(tokens.colours)}
           style={[
-            styles.input,
-            inputStyle(tokens, tone, multiline, dress.radii.input),
+            inputStyle(tokens, tone, multiline),
             multiline ? styles.multiline : null,
-            { minHeight: multiline ? field.multilineMinHeight : field.height },
-            { borderWidth: dress.edgeWidth },
+            { minHeight: wordsHeight(field, tone, multiline) },
           ]}
         />
       </View>
-      {note ? (
-        <Text level={NOTE_LEVEL} tone={note.tone}>
-          {note.text}
-        </Text>
-      ) : null}
+      {note ? <Note note={note} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   field: { alignSelf: 'stretch' },
-  input: { borderWidth: 1 },
+  note: { flexDirection: 'row', alignItems: 'center' },
+  noteWords: { flexShrink: 1 },
   multiline: { textAlignVertical: 'top' },
 });

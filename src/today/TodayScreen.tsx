@@ -155,15 +155,16 @@ export function TodayScreen() {
   return (
     <Screen edges={TAB_SCREEN_EDGES}>
       <ScrollView style={styles.grow} contentContainerStyle={{ paddingBottom: spacing.space4 }}>
-        <Header title={PLACE_COPY.today.label} root />
+        <Header
+          title={PLACE_COPY.today.label}
+          root
+          trailing={today === undefined ? undefined : dateLine(today.date, new Date(now))}
+        />
         <GroupSwitcher />
         {today === undefined ? (
           <DayStates query={query} loading={DAY_STATE_COPY.loadingToday} />
         ) : (
           <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
-            <Text variant="eyebrow" tone="muted">
-              {dateLine(today.date, new Date(now))}
-            </Text>
             {query.isRefetchError || dayGone ? (
               <OutOfDate
                 dayGone={dayGone}

@@ -1,17 +1,19 @@
-// The button: primary (ink, cream in Dark), secondary, outline (card) or ghost; sm (30) or md (40).
-// Busy shows a spinner and takes no presses; disabled dims to half. The label is the accessibility
-// label unless one is given; a small button reaches the 44 pt touch target through hitSlop. A5: the
-// dress gives its radius, least height (Play's and HUD's 44, HUD's 46 inside a panel), label face,
-// case and tracking, and its paints (Play's accent, cream and line; HUD's accent and accent line);
-// a screen may ask for more height (the edge screens' 48 pt actions). The sizes are the style's
-// (useStyle().controls, rule 3.5): Studio's 30 and 40 unless a style's list says otherwise. A
-// `fill` paints it in one of the app's own roles instead (role-paint.ts: Yes in the dry colour).
+// The button: a key (PRD-008). Primary is the main key, outline and secondary the plain key, ghost
+// the quiet key (only words until it is held); sm (44) or md (52). Held down it sinks 2 pt and
+// changes its fill (KeyPress.tsx). Busy keeps its place, its word and a still ring, and takes no
+// presses: nothing spins. Off, it lies flat with a dashed line. The label is the accessibility label
+// unless one is given; a small button reaches the 44 pt touch target through hitSlop. The dress gives
+// its radius, least height, label face and paints; a screen may ask for more height. The sizes are
+// the style's (useStyle().controls, rule 3.5). A `fill` paints it in one of the app's own roles
+// instead (role-paint.ts: Yes in the dry colour).
 
 import type { LucideIcon } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import LoaderCircle from 'lucide-react-native/icons/loader-circle';
+import { StyleSheet } from 'react-native';
 
 import { useDress, useInPanel } from '../styles/dress/use-dress';
 import { useStyle } from '../styles/theme';
+import { KeyPress } from './KeyPress';
 import { Text } from './Text';
 import { buttonHeight, controlLabel, dressedButtonPaint } from './dressed';
 import { ICON_STROKE, hitSlopFor } from './paint';
@@ -61,9 +63,9 @@ export function Button({
   const paintOf = (pressed: boolean) =>
     fill === undefined
       ? dressedButtonPaint(dress, variant, { pressed, disabled })
-      : roleButtonPaint(style.roles, fill, { pressed, disabled });
+      : roleButtonPaint(style.tokens, style.roles, fill, { pressed, disabled });
   return (
-    <Pressable
+    <KeyPress
       onPress={onPress}
       disabled={inactive}
       hitSlop={hitSlopFor(height)}
@@ -71,8 +73,8 @@ export function Button({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy }}
-      style={({ pressed }) => {
-        const tone = paintOf(pressed);
+      face={(pressed) => {
+        const { color: _ink, ...tone } = paintOf(pressed);
         return [
           styles.button,
           {
@@ -81,30 +83,25 @@ export function Button({
             gap: spacing[metrics.gap],
             borderRadius: dress.button.radius,
             borderWidth: dress.edgeWidth,
-            backgroundColor: tone.backgroundColor,
-            borderColor: tone.borderColor,
-            opacity: tone.opacity,
           },
+          tone,
           fullWidth ? styles.full : null,
         ];
       }}
     >
-      {({ pressed }) => {
+      {(pressed) => {
         const { color } = paintOf(pressed);
+        const Mark = busy ? LoaderCircle : Icon;
         return (
           <>
-            {busy ? (
-              <ActivityIndicator size="small" color={color} />
-            ) : Icon ? (
-              <Icon size={metrics.iconSize} color={color} strokeWidth={ICON_STROKE} />
-            ) : null}
+            {Mark ? <Mark size={metrics.iconSize} color={color} strokeWidth={ICON_STROKE} /> : null}
             <Text style={[labelFace, styles.label, { color }]} numberOfLines={2}>
               {label}
             </Text>
           </>
         );
       }}
-    </Pressable>
+    </KeyPress>
   );
 }
 

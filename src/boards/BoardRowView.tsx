@@ -100,7 +100,7 @@ export function BoardRowView({
           </Text>
         ) : null}
       </View>
-      <Text variant="title" level={4}>
+      <Text variant="title" level={5}>
         {row.shown ?? String(row.value)}
       </Text>
     </View>

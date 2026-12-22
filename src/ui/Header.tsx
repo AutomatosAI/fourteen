@@ -1,7 +1,7 @@
 // The one header (the app standard's rule 4.2, decision D3): a bar drawn from the tokens, never
 // the system's. Back, a title and at most two actions. Back goes through the one back hook, which
 // falls back to home when there is nothing behind, and is drawn only where pressing it would do
-// something: the bar reads the hook's move, one rule's answer (src/navigation/back.ts), and a
+// something. A place's root draws its title large, in line with the cards under it (PRD-008): the bar reads the hook's move, one rule's answer (src/navigation/back.ts), and a
 // tab's root (`root`) is one of the cases where it says stay. Every word is
 // the Text primitive and every button the IconButton, so Dynamic Type, contrast, the 44 pt target
 // and each style's dress are the primitives' own: the bar paints no ground of its own and sits on
@@ -23,6 +23,8 @@ import {
   HEADER_BUTTON_SIZE,
   HEADER_TITLE_LEVEL,
   HEADER_TITLE_LINES,
+  ROOT_PADDING,
+  ROOT_TITLE_LEVEL,
   barTitleShown,
   headerActions,
   headerMinHeight,
@@ -49,6 +51,8 @@ export type HeaderProps = {
   /** A tab's root: there is nothing to go back to, so the bar draws no way back. */
   readonly root?: boolean;
   readonly actions?: HeaderActions;
+  /** Quiet words at the end of a place's title line (Today's date). */
+  readonly trailing?: string;
   /** The screen's large title, when it has one: the bar's title waits until it has scrolled away. */
   readonly collapsing?: CollapsingTitle;
   /** Where Back goes when nothing is behind this screen; home when omitted. */
@@ -60,7 +64,8 @@ export type HeaderProps = {
   readonly onBack?: () => void;
 };
 
-export function Header({ title, root, actions, collapsing, backFallback, onBack }: HeaderProps) {
+export function Header(props: HeaderProps) {
+  const { title, root = false, actions, trailing, collapsing, backFallback, onBack } = props;
   const { spacing } = useTokens();
   const back = useBack(backFallback, root);
   return (
@@ -69,7 +74,7 @@ export function Header({ title, root, actions, collapsing, backFallback, onBack 
         styles.bar,
         {
           minHeight: headerMinHeight(HEADER_BAR.minHeight),
-          paddingHorizontal: spacing[HEADER_BAR.paddingX],
+          paddingHorizontal: spacing[root ? ROOT_PADDING : HEADER_BAR.paddingX],
           gap: spacing[HEADER_BAR.gap],
         },
       ]}
@@ -86,7 +91,7 @@ export function Header({ title, root, actions, collapsing, backFallback, onBack 
         {barTitleShown(collapsing) ? (
           <Text
             variant="title"
-            level={HEADER_TITLE_LEVEL}
+            level={root ? ROOT_TITLE_LEVEL : HEADER_TITLE_LEVEL}
             accessibilityRole="header"
             numberOfLines={HEADER_TITLE_LINES}
           >
@@ -94,6 +99,11 @@ export function Header({ title, root, actions, collapsing, backFallback, onBack 
           </Text>
         ) : null}
       </View>
+      {trailing === undefined ? null : (
+        <Text variant="eyebrow" tone="muted" style={styles.trailing}>
+          {trailing}
+        </Text>
+      )}
       {headerActions<HeaderAction>(actions).map(({ place, action }) => (
         <IconButton
           key={place}
@@ -111,5 +121,6 @@ export function Header({ title, root, actions, collapsing, backFallback, onBack 
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center' },
-  title: { flex: 1, minWidth: 0 },
+  title: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  trailing: { flexShrink: 1, textAlign: 'right' },
 });

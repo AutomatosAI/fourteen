@@ -2,9 +2,8 @@
 // photo where the screen offers one (US-209: the group chat; Chef's thread while the server lets
 // Chef read pictures). The text is the caller's: a refusal never empties it, and only a send the
 // caller says went clears it. A photo attached may go without words. What a screen adds above the
-// field (the mention list, a refusal's words, the photo's preview) comes in as children. Held at
-// the foot of the screen, it wears the docked depth (tokens/depth.ts: lifted in a dark look, none
-// in a light).
+// field (the mention list, a refusal's words, the photo's preview) comes in as children. It is the
+// top of the bar at the foot, the same bar as the tabs' (ui/foot-shelf.ts).
 
 import ImagePlus from 'lucide-react-native/icons/image-plus';
 import SendHorizontal from 'lucide-react-native/icons/send-horizontal';
@@ -12,14 +11,19 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type TextInputProps } from 'react-native';
 
 import { PHOTO_COPY } from '../photos/strings';
+import type { PlaceName } from '../places/tabs';
 import { useTokens } from '../styles/theme';
 import { IconButton, TextField } from '../ui';
+import { Foot } from '../ui/Foot';
+import { useHoldShelf } from '../ui/use-foot-shelf';
 import { THREAD_COPY } from './strings';
 
 /** The most a message holds (docs/api.md: 2,000 characters). */
 export const MESSAGE_MOST = 2_000;
 
 export type ComposerProps = {
+  /** The place whose tab bar this box sits on. */
+  readonly place: PlaceName;
   readonly placeholder: string;
   readonly value: string;
   readonly onChangeText: (text: string) => void;
@@ -36,19 +40,11 @@ export type ComposerProps = {
 };
 
 export function Composer(props: ComposerProps) {
-  const { colours, spacing, depth } = useTokens();
+  const { spacing } = useTokens();
+  useHoldShelf(props.place);
   const empty = props.value.trim() === '' && props.attached !== true;
   return (
-    <View
-      style={{
-        gap: spacing.space2,
-        padding: spacing.space3,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: colours.border,
-        backgroundColor: colours.background,
-        boxShadow: depth.docked,
-      }}
-    >
+    <Foot style={{ gap: spacing.space2, paddingBottom: spacing.space3 }}>
       {props.children}
       <View style={[styles.row, { gap: spacing.space2 }]}>
         {props.onAddPhoto === undefined || props.attached === true ? null : (
@@ -78,7 +74,7 @@ export function Composer(props: ComposerProps) {
           disabled={empty || props.busy === true}
         />
       </View>
-    </View>
+    </Foot>
   );
 }
 
