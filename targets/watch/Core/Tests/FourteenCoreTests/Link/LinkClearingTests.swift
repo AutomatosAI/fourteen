@@ -24,6 +24,35 @@ final class LinkClearingTests: XCTestCase {
     XCTAssertNil(bench.store.text)
   }
 
+  func testNothingIsShownWhenTheSessionWillNotOpenAndItIsTriedAgain() async throws {
+    let bench = Bench()
+    try bench.keep(kept())
+    let desk = bench.desk()
+    desk.start()
+    bench.wire.hears(.notOpened)
+    XCTAssertNil(desk.state)
+    bench.passes(2_000)
+    XCTAssertEqual(bench.wire.opens, 2)
+    for _ in 0..<10 {
+      bench.wire.hears(.notOpened)
+      bench.passes(2_000)
+    }
+    XCTAssertEqual(bench.wire.opens, 6)
+    XCTAssertNil(desk.state)
+    desk.front()
+    XCTAssertEqual(bench.wire.opens, 7)
+    bench.wire.hears(.opened)
+    XCTAssertEqual(desk.state?.mark, Bench.tom)
+  }
+
+  func testAContextLeftByARunCutShortIsEmptiedAtTheNextStart() async throws {
+    let bench = Bench()
+    let desk = bench.desk()
+    desk.start()
+    bench.wire.hears(.opened)
+    XCTAssertEqual(bench.wire.contexts, [[]])
+  }
+
   func testASignOutTakesEverythingAndWhatWasOnItsWay() async throws {
     let bench = Bench()
     let fact = try bench.fact()

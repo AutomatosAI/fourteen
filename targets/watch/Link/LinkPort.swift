@@ -68,7 +68,8 @@ struct LinkPort {
   }
 
   func reply(_ result: AnswerBody.Result, with state: StateBody?, mark: String?) -> [String] {
-    let bodies = [.answer(AnswerBody(result: result))] + (state.map { [.state($0)] } ?? [])
+    let answer = LinkBody.answer(AnswerBody(result: result))
+    let bodies: [LinkBody] = state.map { [answer, .state($0)] } ?? [answer]
     return bodies.compactMap { text(of: $0, mark: mark) }
   }
 

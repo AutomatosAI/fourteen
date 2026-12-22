@@ -52,7 +52,7 @@ struct SmallState: LinkState, Codable {
     }
   }
 
-  func ticked(at now: Moment, in zone: TimeZone) -> LinkTook<SmallState> {
+  func took(clockAt now: Moment, in zone: TimeZone) -> LinkTook<SmallState> {
     var next = self
     next.ticks += 1
     return LinkTook(state: next)
@@ -116,9 +116,9 @@ final class Bench {
   private var timers: [(at: Moment, work: @MainActor () -> Void)] = []
   private var ids = 0
 
-  static let tom = "mark-of-tom-00000001"
-  static let ana = "mark-of-ana-00000001"
-  static let run = "run-0000000000000001"
+  nonisolated static let tom = "mark-of-tom-00000001"
+  nonisolated static let ana = "mark-of-ana-00000001"
+  nonisolated static let run = "run-0000000000000001"
 
   func desk() -> LinkDesk<SmallState> {
     LinkDesk(port: port(), store: store, face: face)

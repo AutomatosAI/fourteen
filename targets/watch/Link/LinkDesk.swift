@@ -41,6 +41,7 @@ final class LinkDesk<State: LinkState> {
   @ObservationIgnored private var kept: State
   @ObservationIgnored private var isStarted = false
   @ObservationIgnored private var owesContext = false
+  @ObservationIgnored private var triesLeft = 5
   @ObservationIgnored private var asking: [LinkAsk] = []
 
   init(port: LinkPort, store: LinkShelf, face: LinkShelf) {
@@ -54,19 +55,19 @@ final class LinkDesk<State: LinkState> {
   func start() {
     guard !isStarted else { return }
     isStarted = true
-    port.wire.open { [weak self] in self?.hear($0) }
+    open()
   }
 
   /** The app came to the front: the context is read again, and what was kept too long goes. */
   func front() {
-    guard state != nil else { return }
-    catchUp()
+    guard isStarted else { return start() }
+    if state == nil { open() } else { catchUp() }
   }
 
   /** The clock read again, at the moment something happens by itself. */
   func tick() {
     guard state != nil else { return }
-    settle(kept.ticked(at: port.tools.now(), in: port.tools.zone()))
+    settle(kept.took(clockAt: port.tools.now(), in: port.tools.zone()))
   }
 
   /** What a person did here. False when it could not be done. */
@@ -88,7 +89,7 @@ final class LinkDesk<State: LinkState> {
     asking += [what]
     let reply = await port.ask(what, mark: mark) { [weak self] in self?.isStillTrying = true }
     asking = asking.filter { $0 != what }
-    isStillTrying = false
+    if asking.isEmpty { isStillTrying = false }
     switch reply {
     case .away: return .away
     case .silent: return .silent
@@ -121,12 +122,18 @@ final class LinkDesk<State: LinkState> {
 
   private static var waitTurns: Int { 40 }
   private static var waitMs: Moment { 250 }
+  private static var againMs: Moment { 2_000 }
 }
 
 extension LinkDesk {
+  private func open() {
+    port.wire.open { [weak self] in self?.hear($0) }
+  }
+
   private func hear(_ heard: WireHeard) {
     switch heard {
     case .opened: opened()
+    case .notOpened: tryAgain()
     case .context(let texts): take(context: texts)
     case .said(let texts, let reply): said(texts, reply)
     case .file(let text): file(text)
@@ -136,20 +143,30 @@ extension LinkDesk {
     }
   }
 
+  /** A sign-out may be waiting unread, so nothing is drawn meanwhile. A few times by itself, and then
+      each time the app comes to the front. */
+  private func tryAgain() {
+    guard state == nil, triesLeft > 0 else { return }
+    triesLeft -= 1
+    port.tools.later(LinkDesk.againMs) { [weak self] in
+      if self?.state == nil { self?.open() }
+    }
+  }
+
   /** The iPhone's last context first, and only then may anything be drawn. What the system may never
       have been given goes out again: the same facts under the same ids, and what this watch holds. */
   private func opened() {
     catchUp()
     state = kept
     if kept.isShown { port.hand(facts: kept.factTexts, mark: kept.mark) }
-    if kept.mark != nil || owesContext { renewContext() }
+    renewContext()
   }
 
   /** Also puts right what a run that was cut short left undone: the face, and what was on its way. */
   private func catchUp() {
     isNear = port.wire.isNear
     take(context: port.wire.context)
-    settle(kept.ticked(at: port.tools.now(), in: port.tools.zone()))
+    settle(kept.took(clockAt: port.tools.now(), in: port.tools.zone()))
     writeFace()
     port.wire.stopFacts(except: kept.factTexts)
     if owesContext { renewContext() }
@@ -201,8 +218,9 @@ extension LinkDesk {
     }
     took.drops.forEach { port.tools.log($0.kind) }
     took.work.forEach { perform($0) }
-    let isSomeoneNew = kept.mark != nil && kept.mark != before.mark
-    if isSomeoneNew && !took.work.contains(.renewContext) { renewContext() }
+    // whoever keeps the state may say so too: a clear and a new person never depend on it
+    let isOther = kept.mark != before.mark || kept.isShown != before.isShown
+    if isOther && !took.work.contains(.renewContext) { renewContext() }
   }
 
   /** What cannot be written is taken away: what was there before may be what a clear was for. */

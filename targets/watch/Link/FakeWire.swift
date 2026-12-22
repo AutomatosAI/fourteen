@@ -16,6 +16,7 @@ final class FakeWire: LinkWire {
   var takesContext = true
   private(set) var factsGoing: [String] = []
 
+  private(set) var opens = 0
   private(set) var contexts: [[String]] = []
   private(set) var said: [String] = []
   private(set) var asked: [String] = []
@@ -24,7 +25,10 @@ final class FakeWire: LinkWire {
   private(set) var waiting: [@MainActor ([String]?) -> Void] = []
   private var hear: (@MainActor (WireHeard) -> Void)?
 
-  func open(_ hear: @escaping @MainActor (WireHeard) -> Void) { self.hear = hear }
+  func open(_ hear: @escaping @MainActor (WireHeard) -> Void) {
+    self.hear = hear
+    opens += 1
+  }
 
   func put(context texts: [String]) -> Bool {
     if takesContext { contexts += [texts] }

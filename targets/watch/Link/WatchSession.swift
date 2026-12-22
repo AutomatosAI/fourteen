@@ -80,7 +80,7 @@ extension WatchSession: WCSessionDelegate {
     _ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
     error: Error?
   ) {
-    tell(.opened)
+    tell(activationState == .activated && error == nil ? .opened : .notOpened)
   }
 
   nonisolated func session(

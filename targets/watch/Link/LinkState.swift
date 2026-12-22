@@ -51,5 +51,5 @@ protocol LinkState: Equatable {
   func took(_ text: String, at now: Moment, in zone: TimeZone) -> LinkTook<Self>
   func took(reply texts: [String], at now: Moment, in zone: TimeZone) -> LinkTook<Self>
   /** The clock read again: what was kept too long goes. */
-  func ticked(at now: Moment, in zone: TimeZone) -> LinkTook<Self>
+  func took(clockAt now: Moment, in zone: TimeZone) -> LinkTook<Self>
 }
