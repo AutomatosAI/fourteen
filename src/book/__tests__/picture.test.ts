@@ -59,9 +59,10 @@ describe('a picture', () => {
     expect(read.workouts.map((row) => row.picture)).toEqual([workout]);
   });
 
-  it('is none from a server before them', () => {
+  it('is left out by a server before them, which is not the same as none', () => {
     const read = BookLibrarySchema.parse({ recipes: [RECIPE_ROW], workouts: [WORKOUT_ROW] });
-    expect([...read.recipes, ...read.workouts].map((row) => row.picture)).toEqual([null, null]);
+    for (const row of [...read.recipes, ...read.workouts])
+      expect(row).not.toHaveProperty('picture');
     const item = bookItemOf({
       id: 'b-1',
       content: {
@@ -78,6 +79,7 @@ describe('a picture', () => {
       addedBy: null,
       createdAt: '2027-02-01T18:30:00.000Z',
     });
-    expect(item?.picture).toBeNull();
+    expect(item).not.toBeNull();
+    expect(item).not.toHaveProperty('picture');
   });
 });

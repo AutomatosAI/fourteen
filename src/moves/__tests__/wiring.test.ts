@@ -65,10 +65,16 @@ describe('where they are', () => {
     expect(source('workouts/PlayerScreen.tsx')).toContain("step.kind === 'rest' ? null : helpFor(");
   });
 
-  it('behind a button on a workout’s page, whose room is always kept', () => {
+  it('behind the square beside a move on a workout’s page, whose room is always kept', () => {
     const row = source('book/MoveRow.tsx');
-    expect(row).toMatch(/<View style=\{styles\.button\}>\s*\{how === null \? null/);
-    expect(row).toMatch(/button: \{ width: MIN_TOUCH, height: MIN_TOUCH/);
+    expect(row).toContain('{how !== null && open ? <MoveHelpView help={how} /> : null}');
+    expect(row).toMatch(/<MoveThumb\s/);
+    const thumb = source('moves/MoveThumb.tsx');
+    expect(thumb).toContain('box: { width: THUMB, minHeight: THUMB');
+    // the number's square and the key are the one box
+    expect(thumb).toContain('style={[box, { backgroundColor: colours.muted }]}');
+    expect(thumb).toMatch(/face=\{\(pressed\) => \[\s*box,/);
+    expect(thumb).toContain('export const THUMB = 56;');
   });
 
   it('named in Settings → About → Licences, with wger and the five licences', () => {
