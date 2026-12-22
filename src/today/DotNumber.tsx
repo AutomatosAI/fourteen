@@ -1,15 +1,15 @@
-// A number drawn in the dot numerals (C-Crown, C-08's week score): lit dots in the dot board's lit
-// role, the rest in its unlit role, never smaller than the 7 pt pitch. One image to VoiceOver and
-// TalkBack, read by its label.
+// A number in the dot board's digits (C-08, C-Crown; PRD-008): an unlit dot is a hole whose lower lip
+// catches the light, a lit one a lamp that glows (src/charts/Lamps.tsx). One image to VoiceOver and
+// TalkBack, read by its label; for numbers 49 pt tall and up (dot-numerals.ts).
 
-import Svg, { Circle } from 'react-native-svg';
+import { memo } from 'react';
+import Svg from 'react-native-svg';
 
+import { LampDefs, LampDots, useLampPaint } from '../charts/Lamps';
+import { HOLE_PART, LAMP_PART, glowRoom } from '../charts/lamps-model';
 import { useRoles } from '../styles/theme';
 import { columnsOf, dotsOf, DOT_PITCH_MIN, GLYPH_ROWS } from './dot-numerals';
 
-/** A lit dot's radius and an unlit one's, as parts of the pitch (C-08: 3.7 and 2.96 at 9). */
-const LIT_RADIUS = 0.41;
-const UNLIT_RADIUS = 0.33;
 const HALF = 0.5;
 
 export type DotNumberProps = {
@@ -19,29 +19,36 @@ export type DotNumberProps = {
   readonly pitch?: number;
 };
 
-export function DotNumber({ value, accessibilityLabel, pitch = DOT_PITCH_MIN }: DotNumberProps) {
-  const { dotLit, dotUnlit } = useRoles();
+/** Kept while its figure is the same: a running clock asks for it four times a second. */
+export const DotNumber = memo(function DotNumber({
+  value,
+  accessibilityLabel,
+  pitch = DOT_PITCH_MIN,
+}: DotNumberProps) {
+  const paint = useLampPaint(useRoles().dotLit);
   const step = Math.max(pitch, DOT_PITCH_MIN);
   const width = columnsOf(value) * step;
   const height = GLYPH_ROWS * step;
+  // the glow falls outside the digits: the drawing is that much larger and takes no more room
+  const room = glowRoom(step);
+  const dots = dotsOf(value).map((dot) => ({
+    x: (dot.column + HALF) * step,
+    y: (dot.row + HALF) * step,
+    r: (dot.lit ? LAMP_PART : HOLE_PART) * step,
+    lit: dot.lit,
+  }));
   return (
     <Svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
+      width={width + room * 2}
+      height={height + room * 2}
+      viewBox={`${-room} ${-room} ${width + room * 2} ${height + room * 2}`}
+      style={{ margin: -room }}
       accessible
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel}
     >
-      {dotsOf(value).map((dot) => (
-        <Circle
-          key={`${dot.column}-${dot.row}`}
-          cx={(dot.column + HALF) * step}
-          cy={(dot.row + HALF) * step}
-          r={(dot.lit ? LIT_RADIUS : UNLIT_RADIUS) * step}
-          fill={dot.lit ? dotLit : dotUnlit}
-        />
-      ))}
+      <LampDefs paint={paint} />
+      <LampDots dots={dots} paint={paint} />
     </Svg>
   );
-}
+});

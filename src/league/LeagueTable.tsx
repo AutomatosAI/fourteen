@@ -51,7 +51,7 @@ function Figures({ row, most }: { readonly row: TableRow; readonly most: number 
       <View style={styles.grow}>
         <StackBar most={most} parts={[{ key: 'total', value: row.total, colour }]} />
       </View>
-      <Text variant="title" level={4}>
+      <Text variant="title" level={5}>
         {row.shown}
       </Text>
     </View>
@@ -120,7 +120,7 @@ export function LeagueTable(props: {
   return (
     <Card>
       <View style={{ gap: spacing.space2 }}>
-        <Text variant="title" level={4} accessibilityRole="header">
+        <Text variant="title" level={5} accessibilityRole="header">
           {LEAGUE_COPY.table}
         </Text>
         <WhoSees seen={label('league.teams')} />

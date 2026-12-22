@@ -18,8 +18,12 @@ import type { IconButtonSize, TextLevel } from './variants';
 /** The bar's buttons, back and the actions: the template's size for a header's buttons. */
 export const HEADER_BUTTON_SIZE: IconButtonSize = 'md';
 
-/** The bar's own title: Title 4, the title the template's bars draw (D73), never a large one. */
+/** A pushed screen's title: Title 4, never a large one. */
 export const HEADER_TITLE_LEVEL: TextLevel = 4;
+/** A place's own title, at its root (PRD-008): the screen title, in line with the cards. */
+export const ROOT_TITLE_LEVEL: TextLevel = 1;
+/** The root bar's side padding: the cards'. */
+export const ROOT_PADDING: SpaceName = 'space4';
 /** The bar's title wraps once before it is cut short, so a long one survives the larger text sizes. */
 export const HEADER_TITLE_LINES = 2;
 

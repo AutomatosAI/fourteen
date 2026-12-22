@@ -6,13 +6,15 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { FOURTEEN_ROLES } from '..';
+import { FOURTEEN_ROLES, LOOK_IDS } from '..';
+import { LIGHT_GROUNDS, LIGHT_SUCCESS } from '../depth-source';
 import {
+  FILE_COLOURS,
   FILLED_BY_MEANING,
-  FOURTEEN_COLOURS,
   FOURTEEN_RADII,
   FOURTEEN_SHADOWS,
   FOURTEEN_SPACING,
+  LOOK_COLOURS,
 } from '../fourteen';
 import { FOURTEEN_DARK_SOURCE, FOURTEEN_LIGHT_SOURCE } from '../fourteen-source';
 import { STUDIO_LIGHT_SOURCE } from '../studio-source';
@@ -52,14 +54,14 @@ describe("Fourteen's colours against the design file", () => {
     ['dark', DESIGN_DARK],
   ] as const)("%s: the key colours are the file's, exactly", (scheme, design) => {
     for (const [role, hex] of Object.entries(design)) {
-      expect(FOURTEEN_COLOURS[scheme][role as keyof typeof design], role).toBe(hex);
+      expect(FILE_COLOURS.classic[scheme][role as keyof typeof design], role).toBe(hex);
     }
   });
 
   it('fills every shared role, in both schemes, as #RRGGBB or #RRGGBBAA', () => {
     const roles = Object.keys(STUDIO_LIGHT_SOURCE).length;
     for (const scheme of ['light', 'dark'] as const) {
-      const colours = FOURTEEN_COLOURS[scheme];
+      const colours = FILE_COLOURS.classic[scheme];
       expect(Object.keys(colours)).toHaveLength(roles);
       for (const [role, hex] of Object.entries(colours)) {
         expect(HEX6.test(hex) || HEX8.test(hex), `${scheme} ${role} ${hex}`).toBe(true);
@@ -73,11 +75,11 @@ describe("Fourteen's colours against the design file", () => {
       ['dark', FOURTEEN_DARK_SOURCE],
     ] as const) {
       const values = new Set(Object.values(source));
-      for (const [role, hex] of Object.entries(FOURTEEN_COLOURS[scheme])) {
+      for (const [role, hex] of Object.entries(FILE_COLOURS.classic[scheme])) {
         expect(values.has(hex), `${scheme} ${role}`).toBe(true);
       }
       for (const [role, fill] of Object.entries(FILLED_BY_MEANING)) {
-        expect(FOURTEEN_COLOURS[scheme][role as keyof typeof FILLED_BY_MEANING]).toBe(
+        expect(FILE_COLOURS.classic[scheme][role as keyof typeof FILLED_BY_MEANING]).toBe(
           source[fill.from],
         );
         expect(fill.why.length).toBeGreaterThan(0);
@@ -90,6 +92,24 @@ describe("Fourteen's colours against the design file", () => {
     expect(FOURTEEN_ROLES.light.scrim).toBe('#0B0B0C80');
     expect(FOURTEEN_ROLES.dark.scrim).toBe('#000000A6');
     expect(FOURTEEN_ROLES.dark.dotLit).toBe(DESIGN_DARK.accent);
+  });
+});
+
+describe("the depth design's light grounds (PRD-008)", () => {
+  it('lay over the file’s page, card and success ink in the light, and nothing else anywhere', () => {
+    for (const look of LOOK_IDS) {
+      expect(LOOK_COLOURS[look].dark).toEqual(FILE_COLOURS[look].dark);
+      const { light } = LOOK_COLOURS[look];
+      const file = FILE_COLOURS[look].light;
+      const moved = (Object.keys(light) as (keyof typeof light)[]).filter(
+        (role) => light[role] !== file[role],
+      );
+      const { page, card } = LIGHT_GROUNDS[look];
+      expect(moved).toEqual(expect.arrayContaining(['background', 'card', 'success']));
+      for (const role of moved) {
+        expect([page, card, LIGHT_SUCCESS], `${look} ${role}`).toContain(light[role]);
+      }
+    }
   });
 });
 

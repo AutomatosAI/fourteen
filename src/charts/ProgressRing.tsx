@@ -5,10 +5,11 @@
 
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
-import { useRoles } from '../styles/theme';
-import { ringOf } from './rings';
+import { LampDefs, useLampPaint } from './Lamps';
+import { arcPath, ringOf } from './rings';
+import { useFirstSeen } from './use-first-seen';
 
 export type ProgressRingProps = Readonly<{
   /** 0 to 1 (rings.ts shareOf). */
@@ -16,26 +17,52 @@ export type ProgressRingProps = Readonly<{
   size: number;
   stroke: number;
   colour: string;
+  /** What the ring counts, by a name of its own: it fills the first time that is seen. */
+  name: string;
   children?: ReactNode;
 }>;
 
-export function ProgressRing({ share, size, stroke, colour, children }: ProgressRingProps) {
-  const { dotUnlit } = useRoles();
+/** The groove's lip each side of it, and how much wider than the arc its glow is. */
+const LIP = 0.8;
+const GLOW_WIDER = 5;
+
+export function ProgressRing({ share, size, stroke, colour, name, children }: ProgressRingProps) {
+  const paint = useLampPaint(colour);
+  const { ref, filled } = useFirstSeen(`ring-${name}`);
   const ring = ringOf(size, stroke, share);
   const round = { cx: ring.centre, cy: ring.centre, r: ring.radius, fill: 'none' } as const;
+  const arc = arcPath(ring.centre, ring.radius, share * filled);
+  const room = Math.ceil(GLOW_WIDER / 2);
+  const whole = size + room * 2;
   return (
-    <View style={[styles.box, { width: size, height: size }]}>
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Circle {...round} stroke={dotUnlit} strokeWidth={stroke} />
-        {ring.drawn <= 0 ? null : (
-          <Circle
-            {...round}
-            stroke={colour}
-            strokeWidth={stroke}
-            strokeLinecap="round"
-            strokeDasharray={[ring.drawn, ring.around]}
-            transform={`rotate(-90 ${ring.centre} ${ring.centre})`}
-          />
+    <View ref={ref} collapsable={false} style={[styles.box, { width: size, height: size }]}>
+      <Svg
+        width={whole}
+        height={whole}
+        viewBox={`${-room} ${-room} ${whole} ${whole}`}
+        style={[styles.ring, { left: -room, top: -room }]}
+      >
+        <LampDefs paint={paint} />
+        <Circle {...round} stroke={paint.troughLip} strokeWidth={stroke} />
+        <Circle {...round} stroke={paint.trough} strokeWidth={stroke - LIP * 2} />
+        {arc === '' ? null : (
+          <>
+            <Path
+              d={arc}
+              fill="none"
+              stroke={colour}
+              strokeOpacity={paint.spec.arcGlow}
+              strokeWidth={stroke + GLOW_WIDER}
+              strokeLinecap="round"
+            />
+            <Path
+              d={arc}
+              fill="none"
+              stroke={paint.bar}
+              strokeWidth={stroke - LIP * 2}
+              strokeLinecap="round"
+            />
+          </>
         )}
       </Svg>
       {children}
@@ -45,4 +72,5 @@ export function ProgressRing({ share, size, stroke, colour, children }: Progress
 
 const styles = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute' },
 });

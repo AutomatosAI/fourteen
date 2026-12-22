@@ -69,7 +69,7 @@ describe('the primitives read their style’s list', () => {
 
   it('draws a field at its list’s heights, one line or many', () => {
     expect(read('TextField.tsx')).toMatch(
-      /minHeight: multiline \? field\.multilineMinHeight : field\.height/,
+      /\(multiline \? field\.multilineMinHeight : field\.height\) - tone\.borderWidth \* 2/,
     );
   });
 });

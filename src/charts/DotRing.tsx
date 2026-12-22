@@ -4,10 +4,12 @@
 // by its label; the same score is in words wherever it is drawn. Colours are the dot board's roles.
 
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import Svg from 'react-native-svg';
 
 import { useRoles } from '../styles/theme';
 import { DotNumber } from '../today/DotNumber';
+import { LampDefs, LampDots, useLampPaint } from './Lamps';
+import { GLOW_PART } from './lamps-model';
 import { dotRingOf, pitchInside } from './rings';
 
 export type DotRingProps = Readonly<{
@@ -18,7 +20,9 @@ export type DotRingProps = Readonly<{
 }>;
 
 export function DotRing({ score, outOf, size, accessibilityLabel }: DotRingProps) {
-  const { dotLit, dotUnlit } = useRoles();
+  const paint = useLampPaint(useRoles().dotLit);
+  const dots = dotRingOf(outOf, score, size);
+  const room = Math.ceil(Math.max(0, ...dots.map((dot) => dot.r)) * (GLOW_PART - 1));
   return (
     <View
       accessible
@@ -26,10 +30,14 @@ export function DotRing({ score, outOf, size, accessibilityLabel }: DotRingProps
       accessibilityLabel={accessibilityLabel}
       style={[styles.box, { width: size, height: size }]}
     >
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        {dotRingOf(outOf, score, size).map((dot, index) => (
-          <Circle key={index} cx={dot.x} cy={dot.y} r={dot.r} fill={dot.lit ? dotLit : dotUnlit} />
-        ))}
+      <Svg
+        width={size + room * 2}
+        height={size + room * 2}
+        viewBox={`${-room} ${-room} ${size + room * 2} ${size + room * 2}`}
+        style={[styles.dots, { left: -room, top: -room }]}
+      >
+        <LampDefs paint={paint} />
+        <LampDots dots={dots} paint={paint} />
       </Svg>
       <DotNumber
         value={score}
@@ -42,4 +50,5 @@ export function DotRing({ score, outOf, size, accessibilityLabel }: DotRingProps
 
 const styles = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center' },
+  dots: { position: 'absolute' },
 });

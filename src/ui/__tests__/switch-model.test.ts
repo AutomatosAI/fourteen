@@ -8,10 +8,7 @@ import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { contrastRatio } from '../../core/web/lib/look-kit/contrast';
-import { LOOK_IDS, tokensFor, type Colours } from '../../styles/tokens';
-import { FOURTEEN_COLOURS } from '../../styles/tokens/fourteen';
-import { rgba } from '../../core/web/lib/look-kit/css';
+import { LOOK_IDS, tokensFor } from '../../styles/tokens';
 import { MARK_CONTRAST, markRatio } from '../accent';
 import { MIN_TOUCH } from '../paint';
 import { UI_COPY } from '../strings';
@@ -23,11 +20,10 @@ import {
   SWITCH_TITLE_LEVEL,
   pressSwitch,
   switchAccessibilityState,
-  switchPaint,
+  switchFace,
   switchPress,
   switchRowHint,
   switchRowLines,
-  switchTokens,
   switchWord,
 } from '../switch-model';
 
@@ -36,15 +32,7 @@ const SCHEMES = ['light', 'dark'] as const;
 const PALETTES = [
   ...new Set(LOOK_IDS.flatMap((look) => SCHEMES.map((scheme) => tokensFor(look, scheme)))),
 ];
-const nameOf = ({ style, scheme }: { style: string; scheme: string }) => `${style} ${scheme}`;
-/** A track reads as drawn on the page and on a card (accent.ts markRatio). */
-const readsAsTrack = (colours: Colours, track: keyof Colours) =>
-  ['background', 'card'].every(
-    (ground) =>
-      markRatio(colours[track], colours[ground as keyof Colours], colours.background) >=
-      MARK_CONTRAST,
-  );
-
+const nameOf = ({ look, scheme }: { look: string; scheme: string }) => `${look} ${scheme}`;
 describe('the switch', () => {
   it('says its state in a word beside it: On or Off', () => {
     expect([switchWord(true), switchWord(false)]).toEqual(['On', 'Off']);
@@ -91,7 +79,7 @@ describe('the switch', () => {
       "face: { flexDirection: 'row', alignItems: 'center', pointerEvents: 'none' }",
     );
     expect(source).toMatch(/<Animated\.View\s+accessible=\{false\}/);
-    expect(source).toContain('<SwitchTrack value={value} disabled={disabled} />');
+    expect(source).toContain('<SwitchTrack {...props} />');
     expect(source).not.toContain('onValueChange');
   });
 });
@@ -99,18 +87,17 @@ describe('the switch', () => {
 describe('the drawn switch (Switch.tsx, switch-motion.ts)', () => {
   const source = read('Switch.tsx');
 
-  it("is the app's own track and thumb, painted by switchPaint, no longer React Native's", () => {
+  it("is the app's own track and thumb, painted by switchFace, no longer React Native's", () => {
     expect(source).not.toMatch(/import\s*\{[^}]*\bSwitch\b[^}]*\}\s*from 'react-native'/);
-    expect(source).toContain('const paint = switchPaint(colours);');
-    expect(source).toContain('const off = paint.trackColor.false;');
-    expect(source).toContain('const on = paint.trackColor.true;');
-    expect(source).toContain('backgroundColor: paint.thumbColor');
+    expect(source).toContain('const paint = switchFace(tokens);');
+    expect(source).toContain('const { off, on, edge } = paint;');
+    expect(source).toContain('backgroundColor: held ? paint.thumbHeld : paint.thumb');
   });
 
-  it('springs the thumb, and under Reduce Motion sets it at its end with no spring', () => {
+  it('crosses in its own time, and under Reduce Motion is at its end at once', () => {
     expect(source).toContain('const still = useReduceMotion();');
     expect(source).toContain(
-      'progress.value = still ? target : withSpring(target, SWITCH_SPRING);',
+      'progress.value = withTiming(switchTarget(value), { duration: still ? 0 : KEY_MOTION.onOff });',
     );
   });
 
@@ -118,8 +105,9 @@ describe('the drawn switch (Switch.tsx, switch-motion.ts)', () => {
     expect(source).toContain('useSharedValue(switchTarget(value))');
   });
 
-  it('is drawn faded when disabled, as the system switch is', () => {
-    expect(source).toContain('opacity: disabled ? DISABLED_OPACITY : 1');
+  it('lies flat with a dashed line when it cannot change, and is never faded', () => {
+    expect(source).toContain("borderStyle: disabled ? 'dashed' : 'solid'");
+    expect(source).not.toContain('opacity');
   });
 });
 
@@ -144,7 +132,7 @@ describe('the switch row', () => {
   it('draws the Switch inside out of the touch and out of the accessibility tree', () => {
     const source = read('SwitchRow.tsx');
     expect(source).toMatch(
-      /style=\{styles\.drawnOnly\}\s+accessibilityElementsHidden\s+importantForAccessibility="no-hide-descendants"\s*>\s*<Switch \{\.\.\.control\} accessibilityLabel=\{title\} \/>/,
+      /style=\{styles\.drawnOnly\}\s+accessibilityElementsHidden\s+importantForAccessibility="no-hide-descendants"\s*>\s*<Switch \{\.\.\.control\} accessibilityLabel=\{title\} held=\{pressed\} \/>/,
     );
     expect(source).toContain("drawnOnly: { pointerEvents: 'none' }");
   });
@@ -173,120 +161,37 @@ describe('the switch row', () => {
   });
 });
 
-describe('the switch’s paint (rule 10.4)', () => {
-  it.each(PALETTES.map((tokens) => [nameOf(tokens), tokens.colours] as const))(
-    '%s: the on look is the primary track and a card thumb, as before',
-    (_name, colours) => {
-      const { onTrack, thumb } = switchTokens(colours);
-      expect([onTrack, thumb]).toEqual(['primary', 'card']);
-      expect(switchPaint(colours).trackColor.true).toBe(colours.primary);
-      expect(switchPaint(colours).thumbColor).toBe(colours.card);
+describe('the switch’s paint (PRD-008)', () => {
+  it.each(PALETTES.map((tokens) => [nameOf(tokens), tokens] as const))(
+    '%s: a small key in a well, the well filled with the main key’s colour when it is on',
+    (_name, tokens) => {
+      const { colours, depth, relief } = tokens;
+      expect(switchFace(tokens)).toEqual({
+        on: colours.primary,
+        off: relief.well,
+        edge: relief.edge,
+        wellShadow: depth.well,
+        thumb: relief.key,
+        thumbHeld: relief.keyHeld,
+        thumbShadow: depth.knob,
+        thumbHeldShadow: depth.keyHeld,
+      });
     },
   );
 
-  it('chooses the quietest off track that reads, per palette', () => {
-    const chosen = Object.fromEntries(
-      PALETTES.map((tokens) => [nameOf(tokens), switchTokens(tokens.colours).offTrack]),
-    );
-    // Fourteen's muted ground is too quiet to read as a track; its strong border reads at 3 to 1
-    expect(chosen).toEqual({ 'fourteen light': 'border2', 'fourteen dark': 'border2' });
-  });
-
-  it.each(PALETTES.map((tokens) => [nameOf(tokens), tokens.colours] as const))(
-    '%s: paints iOS’s off track and the off track in the one token',
-    (_name, colours) => {
-      const paint = switchPaint(colours);
-      expect(paint.iosBackground).toBe(paint.trackColor.false);
-      expect(paint.trackColor.false).toBe(colours[switchTokens(colours).offTrack]);
-    },
-  );
-
-  it('keeps the muted track where it reads', () => {
-    const light = FOURTEEN_COLOURS.light;
-    const readable: Colours = { ...light, muted: light.mutedForeground };
-    expect(switchTokens(readable).offTrack).toBe('muted');
-  });
-
-  it('never paints the two tracks in one colour while the palette has two that read', () => {
-    const light = FOURTEEN_COLOURS.light;
-    const quiet = { muted: light.background, border2: light.background, fg3: light.background };
-    const lost: Colours = { ...light, ...quiet, mutedForeground: light.background };
-    const { onTrack, offTrack } = switchTokens(lost);
-    // Fourteen's primary is its main ink: the off track is the next colour that reads
-    expect(lost.primary).toBe(lost.foreground);
-    expect(onTrack).toBe('primary');
-    expect(lost[offTrack]).not.toBe(lost[onTrack]);
-    expect(readsAsTrack(lost, offTrack)).toBe(true);
-    const neither: Colours = { ...lost, primary: light.background, foreground: light.background };
-    const both = switchTokens(neither);
-    expect(neither[both.onTrack]).not.toBe(neither[both.offTrack]);
-    expect([readsAsTrack(neither, both.onTrack), readsAsTrack(neither, both.offTrack)]).toEqual([
-      true,
-      true,
-    ]);
-  });
-
-  it('falls to the main ink for both only where nothing else reads', () => {
-    const light = FOURTEEN_COLOURS.light;
-    const bare = Object.fromEntries(
-      Object.keys(light).map((name) => [name, light.background]),
-    ) as unknown as Colours;
-    const onlyInk: Colours = { ...bare, foreground: light.foreground };
-    expect(switchTokens(onlyInk)).toEqual({
-      onTrack: 'foreground',
-      thumb: 'card',
-      offTrack: 'foreground',
-    });
-  });
-
-  it('measures each candidate as it is drawn, skips one it cannot read, and never throws', () => {
-    const light = FOURTEEN_COLOURS.light;
-    const odd: Colours = {
-      ...light,
-      muted: rgba(light.mutedForeground, 0.2),
-      border2: `${light.foreground}10`,
-      fg3: 'transparent',
-      mutedForeground: 'nonsense',
-    };
-    expect(() => switchTokens(odd)).not.toThrow();
-    const { offTrack } = switchTokens(odd);
-    expect(['muted', 'border2', 'fg3', 'mutedForeground']).not.toContain(offTrack);
-    expect(readsAsTrack(odd, offTrack)).toBe(true);
-    const unreadable: Colours = { ...light, background: 'nonsense', card: 'nonsense' };
-    expect(() => switchPaint(unreadable)).not.toThrow();
-    expect(switchTokens(unreadable)).toMatchObject({
-      onTrack: 'foreground',
-      offTrack: 'foreground',
-    });
-  });
-
-  it('takes the main ink on where the strong ink is lost, so the card thumb still reads on it', () => {
-    const light = FOURTEEN_COLOURS.light;
-    const paleOn: Colours = { ...light, primary: light.card };
-    expect(switchTokens(paleOn)).toEqual({
-      onTrack: 'foreground',
-      thumb: 'card',
-      offTrack: 'border2',
-    });
-  });
-
-  it.each(PALETTES.map((tokens) => [nameOf(tokens), tokens.colours] as const))(
-    '%s: the card thumb reads on both tracks',
-    (_name, colours) => {
-      const { onTrack, offTrack } = switchTokens(colours);
-      for (const track of [onTrack, offTrack]) {
-        expect(contrastRatio(colours.card, colours[track]), track).toBeGreaterThanOrEqual(
-          MARK_CONTRAST,
-        );
+  it.each(PALETTES.map((tokens) => [nameOf(tokens), tokens] as const))(
+    '%s: on and off are never one colour, and each reads on the page and on a card',
+    (_name, tokens) => {
+      const { colours } = tokens;
+      const { on, off, edge, thumb } = switchFace(tokens);
+      expect(on).not.toBe(off);
+      for (const ground of [colours.background, colours.card]) {
+        // on by its fill, off by the line round its well
+        for (const mark of [on, edge]) {
+          expect(markRatio(mark, ground, colours.background)).toBeGreaterThanOrEqual(MARK_CONTRAST);
+        }
       }
+      expect(markRatio(thumb, on, colours.background)).toBeGreaterThanOrEqual(MARK_CONTRAST);
     },
   );
-
-  it('decides once for a palette object', () => {
-    const palette = { ...FOURTEEN_COLOURS.light };
-    expect(switchTokens(palette).offTrack).toBe('border2');
-    palette.muted = palette.mutedForeground; // a palette is never changed in place: this shows the answer is kept
-    expect(switchTokens(palette).offTrack).toBe('border2');
-    expect(switchTokens({ ...palette }).offTrack).toBe('muted');
-  });
 });

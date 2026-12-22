@@ -1,24 +1,26 @@
-// The filter pill (the board's status filters, Deliverables' Awaiting | Done): 28 tall, 12 pt radius,
-// Geist 500 12 pt, an optional status dot and mono count (pill-count.ts: a step quieter than the
-// label, as a colour the contrast test measures, never an opacity); solid ink when selected.
-// VoiceOver hears the label and the count ('Blocked, 3') and the selected state. A5: the dress
-// gives its height, radius, padding, label face, case and tracking and its paints (Play: Ember
-// 04's round 40 pt chips, cream when chosen; HUD: square, the accent fill and a 1.5 pt accent line
-// when chosen).
+// The filter pill: a small key (PRD-008), with an optional status dot and mono count (pill-count.ts:
+// a step quieter than the label, as a colour the contrast test measures, never an opacity). The
+// chosen one is filled with the ink and carries a tick. VoiceOver hears the label and the count
+// ('Blocked, 3') and the selected state. The dress gives its height, radius, padding, label face and
+// paints.
 
-import { Pressable, StyleSheet, View } from 'react-native';
+import Check from 'lucide-react-native/icons/check';
+import { StyleSheet, View } from 'react-native';
 
 import { useDress } from '../styles/dress/use-dress';
 import { useStyle } from '../styles/theme';
 import type { ColourName } from '../styles/tokens';
+import { KeyPress } from './KeyPress';
 import { Text } from './Text';
 import { controlLabel, dressedPillPaint } from './dressed';
-import { hitSlopFor, joinLabel } from './paint';
+import { ICON_STROKE, hitSlopFor, joinLabel } from './paint';
 import { pillCount } from './pill-count';
 import { DOT_SIZE } from './variants';
 import { markOn } from './accent';
 
-const PILL_LABEL_LEVEL = 5;
+const PILL_LABEL_LEVEL = 3;
+/** The chosen pill's tick: chosen is never told by the fill alone. */
+const TICK = 16;
 
 export type PillProps = {
   readonly label: string;
@@ -37,20 +39,20 @@ export function Pill({ label, selected, onPress, count, dot, disabled = false }:
   const { pill } = dress;
   const weight = selected ? pill.selectedWeight : pill.restWeight;
   const labelFace = controlLabel(style, dress, PILL_LABEL_LEVEL, weight);
-  const rest = dressedPillPaint(dress, selected);
+  const rest = dressedPillPaint(dress, selected, { disabled });
   const ink = rest.color;
   const countInk = (pressed: boolean) =>
     pillCount(dress, { selected, pressed }, colours.background).colour;
   return (
-    <Pressable
+    <KeyPress
       onPress={onPress}
       disabled={disabled}
       hitSlop={hitSlopFor(pill.minHeight)}
       accessibilityRole="button"
       accessibilityLabel={joinLabel(label, count)}
       accessibilityState={{ selected, disabled }}
-      style={({ pressed }) => {
-        const tone = dressedPillPaint(dress, selected, { pressed, disabled });
+      face={(pressed) => {
+        const { color: _ink, ...tone } = dressedPillPaint(dress, selected, { pressed, disabled });
         return [
           styles.pill,
           {
@@ -58,16 +60,14 @@ export function Pill({ label, selected, onPress, count, dot, disabled = false }:
             paddingHorizontal: spacing[pill.paddingX],
             gap: spacing.space2,
             borderRadius: pill.radius,
-            borderWidth: tone.borderWidth,
-            backgroundColor: tone.backgroundColor,
-            borderColor: tone.borderColor,
-            opacity: tone.opacity,
           },
+          tone,
         ];
       }}
     >
-      {({ pressed }) => (
+      {(pressed) => (
         <>
+          {selected ? <Check size={TICK} color={ink} strokeWidth={ICON_STROKE} /> : null}
           {dot ? (
             <View
               style={[
@@ -87,7 +87,7 @@ export function Pill({ label, selected, onPress, count, dot, disabled = false }:
           )}
         </>
       )}
-    </Pressable>
+    </KeyPress>
   );
 }
 

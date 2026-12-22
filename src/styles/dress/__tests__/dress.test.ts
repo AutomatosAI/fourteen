@@ -7,31 +7,28 @@ import { describe, expect, it } from 'vitest';
 
 import { GRABBER } from '../../../ui/overlay';
 import {
-  BUTTON_PAINTS,
+  BUTTON_VARIANTS,
   buttonPaint,
   cardPaint,
   pillPaint,
-  segmentPaint,
-  type ButtonVariant,
+  segmentInk,
+  type ControlPaint,
 } from '../../../ui/variants';
 import { STYLE_CONTROLS } from '../../tokens/controls';
 import { STYLE_RADII } from '../../tokens/radii';
 import { MIN_TEXT_SIZE } from '../../type';
-import { dressOf, type Dress } from '../dress';
+import { dressOf } from '../dress';
 import { ALL_STYLES, FOURTEEN_LIGHT } from './fixtures';
 
-const VARIANTS = Object.keys(BUTTON_PAINTS) as ButtonVariant[];
 const CONTROLS = STYLE_CONTROLS.fourteen;
 
-function paintAsControl(dress: Dress, variant: ButtonVariant, pressed: boolean) {
-  const set = dress.paints.button[variant];
-  const chosen = pressed ? set.pressed : set.rest;
-  return {
-    backgroundColor: chosen.background,
-    borderColor: chosen.border,
-    color: chosen.foreground,
-  };
-}
+const asPaint = (control: ControlPaint) => ({
+  background: control.backgroundColor,
+  border: control.borderColor,
+  borderStyle: control.borderStyle,
+  foreground: control.color,
+  shadow: control.boxShadow,
+});
 
 describe('dressOf: the kinds', () => {
   it.each(ALL_STYLES.map((style) => [style.tone, style] as const))(
@@ -57,40 +54,34 @@ describe('dressOf: the kinds', () => {
 describe('exactly what the foundation draws', () => {
   it("paints every button variant and state with variants.ts's buttonPaint", () => {
     for (const style of ALL_STYLES) {
-      const dress = dressOf(style);
-      const { colours } = style.tokens;
-      for (const variant of VARIANTS) {
-        const rest = buttonPaint(colours, variant);
-        expect(paintAsControl(dress, variant, false)).toEqual({
-          backgroundColor: rest.backgroundColor,
-          borderColor: rest.borderColor,
-          color: rest.color,
-        });
-        const pressed = buttonPaint(colours, variant, { pressed: true });
-        expect(paintAsControl(dress, variant, true)).toEqual({
-          backgroundColor: pressed.backgroundColor,
-          borderColor: pressed.borderColor,
-          color: pressed.color,
-        });
-        expect(dress.paints.button[variant].pressedOpacity).toBe(pressed.opacity);
+      const { button } = dressOf(style).paints;
+      for (const variant of BUTTON_VARIANTS) {
+        const painted = (state: { pressed?: boolean; disabled?: boolean }) =>
+          asPaint(buttonPaint(style.tokens, variant, state));
+        expect(button[variant].rest).toEqual(painted({}));
+        expect(button[variant].pressed).toEqual(painted({ pressed: true }));
+        expect(button[variant].off).toEqual(painted({ disabled: true }));
       }
     }
   });
 
-  it('paints pills, segments and cards with the foundation’s functions', () => {
+  it('paints pills, switches of parts and cards with the foundation’s functions', () => {
     for (const style of ALL_STYLES) {
       const { paints } = dressOf(style);
-      const { colours } = style.tokens;
-      expect(paints.pill.selected.background).toBe(pillPaint(colours, true).backgroundColor);
-      expect(paints.pill.selected.foreground).toBe(pillPaint(colours, true).color);
-      expect(paints.pill.rest.border).toBe(pillPaint(colours, false).borderColor);
-      expect(paints.pill.pressed.background).toBe(
-        pillPaint(colours, false, { pressed: true }).backgroundColor,
-      );
-      expect(paints.segment.track).toBe(colours.muted);
-      expect(paints.segment.selected.background).toBe(segmentPaint(colours, true).backgroundColor);
-      expect(paints.segment.rest.foreground).toBe(segmentPaint(colours, false).color);
-      expect(paints.segment.selectedShadow).toBe(true);
+      const { tokens } = style;
+      const { colours, depth, relief } = tokens;
+      expect(paints.pill.selected).toEqual(asPaint(pillPaint(tokens, true)));
+      expect(paints.pill.rest).toEqual(asPaint(pillPaint(tokens, false)));
+      expect(paints.pill.pressed).toEqual(asPaint(pillPaint(tokens, false, { pressed: true })));
+      expect(paints.pill.off).toEqual(asPaint(pillPaint(tokens, false, { disabled: true })));
+      expect(paints.segment).toEqual({
+        track: relief.well,
+        line: colours.border,
+        well: depth.well,
+        key: paints.button.outline.rest,
+        restInk: segmentInk(colours, false),
+        selectedInk: segmentInk(colours, true),
+      });
       expect(paints.panel.rest.background).toBe(cardPaint(colours, false).backgroundColor);
       expect(paints.panel.pressed.border).toBe(cardPaint(colours, true).borderColor);
       expect(paints.panel.selected).toEqual(paints.panel.rest);
@@ -102,7 +93,8 @@ describe('exactly what the foundation draws', () => {
   it("keeps Fourteen's radii, control sizes and pills", () => {
     const dress = dressOf(FOURTEEN_LIGHT);
     expect(dress.radii).toEqual(STYLE_RADII.fourteen);
-    expect(dress.button.radius).toBe(STYLE_RADII.fourteen.control);
+    // a key is round at both ends (PRD-008)
+    expect(dress.button.radius).toBe(STYLE_RADII.fourteen.key);
     expect(dress.sheetRadius).toBe(STYLE_RADII.fourteen.sheet);
     expect(dress.grabberRadius).toBe(GRABBER.radius);
     expect(dress.button.minHeight).toBe(CONTROLS.buttonMinHeight);

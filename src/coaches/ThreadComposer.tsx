@@ -72,6 +72,7 @@ export function ThreadComposer(props: ThreadComposerProps) {
         }}
       />
       <Composer
+        place="coaches"
         placeholder={THREAD_COPY.messageTo(props.name)}
         value={props.text}
         onChangeText={props.onChangeText}

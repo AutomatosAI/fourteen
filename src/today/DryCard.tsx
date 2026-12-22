@@ -11,6 +11,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRoles, useTokens } from '../styles/theme';
 import { ICON_STROKE } from '../ui/paint';
 import { Button, Card, Text } from '../ui';
+import { Arrives } from './Arrives';
 import type { DryCard as DryCardModel } from './dry-card';
 import type { Today } from './schemas';
 import { DRY_COPY } from './strings';
@@ -165,7 +166,7 @@ function Slip({ card, today, onChange }: DryCardProps) {
   );
 }
 
-export function DryCard(props: DryCardProps) {
+function Shown(props: DryCardProps) {
   switch (props.card.kind) {
     case 'askToday':
       return <Question {...props} title={DRY_COPY.askToday} note={DRY_COPY.askTodayNote} />;
@@ -178,6 +179,17 @@ export function DryCard(props: DryCardProps) {
     default:
       return null;
   }
+}
+
+/** The card for the day; one that takes another's place fades in (Arrives.tsx). */
+export function DryCard(props: DryCardProps) {
+  const { kind } = props.card;
+  if (kind === 'none' || kind === 'outOfDate') return null;
+  return (
+    <Arrives as="card" name={kind}>
+      <Shown {...props} />
+    </Arrives>
+  );
 }
 
 const styles = StyleSheet.create({

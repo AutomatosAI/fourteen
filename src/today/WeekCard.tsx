@@ -11,6 +11,7 @@ import { StyleSheet, View } from 'react-native';
 import { useWhoSees } from '../sharing/use-who-sees';
 import { useRoles, useTokens } from '../styles/theme';
 import { Button, Card, Divider, Text } from '../ui';
+import { Arrives } from './Arrives';
 import { checkInActions } from './check-in';
 import { CheckInPhotoRow } from './CheckInPhotoRow';
 import { DotNumber } from './DotNumber';
@@ -37,11 +38,13 @@ function Score({ week, doing }: { readonly week: Week; readonly doing: boolean }
   return (
     <View style={[styles.row, styles.between, { gap: spacing.space3 }]}>
       <View style={[styles.row, styles.bottom, { gap: spacing.space3 }]}>
-        <DotNumber
-          value={week.score}
-          pitch={SCORE_PITCH}
-          accessibilityLabel={WEEK_COPY.scoreLabel(week.score, week.outOf)}
-        />
+        <Arrives as="score" name={String(week.score)}>
+          <DotNumber
+            value={week.score}
+            pitch={SCORE_PITCH}
+            accessibilityLabel={WEEK_COPY.scoreLabel(week.score, week.outOf)}
+          />
+        </Arrives>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text variant="title" level={3} tone="muted">
             {WEEK_COPY.outOf(week.outOf)}

@@ -17,6 +17,10 @@ const allow = (file: string, reason: string, ...texts: string[]): AllowedColour 
 const LOST_MARK =
   "Lost's huge '404' (src/styles/edges/Lost.tsx, kept from the template): a mark behind the screen's words, hidden from accessibility, drawn in the foreground at a tenth of its strength (src/ui/paint.ts tint). It is not words to read, so no text tone, each measured at AA, names it; the title and message under it take tones.";
 
+const OWN_INITIAL =
+  "The person's own circle at the end of a race line (src/charts/RaceEnds.tsx, PRD-008): its initial is written on a fill of the line's own colour, so it takes the ink made for that fill (accentForeground, src/styles/tokens/fourteen.ts), which no tone for words on the page or a card names. The circle is hidden from accessibility: the chart's own words say every name.";
+
 export const ALLOWED: readonly AllowedColour[] = Object.freeze([
   allow('src/styles/edges/Lost.tsx', LOST_MARK, 'color: tint(colours.foreground, NUMBER_ALPHA)'),
+  allow('src/charts/RaceEnds.tsx', OWN_INITIAL, 'color: colours.accentForeground'),
 ]);

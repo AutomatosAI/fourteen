@@ -9,6 +9,7 @@ export { CountBadge, type CountBadgeProps } from './CountBadge';
 export { Divider, type DividerProps } from './Divider';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
+export { Foot, type FootProps } from './Foot';
 export { FilterRow, type FilterRowProps } from './FilterRow';
 export { Header, type HeaderAction, type HeaderActions, type HeaderProps } from './Header';
 export { SCROLL_EVENT_THROTTLE_MS, type CollapsingTitle } from './header-model';
@@ -23,10 +24,12 @@ export {
   type TabSpec,
 } from './tab-bar';
 export { IconButton, type IconButtonProps } from './IconButton';
+export { KeyPress, type KeyPressProps } from './KeyPress';
 export { KeyboardLift, type KeyboardLiftProps } from './KeyboardLift';
 export { ListRow, type ListRowProps } from './ListRow';
 export { LoadingState, type LoadingStateProps } from './LoadingState';
 export { OutOfDateNote, type OutOfDateNoteProps } from './OutOfDateNote';
+export { SlidingKey, type SlidingKeyProps } from './SlidingKey';
 export { Pill, type PillProps } from './Pill';
 export { Screen, type ScreenProps } from './Screen';
 export { Section, type SectionProps } from './Section';

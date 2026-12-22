@@ -38,7 +38,7 @@ function NightRow({ week, dinner, tonight, onPress }: NightRowProps) {
         <Text variant="eyebrow" tone={tonight ? 'default' : 'muted'}>
           {when}
         </Text>
-        <Text variant="title" level={4}>
+        <Text variant="title" level={5}>
           {recipe.title}
         </Text>
         <Text level={5} tone="muted">

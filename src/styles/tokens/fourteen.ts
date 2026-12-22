@@ -10,6 +10,7 @@
 
 import { FOURTEEN_TYPE } from '../fourteen-type';
 import { depthOf } from './depth';
+import { RELIEF_SOURCE } from './depth-source';
 import {
   FOURTEEN_DARK_SOURCE,
   FOURTEEN_LIGHT_SOURCE,
@@ -18,7 +19,7 @@ import {
   type FourteenSourceName,
   type ShadowStep,
 } from './fourteen-source';
-import { LOOK_SOURCES, perLook } from './looks';
+import { FILE_SOURCES, LOOK_SOURCES, perLook } from './looks';
 import type {
   ColourName,
   ColourScheme,
@@ -106,10 +107,10 @@ function mapFrom(
   return Object.fromEntries(Object.entries(filled).map(([role, fill]) => [role, fill.from]));
 }
 
-/** Classic's colours: the design file's, exactly. */
+/** Classic's colours: the design file's, on the depth design's light page and card. */
 export const FOURTEEN_COLOURS: Readonly<Record<ColourScheme, Colours>> = Object.freeze({
-  light: colours(FOURTEEN_LIGHT_SOURCE),
-  dark: colours(FOURTEEN_DARK_SOURCE),
+  light: colours(LOOK_SOURCES.classic.light),
+  dark: colours(LOOK_SOURCES.classic.dark),
 });
 
 /** The file's radius steps (0, 4, 8, 12, 16, 20, 24, 32, 9999) under the shape's names. */
@@ -193,10 +194,14 @@ export const LOOK_COLOURS = perLook((look, scheme) =>
   look === 'classic' ? FOURTEEN_COLOURS[scheme] : colours(LOOK_SOURCES[look][scheme]),
 );
 
-/** Every look's depth, per scheme: raised from its own ink in the dark, the hairline in light. */
-export const LOOK_DEPTH = perLook((look, scheme) =>
-  depthOf(LOOK_COLOURS[look][scheme], scheme, FOURTEEN_SHADOWS[scheme].hairline),
-);
+/**
+ * Every look's colours as its own file has them, without the depth design's light grounds: what the
+ * home-screen widgets are painted in. They are native, so a change here needs a new build.
+ */
+export const FILE_COLOURS = perLook((look, scheme) => colours(FILE_SOURCES[look][scheme]));
+
+/** Every look's depth, per scheme (depth.ts). */
+export const LOOK_DEPTH = perLook(depthOf);
 
 const LOOK_THREAD = perLook((look, scheme) =>
   look === 'classic' ? FOURTEEN_THREAD[scheme] : thread(LOOK_SOURCES[look][scheme]),
@@ -213,6 +218,7 @@ function fourteen(look: LookId, scheme: ColourScheme): Tokens {
     spacing: FOURTEEN_SPACING,
     shadows: FOURTEEN_SHADOWS[scheme],
     depth: LOOK_DEPTH[look][scheme],
+    relief: RELIEF_SOURCE[look][scheme],
     type: FOURTEEN_TYPE,
     thread: LOOK_THREAD[look][scheme],
   });

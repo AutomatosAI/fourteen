@@ -21,7 +21,6 @@ import {
   dressedPanelPaint,
   dressedPillPaint,
   dressedRow,
-  dressedSegmentPaint,
   dressedSliderPaint,
   dressedTextFace,
   fieldLabelStyle,
@@ -29,20 +28,17 @@ import {
   panelHeaderStyle,
 } from '../dressed';
 import {
-  BUTTON_PAINTS,
+  BUTTON_VARIANTS,
   buttonPaint,
   cardPaint,
   pillPaint,
-  segmentPaint,
   textFace,
   textRole,
-  type ButtonVariant,
   type TextLevel,
 } from '../variants';
 
 const ROLES = Object.keys(TYPE_SPECS) as TypeRole[];
 const LEVELS: readonly TextLevel[] = [1, 2, 3, 4, 5, 6];
-const VARIANTS = Object.keys(BUTTON_PAINTS) as ButtonVariant[];
 const STATES = [{}, { pressed: true }, { disabled: true }, { pressed: true, disabled: true }];
 const OVERRIDES = [{}, { weight: 500 as const }, { weight: 600 as const }, { italic: true }];
 /** The design's headline weight (Inter 600): every control's label. */
@@ -89,7 +85,7 @@ describe('labels and control labels', () => {
   it("takes the label, the field's label and the panel head from the type scale", () => {
     for (const style of ALL_STYLES) {
       expect(labelStyle(style)).toBe(style.tokens.type.label);
-      expect(fieldLabelStyle(style)).toEqual(textFace(style.tokens.type, 'body3', { weight: 500 }));
+      expect(fieldLabelStyle(style)).toEqual(textFace(style.tokens.type, 'body3', { weight: 600 }));
       expect(panelHeaderStyle(style)).toBe(style.tokens.type.eyebrow);
     }
   });
@@ -134,29 +130,21 @@ describe('heights', () => {
 });
 
 describe('paints', () => {
-  it('paints buttons, pills and segments exactly as variants.ts', () => {
+  it('paints buttons and pills exactly as variants.ts', () => {
     for (const style of ALL_STYLES) {
       const dress = dressOf(style);
-      const { colours } = style.tokens;
       for (const state of STATES) {
-        for (const variant of VARIANTS) {
+        for (const variant of BUTTON_VARIANTS) {
           expect(dressedButtonPaint(dress, variant, state)).toEqual(
-            buttonPaint(colours, variant, state),
+            buttonPaint(style.tokens, variant, state),
           );
         }
         for (const selected of [false, true]) {
           expect(dressedPillPaint(dress, selected, state)).toEqual({
-            ...pillPaint(colours, selected, state),
+            ...pillPaint(style.tokens, selected, state),
             borderWidth: 1,
           });
         }
-      }
-      for (const selected of [false, true]) {
-        const { backgroundColor, color } = segmentPaint(colours, selected);
-        expect(dressedSegmentPaint(dress, selected)).toEqual({
-          background: backgroundColor,
-          foreground: color,
-        });
       }
     }
   });
@@ -178,18 +166,21 @@ describe('paints', () => {
     }
   });
 
-  it('dims disabled controls, and presses a button to its own pressed opacity', () => {
+  it('lays a control that is off flat, with a dashed line, and never fades it', () => {
     for (const style of ALL_STYLES) {
       const dress = dressOf(style);
-      for (const variant of VARIANTS) {
-        const set = dress.paints.button[variant];
-        expect(dressedButtonPaint(dress, variant, { disabled: true }).opacity).toBe(
-          buttonPaint(style.tokens.colours, variant, { disabled: true }).opacity,
-        );
-        expect(dressedButtonPaint(dress, variant, { pressed: true }).opacity).toBe(
-          set.pressedOpacity,
-        );
+      const { colours, relief } = style.tokens;
+      const off = {
+        backgroundColor: 'transparent',
+        borderColor: relief.edge,
+        borderStyle: 'dashed',
+        color: colours.mutedForeground,
+        boxShadow: [],
+      };
+      for (const variant of BUTTON_VARIANTS) {
+        expect(dressedButtonPaint(dress, variant, { disabled: true })).toEqual(off);
       }
+      expect(dressedPillPaint(dress, true, { disabled: true })).toMatchObject(off);
     }
   });
 

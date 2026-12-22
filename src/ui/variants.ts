@@ -8,7 +8,7 @@
 import { userMessage, isApiError, type ApiErrorKind } from '../api/errors';
 import type { FieldMetrics, SegmentMetrics } from '../styles/controls';
 import { TYPE_FAMILIES, fontFace } from '../styles/fonts';
-import type { ColourName, Colours } from '../styles/tokens';
+import type { ColourName, Colours, DepthLayer, Tokens } from '../styles/tokens';
 import {
   specsOf,
   toTypeStyle,
@@ -17,17 +17,8 @@ import {
   type TypeScale,
   type TypeStyle,
 } from '../styles/type';
-import { accentInk, accentTextToken, markColour } from './accent';
-import {
-  DISABLED_OPACITY,
-  hitSlopFor,
-  paint,
-  tint,
-  touchRoom,
-  type ColourKey,
-  type HitSlop,
-  type TouchRoom,
-} from './paint';
+import { accentTextToken, markColour } from './accent';
+import { hitSlopFor, tint, touchRoom, type HitSlop, type TouchRoom } from './paint';
 import { UI_COPY } from './strings';
 
 // ── Text ────────────────────────────────────────────────────────────────────────────────────
@@ -104,65 +95,89 @@ export function textFace(
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost';
 export type { ButtonSize, IconButtonSize } from '../styles/controls';
 
-type Paint = {
-  readonly background: ColourKey;
-  readonly border: ColourKey;
-  readonly foreground: ColourName;
-};
-type PaintSet = { readonly rest: Paint; readonly pressed: Paint; readonly pressedOpacity: number };
-
-const PRIMARY: Paint = {
-  background: 'primary',
-  border: 'primary',
-  foreground: 'primaryForeground',
-};
-
-/**
- * at-btn--default / --secondary / --outline / --ghost and their :hover, as the pressed state.
- * Secondary (A5) is the at-btn base's transparent border on --secondary; Play's own components
- * draw their cream Send / Stop with it (src/styles/dress).
- */
-export const BUTTON_PAINTS: Readonly<Record<ButtonVariant, PaintSet>> = Object.freeze({
-  primary: { rest: PRIMARY, pressed: PRIMARY, pressedOpacity: 0.9 },
-  secondary: {
-    rest: { background: 'secondary', border: 'transparent', foreground: 'secondaryForeground' },
-    pressed: { background: 'muted', border: 'transparent', foreground: 'secondaryForeground' },
-    pressedOpacity: 1,
-  },
-  outline: {
-    rest: { background: 'card', border: 'border', foreground: 'foreground' },
-    pressed: { background: 'ccHover', border: 'ccHoverBorder', foreground: 'foreground' },
-    pressedOpacity: 1,
-  },
-  ghost: {
-    rest: { background: 'transparent', border: 'transparent', foreground: 'mutedForeground' },
-    pressed: { background: 'ccHover', border: 'transparent', foreground: 'foreground' },
-    pressedOpacity: 1,
-  },
-});
+/** What a control is painted from: the look's colours, its surface fills and its depth. */
+export type KeyTokens = Pick<Tokens, 'colours' | 'relief' | 'depth'>;
 
 export type ControlState = { readonly pressed?: boolean; readonly disabled?: boolean };
 
 export type ControlPaint = {
   readonly backgroundColor: string;
   readonly borderColor: string;
+  /** Dashed on a control that is off: it lies flat, told by its shape and never by fading. */
+  readonly borderStyle: 'solid' | 'dashed';
   readonly color: string;
-  readonly opacity: number;
+  readonly boxShadow: readonly DepthLayer[];
 };
 
+/** A key's colours: its fill at rest and held down, the ink on it, and its line. */
+export type KeyFace = Readonly<{ fill: string; held: string; ink: string; line: string | null }>;
+
+const FLAT: readonly DepthLayer[] = Object.freeze([]);
+const NOTHING = 'transparent';
+
+/** Any control that is off: no fill, a dashed line in the edge colour, its words quieter. */
+export function offPaint({ colours, relief }: Pick<KeyTokens, 'colours' | 'relief'>): ControlPaint {
+  return {
+    backgroundColor: NOTHING,
+    borderColor: relief.edge,
+    borderStyle: 'dashed',
+    color: colours.mutedForeground,
+    boxShadow: FLAT,
+  };
+}
+
+/** A raised key: it stands off the page at rest and is sunk into it while held down. */
+export function keyPaint(tokens: KeyTokens, face: KeyFace, state: ControlState = {}): ControlPaint {
+  if (state.disabled) return offPaint(tokens);
+  const fill = state.pressed ? face.held : face.fill;
+  return {
+    backgroundColor: fill,
+    borderColor: face.line ?? fill,
+    borderStyle: 'solid',
+    color: face.ink,
+    boxShadow: state.pressed ? tokens.depth.keyHeld : tokens.depth.key,
+  };
+}
+
+/** The plain key's face (outline, secondary, an unchosen pill, the chosen part of a switch). */
+export function plainKey({ colours, relief }: Pick<KeyTokens, 'colours' | 'relief'>): KeyFace {
+  return {
+    fill: relief.key,
+    held: relief.keyHeld,
+    ink: colours.foreground,
+    line: colours.border,
+  };
+}
+
+export const BUTTON_VARIANTS: readonly ButtonVariant[] = Object.freeze([
+  'primary',
+  'secondary',
+  'outline',
+  'ghost',
+]);
+
+/**
+ * The main key (primary), the plain key (outline and secondary) and the quiet key (ghost), which is
+ * only words until it is held down (PRD-008).
+ */
 export function buttonPaint(
-  colours: Colours,
+  tokens: KeyTokens,
   variant: ButtonVariant,
   state: ControlState = {},
 ): ControlPaint {
-  const set = BUTTON_PAINTS[variant];
-  const pressed = Boolean(state.pressed) && !state.disabled;
-  const chosen = pressed ? set.pressed : set.rest;
+  const { colours, relief } = tokens;
+  if (variant === 'primary') {
+    const { primary: fill, primaryForeground: ink } = colours;
+    return keyPaint(tokens, { fill, held: relief.mainKeyHeld, ink, line: null }, state);
+  }
+  const plain = keyPaint(tokens, plainKey(tokens), state);
+  if (variant !== 'ghost' || state.disabled || state.pressed) return plain;
   return {
-    backgroundColor: paint(colours, chosen.background),
-    borderColor: paint(colours, chosen.border),
-    color: colours[chosen.foreground],
-    opacity: state.disabled ? DISABLED_OPACITY : pressed ? set.pressedOpacity : 1,
+    ...plain,
+    backgroundColor: NOTHING,
+    borderColor: NOTHING,
+    color: colours.mutedForeground,
+    boxShadow: FLAT,
   };
 }
 
@@ -181,32 +196,29 @@ export function cardPaint(
 
 // ── Pills, chips, segments ──────────────────────────────────────────────────────────────────
 
-/** The filter pill (the prototype's board filters): ink when on, card when off. */
+/** The filter pill: a key filled with the ink when chosen, the plain key when not. */
 export function pillPaint(
-  colours: Colours,
+  tokens: KeyTokens,
   selected: boolean,
   state: ControlState = {},
 ): ControlPaint {
-  const pressed = Boolean(state.pressed) && !selected;
-  return {
-    backgroundColor: selected ? colours.foreground : pressed ? colours.ccHover : colours.card,
-    borderColor: selected ? colours.foreground : pressed ? colours.ccHoverBorder : colours.border,
-    color: selected ? colours.card : colours.foreground,
-    opacity: state.disabled ? DISABLED_OPACITY : 1,
+  const { colours } = tokens;
+  if (!selected) return keyPaint(tokens, plainKey(tokens), state);
+  const face = {
+    fill: colours.foreground,
+    held: colours.foreground,
+    ink: colours.card,
+    line: null,
   };
+  // a chosen pill draws no press: pressing it again changes nothing
+  return keyPaint(tokens, face, { disabled: state.disabled });
 }
 
 export const DOT_SIZE = 7;
 
-/** cc-seg: muted track, the chosen segment on card with the hairline shadow. */
-export function segmentPaint(
-  colours: Colours,
-  selected: boolean,
-): Pick<ControlPaint, 'backgroundColor' | 'color'> {
-  return {
-    backgroundColor: selected ? colours.card : 'transparent',
-    color: selected ? colours.foreground : colours.mutedForeground,
-  };
+/** A part of a switch: its words, quieter on the parts not chosen. The key slides behind them. */
+export function segmentInk(colours: Colours, selected: boolean): string {
+  return selected ? colours.foreground : colours.mutedForeground;
 }
 
 export type SegmentSlop = { readonly top: number; readonly bottom: number };
@@ -280,50 +292,47 @@ export function countPhrase(count: number, forms: PluralForms): string {
 
 // ── Fields and errors ───────────────────────────────────────────────────────────────────────
 
-/** The handoff's focus ring: olive (--ring), 3 pt at 18 %. */
-export const FOCUS_RING = Object.freeze({ width: 3, alpha: 0.18 });
-
 export type FieldState = {
   readonly focused?: boolean;
   readonly invalid?: boolean;
   readonly disabled?: boolean;
 };
 
-/** The focus ring as a boxShadow layer: spread, no blur (CSS box-shadow 0 0 0 3px). */
-export type RingLayer = {
-  readonly offsetX: 0;
-  readonly offsetY: 0;
-  readonly spreadDistance: number;
-  readonly color: string;
-};
-
 export type FieldPaint = ControlPaint & {
   readonly placeholder: string;
-  /** The focus ring, or none when the field is not focused. */
-  readonly boxShadow: readonly RingLayer[] | undefined;
+  readonly borderWidth: number;
 };
 
-/** at-input: card ground, border; ring on focus; orange border when invalid; half opacity off. */
-export function fieldPaint(colours: Colours, state: FieldState = {}): FieldPaint {
-  const focused = Boolean(state.focused) && !state.disabled;
-  const borderColor = state.invalid ? accentInk(colours) : focused ? colours.ring : colours.border;
-  const ring = { offsetX: 0, offsetY: 0, spreadDistance: FOCUS_RING.width } as const;
+const FIELD_LINE = 1;
+/** The line of a field in use, or one whose words are wrong. */
+const FIELD_LINE_STRONG = 2;
+
+/** The most a field's line can be: the field leaves this room, so its words never move. */
+export const FIELD_LINE_MOST = FIELD_LINE_STRONG;
+
+/** A well: the edge line, the accent's while in use, the warning ink's when wrong; off, it is flat. */
+export function fieldPaint(tokens: KeyTokens, state: FieldState = {}): FieldPaint {
+  const { colours, relief, depth } = tokens;
+  const placeholder = colours.mutedForeground;
+  if (state.disabled) return { ...offPaint(tokens), placeholder, borderWidth: FIELD_LINE };
+  const line = state.invalid ? colours.warnInk : state.focused ? colours.ring : relief.edge;
   return {
-    backgroundColor: colours.card,
-    borderColor,
+    backgroundColor: relief.well,
+    borderColor: line,
+    borderStyle: 'solid',
     color: colours.foreground,
-    opacity: state.disabled ? DISABLED_OPACITY : 1,
-    placeholder: colours.mutedForeground,
-    boxShadow: focused ? [{ ...ring, color: tint(colours.ring, FOCUS_RING.alpha) }] : undefined,
+    boxShadow: depth.well,
+    placeholder,
+    borderWidth: state.invalid || state.focused ? FIELD_LINE_STRONG : FIELD_LINE,
   };
 }
 
-/** The line under a field: the error in the accent, else the helper muted, else nothing. */
+/** The line under a field: what is wrong in the warning ink, else the helper muted, else nothing. */
 export function fieldNote(
   error: string | undefined,
   helper: string | undefined,
-): { readonly text: string; readonly tone: 'accent' | 'muted' } | null {
-  if (error !== undefined) return { text: error, tone: 'accent' };
+): { readonly text: string; readonly tone: 'warning' | 'muted' } | null {
+  if (error !== undefined) return { text: error, tone: 'warning' };
   if (helper !== undefined) return { text: helper, tone: 'muted' };
   return null;
 }

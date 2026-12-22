@@ -196,6 +196,15 @@ export function secondsLeft(player: Player, now: number): number | null {
   return Math.max(0, Math.ceil((end - at) / MS));
 }
 
+/** How much of the running clock is left, 1 to 0; null for a move in reps or once finished. */
+export function shareLeft(player: Player, now: number): number | null {
+  const end = clockEnds(player);
+  if (end === null || player.clock === null) return null;
+  const whole = end - player.clock;
+  const at = player.pausedAt ?? now;
+  return whole <= 0 ? 0 : Math.min(Math.max((end - at) / whole, 0), 1);
+}
+
 /**
  * The whole minutes the workout really took, pauses left out, rounded down: the session it sends
  * (its start and these minutes) never ends later than the moment it finished, so never in the

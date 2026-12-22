@@ -7,13 +7,20 @@ import Svg, { Circle, Line, Rect } from 'react-native-svg';
 
 import { useTokens } from '../styles/theme';
 import { Text } from '../ui';
+import { InitialDisc } from './RaceEnds';
 
 const MARK = 12;
 const HALF = MARK / 2;
 const RING = 2;
 
 export type LegendShape = 'dot' | 'square' | 'ring' | 'line';
-export type LegendItem = Readonly<{ label: string; colour: string; shape: LegendShape }>;
+export type LegendItem = Readonly<{
+  label: string;
+  colour: string;
+  shape: LegendShape;
+  /** A race line's initial: its circle is drawn in place of the shape, filled for the person's own. */
+  initial?: string;
+}>;
 
 function Mark({ shape, colour }: { readonly shape: LegendShape; readonly colour: string }) {
   return (
@@ -58,7 +65,15 @@ export function Legend({ items }: { readonly items: readonly LegendItem[] }) {
     <View style={[styles.row, { gap: spacing.space3 }]}>
       {items.map((item) => (
         <View key={item.label} style={[styles.item, { gap: spacing.space1 }]}>
-          <Mark shape={item.shape} colour={item.colour} />
+          {item.initial === undefined || item.initial === '' ? (
+            <Mark shape={item.shape} colour={item.colour} />
+          ) : (
+            <InitialDisc
+              initial={item.initial}
+              colour={item.colour}
+              strong={item.shape === 'line'}
+            />
+          )}
           <Text variant="mono" tone="muted">
             {item.label}
           </Text>

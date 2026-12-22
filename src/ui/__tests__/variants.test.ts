@@ -13,8 +13,8 @@ import { MIN_TEXT_SIZE, STUDIO_TYPE, type TypeScale } from '../../styles/type';
 import { UI_COPY } from '../strings';
 import { tint } from '../paint';
 import {
-  BUTTON_PAINTS,
-  FOCUS_RING,
+  BUTTON_VARIANTS,
+  FIELD_LINE_MOST,
   TEXT_TONES,
   TONES,
   badgeText,
@@ -25,13 +25,13 @@ import {
   errorCopy,
   fieldNote,
   fieldPaint,
+  offPaint,
   pillPaint,
   pluralForm,
-  segmentPaint,
+  segmentInk,
   textFace,
   textRole,
   tonePaint,
-  type ButtonVariant,
   type TextLevel,
   type TextVariant,
 } from '../variants';
@@ -42,7 +42,6 @@ const SCHEMES: readonly Tokens[] = [LIGHT, DARK];
 const HEX = /^#[0-9A-F]{6}([0-9A-F]{2})?$/;
 const VARIANTS: readonly TextVariant[] = ['title', 'body', 'mono', 'eyebrow', 'thread'];
 const LEVELS: readonly (TextLevel | undefined)[] = [undefined, 1, 2, 3, 4, 5, 6];
-const BUTTON_VARIANTS = Object.keys(BUTTON_PAINTS) as ButtonVariant[];
 
 function expectColour(tokens: Tokens, key: string) {
   expect(tokens.colours[key as ColourName], key).toMatch(HEX);
@@ -111,55 +110,60 @@ describe('text faces', () => {
 });
 
 describe('buttons', () => {
-  it('names only tokens that exist in Light and Dark', () => {
+  it('paints the main key in the look’s own main colour, raised, with the ink made for it', () => {
     for (const tokens of SCHEMES) {
-      for (const set of Object.values(BUTTON_PAINTS)) {
-        for (const p of [set.rest, set.pressed]) {
-          for (const key of [p.background, p.border, p.foreground]) {
-            if (key !== 'transparent') expectColour(tokens, key);
-          }
-        }
-      }
+      const { colours, depth, relief } = tokens;
+      expect(buttonPaint(tokens, 'primary')).toEqual({
+        backgroundColor: colours.primary,
+        borderColor: colours.primary,
+        borderStyle: 'solid',
+        color: colours.primaryForeground,
+        boxShadow: depth.key,
+      });
+      expect(buttonPaint(tokens, 'primary', { pressed: true })).toMatchObject({
+        backgroundColor: relief.mainKeyHeld,
+        color: colours.primaryForeground,
+        boxShadow: depth.keyHeld,
+      });
     }
   });
 
-  it('paints primary in ink on Light and cream on Dark (the handoff: the CTA inverts)', () => {
-    const light = buttonPaint(LIGHT.colours, 'primary');
-    const dark = buttonPaint(DARK.colours, 'primary');
-    expect(light.backgroundColor).toBe(LIGHT.colours.foreground);
-    expect(light.color).toBe(LIGHT.colours.primaryForeground);
-    expect(dark.backgroundColor).toBe(DARK.colours.foreground);
-    expect(dark.color).toBe(DARK.colours.primaryForeground);
+  it('paints outline and secondary as a plain key, sunk while it is held', () => {
+    const { colours, depth, relief } = LIGHT;
+    for (const variant of ['outline', 'secondary'] as const) {
+      expect(buttonPaint(LIGHT, variant)).toEqual({
+        backgroundColor: relief.key,
+        borderColor: colours.border,
+        borderStyle: 'solid',
+        color: colours.foreground,
+        boxShadow: depth.key,
+      });
+      expect(buttonPaint(LIGHT, variant, { pressed: true })).toMatchObject({
+        backgroundColor: relief.keyHeld,
+        boxShadow: depth.keyHeld,
+      });
+    }
   });
 
-  it('presses primary to 90 %, outline and ghost to the hover ground', () => {
-    const { colours } = LIGHT;
-    expect(buttonPaint(colours, 'primary', { pressed: true }).opacity).toBe(0.9);
-    expect(buttonPaint(colours, 'outline')).toEqual({
-      backgroundColor: colours.card,
-      borderColor: colours.border,
-      color: colours.foreground,
-      opacity: 1,
-    });
-    expect(buttonPaint(colours, 'outline', { pressed: true })).toEqual({
-      backgroundColor: colours.ccHover,
-      borderColor: colours.ccHoverBorder,
-      color: colours.foreground,
-      opacity: 1,
-    });
-    expect(buttonPaint(colours, 'ghost')).toMatchObject({
+  it('draws the quiet key as words alone until it is held', () => {
+    expect(buttonPaint(LIGHT, 'ghost')).toMatchObject({
       backgroundColor: 'transparent',
       borderColor: 'transparent',
-      color: colours.mutedForeground,
+      color: LIGHT.colours.mutedForeground,
+      boxShadow: [],
     });
-    expect(buttonPaint(colours, 'ghost', { pressed: true }).color).toBe(colours.foreground);
+    expect(buttonPaint(LIGHT, 'ghost', { pressed: true })).toEqual(
+      buttonPaint(LIGHT, 'outline', { pressed: true }),
+    );
   });
 
-  it('dims a disabled button to half and ignores a press on it', () => {
-    for (const variant of BUTTON_VARIANTS) {
-      const off = buttonPaint(LIGHT.colours, variant, { disabled: true, pressed: true });
-      expect(off.opacity).toBe(0.5);
-      expect(off.backgroundColor).toBe(buttonPaint(LIGHT.colours, variant).backgroundColor);
+  it('lays a button that is off flat with a dashed line, and ignores a press on it', () => {
+    for (const tokens of SCHEMES) {
+      for (const variant of BUTTON_VARIANTS) {
+        const off = buttonPaint(tokens, variant, { disabled: true, pressed: true });
+        expect(off).toEqual(offPaint(tokens));
+        expect(off).toMatchObject({ borderStyle: 'dashed', boxShadow: [] });
+      }
     }
   });
 
@@ -196,40 +200,37 @@ describe('cards, pills and segments', () => {
     });
   });
 
-  it('paints a selected filter pill solid ink and an idle one on card', () => {
-    for (const { colours } of SCHEMES) {
-      expect(pillPaint(colours, true)).toEqual({
+  it('paints a chosen filter pill as a key in solid ink and an idle one as a plain key', () => {
+    for (const tokens of SCHEMES) {
+      const { colours, depth, relief } = tokens;
+      expect(pillPaint(tokens, true)).toEqual({
         backgroundColor: colours.foreground,
         borderColor: colours.foreground,
+        borderStyle: 'solid',
         color: colours.card,
-        opacity: 1,
+        boxShadow: depth.key,
       });
-      expect(pillPaint(colours, false)).toEqual({
-        backgroundColor: colours.card,
+      expect(pillPaint(tokens, false)).toEqual({
+        backgroundColor: relief.key,
         borderColor: colours.border,
+        borderStyle: 'solid',
         color: colours.foreground,
-        opacity: 1,
+        boxShadow: depth.key,
       });
+      expect(pillPaint(tokens, false, { pressed: true })).toMatchObject({
+        backgroundColor: relief.keyHeld,
+        boxShadow: depth.keyHeld,
+      });
+      // pressing a chosen pill again changes nothing, so it draws no press
+      expect(pillPaint(tokens, true, { pressed: true })).toEqual(pillPaint(tokens, true));
+      expect(pillPaint(tokens, true, { disabled: true })).toEqual(offPaint(tokens));
     }
-    expect(pillPaint(LIGHT.colours, false, { pressed: true }).backgroundColor).toBe(
-      LIGHT.colours.ccHover,
-    );
-    expect(pillPaint(LIGHT.colours, true, { pressed: true }).backgroundColor).toBe(
-      LIGHT.colours.foreground,
-    );
-    expect(pillPaint(LIGHT.colours, false, { disabled: true }).opacity).toBe(0.5);
   });
 
-  it('puts the chosen segment on card and leaves the rest on the track', () => {
+  it('writes the chosen part of a switch in the main ink and the rest quieter', () => {
     const { colours } = DARK;
-    expect(segmentPaint(colours, true)).toEqual({
-      backgroundColor: colours.card,
-      color: colours.foreground,
-    });
-    expect(segmentPaint(colours, false)).toEqual({
-      backgroundColor: 'transparent',
-      color: colours.mutedForeground,
-    });
+    expect(segmentInk(colours, true)).toBe(colours.foreground);
+    expect(segmentInk(colours, false)).toBe(colours.mutedForeground);
   });
 
   it('tints the reason chip with the accent at 10 %, its words in the strong ink (accent.ts)', () => {
@@ -274,45 +275,36 @@ describe('counts and plurals', () => {
 });
 
 describe('text fields', () => {
-  it('rests on card with the border and no ring', () => {
-    const { colours } = LIGHT;
-    expect(fieldPaint(colours)).toEqual({
-      backgroundColor: colours.card,
-      borderColor: colours.border,
+  it('is a well with an edge line at rest', () => {
+    const { colours, depth, relief } = LIGHT;
+    expect(fieldPaint(LIGHT)).toEqual({
+      backgroundColor: relief.well,
+      borderColor: relief.edge,
+      borderStyle: 'solid',
+      borderWidth: 1,
       color: colours.foreground,
-      opacity: 1,
       placeholder: colours.mutedForeground,
-      boxShadow: undefined,
+      boxShadow: depth.well,
     });
   });
 
-  it('rings a focused field in olive, 3 pt at 18 %', () => {
-    const { colours } = LIGHT;
-    const focused = fieldPaint(colours, { focused: true });
-    expect(focused.borderColor).toBe(colours.ring);
-    expect(focused.boxShadow).toEqual([
-      {
-        offsetX: 0,
-        offsetY: 0,
-        spreadDistance: FOCUS_RING.width,
-        color: tint(colours.ring, FOCUS_RING.alpha),
-      },
-    ]);
+  it('in use, draws a 2 pt line in the ring colour', () => {
+    expect(fieldPaint(LIGHT, { focused: true })).toMatchObject({
+      borderColor: LIGHT.colours.ring,
+      borderWidth: FIELD_LINE_MOST,
+    });
   });
 
-  it('keeps an invalid field orange even when focused, and a disabled one dim and unringed', () => {
-    const { colours } = DARK;
-    expect(fieldPaint(colours, { focused: true, invalid: true }).borderColor).toBe(colours.accent);
-    const off = fieldPaint(colours, { focused: true, disabled: true });
-    expect(off.opacity).toBe(0.5);
-    expect(off.boxShadow).toBeUndefined();
-    expect(off.borderColor).toBe(colours.border);
+  it('keeps a wrong field in the warning ink even in use, and lies flat when it is off', () => {
+    const wrong = fieldPaint(DARK, { focused: true, invalid: true });
+    expect(wrong).toMatchObject({ borderColor: DARK.colours.warnInk, borderWidth: 2 });
+    expect(fieldPaint(DARK, { focused: true, disabled: true })).toMatchObject(offPaint(DARK));
   });
 
   it('puts the error under the field before the helper', () => {
     expect(fieldNote('Required', 'Shown to your team')).toEqual({
       text: 'Required',
-      tone: 'accent',
+      tone: 'warning',
     });
     expect(fieldNote(undefined, 'Shown to your team')).toEqual({
       text: 'Shown to your team',

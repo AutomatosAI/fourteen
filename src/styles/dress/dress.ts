@@ -109,7 +109,7 @@ export function dressOf(style: ResolvedStyle): Dress {
       trackingEm: 0,
       minHeight: controls.buttonMinHeight,
       panelMinHeight: controls.panelButtonMinHeight,
-      radius: radii.control,
+      radius: radii.key,
     },
     label: LABEL,
     pill: {
@@ -125,6 +125,6 @@ export function dressOf(style: ResolvedStyle): Dress {
     grabberRadius: GRABBER.radius,
     ground: 'plain',
     edgeWidth,
-    paints: foundationPaints(style.tokens.colours),
+    paints: foundationPaints(style.tokens),
   } satisfies Dress);
 }

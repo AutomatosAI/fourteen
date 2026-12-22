@@ -62,7 +62,7 @@ export function DeleteAllRow() {
         pressed ? { backgroundColor: cardPaint(colours, true).backgroundColor } : null,
       ]}
     >
-      <Text variant="title" level={4} tone="danger">
+      <Text variant="title" level={5} tone="danger">
         {ERASE_COPY.row}
       </Text>
     </Pressable>

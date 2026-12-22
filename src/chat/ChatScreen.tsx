@@ -180,6 +180,7 @@ function GroupChat({ group, groupRead, tap }: GroupChatProps) {
       <MessageActions sheet={sheet} onSheet={setSheet} onBlocked={() => void chat.readNewest()} />
       <AddPhotoSheet visible={photo.adding} onClose={photo.close} onDraft={photo.picked} />
       <Composer
+        place="group"
         placeholder={CHAT_COPY.messageTo(group.name)}
         value={box.text}
         onChangeText={box.setText}

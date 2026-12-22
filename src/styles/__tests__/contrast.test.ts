@@ -6,9 +6,11 @@
 // today, each with what it measures and why it stands: a pair that gets worse, a new one, and one
 // that was fixed but is still listed all fail. Fourteen's accent is graphics only: it is held at
 // 3 to 1 as a mark on the page and on a card, and words in the accent tone are drawn in the strong
-// ink, measured at AA. The switch's marks (its thumb on each track, each track on the page and on a
-// card) are held at 3 to 1 in every palette, with no known list, and a filter pill's count, idle,
-// pressed and selected, at AA on the ground its pill shows, in both schemes.
+// ink, measured at AA. The depth design's marks (PRD-008: the line round a field and a switch, the
+// thumb on a switch that is on, every lit part on its hole) are held at 3 to 1 and the words on its
+// keys at AA in every palette, with no known list, and a filter pill's count, idle, pressed and
+// selected, at AA on the ground its pill shows, in both schemes. The thumb of a switch that is off
+// is told from its well by its shadow and its side, with the word Off beside it.
 
 import { describe, expect, it } from 'vitest';
 
@@ -17,11 +19,18 @@ import { rgba } from '../../core/web/lib/look-kit/css';
 import { CONTRAST_PALETTES, KNOWN, TEXT_ON } from '../../release/__tests__/settings/contrast';
 import { MARK_CONTRAST } from '../../ui/accent';
 import { pillCount } from '../../ui/pill-count';
-import { switchTokens } from '../../ui/switch-model';
+import { switchFace } from '../../ui/switch-model';
 import { toneColour } from '../../ui/tone-colour';
 import { TEXT_TONES, type TextTone } from '../../ui/variants';
-import { AA_TEXT, contrastFailures, solidOver, textOnFor, type TextOnGrounds } from '../contrast';
-import { LOOK_IDS, STYLE_IDS, type ColourName, type Colours, type Tokens } from '../tokens';
+import { AA_TEXT, contrastFailures, solidOver, textOnFor } from '../contrast';
+import {
+  LOOK_IDS,
+  LOOK_ROLES,
+  STYLE_IDS,
+  type ColourName,
+  type Colours,
+  type Tokens,
+} from '../tokens';
 import { FOURTEEN_COLOURS } from '../tokens/fourteen';
 import { dressOf } from '../dress/dress';
 import { ALL_STYLES } from '../dress/__tests__/fixtures';
@@ -88,23 +97,60 @@ describe('every text colour on every ground, in every palette (rule 10.4)', () =
   });
 });
 
-describe("the switch's marks, in every palette (rule 10.4: 3 to 1)", () => {
-  const SWITCH_GROUNDS: readonly ColourName[] = ['background', 'card'];
-  const marks = PALETTES.flatMap((tokens) => {
-    const { onTrack, thumb, offTrack } = switchTokens(tokens.colours);
-    const pairs: readonly TextOnGrounds[] = [
-      [thumb, [onTrack, offTrack]],
-      [onTrack, SWITCH_GROUNDS],
-      [offTrack, SWITCH_GROUNDS],
-    ];
-    return contrastFailures(tokens.colours, pairs, MARK_CONTRAST).map(
-      (failure) =>
-        `${nameOf(tokens)}: ${failure.text} on ${failure.ground} ${floor2(failure.ratio)}`,
-    );
+describe("the controls' marks, in every palette (rule 10.4: 3 to 1; PRD-008)", () => {
+  const under = (tokens: Tokens, pairs: readonly (readonly [string, string, string])[]) =>
+    pairs.flatMap(([name, mark, ground]) => {
+      const ratio = contrastRatio(mark, ground);
+      return ratio >= MARK_CONTRAST ? [] : [`${nameOf(tokens)}: ${name} ${floor2(ratio)}`];
+    });
+
+  it.each(PALETTES)(
+    '$look $scheme: the line of a field and of a switch that is off, on all it sits on',
+    (tokens) => {
+      const { colours, relief } = tokens;
+      const { edge, on, thumb } = switchFace(tokens);
+      expect(edge).toBe(relief.edge);
+      expect(
+        under(tokens, [
+          ['the edge line on the page', edge, colours.background],
+          ['the edge line on a card', edge, colours.card],
+          ['the edge line on its own well', edge, relief.well],
+          ['a switch that is on, on the page', on, colours.background],
+          ['a switch that is on, on a card', on, colours.card],
+          ['the thumb on a switch that is on', thumb, on],
+        ]),
+      ).toEqual([]);
+    },
+  );
+
+  it.each(PALETTES)('$look $scheme: every lit part, top to bottom, on a hole', (tokens) => {
+    const { relief } = tokens;
+    const pairs = Object.entries(relief.lit).flatMap(([name, { top, bottom }]) => [
+      [`${name}'s top`, top, relief.well] as const,
+      [`${name}'s bottom`, bottom, relief.well] as const,
+    ]);
+    expect(
+      under(tokens, [...pairs, ['a week that is over', relief.pastWeek, relief.well]]),
+    ).toEqual([]);
   });
 
-  it('the thumb on each track, and each track on the page and on a card', () => {
-    expect(marks).toEqual([]);
+  it.each(PALETTES)('$look $scheme: the words on every key and in a well at AA', (tokens) => {
+    const { colours, look, relief, scheme } = tokens;
+    const { dry, dryForeground } = LOOK_ROLES[look][scheme];
+    const words = [
+      ['the main key', colours.primaryForeground, colours.primary],
+      ['the main key, held', colours.primaryForeground, relief.mainKeyHeld],
+      ['Yes', dryForeground, dry],
+      ['Yes, held', dryForeground, relief.dryHeld],
+      ['a plain key', colours.foreground, relief.key],
+      ['a plain key, held', colours.foreground, relief.keyHeld],
+      ['what is typed', colours.foreground, relief.well],
+      ['a placeholder, and a part not chosen', colours.mutedForeground, relief.well],
+      ['a control that is off, on the page', colours.mutedForeground, colours.background],
+      ['a control that is off, on a card', colours.mutedForeground, colours.card],
+    ] as const;
+    const failed = words.filter(([, ink, ground]) => contrastRatio(ink, ground) < AA_TEXT);
+    expect(failed.map(([name]) => name)).toEqual([]);
   });
 });
 

@@ -12,6 +12,7 @@
 //   take roles of their own.
 // A screen reads them through useRoles() (theme.tsx), never as a colour.
 
+import { LIGHT_GROUNDS } from './depth-source';
 import type { FourteenSource } from './fourteen-source';
 import type { LookPalette } from './look-palette';
 import { LOOK_PALETTES, LOOK_SOURCES, perLook } from './looks';
@@ -140,7 +141,11 @@ function roles(look: LookId, scheme: ColourScheme): FourteenRoles {
   const source = LOOK_SOURCES[look][scheme];
   const meanings =
     look === 'classic' ? classicMeanings(source) : paletteMeanings(LOOK_PALETTES[look][scheme]);
-  return Object.freeze({ ...fileRoles(source), ...meanings });
+  const base = { ...fileRoles(source), ...meanings };
+  // the light week card is the depth design's, as the light page and card are
+  return Object.freeze(
+    scheme === 'light' ? { ...base, weekCard: LIGHT_GROUNDS[look].weekCard } : base,
+  );
 }
 
 /** Every look's roles, per scheme: the same object each time. */

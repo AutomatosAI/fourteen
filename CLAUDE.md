@@ -33,7 +33,8 @@ week ahead: the week plan and the group's week, big nights, Chef's dinners and s
 programmes, training now, how to do a move, the week's picture, leagues between groups, the group's
 goal, and the weekly marks (a count of what is used, with no person in it). PRD-005 is the catalogue
 (Fourteen's own copy of wger, the coaches reading it, calories per dish); PRD-006 the moves library;
-PRD-007 the recipes and workouts library (written once by Chef and Trainer, data on the server).
+PRD-007 the recipes and workouts library (written once by Chef and Trainer, data on the server);
+PRD-008 depth: keys that stand up, wells that are sunk, lamps that light (drawing only).
 Anything past it (real trainers first) only on the owner's word.
 
 ## The rule
@@ -173,7 +174,8 @@ src/age/              the store's age signal before sign-up (US-309): read on th
 src/widgets/          the home-screen widgets (US-308): the note Today leaves, the iPhone's App Group port, Android's drawing and task
 src/about/            About and Licences (licences.json written by scripts/generate-licences.mjs)
 src/brand/            APP_NAME, POWERED_BY and the "Powered by Automatos AI" caption
-src/styles/, src/ui/  the fourteen palette, type and primitives (tokens only, no colour literals)
+src/styles/, src/ui/  the fourteen palette, depth (tokens/depth*.ts), type and primitives (tokens only, no colour literals); every key
+                      goes through ui/KeyPress, the bar at the foot is ui/Foot
 src/shell/            the Tabs shell
 src/navigation/       every app route, outside link (in and out) and the invite kept from a link
 src/core/             vendored from Automatos at a pinned commit (check:core); never edited by hand

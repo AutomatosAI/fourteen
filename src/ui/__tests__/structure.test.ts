@@ -62,7 +62,9 @@ describe('src/ui: one component per file, all from index.ts', () => {
 });
 
 describe('src/ui: accessibility', () => {
-  const interactive = COMPONENTS.filter(({ source }) => /<(Pressable|TextInput)\b/.test(source));
+  const interactive = COMPONENTS.filter(({ source }) =>
+    /<(Pressable|KeyPress|TextInput)\b/.test(source),
+  );
 
   it('covers every pressable and input primitive', () => {
     expect(interactive.map((component) => component.name).sort()).toEqual(
@@ -86,8 +88,14 @@ describe('src/ui: accessibility', () => {
     for (const { name, source } of interactive) {
       expect(source, name).toContain('accessibilityLabel=');
       expect(source, name).toContain('accessibilityState=');
-      if (source.includes('<Pressable')) expect(source, name).toContain('accessibilityRole=');
+      if (/<(Pressable|KeyPress)\b/.test(source))
+        expect(source, name).toContain('accessibilityRole=');
     }
+  });
+
+  it('hands a key’s role, label and state on to its Pressable (KeyPress.tsx)', () => {
+    const keyPress = COMPONENTS.find((component) => component.name === 'KeyPress');
+    expect(keyPress?.source).toMatch(/<AnimatedPressable \{\.\.\.rest\}/);
   });
 
   it('makes an icon-only button say what it does', () => {

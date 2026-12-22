@@ -26,6 +26,7 @@ export {
   type MeaningRoleName,
   type TextRole,
 } from './fourteen-roles';
+export type { LitName, LitPair, Relief } from './depth-source';
 export type {
   ColourName,
   ColourScheme,

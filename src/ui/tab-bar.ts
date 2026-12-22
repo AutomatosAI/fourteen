@@ -201,18 +201,18 @@ export type TabBarChrome = Readonly<{
 }>;
 
 /**
- * The template's bar: docked, each tab at least 49 tall (the system bar's own height), a 22 pt
- * icon (the header menu's glyph, D73), the word at Body 5 (12 pt, the scale's buttons and
- * controls) in Geist 500, and 600 on the selected tab, on the card with the border's hairline.
+ * The app's bar: docked, each place 44 tall in its well (PRD-008), a 22 pt icon, the word at Body 5
+ * on the narrowest phones (tab-pill.ts tabLabelLevel: a step larger on every other), in 700 on the
+ * selected place, on the card.
  * Its words are measured on the card by the contrast test, in every palette.
  */
 export const TAB_BAR_CHROME: TabBarChrome = Object.freeze({
   shape: 'docked',
   floating: Object.freeze({ inset: 'space6', radius: 'card' }),
-  minHeight: 49,
+  minHeight: MIN_TOUCH,
   iconSize: 22,
   labelLevel: 5,
-  labelWeight: Object.freeze({ rest: 500, selected: 600 }),
+  labelWeight: Object.freeze({ rest: 500, selected: 700 }),
   ground: 'card',
   rule: 'border',
 });
