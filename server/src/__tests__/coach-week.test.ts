@@ -88,6 +88,19 @@ describe('a private turn with the week', () => {
     expectNoFigure(h, [...refused, noConsent].map((answer) => answer.payload));
   });
 
+  it('refuses a week from an Android phone, whose figures are Health Connect’s, and sends nothing', async () => {
+    const h = await harness(db, { coaches: FIVE_AGENTS, tuning: { writeBurst: 20 } });
+    const ana = await consented(h, 'Ana');
+    const fromAndroid = (payload: object) =>
+      h.request({ method: 'POST', url: '/v1/coaches/trainer/turns', headers: { ...ana.headers, 'user-agent': 'okhttp/4.9.2' }, payload });
+    const refused = await fromAndroid({ text: 'Legs are heavy today.', week: WEEK });
+    expect([refused.statusCode, errorOf(refused).code]).toEqual([403, 'week_not_taken']);
+    expect(h.core.calls().filter((call) => call.url.endsWith('/api/chat'))).toEqual([]);
+    expectNoFigure(h, [refused.payload]);
+    expect((await fromAndroid({ text: 'Legs are heavy today.' })).statusCode).toBe(200);
+    expect(lastChatBody(h)).not.toHaveProperty('appContext');
+  });
+
   it('logs no figure when Automatos fails the turn', async () => {
     const h = await harness(db);
     const ana = await consented(h, 'Ana');

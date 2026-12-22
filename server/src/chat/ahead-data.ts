@@ -22,11 +22,14 @@ const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** A group's name, a league's name and a goal's title, as their own routes bound them. */
 const NAME = z.string().min(1).max(100);
 const TEAMS_MOST = 8;
+/** Present on a line that rests on what was read from Health Connect (event-data.ts). */
+export const HEALTH_CONNECT = z.literal(true).optional();
 
 export const WeekPlannedData = z.strictObject({ week: DATE });
 export const BigNightData = z.strictObject({ date: DATE, kind: z.enum(BIG_NIGHT_KINDS) });
 export const LeagueData = z.strictObject({ league: NAME, team: NAME });
-export const LeagueCrownData = z.strictObject({ week: DATE, teams: z.array(NAME).min(1).max(TEAMS_MOST) });
+export const LeagueCrownData = z.strictObject({ week: DATE, teams: z.array(NAME).min(1).max(TEAMS_MOST), healthConnect: HEALTH_CONNECT });
+export type LeagueCrownData = z.infer<typeof LeagueCrownData>;
 export const GoalData = z.strictObject({ title: NAME });
 
 export type AheadData =

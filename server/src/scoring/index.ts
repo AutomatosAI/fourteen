@@ -6,7 +6,9 @@ export { dayOf, localDateOf, localNowOf, mondayOf, type LocalNow } from './calen
 export { boardsOf, type BoardsView } from './boards.js';
 export { historyOf, type HistoryView } from './history.js';
 export type { GroupInput, SeasonInput } from './group.js';
+export { checkInForCoach, inputForCoach, peopleForCoach } from './health-connect.js';
 export {
+  CHECK_IN_ORIGIN,
   CHECK_IN_SOURCES,
   CHECK_IN_TYPES,
   joinedOnOf,
@@ -16,6 +18,7 @@ export {
   targetsIn,
   type Answer,
   type CheckIn,
+  type CheckInOrigin,
   type CheckInSource,
   type CheckInType,
   type DryAnswer,

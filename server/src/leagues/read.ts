@@ -18,6 +18,8 @@ import type { DayStore, MemberRef } from '../days/store.js';
 import { sharingOf } from '../groups/sharing.js';
 import type { Queryable, Row } from '../people/db.js';
 import type { SeasonInput } from '../scoring/group.js';
+import { peopleForCoach } from '../scoring/health-connect.js';
+import type { PersonRecord } from '../scoring/person.js';
 import { lastDayOf, leagueStateOf, leagueTableOf, type LeagueTable } from './score.js';
 
 export const TEAMS_MAX = 8;
@@ -191,23 +193,31 @@ async function countedIn(q: Queryable, teams: readonly Team[]): Promise<Counted[
   });
 }
 
-/** The league's table at `now`. */
-export async function tableOf(q: Queryable, days: DayStore, league: League, teams: readonly Team[], now: Date): Promise<LeagueTable> {
+/** The league's table, and the same worked out without what was read from Health Connect: what a
+ * coach may be told of it (scoring/health-connect.ts). One table twice when it gave none. */
+export type Tables = Readonly<{ table: LeagueTable; forCoach: LeagueTable }>;
+
+/** The league's tables at `now`. */
+export async function tablesOf(q: Queryable, days: DayStore, league: League, teams: readonly Team[], now: Date): Promise<Tables> {
   const [from, to] = [league.firstMonday, lastDayOf(league)];
   const seasons = await seasonsIn(q, teams, from, to);
   const counted = await countedIn(q, teams);
   const records = await days.recordsBetween(counted.map(({ member }) => member), from, to);
   const teamOf = new Map(counted.map(({ teamId, member }) => [member.memberId, teamId] as const));
-  return leagueTableOf({
-    firstMonday: league.firstMonday,
-    weeks: league.weeks,
-    now,
-    teams: teams.map((team) => ({
-      teamId: team.teamId,
-      name: team.name,
-      zone: team.zone,
-      seasons: seasons.get(team.groupId) ?? [],
-      people: records.filter((record) => teamOf.get(record.memberId) === team.teamId),
-    })),
-  });
+  const madeOf = (people: readonly PersonRecord[]): LeagueTable =>
+    leagueTableOf({
+      firstMonday: league.firstMonday,
+      weeks: league.weeks,
+      now,
+      teams: teams.map((team) => ({
+        teamId: team.teamId,
+        name: team.name,
+        zone: team.zone,
+        seasons: seasons.get(team.groupId) ?? [],
+        people: people.filter((record) => teamOf.get(record.memberId) === team.teamId),
+      })),
+    });
+  const table = madeOf(records);
+  const cut = peopleForCoach(records);
+  return { table, forCoach: cut === records ? table : madeOf(cut) };
 }

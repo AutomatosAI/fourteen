@@ -5,7 +5,7 @@
 // turn's limits apply (429, 409), and the answer is a stream: the person's message saved, then each
 // mentioned coach's turn, then `end`. A mentioned coach is given, for that turn only, the group's
 // facts in words with no figure (chat/facts.ts): never a person's memories, a private turn, a
-// person's own targets or a number. Before anything is saved, Automatos's failure is 502 or 503;
+// person's own targets or a number, and nothing read from Health Connect. Before anything is saved, Automatos's failure is 502 or 503;
 // once `saved` is sent, the message is kept and a failure is an `e:` line, then `end`.
 //
 // The room is brought up to date first (chat/room-sync.ts), and made if the group has none. A post
@@ -24,8 +24,9 @@ import { personOf } from '../http/consent-gate.js';
 import { invalidRequest } from '../http/failure.js';
 import { requestIdOf } from '../http/request-id.js';
 import { errorKindOf } from '../logger.js';
+import { inputForCoach } from '../scoring/index.js';
 import { weekTableOf } from '../scoring/week-table.js';
-import { audienceOf, inTableFor, linesForAutomatos } from '../chat/audience.js';
+import { anyLeftOut, audienceOf, inTableFor, linesForAutomatos } from '../chat/audience.js';
 import { agentOf, coachOfAgent, hasCoach, type Coach } from '../chat/coaches.js';
 import { CONTEXT_EVENT_LINES, roomContextOf } from '../chat/facts.js';
 import { messageItemOf, type MessageItem } from '../chat/items.js';
@@ -65,14 +66,20 @@ function coreMentionsOf(deps: ChatDeps, group: InGroup, mentions: readonly Menti
 /** Lines read to find the last CONTEXT_EVENT_LINES a coach may be given, as some are left out. */
 const CONTEXT_LINES_READ = CONTEXT_EVENT_LINES * 5;
 
+/** The group's facts for a mentioned coach, with nothing that rests on Health Connect (chat/facts.ts). */
 async function contextFor(deps: ChatDeps, group: InGroup, at: Date): Promise<string> {
   const input = await groupInputOf(deps, group.state, at);
+  const forCoach = inputForCoach(input);
   const audience = await audienceOf(deps, group.state);
   const newest = await deps.chat.events.eventLinesOf(group.reader.groupId, { kind: 'newest', limit: CONTEXT_LINES_READ });
   const inBlock = await deps.safety.blocks.blockedPairsIn(group.state.id);
   const lines = linesForAutomatos([...newest].reverse(), audience, inBlock).slice(-CONTEXT_EVENT_LINES);
   const nameOf = (memberId: string | null): string => group.reader.roster.member(memberId).displayName;
-  return roomContextOf(group.state.banter, weekTableOf(input, inTableFor(audience)), lines, nameOf);
+  const inTable = inTableFor(audience);
+  return roomContextOf(group.state.banter, weekTableOf(input, inTable), lines, nameOf, {
+    ...(forCoach === input ? {} : { table: weekTableOf(forCoach, inTable) }),
+    more: anyLeftOut(newest),
+  });
 }
 
 /** Posts into the group's room, putting the room right and trying once more if it was refused. */
