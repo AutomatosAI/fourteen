@@ -3,7 +3,7 @@
 What crosses between Fourteen on the iPhone and Fourteen on the Apple Watch, and nothing else does (PRD-009 US-907 to US-910; the watch standard's W7 and W8). The two sides are built apart and meet here.
 
 - **On the iPhone:** `src/watch/messages.ts` (the envelope, reading and writing), `messages-bodies.ts` (each message's fields), `messages-workout.ts` (a workout and the player) and `messages-rules.ts` (what is done with a message).
-- **On the watch:** the same five things in `targets/watch/Core/Sources/FourteenCore/Messages*.swift`.
+- **On the watch:** the same, in `targets/watch/Core/Sources/FourteenCore/Messages*.swift`.
 - **What holds them together:** `src/watch/contract/*.json`, read by the tests of both. `messages.json` has an example of every message, `refused.json` what must be dropped and why, `rules.json` the figures and the decisions. A change to one side alone fails the other's tests (`.github/workflows/watch.yml`).
 
 The watch has no sign-in and calls no server. Everything it wants done it asks of the iPhone, which does it as the person signed in, through its one API client.
