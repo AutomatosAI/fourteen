@@ -30,11 +30,51 @@ const having = (among: readonly string[], text: string | RegExp) =>
   among.filter((file) =>
     typeof text === 'string' ? read(file).includes(text) : text.test(read(file)),
   );
+/** The Swift with its comments out. */
+const code = (file: string) =>
+  read(file)
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '');
+
 describe('the edges', () => {
   it('one file of the app imports the library, and Android’s imports nothing', () => {
     expect(having(APP, /from 'react-native-watch-connectivity'/)).toEqual(['src/watch/native.ts']);
     expect(read('src/watch/native.android.ts').match(/from '.*'/g)).toEqual(["from './wire'"]);
     expect(watchWire()).toBe(NO_WIRE);
+  });
+
+  it('one Swift file holds Apple’s session', () => {
+    const swift = files('targets', /\.swift$/);
+    expect(swift.filter((file) => /WatchConnectivity|WCSession/.test(code(file)))).toEqual([
+      'targets/watch/Link/WatchSession.swift',
+    ]);
+  });
+
+  it('on the watch, an Ask is sent by one function and queued by none', () => {
+    const session = code('targets/watch/Link/WatchSession.swift');
+    expect(session.match(/transferUserInfo\(/g)).toHaveLength(1);
+    expect(session).not.toMatch(/transferFile|transferCurrentComplication|sendMessageData/);
+    const port = code('targets/watch/Link/LinkPort.swift');
+    expect(port).toContain('message.body.kind.carrier == .userInfo');
+    expect(port.match(/wire\.hand\(/g)).toHaveLength(1);
+  });
+
+  it('the watch’s tests read the very files the watch app is made of', () => {
+    const tested = 'targets/watch/Core/Tests/FourteenCoreTests/Link';
+    const linked = readdirSync(path.join(PROJECT_ROOT, tested), { withFileTypes: true })
+      .filter((entry) => entry.isSymbolicLink())
+      .map((entry) => entry.name);
+    expect(linked.sort()).toEqual([
+      'FakeWire.swift',
+      'LinkDesk.swift',
+      'LinkPort.swift',
+      'LinkState.swift',
+      'LinkWire.swift',
+      'LinkWords.swift',
+    ]);
+    linked.forEach((name) =>
+      expect(read(`${tested}/${name}`)).toBe(read(`targets/watch/Link/${name}`)),
+    );
   });
 
   it('only the port reads a text that came', () => {
