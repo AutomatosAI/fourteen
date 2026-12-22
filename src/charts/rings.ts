@@ -36,6 +36,24 @@ export function ringOf(size: number, stroke: number, share: number): RingBox {
   };
 }
 
+/**
+ * The part of a ring drawn, clockwise from the top, as an SVG path; empty for none. A whole ring is
+ * two halves, as an arc that ends where it starts draws nothing. A path and not a turned dash, so a
+ * fill from the top down stays from the top down.
+ */
+export function arcPath(centre: number, radius: number, share: number): string {
+  const kept = Math.min(Math.max(share, 0), 1);
+  if (kept === 0 || radius <= 0) return '';
+  const at = (part: number) => {
+    const angle = TOP + TURN * part;
+    return `${round1(centre + radius * Math.cos(angle))} ${round1(centre + radius * Math.sin(angle))}`;
+  };
+  const arc = (to: number, large: 0 | 1) => `A${radius} ${radius} 0 ${large} 1 ${at(to)}`;
+  return kept === 1
+    ? `M${at(0)}${arc(0.5, 0)}${arc(1, 0)}`
+    : `M${at(0)}${arc(kept, kept > 0.5 ? 1 : 0)}`;
+}
+
 export type RingDot = Readonly<{ x: number; y: number; r: number; lit: boolean }>;
 
 /** A dot's part of the room it is given round the ring: the rest is the gap to the next. */

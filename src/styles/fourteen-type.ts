@@ -102,3 +102,15 @@ export const FOURTEEN_STYLES: Readonly<Record<FourteenStyleName, TypeStyle>> = O
     Object.entries(FOURTEEN_STYLE_SPECS).map(([name, value]) => [name, toTypeStyle(value)]),
   ) as Record<FourteenStyleName, TypeStyle>,
 );
+
+/** The workout player's own headline: the move's name, and smaller where the screen is short. */
+export const PLAYER_TITLES = Object.freeze({
+  large: toTypeStyle({
+    ...spec('headingSans', HEADING_WEIGHT, 40, 44),
+    tracking: TITLE_TRACKING,
+  }),
+  small: toTypeStyle({
+    ...spec('headingSans', HEADING_WEIGHT, 30, 34),
+    tracking: TITLE_TRACKING,
+  }),
+});

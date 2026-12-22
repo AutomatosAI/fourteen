@@ -7,9 +7,12 @@ import { FOURTEEN_RADII } from '../fourteen';
 import { STYLE_RADII } from '../radii';
 
 describe('STYLE_RADII', () => {
-  it("is Fourteen's steps, the field at the control radius", () => {
-    expect(STYLE_RADII.fourteen).toEqual({ ...FOURTEEN_RADII, input: FOURTEEN_RADII.control });
-    expect(STYLE_RADII.fourteen.input).toBe(16);
+  it("is Fourteen's steps, a key and a one-line field round at both ends (PRD-008)", () => {
+    expect(STYLE_RADII.fourteen).toEqual({
+      ...FOURTEEN_RADII,
+      input: FOURTEEN_RADII.full,
+      key: FOURTEEN_RADII.full,
+    });
   });
 
   it("uses only the design file's radius steps", () => {

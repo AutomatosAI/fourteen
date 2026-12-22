@@ -10,6 +10,7 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import Pause from 'lucide-react-native/icons/pause';
 import Play from 'lucide-react-native/icons/play';
+import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -18,14 +19,21 @@ import { routes } from '../navigation/routes';
 import { useGoBack } from '../navigation/use-go-back';
 import { useTokens } from '../styles/theme';
 import { Button, EmptyState, IconButton, Screen, Sheet, Text, useAnnounce } from '../ui';
+import { ICON_STROKE } from '../ui/paint';
 import { FinishView } from './FinishView';
 import { BIG_BUTTON, CLOCK_REDRAW_MS } from './layout';
-import { clockEnds, currentStep, secondsLeft, type Player } from './player';
+import { clockEnds, currentStep, secondsLeft, shareLeft, type Player } from './player';
+import { PlayerFoot } from './PlayerFoot';
 import { PlayerStep } from './PlayerStep';
 import { moveCount, nextMove, stepsOf, type Step } from './steps';
 import { PLAYER_COPY } from './strings';
 import { actOnWorkout, putAwayWorkout, useClock, usePlayer } from './use-player';
 import { ITEM_COPY } from '../book/strings';
+
+const STOP_ICON = 18;
+const BAR_HEIGHT = 48;
+/** The foot reaches the bottom of the screen and keeps its own room there (PlayerFoot.tsx). */
+const ABOVE_THE_FOOT = ['top', 'left', 'right'] as const;
 
 function KeepAwake() {
   useKeepAwake();
@@ -82,6 +90,21 @@ function FinishAsk({ open, onClose }: Readonly<{ open: boolean; onClose: () => v
   );
 }
 
+/** Always in sight, whatever the step. */
+function StopLine() {
+  const { colours, spacing } = useTokens();
+  return (
+    <View style={[styles.stop, { gap: spacing.space2 }]}>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <TriangleAlert size={STOP_ICON} color={colours.warning} strokeWidth={ICON_STROKE} />
+      </View>
+      <Text level={3} tone="warning" weight={600} style={styles.grow}>
+        {PLAYER_COPY.stop}
+      </Text>
+    </View>
+  );
+}
+
 function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
   const { spacing } = useTokens();
   const [asking, setAsking] = useState(false);
@@ -99,7 +122,7 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
   return (
     <View style={styles.grow}>
       {paused ? null : <KeepAwake />}
-      <View style={[styles.bar, { gap: spacing.space3, paddingHorizontal: spacing.space4 }]}>
+      <View style={[styles.bar, { gap: spacing.space2, paddingLeft: spacing.space4 }]}>
         <Text variant="eyebrow" tone="muted" style={styles.grow}>
           {paused ? PLAYER_COPY.paused : where(player, step)}
         </Text>
@@ -108,6 +131,7 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
           accessibilityLabel={paused ? PLAYER_COPY.resume : PLAYER_COPY.pause}
           onPress={() => actOnWorkout((at) => ({ type: paused ? 'resume' : 'pause', now: at }))}
           variant="outline"
+          round
         />
         <Button
           label={PLAYER_COPY.finish}
@@ -118,22 +142,25 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
       </View>
       <ScrollView
         style={styles.grow}
-        contentContainerStyle={{ padding: spacing.space4, gap: spacing.space5 }}
+        contentContainerStyle={{
+          paddingHorizontal: spacing.space4,
+          paddingTop: spacing.space1,
+          paddingBottom: spacing.space5,
+        }}
         keyboardShouldPersistTaps="handled"
       >
         <PlayerStep
           key={player.index}
           step={step}
           left={secondsLeft(player, now)}
+          share={shareLeft(player, now)}
           next={next}
           startedAt={player.startedAt}
           help={step.kind === 'rest' ? null : helpFor(step.move.name)}
         />
       </ScrollView>
-      <View style={{ gap: spacing.space3, padding: spacing.space4 }}>
-        <Text level={4} tone="warning" weight={600}>
-          {PLAYER_COPY.stop}
-        </Text>
+      <PlayerFoot>
+        <StopLine />
         <Button
           label={action.label}
           onPress={() =>
@@ -146,7 +173,7 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
           fullWidth
           minHeight={BIG_BUTTON}
         />
-      </View>
+      </PlayerFoot>
       <FinishAsk open={asking} onClose={() => setAsking(false)} />
     </View>
   );
@@ -154,7 +181,6 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
 
 export function PlayerScreen() {
   const player = usePlayer();
-  const { spacing } = useTokens();
   const goBack = useGoBack(routes.workouts);
   const done = () => {
     putAwayWorkout();
@@ -173,15 +199,13 @@ export function PlayerScreen() {
   const step = currentStep(player);
   if (step === null) {
     return (
-      <Screen scroll>
-        <View style={{ padding: spacing.space4 }}>
-          <FinishView player={player} onDone={done} />
-        </View>
+      <Screen edges={ABOVE_THE_FOOT}>
+        <FinishView player={player} onDone={done} />
       </Screen>
     );
   }
   return (
-    <Screen>
+    <Screen edges={ABOVE_THE_FOOT}>
       <Live player={player} step={step} />
     </Screen>
   );
@@ -189,5 +213,6 @@ export function PlayerScreen() {
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  bar: { flexDirection: 'row', alignItems: 'center', minHeight: BIG_BUTTON },
+  stop: { flexDirection: 'row', alignItems: 'center' },
+  bar: { flexDirection: 'row', alignItems: 'center', minHeight: BAR_HEIGHT },
 });

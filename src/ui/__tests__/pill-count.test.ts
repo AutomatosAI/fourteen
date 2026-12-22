@@ -17,6 +17,8 @@ import type { Paint } from '../../styles/dress/paints';
 import { PILL_COUNT_ALPHA, pillCount } from '../pill-count';
 
 const LIGHT = FOURTEEN_LIGHT.tokens.colours;
+/** An unchosen pill is a plain key (PRD-008). */
+const KEY = FOURTEEN_LIGHT.tokens.relief.key;
 const DRESS = dressOf(FOURTEEN_LIGHT);
 
 /** Fourteen's dress with one of its pill's paints replaced. */
@@ -41,8 +43,8 @@ describe("a pill's count", () => {
     const idle = pillCount(DRESS, { selected: false }, LIGHT.background);
     expect(PILL_COUNT_ALPHA).toBe(0.75);
     expect(idle).toEqual({
-      ground: LIGHT.card,
-      colour: mixHex(LIGHT.card, LIGHT.foreground, PILL_COUNT_ALPHA),
+      ground: KEY,
+      colour: mixHex(KEY, LIGHT.foreground, PILL_COUNT_ALPHA),
       measured: true,
     });
   });

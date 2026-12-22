@@ -1,19 +1,18 @@
-// A surface's depth (depth.ts): in every look's dark scheme a card is raised (a drop shadow under
-// it and a 1 pt highlight inside its top edge, in the look's own ink) and sinks when pressed; in
-// every light scheme it keeps the design file's hairline exactly, as it did before. Docked surfaces
-// lift upwards in the dark and wear nothing in the light. Every layer is a #RRGGBBAA colour,
-// frozen.
+// A surface's depth (depth.ts, PRD-008), in every look, light and dark: a card and a key stand off the
+// page with the light on their top edge, a well is cut into it, a held key and a pressed card sink,
+// and the bar at the foot lifts with its shadow falling up. The light is straight above, so nothing
+// is ever cast to a side. Every layer is a #RRGGBBAA colour in the look's own shade or glint, frozen.
 
 import { describe, expect, it } from 'vitest';
 
 import { LOOK_IDS, tokensFor } from '..';
-import { DEPTH_ALPHA, depthOf, withAlpha } from '../depth';
-import { FOURTEEN_SHADOWS, LOOK_COLOURS } from '../fourteen';
+import { depthOf, withAlpha } from '../depth';
 import type { DepthLayer } from '../types';
 
 const HEX8 = /^#[0-9A-F]{8}$/;
-const DARK = LOOK_IDS.map((look) => tokensFor(look, 'dark'));
-const LIGHT = LOOK_IDS.map((look) => tokensFor(look, 'light'));
+const SCHEMES = ['light', 'dark'] as const;
+const EVERY = LOOK_IDS.flatMap((look) => SCHEMES.map((scheme) => tokensFor(look, scheme)));
+const NAMED = EVERY.map((tokens) => [`${tokens.look} ${tokens.scheme}`, tokens] as const);
 
 const outset = (layers: readonly DepthLayer[]) => layers.filter((each) => !each.inset);
 const inset = (layers: readonly DepthLayer[]) => layers.filter((each) => each.inset);
@@ -24,72 +23,50 @@ const reach = (layers: readonly DepthLayer[]) =>
     ...outset(layers).map((each) => each.offsetY + each.blurRadius + each.spreadDistance),
   );
 
-describe('a dark look raises its cards', () => {
-  it.each(DARK.map((tokens) => [tokens.look, tokens] as const))(
-    '%s: a drop under the card and one highlight inside its top edge, in its own ink',
-    (_look, tokens) => {
-      const { raised } = tokens.depth;
-      expect(outset(raised).length).toBeGreaterThan(0);
-      expect(outset(raised).every((each) => each.offsetY > 0)).toBe(true);
-      const [highlight, ...more] = inset(raised);
-      expect(more).toEqual([]);
-      expect(highlight).toMatchObject({ offsetX: 0, offsetY: 1, blurRadius: 0, spreadDistance: 0 });
-      expect(highlight?.color).toBe(withAlpha(tokens.colours.foreground, DEPTH_ALPHA.highlight));
-    },
-  );
+describe('the light is straight above', () => {
+  it.each(NAMED)('%s: a card and a key cast their shade down, the foot up', (_name, { depth }) => {
+    for (const name of ['raised', 'key', 'knob'] as const) {
+      expect(outset(depth[name]).length, name).toBeGreaterThan(0);
+      expect(
+        outset(depth[name]).every((each) => each.offsetY > 0),
+        name,
+      ).toBe(true);
+    }
+    expect(outset(depth.docked).length).toBeGreaterThan(0);
+    expect(outset(depth.docked).every((each) => each.offsetY < 0)).toBe(true);
+  });
 
-  it.each(DARK.map((tokens) => [tokens.look, tokens] as const))(
-    '%s: a pressed card sinks: its shade reaches less far and its highlight dims',
-    (_look, tokens) => {
-      const { raised, raisedPressed } = tokens.depth;
-      expect(reach(raisedPressed)).toBeLessThan(reach(raised));
-      expect(inset(raisedPressed)).toHaveLength(1);
-      expect(DEPTH_ALPHA.highlightPressed).toBeLessThan(DEPTH_ALPHA.highlight);
-    },
-  );
+  it.each(NAMED)('%s: nothing is cast to a side', (_name, { depth }) => {
+    for (const layers of Object.values(depth)) {
+      for (const layer of layers) expect(layer.offsetX).toBe(0);
+    }
+  });
 
-  it.each(DARK.map((tokens) => [tokens.look, tokens] as const))(
-    '%s: a docked surface casts its shade upwards, with the same highlight',
-    (_look, tokens) => {
-      const { docked, raised } = tokens.depth;
-      expect(outset(docked).every((each) => each.offsetY < 0)).toBe(true);
-      expect(inset(docked)).toEqual(inset(raised));
-    },
-  );
+  it.each(NAMED)('%s: a pressed card and a held key come down', (_name, { depth }) => {
+    expect(reach(depth.raisedPressed)).toBeLessThan(reach(depth.raised));
+    expect(reach(depth.keyHeld)).toBeLessThan(reach(depth.key));
+  });
 
-  it('is subtle: no layer is more than half opaque, and no highlight more than an eighth', () => {
-    // the alpha byte: 0x80 is half opaque, 0x20 an eighth
-    const alpha = (colour: string) => parseInt(colour.slice(7, 9), 16);
-    for (const tokens of DARK) {
-      for (const layers of Object.values(tokens.depth)) {
-        for (const layer of outset(layers)) expect(alpha(layer.color)).toBeLessThanOrEqual(0x80);
-        for (const layer of inset(layers)) expect(alpha(layer.color)).toBeLessThanOrEqual(0x20);
-      }
+  it.each(NAMED)('%s: a well is dark inside its top edge', (_name, tokens) => {
+    const shade = inset(tokens.depth.well).filter((each) =>
+      each.color.startsWith(tokens.relief.shade.toUpperCase()),
+    );
+    expect(shade.length).toBeGreaterThan(0);
+    expect(shade.every((each) => each.offsetY > 0)).toBe(true);
+  });
+
+  it.each(NAMED)("%s: only the look's own shade and glint are cast", (_name, tokens) => {
+    const own = [tokens.relief.shade, tokens.relief.glint].map((each) => each.toUpperCase());
+    for (const layers of Object.values(tokens.depth)) {
+      expect(layers.length).toBeLessThanOrEqual(4);
+      for (const layer of layers) expect(own).toContain(layer.color.slice(0, 7));
     }
   });
 });
 
-describe('a light look keeps what it had', () => {
-  const hairline = FOURTEEN_SHADOWS.light.hairline.map((each) => ({
-    ...each,
-    spreadDistance: 0,
-    inset: false,
-  }));
-
-  it.each(LIGHT.map((tokens) => [tokens.look, tokens] as const))(
-    '%s: a card at rest and pressed wears the file hairline exactly; a docked surface nothing',
-    (_look, tokens) => {
-      expect(tokens.depth.raised).toEqual(hairline);
-      expect(tokens.depth.raisedPressed).toEqual(hairline);
-      expect(tokens.depth.docked).toEqual([]);
-      expect(inset(tokens.depth.knob)).toEqual([]);
-    },
-  );
-});
-
 describe('every layer', () => {
   it('is a #RRGGBBAA colour, frozen, in every look and scheme', () => {
-    for (const tokens of [...DARK, ...LIGHT]) {
+    for (const tokens of EVERY) {
       expect(Object.isFrozen(tokens.depth)).toBe(true);
       for (const layers of Object.values(tokens.depth)) {
         expect(Object.isFrozen(layers)).toBe(true);
@@ -107,11 +84,8 @@ describe('every layer', () => {
     }
   });
 
-  it("is drawn from the look's colours and leaves them as they were", () => {
-    const colours = LOOK_COLOURS['night-match'].dark;
-    const before = { ...colours };
-    depthOf(colours, 'dark', FOURTEEN_SHADOWS.dark.hairline);
-    expect(colours).toEqual(before);
+  it('is the depth its look and scheme ask for', () => {
+    for (const { look, scheme, depth } of EVERY) expect(depth).toEqual(depthOf(look, scheme));
   });
 });
 

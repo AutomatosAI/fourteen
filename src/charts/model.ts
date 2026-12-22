@@ -18,14 +18,14 @@ import {
 } from './geometry';
 
 /** The room left for the y labels and the x labels, and above the top line (a crown fits there). */
-export const GUTTER = Object.freeze({ left: 28, right: 10, top: 18, bottom: 22 });
+export const GUTTER = Object.freeze({ left: 28, right: 10, top: 18, bottom: 28 });
 
 /** The plot inside a chart of `width` by `height`. */
-export function plotOf(width: number, height: number): Plot {
+export function plotOf(width: number, height: number, right: number = GUTTER.right): Plot {
   return {
     left: GUTTER.left,
     top: GUTTER.top,
-    width: Math.max(width - GUTTER.left - GUTTER.right, 1),
+    width: Math.max(width - GUTTER.left - right, 1),
     height: Math.max(height - GUTTER.top - GUTTER.bottom, 1),
   };
 }
@@ -79,10 +79,10 @@ export function highest(series: readonly LineSeries[]): number {
 export function lineModel(
   series: readonly LineSeries[],
   count: number,
-  size: Readonly<{ width: number; height: number }>,
+  size: Readonly<{ width: number; height: number; right?: number }>,
   fixedTop?: number,
 ): LineModel {
-  const plot = plotOf(size.width, size.height);
+  const plot = plotOf(size.width, size.height, size.right);
   const top = axisTop(highest(series), fixedTop);
   const xs = xPositions(count, plot);
   const lines = series.map((one) => {
@@ -104,6 +104,17 @@ export type BarModel = Readonly<{
   xs: readonly number[];
   ticks: readonly Tick[];
 }>;
+
+/** From this wide a bar has a trough of its own to fill, and is held to a most. */
+export const WIDE_BAR = 16;
+export const BAR_MOST = 47;
+export const MARKED_MOST = 59;
+
+/** A bar held to its most, about its own middle: a first week alone is a bar, not a wall. */
+export function heldBar(bar: BarBox, most: number): BarBox {
+  const width = Math.min(bar.width, most);
+  return { ...bar, x: round1(bar.x + (bar.width - width) / 2), width };
+}
 
 /** The gap between bars, as a part of the plot's width a bar is given. */
 const GAP_PART = 0.35;

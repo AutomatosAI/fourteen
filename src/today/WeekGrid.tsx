@@ -4,74 +4,56 @@
 
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { DAY_MARK, DayMark, type DayMarkProps } from '../charts/DayMark';
 import { useRoles, useTokens } from '../styles/theme';
 import { Text } from '../ui';
 import type { DayDry } from './schemas';
 import { WEEK_COPY } from './strings';
+import { Arrives } from './Arrives';
 import { weekGridLabel, type WeekColumn } from './week-view';
 
 const LABEL_WIDTH = 40;
-const DAY_MARK = 20;
-const SESSION_MARK = 14;
-const EMPTY_MARK = 6;
-const LEGEND_MARK = 10;
+const LEGEND_MARK = 12;
 const RING = 2;
-const SESSION_RADIUS = 4;
+const LEGEND_CORNER = 3;
 const CELL_LEVEL = 5;
+/** A mark's room above and below: two rows of glowing marks never touch. */
+const CELL_ROOM = 6;
 
-type Paints = Readonly<{ dry: string; quiet: string; session: string; unlit: string }>;
+type Mark = DayMarkProps | null;
+type Paints = Readonly<{ dry: string; quiet: string; session: string }>;
 
 /** A dry day and a session in the look's own colours (tokens/fourteen-roles.ts). */
 function usePaints(): Paints {
   const { colours } = useTokens();
-  const { dotUnlit, dry, session } = useRoles();
-  return { dry, quiet: colours.mutedForeground, session, unlit: dotUnlit };
+  const { dry, session } = useRoles();
+  return { dry, quiet: colours.mutedForeground, session };
 }
 
-function round(size: number): ViewStyle {
-  return { width: size, height: size, borderRadius: size / 2 };
-}
-
-function dryMark(dry: DayDry | null, paints: Paints, size = DAY_MARK): ViewStyle | null {
+function dryMark(dry: DayDry | null, paints: Paints): Mark {
   switch (dry) {
     case 'dry':
-      return { ...round(size), backgroundColor: paints.dry };
+      return { kind: 'lamp', colour: paints.dry };
     case 'drink':
-      return { ...round(size), borderWidth: RING, borderColor: paints.quiet };
+      return { kind: 'ring', colour: paints.quiet };
     case 'open':
     case 'to_come':
-      return {
-        ...round(size),
-        borderWidth: RING,
-        borderColor: paints.quiet,
-        borderStyle: 'dashed',
-      };
+      return { kind: 'dashed', colour: paints.quiet };
     case 'missed':
-      return { ...round(EMPTY_MARK), backgroundColor: paints.unlit };
+      return { kind: 'hole', colour: paints.quiet };
     default:
       return null;
   }
 }
 
-function sessionMark(session: boolean | null, paints: Paints): ViewStyle | null {
+function sessionMark(session: boolean | null, paints: Paints): Mark {
   if (session === null) return null;
   return session
-    ? {
-        width: SESSION_MARK,
-        height: SESSION_MARK,
-        borderRadius: SESSION_RADIUS,
-        backgroundColor: paints.session,
-      }
-    : { ...round(EMPTY_MARK), backgroundColor: paints.unlit };
+    ? { kind: 'square', colour: paints.session }
+    : { kind: 'hole', colour: paints.quiet };
 }
 
-function Row({
-  label,
-  marks,
-}: {
-  readonly label: string;
-  readonly marks: readonly (ViewStyle | null)[];
-}) {
+function Row({ label, marks }: { readonly label: string; readonly marks: readonly Mark[] }) {
   return (
     <View style={styles.row}>
       <Text level={CELL_LEVEL} weight={600} style={styles.label}>
@@ -79,7 +61,11 @@ function Row({
       </Text>
       {marks.map((mark, index) => (
         <View key={index} style={styles.cell}>
-          {mark === null ? null : <View style={mark} />}
+          {mark === null ? null : (
+            <Arrives as="mark" name={mark.kind}>
+              <DayMark {...mark} />
+            </Arrives>
+          )}
         </View>
       ))}
     </View>
@@ -124,40 +110,34 @@ export function WeekGrid({
   );
 }
 
-function LegendItem({ mark, words }: { readonly mark: ViewStyle | null; readonly words: string }) {
-  const { spacing } = useTokens();
-  return (
-    <View style={[styles.legendItem, { gap: spacing.space1 }]}>
-      {mark === null ? null : <View style={mark} />}
-      <Text level={CELL_LEVEL} tone="muted">
-        {words}
-      </Text>
-    </View>
-  );
+/** The legend's own marks: the same shapes, small and flat (under the dot board's least size). */
+function useLegend(doing: boolean): readonly Readonly<{ mark: ViewStyle; words: string }>[] {
+  const paints = usePaints();
+  const box = { width: LEGEND_MARK, height: LEGEND_MARK };
+  const round = { ...box, borderRadius: LEGEND_MARK / 2 };
+  const ring = { ...round, borderWidth: RING, borderColor: paints.quiet };
+  const dry = [
+    { mark: { ...round, backgroundColor: paints.dry }, words: WEEK_COPY.legendDry },
+    { mark: ring, words: WEEK_COPY.legendDrink },
+    { mark: { ...ring, borderStyle: 'dashed' as const }, words: WEEK_COPY.legendToCome },
+  ];
+  const session = { ...box, borderRadius: LEGEND_CORNER, backgroundColor: paints.session };
+  return [...(doing ? dry : []), { mark: session, words: WEEK_COPY.legendSession }];
 }
 
 /** The legend: the dry marks only for a person doing them. Drawing and words, read as text. */
 export function WeekLegend({ doing }: { readonly doing: boolean }) {
-  const paints = usePaints();
-  const session = {
-    width: LEGEND_MARK,
-    height: LEGEND_MARK,
-    borderRadius: RING,
-    backgroundColor: paints.session,
-  };
+  const { spacing } = useTokens();
   return (
     <View>
-      {doing ? (
-        <>
-          <LegendItem mark={dryMark('dry', paints, LEGEND_MARK)} words={WEEK_COPY.legendDry} />
-          <LegendItem mark={dryMark('drink', paints, LEGEND_MARK)} words={WEEK_COPY.legendDrink} />
-          <LegendItem
-            mark={dryMark('to_come', paints, LEGEND_MARK)}
-            words={WEEK_COPY.legendToCome}
-          />
-        </>
-      ) : null}
-      <LegendItem mark={session} words={WEEK_COPY.legendSession} />
+      {useLegend(doing).map(({ mark, words }) => (
+        <View key={words} style={[styles.legendItem, { gap: spacing.space2 }]}>
+          <View style={mark} />
+          <Text level={CELL_LEVEL} tone="muted">
+            {words}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -165,7 +145,12 @@ export function WeekLegend({ doing }: { readonly doing: boolean }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   label: { width: LABEL_WIDTH },
-  cell: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: DAY_MARK },
+  cell: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: DAY_MARK + CELL_ROOM,
+  },
   centre: { textAlign: 'center' },
   legendItem: { flexDirection: 'row', alignItems: 'center' },
 });

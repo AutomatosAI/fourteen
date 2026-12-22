@@ -46,9 +46,9 @@ export function controlLabel(
 }
 
 const FIELD_LABEL_LEVEL: TextLevel = 3;
-const FIELD_LABEL_WEIGHT: FontWeight = 500;
+const FIELD_LABEL_WEIGHT: FontWeight = 600;
 
-/** A field's label: Body 3 at 500. */
+/** A field's label: Body 3 at 600. */
 export function fieldLabelStyle(style: ResolvedStyle): TypeStyle {
   return textFace(style.tokens.type, textRole('body', FIELD_LABEL_LEVEL), {
     weight: FIELD_LABEL_WEIGHT,

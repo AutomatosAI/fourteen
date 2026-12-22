@@ -1,44 +1,57 @@
-// A button in one of the app's own roles (role-paint.ts): Yes in the look's dry colour with its
-// own ink, pressed and disabled as the primary button; in Classic, exactly the primary button.
+// A button in one of the app's own roles (role-paint.ts): Yes is a key in the look's dry colour with
+// its own ink; held down it sinks into its darker fill, and off it lies flat, as the main key does.
 
 import { describe, expect, it } from 'vitest';
 
-import { FOURTEEN_DARK, FOURTEEN_LIGHT } from '../../styles/dress/__tests__/fixtures';
-import { LOOK_IDS, LOOK_ROLES } from '../../styles/tokens';
-import { buttonPaint } from '../variants';
-import { DISABLED_OPACITY } from '../paint';
+import { LOOK_IDS, LOOK_ROLES, tokensFor } from '../../styles/tokens';
 import { roleButtonPaint } from '../role-paint';
+import { buttonPaint } from '../variants';
+
+const SCHEMES = ['light', 'dark'] as const;
 
 describe('roleButtonPaint', () => {
-  it.each(LOOK_IDS)("%s: Yes is the look's dry fill with its ink", (look) => {
-    for (const scheme of ['light', 'dark'] as const) {
+  it.each(LOOK_IDS)("%s: Yes is the look's dry fill with its ink, a key", (look) => {
+    for (const scheme of SCHEMES) {
+      const tokens = tokensFor(look, scheme);
       const roles = LOOK_ROLES[look][scheme];
-      expect(roleButtonPaint(roles, 'dry')).toEqual({
+      expect(roleButtonPaint(tokens, roles, 'dry')).toEqual({
         backgroundColor: roles.dry,
         borderColor: roles.dry,
+        borderStyle: 'solid',
         color: roles.dryForeground,
-        opacity: 1,
+        boxShadow: tokens.depth.key,
       });
     }
   });
 
-  it('presses and disables as the primary button does', () => {
-    const roles = LOOK_ROLES['night-match'].dark;
-    const primary = buttonPaint(FOURTEEN_LIGHT.tokens.colours, 'primary', { pressed: true });
-    expect(roleButtonPaint(roles, 'dry', { pressed: true }).opacity).toBe(primary.opacity);
-    expect(roleButtonPaint(roles, 'dry', { disabled: true }).opacity).toBe(DISABLED_OPACITY);
-    expect(roleButtonPaint(roles, 'dry', { pressed: true, disabled: true }).opacity).toBe(
-      DISABLED_OPACITY,
-    );
-  });
+  it.each(LOOK_IDS)(
+    '%s: held it sinks into its own darker fill, and off it is any key off',
+    (look) => {
+      for (const scheme of SCHEMES) {
+        const tokens = tokensFor(look, scheme);
+        const roles = LOOK_ROLES[look][scheme];
+        const held = roleButtonPaint(tokens, roles, 'dry', { pressed: true });
+        expect(held.backgroundColor).toBe(tokens.relief.dryHeld);
+        expect(held.color).toBe(roles.dryForeground);
+        expect(held.boxShadow).toBe(tokens.depth.keyHeld);
+        const off = buttonPaint(tokens, 'primary', { disabled: true });
+        expect(roleButtonPaint(tokens, roles, 'dry', { disabled: true })).toEqual(off);
+        expect(roleButtonPaint(tokens, roles, 'dry', { pressed: true, disabled: true })).toEqual(
+          off,
+        );
+      }
+    },
+  );
 
-  it('in Classic is exactly the primary button Yes was before', () => {
-    for (const style of [FOURTEEN_LIGHT, FOURTEEN_DARK]) {
-      const before = buttonPaint(style.tokens.colours, 'primary');
-      expect(roleButtonPaint(style.roles, 'dry')).toEqual(before);
-      expect(roleButtonPaint(style.roles, 'dry', { pressed: true })).toEqual(
-        buttonPaint(style.tokens.colours, 'primary', { pressed: true }),
-      );
+  it('in Classic is exactly the main key', () => {
+    for (const scheme of SCHEMES) {
+      const tokens = tokensFor('classic', scheme);
+      const roles = LOOK_ROLES.classic[scheme];
+      for (const state of [{}, { pressed: true }, { disabled: true }]) {
+        expect(roleButtonPaint(tokens, roles, 'dry', state)).toEqual(
+          buttonPaint(tokens, 'primary', state),
+        );
+      }
     }
   });
 });

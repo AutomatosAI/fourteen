@@ -61,7 +61,7 @@ describe('where they are', () => {
   it('last on a move in the player, and never on a rest', () => {
     const step = source('workouts/PlayerStep.tsx');
     expect(step.match(/<MoveHelpView /g)).toHaveLength(1);
-    expect(step).toMatch(/<MoveHelpView help=\{help\} \/>\}\s*<\/View>\s*\);\s*\}/);
+    expect(step).toMatch(/<MoveHelpView help=\{help\} \/>\s*<\/Card>\s*\)\}\s*<\/View>\s*\);\s*\}/);
     expect(source('workouts/PlayerScreen.tsx')).toContain("step.kind === 'rest' ? null : helpFor(");
   });
 

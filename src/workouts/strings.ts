@@ -42,6 +42,7 @@ export const CARRY_ON_COPY = Object.freeze({
 export const FINISH_COPY = Object.freeze({
   title: 'Done',
   took: (minutes: number) => `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`,
+  minutesWord: (minutes: number) => (minutes === 1 ? 'minute' : 'minutes'),
   short:
     'Under 20 minutes doesn’t count for the week: a session counts from 20 minutes. Good work all the same.',
   checkInTitle: 'Check it in',

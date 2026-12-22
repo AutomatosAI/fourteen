@@ -14,21 +14,31 @@ import { MoveImage } from './MoveImage';
 import type { MoveHelp, MoveSteps } from './schemas';
 import { MOVES_COPY } from './strings';
 
-const STEP_LEVEL = 4;
+const STEP_LEVEL = 1;
+const NUMBER = 28;
 
 function Steps({ steps }: Readonly<{ steps: MoveSteps }>) {
-  const { spacing } = useTokens();
+  const { relief, spacing } = useTokens();
   return (
-    <View style={{ gap: spacing.space2 }}>
+    <View style={{ gap: spacing.space3 }}>
       <Text variant="eyebrow" tone="muted" accessibilityRole="header">
         {MOVES_COPY.howTo}
       </Text>
       {steps.lines.map((line, index) => (
-        <View key={`step-${index}`} style={[styles.row, { gap: spacing.space2 }]} accessible>
+        <View
+          key={`step-${index}`}
+          style={[styles.row, { gap: spacing.space3 }]}
+          accessible
+          accessibilityLabel={
+            steps.lines.length > 1 ? `${MOVES_COPY.step(index + 1)} ${line}` : undefined
+          }
+        >
           {steps.lines.length > 1 ? (
-            <Text level={STEP_LEVEL} tone="muted">
-              {MOVES_COPY.step(index + 1)}
-            </Text>
+            <View style={[styles.number, { borderColor: relief.edge }]}>
+              <Text level={3} weight={700} fit>
+                {String(index + 1)}
+              </Text>
+            </View>
           ) : null}
           <Text level={STEP_LEVEL} style={styles.words}>
             {line}
@@ -62,5 +72,14 @@ export const MoveHelpView = memo(function MoveHelpView({ help }: { readonly help
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start' },
-  words: { flex: 1 },
+  number: {
+    width: NUMBER,
+    height: NUMBER,
+    borderRadius: NUMBER / 2,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // the line's first words sit beside the middle of its number
+  words: { flex: 1, paddingTop: 2 },
 });

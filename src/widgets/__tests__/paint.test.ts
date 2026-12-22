@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../../core/web/lib/look-kit/contrast';
 import { AA_TEXT } from '../../styles/contrast';
 import { LOOK_IDS } from '../../styles/tokens/looks';
-import { LOOK_COLOURS } from '../../styles/tokens/fourteen';
+import { FILE_COLOURS } from '../../styles/tokens/fourteen';
 import { UNLIT_DOT as UNLIT_DOT_AT_LEAST } from '../../release/__tests__/settings/contrast';
 import { MARK_CONTRAST } from '../../ui/accent';
 import { WIDGET_PAINT, widgetPaint, type WidgetPaintName } from '../paint';
@@ -39,10 +39,10 @@ describe('the widgets’ colours', () => {
     }
   });
 
-  it('is the app’s card, never a colour of its own', () => {
+  it('is the look’s own card, never a colour of its own', () => {
     for (const [look, scheme] of EVERY) {
       expect(WIDGET_PAINT[look][scheme].ground.toLowerCase()).toBe(
-        LOOK_COLOURS[look][scheme].card.slice(0, 7).toLowerCase(),
+        FILE_COLOURS[look][scheme].card.slice(0, 7).toLowerCase(),
       );
     }
   });

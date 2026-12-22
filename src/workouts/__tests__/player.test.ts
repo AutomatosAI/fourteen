@@ -17,6 +17,7 @@ import {
   minutesTaken,
   playerReducer,
   secondsLeft,
+  shareLeft,
   startAsk,
   startPlayer,
   type Player,
@@ -98,6 +99,16 @@ describe('the player', () => {
     expect(nameNow(back)).toBe('Lunges');
     expect(back.clock).toBeNull();
     expect(back.finishedAt).toBeNull();
+  });
+
+  it('says how much of the running clock is left, held while paused, none for a move in reps', () => {
+    expect(shareLeft(start(), at(5))).toBeNull();
+    const resting = act(start(), { type: 'done', now: at(60), step: 0 });
+    expect(shareLeft(resting, at(60))).toBe(1);
+    expect(shareLeft(resting, at(75))).toBe(0.5);
+    expect(shareLeft(resting, at(500))).toBe(0);
+    const paused = act(resting, { type: 'pause', now: at(75) });
+    expect(shareLeft(paused, at(500))).toBe(0.5);
   });
 
   it('holds the clock while paused, and leaves the pause out of the minutes', () => {

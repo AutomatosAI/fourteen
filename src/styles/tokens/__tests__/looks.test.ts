@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { accentInk } from '../../../ui/accent';
 import { DEFAULT_LOOK, LOOK_IDS, LOOK_ROLES, tokensFor } from '..';
-import { FOURTEEN_COLOURS, FOURTEEN_SHADOWS } from '../fourteen';
+import { FILE_COLOURS, FOURTEEN_COLOURS, FOURTEEN_SHADOWS } from '../fourteen';
 import { AVATAR_ROLES, CLEAR } from '../fourteen-roles';
 import {
   FOURTEEN_DARK_SOURCE,
@@ -20,7 +20,7 @@ import { LATE_LICENCE_ADJUSTED } from '../look-late-licence';
 import { NIGHT_MATCH_ADJUSTED } from '../look-night-match';
 import { FROM_CLASSIC, fillOf } from '../look-palette';
 import { RACING_GREEN_ADJUSTED } from '../look-racing-green';
-import { LOOK_PALETTES, LOOK_SOURCES } from '../looks';
+import { FILE_SOURCES, LOOK_PALETTES } from '../looks';
 import before from './classic-before-looks.json';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -66,7 +66,10 @@ describe('Classic', () => {
     const tokens = tokensFor('classic', scheme);
     const roles = LOOK_ROLES.classic[scheme];
     expect(tokens.colours).toBe(FOURTEEN_COLOURS[scheme]);
-    expect(JSON.stringify(tokens.colours)).toBe(JSON.stringify(before[scheme].colours));
+    // the file's own colours; the light page and card over them are the depth design's (PRD-008)
+    expect(JSON.stringify(FILE_COLOURS.classic[scheme])).toBe(
+      JSON.stringify(before[scheme].colours),
+    );
     expect(JSON.stringify(tokens.thread)).toBe(JSON.stringify(before[scheme].thread));
     expect(JSON.stringify(tokens.shadows)).toBe(JSON.stringify(before[scheme].shadows));
     expect(tokens.radii).toEqual(before[scheme].radii);
@@ -100,7 +103,7 @@ describe('Classic', () => {
 describe('the coloured looks', () => {
   it.each(COLOURED)("%s fills every one of the file's names, by meaning", (look) => {
     for (const scheme of SCHEMES) {
-      const source = LOOK_SOURCES[look][scheme];
+      const source = FILE_SOURCES[look][scheme];
       const palette = LOOK_PALETTES[look][scheme];
       const names = Object.keys(CLASSIC_SOURCE[scheme]) as FourteenSourceName[];
       expect(Object.keys(source).sort()).toEqual([...names].sort());

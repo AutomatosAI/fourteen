@@ -75,6 +75,8 @@ export function Header(props: HeaderProps) {
         {
           minHeight: headerMinHeight(HEADER_BAR.minHeight),
           paddingHorizontal: spacing[root ? ROOT_PADDING : HEADER_BAR.paddingX],
+          // a place's large title stands clear of what scrolls under it
+          paddingBottom: root ? spacing.space3 : 0,
           gap: spacing[HEADER_BAR.gap],
         },
       ]}

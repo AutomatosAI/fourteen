@@ -120,18 +120,17 @@ describe("the pill's paint reads in every palette (rule 10.4)", () => {
   );
 
   it.each(palettes.map((each) => [`${each.tokens.look} ${each.tokens.scheme}`, each] as const))(
-    '%s: the icon at 3 to 1 and the name at 4.5 to 1 on the tinted fill over the bar',
+    '%s: the icon at 3 to 1 and the name at 4.5 to 1 on the key the chosen place stands on',
     (_name, { tokens, roles }) => {
       const { colours } = tokens;
-      const bar = colours[TAB_BAR_CHROME.ground];
-      const paint = tabPillPaint(colours, tabInk(colours, true, roles.selectedTab), bar);
-      const fill = blendOver(paint.fill, bar) ?? '';
-      expect(markRatio(paint.icon, fill, colours.background)).toBeGreaterThanOrEqual(MARK_CONTRAST);
-      expect(markRatio(paint.label, fill, colours.background)).toBeGreaterThanOrEqual(
-        TEXT_CONTRAST,
-      );
-      // the fill is the selected-tab colour, tinted: the pill is told apart by its shape and name
-      expect(paint.fill.slice(0, 7)).toBe(roles.selectedTab.slice(0, 7));
+      const paint = tabPillPaint(tokens, tabInk(colours, true, roles.selectedTab));
+      const { key } = tokens.relief;
+      expect(markRatio(paint.icon, key, colours.background)).toBeGreaterThanOrEqual(MARK_CONTRAST);
+      expect(markRatio(paint.label, key, colours.background)).toBeGreaterThanOrEqual(TEXT_CONTRAST);
+      // the places not chosen are icons in the muted ink on the well
+      expect(
+        markRatio(colours.mutedForeground, tokens.relief.well, colours.background),
+      ).toBeGreaterThanOrEqual(MARK_CONTRAST);
     },
   );
 });
@@ -152,13 +151,13 @@ describe('the bar that draws it (read from source)', () => {
     expect(source).toMatch(/minWidth: MIN_TAB/);
   });
 
-  it('springs the pill, and under Reduce Motion does not move it', () => {
+  it('slides the places, and under Reduce Motion does not move it', () => {
     expect(source).toContain('const still = useReduceMotion();');
     expect(source.match(/layout=\{still \? undefined : PILL_MOTION\}/g)).toHaveLength(1);
   });
 
   it('never draws the name past its room: a maximum width, shrunk to fit, then cut short', () => {
-    expect(source).toMatch(/fit\s+level=\{chrome\.labelLevel\}/);
+    expect(source).toMatch(/fit\s+level=\{tabLabelLevel\(width, chrome\.labelLevel\)\}/);
     expect(source).toContain('maxWidth: fit.labelMaxWidth');
     expect(source).toContain('{...TAB_LABEL_SCALING}');
   });

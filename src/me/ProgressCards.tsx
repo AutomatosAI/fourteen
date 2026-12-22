@@ -95,7 +95,7 @@ export function ProgressCards({ doingDry }: { readonly doingDry: boolean }) {
         )}
         {bests.length === 0 ? null : (
           <>
-            <Text level={4} weight={600} accessibilityRole="header">
+            <Text variant="title" level={4} accessibilityRole="header">
               {PROGRESS_COPY.bestsTitle}
             </Text>
             <View style={[styles.tiles, { gap: spacing.space2 }]}>

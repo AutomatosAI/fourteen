@@ -6,24 +6,28 @@
 // told and puts the workout away (sendFinish) even when this screen has gone; the screen then
 // goes back only if it is still there. Closing puts the workout away too.
 
-import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useOneAtATime } from '../lib/one-at-a-time';
 import { liveNow } from '../session/generation';
+import { PLAYER_TITLES } from '../styles/fourteen-type';
 import { useTokens } from '../styles/theme';
 import { checkInRefusalWords } from '../today/refusals';
 import { CHECK_IN_TYPES, type CheckInType } from '../today/schemas';
 import { CHECK_IN_COPY } from '../today/strings';
 import { useCheckIn } from '../today/use-today';
-import { Button, Pill, Text, useAnnounce, useToast } from '../ui';
+import { Button, Card, Pill, Text, useAnnounce, useToast } from '../ui';
+import { CountFace } from './Dial';
+import { FINISH_FACE } from './dial-model';
 import { BIG_BUTTON } from './layout';
 import { finishOffer, finishSession, sendFinish, type FinishOffer } from './finish';
 import type { Player } from './player';
+import { PlayerFoot } from './PlayerFoot';
 import { FINISH_COPY, PLAYER_COPY } from './strings';
 import { putAwayWorkout } from './use-player';
 
-const LINE_LEVEL = 4;
+const PROBLEM_LEVEL = 3;
 
 /** False once the component has gone. */
 function useStillHere() {
@@ -37,8 +41,80 @@ function useStillHere() {
   return here;
 }
 
-function CheckInOffer({ offer, player, onDone }: OfferProps) {
+type FinishedProps = Readonly<{
+  player: Player;
+  minutes: number;
+  /** What the card says, and the keys at the foot. */
+  children: ReactNode;
+  foot: ReactNode;
+}>;
+
+/** Done, what was done, and the minutes on a raised face; then a card, and the keys at the foot. */
+function Finished({ player, minutes, children, foot }: FinishedProps) {
   const { spacing } = useTokens();
+  return (
+    <View style={styles.grow}>
+      <ScrollView
+        style={styles.grow}
+        contentContainerStyle={{ padding: spacing.space4, gap: spacing.space4 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={{ gap: spacing.space1 }}>
+          <Text
+            variant="title"
+            level={1}
+            accessibilityRole="header"
+            style={[PLAYER_TITLES.large, styles.centre]}
+          >
+            {FINISH_COPY.title}
+          </Text>
+          <Text level={1} weight={500} style={styles.centre}>
+            {player.workout.title}
+          </Text>
+        </View>
+        <CountFace
+          size={FINISH_FACE}
+          value={minutes}
+          label={FINISH_COPY.took(minutes)}
+          unit={FINISH_COPY.minutesWord(minutes)}
+        />
+        <Card>{children}</Card>
+      </ScrollView>
+      <PlayerFoot>{foot}</PlayerFoot>
+    </View>
+  );
+}
+
+type TypePickerProps = Readonly<{ type: CheckInType; onPick: (type: CheckInType) => void }>;
+
+function TypePicker({ type, onPick }: TypePickerProps) {
+  const { spacing } = useTokens();
+  return (
+    <View style={{ gap: spacing.space3 }}>
+      <Text variant="title" level={4} accessibilityRole="header">
+        {FINISH_COPY.checkInTitle}
+      </Text>
+      <Text variant="eyebrow" tone="muted">
+        {FINISH_COPY.type}
+      </Text>
+      <View style={[styles.wrap, { gap: spacing.space2 }]}>
+        {CHECK_IN_TYPES.map((each) => (
+          <Pill
+            key={each}
+            label={CHECK_IN_COPY.types[each]}
+            selected={each === type}
+            onPress={() => onPick(each)}
+          />
+        ))}
+      </View>
+      <Text level={5} tone="muted">
+        {FINISH_COPY.healthNote}
+      </Text>
+    </View>
+  );
+}
+
+function CheckInOffer({ offer, player, onDone }: OfferProps) {
   const toast = useToast();
   const once = useOneAtATime();
   const checkIn = useCheckIn();
@@ -62,40 +138,29 @@ function CheckInOffer({ offer, player, onDone }: OfferProps) {
       if (!sent.ok && here.current) setProblem(checkInRefusalWords(sent.error));
     });
   return (
-    <View style={{ gap: spacing.space3 }}>
-      <Text variant="title" level={4} accessibilityRole="header">
-        {FINISH_COPY.checkInTitle}
-      </Text>
-      <Text variant="eyebrow" tone="muted">
-        {FINISH_COPY.type}
-      </Text>
-      <View style={[styles.wrap, { gap: spacing.space2 }]}>
-        {CHECK_IN_TYPES.map((each) => (
-          <Pill
-            key={each}
-            label={CHECK_IN_COPY.types[each]}
-            selected={each === type}
-            onPress={() => setType(each)}
+    <Finished
+      player={player}
+      minutes={offer.minutes}
+      foot={
+        <>
+          {problem === null ? null : (
+            <Text level={PROBLEM_LEVEL} tone="danger" accessibilityLiveRegion="polite">
+              {problem}
+            </Text>
+          )}
+          <Button
+            label={FINISH_COPY.submit(offer.minutes)}
+            onPress={send}
+            busy={checkIn.isPending}
+            fullWidth
+            minHeight={BIG_BUTTON}
           />
-        ))}
-      </View>
-      <Text level={5} tone="muted">
-        {FINISH_COPY.healthNote}
-      </Text>
-      {problem === null ? null : (
-        <Text level={LINE_LEVEL} tone="danger" accessibilityLiveRegion="polite">
-          {problem}
-        </Text>
-      )}
-      <Button
-        label={FINISH_COPY.submit(offer.minutes)}
-        onPress={send}
-        busy={checkIn.isPending}
-        fullWidth
-        minHeight={BIG_BUTTON}
-      />
-      <Button label={FINISH_COPY.notNow} variant="ghost" onPress={onDone} fullWidth />
-    </View>
+          <Button label={FINISH_COPY.notNow} variant="ghost" onPress={onDone} fullWidth />
+        </>
+      }
+    >
+      <TypePicker type={type} onPick={setType} />
+    </Finished>
   );
 }
 
@@ -112,31 +177,21 @@ export function FinishView({
   readonly player: Player;
   readonly onDone: () => void;
 }) {
-  const { spacing } = useTokens();
   const offer: FinishOffer = finishOffer(player);
+  if (offer.kind === 'offer') return <CheckInOffer offer={offer} player={player} onDone={onDone} />;
   return (
-    <View style={{ gap: spacing.space5 }}>
-      <View style={{ gap: spacing.space2 }}>
-        <Text variant="title" level={1} accessibilityRole="header">
-          {FINISH_COPY.title}
-        </Text>
-        <Text level={2}>{player.workout.title}</Text>
-        <Text level={3} weight={600}>
-          {FINISH_COPY.took(offer.minutes)}
-        </Text>
-      </View>
-      {offer.kind === 'offer' ? (
-        <CheckInOffer offer={offer} player={player} onDone={onDone} />
-      ) : (
-        <View style={{ gap: spacing.space4 }}>
-          <Text level={LINE_LEVEL}>{FINISH_COPY.short}</Text>
-          <Button label={PLAYER_COPY.close} onPress={onDone} fullWidth minHeight={BIG_BUTTON} />
-        </View>
-      )}
-    </View>
+    <Finished
+      player={player}
+      minutes={offer.minutes}
+      foot={<Button label={PLAYER_COPY.close} onPress={onDone} fullWidth minHeight={BIG_BUTTON} />}
+    >
+      <Text level={1}>{FINISH_COPY.short}</Text>
+    </Finished>
   );
 }
 
 const styles = StyleSheet.create({
+  grow: { flex: 1 },
+  centre: { textAlign: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
 });

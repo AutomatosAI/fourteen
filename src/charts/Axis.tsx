@@ -12,6 +12,8 @@ import type { Plot } from './geometry';
 
 const LABEL_WIDTH = 44;
 const LABEL_RISE = 8;
+/** Clear of the figure 0 beside the foot. */
+const LABEL_DROP = 10;
 const HAIRLINE = 1;
 
 /** The tick lines, inside the chart's Svg. */
@@ -76,7 +78,7 @@ export function AxisWords(props: {
           tone={index === marked ? 'default' : 'muted'}
           weight={index === marked ? 700 : undefined}
           numberOfLines={1}
-          style={[styles.x, { top: foot + 4, left: x - LABEL_WIDTH / 2 }]}
+          style={[styles.x, { top: foot + LABEL_DROP, left: x - LABEL_WIDTH / 2 }]}
         >
           {labels[index] ?? ''}
         </Text>

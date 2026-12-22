@@ -28,8 +28,7 @@ describe('a segment', () => {
   it('sets its style’s least height, and the inset as its slop', () => {
     expect(control).toMatch(/const sizes = style\.controls\.segment;/);
     expect(control).toMatch(/minHeight: sizes\.minHeight,/);
-    expect(control).toMatch(/const slop = segmentSlop\(sizes\);/);
-    expect(control).toMatch(/hitSlop=\{slop\}/);
+    expect(control).toMatch(/hitSlop=\{segmentSlop\(sizes\)\}/);
     expect(control).toMatch(/padding: sizes\.trackInset,/);
   });
 });
@@ -51,10 +50,12 @@ describe('the text field', () => {
   });
 
   it('keeps its drawn height, padding and type', () => {
+    // the line round the well is inside the height the style gives, at 1 pt or at 2
     expect(textField).toContain(
-      '{ minHeight: multiline ? field.multilineMinHeight : field.height }',
+      '(multiline ? field.multilineMinHeight : field.height) - tone.borderWidth * 2',
     );
-    expect(textField).toContain('paddingVertical: tokens.spacing.space3,');
+    expect(textField).toContain('{ minHeight: wordsHeight(field, tone, multiline) }');
+    expect(textField).toContain('paddingVertical: tokens.spacing.space3 + spare,');
     expect(textField).toContain("const face = textFace(tokens.type, 'body1');");
   });
 

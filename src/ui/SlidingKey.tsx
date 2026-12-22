@@ -37,7 +37,12 @@ export function usePartPlaces() {
   return { places, place };
 }
 
-export function SlidingKey({ at }: { readonly at: LayoutRectangle | undefined }) {
+export type SlidingKeyProps = {
+  /** Where the chosen part sits in its well; nothing is drawn until it has been laid out. */
+  readonly at: LayoutRectangle | undefined;
+};
+
+export function SlidingKey({ at }: SlidingKeyProps) {
   const { key } = useDress().paints.segment;
   const { radii } = useTokens();
   const still = useReduceMotion();

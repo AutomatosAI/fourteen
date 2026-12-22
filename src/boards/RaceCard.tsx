@@ -11,19 +11,25 @@ import { LineChart, type ChartLine } from '../charts/LineChart';
 import { useRivalColour } from '../charts/rival-colour';
 import { Legend } from '../charts/Legend';
 import { CHART_COPY } from '../charts/strings';
+import { initialOf } from '../lib/words';
 import { useRoles, useTokens } from '../styles/theme';
 import { Card, SegmentedControl, Text } from '../ui';
 import { raceOf, racePicked, raceSummary, WEEK_TOP, type Race, type RaceMode } from './race';
 import type { Boards } from './schemas';
 import { CHART_WORDS } from './strings';
 
-const HEIGHT = 180;
+const HEIGHT = 214;
 const MODES = [
   { value: 'week', label: CHART_WORDS.raceWeek },
   { value: 'total', label: CHART_WORDS.raceTotal },
 ] as const;
 
-function useLines(race: Race): readonly ChartLine[] {
+/** Each line's initial, from the person's own name and never from "You". */
+function initialsOf(boards: Boards): ReadonlyMap<string, string> {
+  return new Map(boards.people.map((each) => [each.memberId, initialOf(each.displayName)]));
+}
+
+function useLines(race: Race, initials: ReadonlyMap<string, string>): readonly ChartLine[] {
   const roles = useRoles();
   const rival = useRivalColour();
   return race.lines.map((line) => ({
@@ -31,13 +37,16 @@ function useLines(race: Race): readonly ChartLine[] {
     values: line.values,
     colour: line.you ? roles.session : rival(line.name),
     strong: line.you,
+    initial: initials.get(line.key) ?? initialOf(line.name),
   }));
 }
 
-function Drawn({ race, mode }: { readonly race: Race; readonly mode: RaceMode }) {
+type DrawnProps = Readonly<{ race: Race; mode: RaceMode; initials: ReadonlyMap<string, string> }>;
+
+function Drawn({ race, mode, initials }: DrawnProps) {
   const { spacing } = useTokens();
   const [selected, setSelected] = useState<number | null>(null);
-  const lines = useLines(race);
+  const lines = useLines(race, initials);
   const at = selected === null ? null : Math.min(selected, race.weeks.length - 1);
   const picked = at === null ? null : racePicked(race, at);
   return (
@@ -57,6 +66,7 @@ function Drawn({ race, mode }: { readonly race: Race; readonly mode: RaceMode })
           label: line.name,
           colour: lines[index]?.colour ?? '',
           shape: line.you ? 'line' : 'dot',
+          initial: lines[index]?.initial,
         }))}
       />
       <Text variant="mono" tone="muted">
@@ -93,7 +103,7 @@ export function RaceCard({ boards }: { readonly boards: Boards }) {
               onChange={setMode}
               accessibilityLabel={CHART_WORDS.raceMode}
             />
-            <Drawn race={race} mode={mode} />
+            <Drawn race={race} mode={mode} initials={initialsOf(boards)} />
           </>
         )}
       </View>

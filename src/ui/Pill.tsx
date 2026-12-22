@@ -18,7 +18,7 @@ import { pillCount } from './pill-count';
 import { DOT_SIZE } from './variants';
 import { markOn } from './accent';
 
-const PILL_LABEL_LEVEL = 5;
+const PILL_LABEL_LEVEL = 3;
 /** The chosen pill's tick: chosen is never told by the fill alone. */
 const TICK = 16;
 

@@ -19,7 +19,7 @@ export const LEAST_FONT_SCALE_CAP = 2;
 export const ICON_BUTTON_FILE = 'src/ui/IconButton.tsx';
 
 const RAW_PRESSABLE =
-  /^(?:Animated\.)?(?:Pressable|Touchable(?:Opacity|Highlight|WithoutFeedback|NativeFeedback)?)$/;
+  /^(?:Animated\.)?(?:Pressable|KeyPress|Touchable(?:Opacity|Highlight|WithoutFeedback|NativeFeedback)?)$/;
 const ICON_TAG = /Icon$/;
 const TEXT_TAG = /(?:^|\.|Native)Text$/;
 

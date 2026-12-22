@@ -12,6 +12,7 @@ import { Legend } from '../charts/Legend';
 import { LineChart, type ChartLine } from '../charts/LineChart';
 import { useRivalColour } from '../charts/rival-colour';
 import { CHART_COPY } from '../charts/strings';
+import { initialOf } from '../lib/words';
 import { useRoles, useTokens } from '../styles/theme';
 import { Card, Text } from '../ui';
 import { WEEK_MOST, type League } from './schemas';
@@ -28,7 +29,7 @@ import {
   type WeekScore,
 } from './view';
 
-const HEIGHT = 180;
+const HEIGHT = 214;
 const NAME_LINES = 2;
 
 function useLines(league: League): readonly ChartLine[] {
@@ -39,6 +40,7 @@ function useLines(league: League): readonly ChartLine[] {
     values: team.weeks.map((each) => each.score),
     colour: team.you ? roles.session : rival(team.name),
     strong: team.you,
+    initial: initialOf(team.name),
   }));
 }
 
@@ -93,6 +95,7 @@ function Drawn({ league, weeks }: { readonly league: League; readonly weeks: rea
           label: team.name,
           colour: lines[index]?.colour ?? '',
           shape: team.you ? 'line' : 'dot',
+          initial: lines[index]?.initial,
         }))}
       />
       <Text level={4} weight={600} accessibilityRole="header">

@@ -39,7 +39,13 @@ function RingTile({ ring }: { readonly ring: Ring }) {
       accessibilityLabel={ring.says}
       style={[styles.tile, { minWidth: size, gap: spacing.space1 }]}
     >
-      <ProgressRing share={ring.share} size={size} stroke={RING_STROKE} colour={session}>
+      <ProgressRing
+        name={ring.key}
+        share={ring.share}
+        size={size}
+        stroke={RING_STROKE}
+        colour={session}
+      >
         <Text variant="title" level={3} fit style={{ maxWidth: size - RING_STROKE * 4 }}>
           {ring.figure}
         </Text>

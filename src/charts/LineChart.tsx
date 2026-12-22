@@ -1,6 +1,6 @@
 // A line chart (the season race, your weeks' totals, a resting heart rate): one thin line a series,
 // the strong one (the person's own) drawn last and thicker with its points over a soft fill from its
-// colour to clear (model.ts area), the rest quieter; a long line (a month of days) dots only its
+// colour to clear (model.ts area; a race, whose lines end in initials, has none: RaceEnds.tsx), the rest quieter; a long line (a month of days) dots only its
 // last point and any on its own (model.ts dotsOn); an optional band behind the lines (the two weeks before the season); a crown over each point named
 // in `crowns`; a rule at the point picked. A touch or a drag picks the nearest point; VoiceOver and
 // TalkBack read the summary and move point by point (use-pick.ts). No animation: what is drawn is
@@ -15,17 +15,20 @@ import { AxisWords, TickLines } from './Axis';
 import { ChartBox } from './ChartBox';
 import { yOf } from './geometry';
 import { dotsOn, lineModel, type LineModel } from './model';
+import { placeEnds, type RaceEnd } from './race-ends-model';
+import { ENDS_ROOM, EndDiscs, EndLeaders } from './RaceEnds';
 import { SoftFill } from './SoftFill';
 import { CHART_COPY } from './strings';
 import { pickHandlers, type Pick } from './use-pick';
 
-const STRONG = 3;
+const STRONG = 4;
 const QUIET = 1.5;
 const QUIET_OPACITY = 0.55;
 /** Up to this many lines, the others are drawn clearly, with their points; past it they would crowd. */
 const FEW = 8;
-const QUIET_OF_FEW = 2;
+const QUIET_OF_FEW = 2.5;
 const DOT = 3.5;
+const STRONG_DOT = 4.5;
 const CROWN = 16;
 const BAND_OPACITY = 0.16;
 
@@ -34,6 +37,8 @@ export type ChartLine = Readonly<{
   values: readonly (number | null)[];
   colour: string;
   strong: boolean;
+  /** Drawn in a circle at the line's end (RaceEnds.tsx), when every line has one. */
+  initial?: string;
 }>;
 
 export type LineChartProps = Readonly<{
@@ -83,7 +88,7 @@ function Dots({ model, line }: { readonly model: LineModel; readonly line: Chart
           key={index}
           cx={points[index]?.x}
           cy={points[index]?.y}
-          r={DOT}
+          r={line.strong ? STRONG_DOT : DOT}
           fill={line.colour}
         />
       ))}
@@ -106,7 +111,7 @@ function Lines({
   return (
     <>
       {ordered
-        .filter((line) => line.strong)
+        .filter((line) => line.strong && line.initial === undefined)
         .map((line) => (
           <SoftFill
             key={`${line.key}-fill`}
@@ -169,14 +174,32 @@ function Crowns({
   );
 }
 
+/** The circles at the lines' ends: only where every line has its initial. */
+function endsOf(lines: readonly ChartLine[]): readonly RaceEnd[] {
+  const ends = lines.flatMap(({ key, colour, strong, initial }) =>
+    initial === undefined || initial === '' ? [] : [{ key, colour, strong, initial }],
+  );
+  return ends.length === lines.length ? ends : [];
+}
+
 function Drawn(props: LineChartProps & { readonly width: number }) {
   const { colours } = useTokens();
   const values = props.lines.map((line) => ({ key: line.key, values: line.values }));
+  const named = endsOf(props.lines);
   const model = lineModel(
     values,
     props.labels.length,
-    { width: props.width, height: props.height },
+    {
+      width: props.width,
+      height: props.height,
+      right: named.length === 0 ? undefined : ENDS_ROOM,
+    },
     props.fixedTop,
+  );
+  const ends = placeEnds(
+    named,
+    (key) => model.lines.find((one) => one.key === key)?.points.at(-1) ?? null,
+    model.plot.top + model.plot.height,
   );
   const rule = props.pick.selected === null ? null : (model.xs[props.pick.selected] ?? null);
   return (
@@ -202,6 +225,7 @@ function Drawn(props: LineChartProps & { readonly width: number }) {
             strokeWidth={1}
           />
         )}
+        <EndLeaders ends={ends} />
         <Lines model={model} lines={props.lines} />
       </Svg>
       <AxisWords
@@ -211,6 +235,7 @@ function Drawn(props: LineChartProps & { readonly width: number }) {
         plot={model.plot}
         marked={props.pick.selected}
       />
+      <EndDiscs ends={ends} />
       <Crowns model={model} crowns={props.crowns} />
     </View>
   );

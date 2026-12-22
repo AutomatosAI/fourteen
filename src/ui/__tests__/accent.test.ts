@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../../core/web/lib/look-kit/contrast';
 import { rgba } from '../../core/web/lib/look-kit/css';
 import { LOOK_IDS, tokensFor, type Colours, type Tokens } from '../../styles/tokens';
-import { FOURTEEN_COLOURS } from '../../styles/tokens/fourteen';
+import { FILE_COLOURS } from '../../styles/tokens/fourteen';
 import {
   MARK_CONTRAST,
   TEXT_CONTRAST,
@@ -26,7 +26,8 @@ const PALETTES: readonly Tokens[] = [
   ...new Set(LOOK_IDS.flatMap((look) => SCHEMES.map((scheme) => tokensFor(look, scheme)))),
 ];
 const nameOf = (tokens: Tokens) => `${tokens.look} ${tokens.scheme}`;
-const LIGHT = FOURTEEN_COLOURS.light;
+/** The design file's own light colours: the lookup is proved on altered copies of them. */
+const LIGHT = FILE_COLOURS.classic.light;
 
 describe('the accent as a mark', () => {
   it.each(PALETTES.map((tokens) => [nameOf(tokens), tokens] as const))(
@@ -86,8 +87,16 @@ describe('the accent as a mark', () => {
     expect(accentToken({ ...palette })).toBe('primary');
   });
 
-  it('an invalid field is outlined in the accent: a mark', () => {
-    expect(fieldPaint(LIGHT, { invalid: true }).borderColor).toBe(LIGHT.accent);
+  it('a field in use is outlined in the accent: a mark, at 3 to 1 on all it sits on', () => {
+    for (const tokens of PALETTES) {
+      const { borderColor, backgroundColor } = fieldPaint(tokens, { focused: true });
+      expect(borderColor).toBe(tokens.colours.accent);
+      for (const ground of [backgroundColor, tokens.colours.card, tokens.colours.background]) {
+        expect(contrastRatio(borderColor, ground), nameOf(tokens)).toBeGreaterThanOrEqual(
+          MARK_CONTRAST,
+        );
+      }
+    }
   });
 });
 
