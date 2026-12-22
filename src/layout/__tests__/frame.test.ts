@@ -190,6 +190,23 @@ describe('two columns (T4)', () => {
   });
 });
 
+describe('a list and what it opens, as the window is turned and resized (T2, T4)', () => {
+  // turned, resized to a phone's width and back: what L2's places go through with a thread open
+  const WINDOWS = [834, 1366, 834, 375, 1024, 320, 1366];
+
+  it.each(['first', 'second'] as const)('never drops a pane once shown (narrow=%s)', (narrow) => {
+    let seen: Seen = NOTHING_SEEN;
+    for (const width of WINDOWS) {
+      const panes = splitPanes(widthClass(width), narrow, seen);
+      expect(panes[narrow]).toEqual({ mounted: true, hidden: false });
+      expect(panes.first.mounted).toBe(seen.first || !panes.first.hidden);
+      expect(panes.second.mounted).toBe(seen.second || !panes.second.hidden);
+      seen = seenAfter(seen, panes);
+    }
+    expect(seen).toEqual({ first: true, second: true });
+  });
+});
+
 describe('readable widths (T5)', () => {
   it.each(WIDTHS)('at %i pt holds words to 680 and forms to 480', (width, size) => {
     const rail = railAt(width, 3.12);
