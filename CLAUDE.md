@@ -34,7 +34,9 @@ programmes, training now, how to do a move, the week's picture, leagues between 
 goal, and the weekly marks (a count of what is used, with no person in it). PRD-005 is the catalogue
 (Fourteen's own copy of wger, the coaches reading it, calories per dish); PRD-006 the moves library;
 PRD-007 the recipes and workouts library (written once by Chef and Trainer, data on the server);
-PRD-008 depth: keys that stand up, wells that are sunk, lamps that light (drawing only).
+PRD-008 depth: keys that stand up, wells that are sunk, lamps that light (drawing only). PRD-009 is
+written and not built: pictures, train together, a group's dinners, a voice in the player, iPad and
+Apple Watch.
 Anything past it (real trainers first) only on the owner's word.
 
 ## The rule
