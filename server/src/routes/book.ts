@@ -92,10 +92,12 @@ export function postBook(deps: Deps) {
     const person = personOf(res);
     const at = deps.now();
     const by = await provenWriterOf(deps, person.id, body.content, body.by, at);
+    // Looked for before the write: a lookup that fails leaves nothing kept, so asking again keeps one.
+    const pictures = await pictureFinder(deps, [body.content]);
     const item = await deps.chat.book.add(person.id, body.content, by, at);
     if (item === null) throw bookFull();
     deps.log.info('book.added', { person: person.id, kind: item.content.kind, requestId: requestIdOf(res) });
-    res.status(201).json({ item: itemViewOf(item, null, await pictureFinder(deps, [item.content])) });
+    res.status(201).json({ item: itemViewOf(item, null, pictures) });
   };
 }
 
@@ -151,9 +153,10 @@ export function postBookCopy(deps: Deps) {
     const group = await groupBookFor(deps, person, { groupId: membership.groupId, write: false });
     const found = (group?.items ?? []).find((item) => item.id === id);
     if (found === undefined) throw bookItemNotFound();
+    const pictures = await pictureFinder(deps, [found.content]);
     const copy = await deps.chat.book.add(person.id, found.content, found.by, deps.now());
     if (copy === null) throw bookFull();
     deps.log.info('book.copied', { person: person.id, kind: copy.content.kind, requestId: requestIdOf(res) });
-    res.status(201).json({ item: itemViewOf(copy, null, await pictureFinder(deps, [copy.content])) });
+    res.status(201).json({ item: itemViewOf(copy, null, pictures) });
   };
 }

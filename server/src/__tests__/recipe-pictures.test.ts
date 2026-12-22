@@ -177,6 +177,24 @@ describe('a workout’s picture', () => {
     expect(await pictureOf(['Unfetched', 'No such move'], ['Plank'])).toBeNull();
   });
 
+  it('is looked for before a save or a copy is written, so a lookup that fails keeps nothing', async () => {
+    let down = false;
+    const breaking = (deps: Parameters<NonNullable<HarnessOptions['around']>>[0]) => {
+      const kept = (ids: readonly number[]) => (down ? Promise.reject(new Error('down')) : deps.moves.store.kept(ids));
+      return { ...deps, moves: { ...deps.moves, store: { ...deps.moves.store, kept } } };
+    };
+    const { h, ana } = await world({ around: breaking });
+    await startGroup(h, ana);
+    const shared = await save(h, ana, workout(['Plank']));
+    await h.request({ method: 'PUT', url: `/v1/book/${shared.id}/share`, headers: ana.headers });
+    down = true;
+    const added = await h.request({ method: 'POST', url: '/v1/book', headers: ana.headers, payload: { content: workout(['Goblet squat']), by: null } });
+    const copied = await h.request({ method: 'POST', url: `/v1/book/${shared.id}/copy`, headers: ana.headers });
+    expect([added.statusCode, copied.statusCode]).toEqual([500, 500]);
+    down = false;
+    expect((await mine(h, ana)).map((item) => item.id)).toEqual([shared.id]);
+  });
+
   it('is on the library’s rows and items, the kept copy read once for the whole list', async () => {
     let reads = 0;
     const counted = (deps: Parameters<NonNullable<HarnessOptions['around']>>[0]) => ({
