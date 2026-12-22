@@ -9,4 +9,6 @@ export const bookLibraryRoutes = Object.freeze({
   list: { method: 'GET', path: '/v1/book/library' },
   /** One of them whole: its content, who wrote it and a workout's kind of check-in. */
   item: { method: 'GET', path: '/v1/book/library/{id}' },
+  /** A recipe's picture by its id, large or small: a JPEG, kept for good under that id. */
+  picture: { method: 'GET', path: '/v1/book/library/pictures/{id}' },
 } as const satisfies Record<string, Route>);

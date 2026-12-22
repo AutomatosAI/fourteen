@@ -10,7 +10,7 @@ import type { ApiClient } from '../api/client';
 import { isApiError, userMessage } from '../api/errors';
 import { onboardingRoutes } from '../onboarding/routes';
 import type { Me } from '../onboarding/me';
-import { CONSENT_NOTES, CONSENT_VERSION, MORE_VERSION } from './strings';
+import { CONSENT_NOTES, CONSENT_VERSION, MORE_VERSION, SHARED_VERSION } from './strings';
 import { KNOWN_VERSIONS } from './wording';
 
 const AgreedSchema = z.object({ agreed: z.literal(true), version: z.string() });
@@ -35,10 +35,11 @@ export function wordingVersion(current: string | undefined): string {
 
 /**
  * The wording a new person is shown and agrees to at the start: the newest this app holds when the
- * server takes it (`consent.more` sent: PRD-004 section 9), so they are not asked again on Today; else
- * the server's current one. Every switch it names is still off.
+ * server takes it (`consent.shared` sent: PRD-009 section 9; `consent.more`: PRD-004 section 9), so
+ * they are not asked again later; else the server's current one. Every switch it names is still off.
  */
 export function firstRunVersion(consent: Me['consent'] | undefined): string {
+  if (consent?.shared !== undefined) return SHARED_VERSION;
   return consent?.more === undefined ? wordingVersion(consent?.current) : MORE_VERSION;
 }
 

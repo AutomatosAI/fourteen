@@ -53,6 +53,9 @@ import { deleteWeightShare, putWeightShare } from './weight-share.js';
 import { deleteActivityShare, putActivityShare } from './activity-share.js';
 import { postTrainingNow } from './training-now.js';
 import { putCounting } from './counting.js';
+import { groupDinnerRoutes } from './dinners-shared.js';
+import { recipePictureRoutes } from './recipe-pictures.js';
+import { togetherRoutes } from './together.js';
 import { deleteGoal, deleteGoalShare, putGoal, putGoalShare } from './goal.js';
 import { deleteLeagueTeam, getCurrentLeague, postLeague, postLeagueJoin, postLeagueLeave, putLeagueCount } from './leagues.js';
 
@@ -232,6 +235,12 @@ function goalRoutes(deps: AppDeps): readonly V1Route[] {
   ];
 }
 
+/** PRD-009: the library's recipe pictures, training together and a group's dinners, each table beside its handlers. */
+function sharedRoutes(deps: AppDeps): readonly V1Route[] {
+  const writes = [writeLimit(deps)];
+  return [...recipePictureRoutes(deps), ...togetherRoutes(deps, writes), ...groupDinnerRoutes(deps, writes)];
+}
+
 export function v1Routes(deps: AppDeps): readonly V1Route[] {
   const chat = { ...deps, reads: sharedReads() };
   return [
@@ -279,5 +288,6 @@ export function v1Routes(deps: AppDeps): readonly V1Route[] {
     ...moveRoutes(deps),
     ...leagueRoutes(deps),
     ...goalRoutes(deps),
+    ...sharedRoutes(deps),
   ];
 }

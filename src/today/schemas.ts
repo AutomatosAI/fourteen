@@ -6,9 +6,11 @@
 import { z } from 'zod';
 
 import { SentKindSchema } from '../big-nights/kinds';
+import { DinnerTonightSchema } from '../group-dinners/schemas';
 import { MemberRefSchema } from '../group/member-ref';
 import { GROUP_MOST } from '../group/schemas';
 import { PhotoRefSchema } from '../photos/schemas';
+import { TogetherTodaySchema } from '../together/schemas';
 
 /** The most presses a week can hold: 30 an hour are kept (docs/api.md, The pint button). */
 const PRESSES_MOST = 30 * 24 * 7;
@@ -48,7 +50,15 @@ export const WeekSchema = z.object({
   outOf: CountSchema,
   sessions: z.object({ done: CountSchema, target: CountSchema, met: z.boolean() }),
   days: z
-    .array(z.object({ date: DaySchema, dry: DayDrySchema, session: z.boolean() }))
+    .array(
+      z.object({
+        date: DaySchema,
+        dry: DayDrySchema,
+        session: z.boolean(),
+        /** Where the day's session came from (PRD-009 US-908); null for none, or when not sent. */
+        source: z.enum(['health', 'manual']).nullable().catch(null),
+      }),
+    )
     .max(DAYS_A_WEEK),
 });
 export type Week = z.infer<typeof WeekSchema>;
@@ -178,6 +188,10 @@ export const TodaySchema = z.object({
   trainingNow: z.array(MemberRefSchema).max(GROUP_MOST).catch([]),
   /** The person's own big night today, told to one of their groups (PRD-004 US-403); else null. */
   bigNight: z.object({ kind: SentKindSchema }).nullable().catch(null),
+  /** The group's room, one the person is in or could join (PRD-009 US-903); null for none. */
+  together: TogetherTodaySchema.nullable().catch(null),
+  /** Tonight's dinner when the group shares the week's (PRD-009 US-904); null for none. */
+  dinnerTonight: DinnerTonightSchema.nullable().catch(null),
 });
 export type Today = z.infer<typeof TodaySchema>;
 

@@ -20,6 +20,8 @@ import {
   NOTHING_ADDED,
   PHOTO_LINES,
   PHOTOS_VERSION,
+  SHARED_LINES,
+  SHARED_VERSION,
   STAYS_BEFORE_HEALTH,
   STAYS_SINCE_HEALTH,
   WEEK_AVERAGES_LINE,
@@ -46,12 +48,16 @@ export const ACTIVITY_ADDED: AddedLines = joined(ALL_ADDED, ACTIVITY_LINES);
 /** Everything "2027-05" adds to "2027-01": "2027-04"'s lines, then the week ahead's. */
 export const MORE_ADDED: AddedLines = joined(ACTIVITY_ADDED, MORE_LINES);
 
+/** Everything "2027-06" adds to "2027-01": "2027-05"'s lines, then what people do together. */
+export const SHARED_ADDED: AddedLines = joined(MORE_ADDED, SHARED_LINES);
+
 const ADDED_BY_VERSION: Readonly<Record<string, AddedLines>> = Object.freeze({
   [BEFORE_PHOTOS_VERSION]: NOTHING_ADDED,
   [PHOTOS_VERSION]: PHOTO_LINES,
   [CONSENT_VERSION]: ALL_ADDED,
   [ACTIVITY_VERSION]: ACTIVITY_ADDED,
   [MORE_VERSION]: MORE_ADDED,
+  [SHARED_VERSION]: SHARED_ADDED,
 });
 
 /** The versions this app holds the words of, oldest first. */

@@ -10,6 +10,9 @@
 //
 // - PRD-002's lines (a book line, a plan, a challenge done) of a person the reader blocked or who
 //   blocked the reader; a plan or a challenge done of another member who does not share check-ins.
+// - PRD-009's: a `dinners_shared` line as a book line is; in a `together` line, only the people the
+//   reader may see (no block between the two, and not one who keeps check-ins private), and no line
+//   with fewer than two left.
 //
 // The reader's own lines are always theirs to see. A coach's message is never hidden: a coach's
 // reply to a blocked person is the coach's.
@@ -21,6 +24,7 @@ import type { PersonId } from '../people/ids.js';
 import { NOTHING_BLOCKED } from '../safety/blocks-store.js';
 import type { EventLine } from './events-store.js';
 import type { MessageItem } from './items.js';
+import { peopleKept } from './shared-data.js';
 
 export type View = Readonly<{
   /** Every membership in the group of a person the reader blocked. */
@@ -35,8 +39,8 @@ export type View = Readonly<{
   apart: ReadonlySet<string>;
 }>;
 
-/** PRD-002's and PRD-004's lines about a member: none shows between two people when one blocked the other. */
-export const EVERY_DAY_LINES: ReadonlySet<string> = new Set(['book', 'plan', 'challenge_done', 'week_planned', 'big_night']);
+/** PRD-002's, PRD-004's and PRD-009's lines about a member: none shows between two people when one blocked the other. */
+export const EVERY_DAY_LINES: ReadonlySet<string> = new Set(['book', 'plan', 'challenge_done', 'week_planned', 'big_night', 'dinners_shared']);
 /** Lines about a member's training: none shows to others while the member does not share check-ins
  * (the database's chat_line_shown names the same four: migrations' fourteen-week-ahead-lines). */
 const TRAINING_LINES: ReadonlySet<string> = new Set(['check_in', 'plan', 'challenge_done', 'week_planned']);
@@ -81,9 +85,17 @@ function boardLineSeenAs(view: View, line: EventLine): EventLine | null {
   return line;
 }
 
+/** A `together` line cut to the people the reader may see trained; null with fewer than two of them. */
+function togetherSeenAs(view: View, line: Extract<EventLine, Readonly<{ type: 'together' }>>): EventLine | null {
+  const data = peopleKept(line.data, (id) => !view.apart.has(id) && !view.privateCheckIns.has(id));
+  if (data === null) return null;
+  return data === line.data ? line : { ...line, data };
+}
+
 /** The line as the reader sees it, or null when they may not see it. */
 export function seenAs(view: View, line: EventLine): EventLine | null {
   if (line.type === 'crown' || line.type === 'round_up') return boardLineSeenAs(view, line);
+  if (line.type === 'together') return togetherSeenAs(view, line);
   if (line.memberId === null) return line;
   if (view.blockedMembers.has(line.memberId)) return null;
   if (EVERY_DAY_LINES.has(line.type) && view.apart.has(line.memberId)) return null;

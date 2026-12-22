@@ -5,7 +5,7 @@
 // In order, for each listener the kind picks:
 // - nobody is pushed about their own act, and the one whose mention started a coach's reply gets no
 //   push for that reply;
-// - the race's pushes (check_in, plan, challenge_set, trained_today, training_now, league_crown) not to a
+// - the race's pushes (check_in, plan, challenge_set, trained_today, training_now, together, league_crown) not to a
 //   member who stepped back;
 // - not to a person who has not agreed to a wording the gate takes, or whose delete-all has begun;
 // - not from a group the person muted (every kind);
@@ -34,6 +34,8 @@ export type PushEvent =
   | Readonly<{ kind: 'plan'; groupId: string; by: PersonId; itemId: string }>
   | Readonly<{ kind: 'training_now'; groupId: string; by: PersonId }>
   | Readonly<{ kind: 'big_night'; groupId: string; by: PersonId; itemId: string }>
+  /** A room opened in the group, with its workout's title (docs/api.md, "Train together"). */
+  | Readonly<{ kind: 'together'; groupId: string; by: PersonId; title: string }>
   /** A league week's crown, to a group that took it (leagues/crowns.ts). */
   | Readonly<{ kind: 'league_crown'; groupId: string; itemId: string }>;
 
@@ -48,6 +50,7 @@ export function aboutOf(event: PushEvent): PersonId | null {
     case 'cheer':
     case 'plan':
     case 'training_now':
+    case 'together':
     case 'big_night':
       return event.by;
     default:
@@ -112,6 +115,15 @@ function trainingNowPlan(event: Extract<PushEvent, { kind: 'training_now' }>, st
     .map((listener) => ({ personId: listener.personId, kind: 'training_now', body }));
 }
 
+/** A room goes to the others who want friends' starts, whatever the one who opened it shares: opening
+ * it is telling this group, their choice each time. Not to someone they blocked, who cannot see it. */
+function togetherPlan(event: Extract<PushEvent, { kind: 'together' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
+  const body = PUSH_WORDS.together(nameOf(state, event.by), event.title);
+  return others(listeners, event.by)
+    .filter((listener) => listener.settings.friendsTrainingNow && !listener.blockedByAbout)
+    .map((listener) => ({ personId: listener.personId, kind: 'together', body }));
+}
+
 /** A told big night goes to the others, whatever the one it is about shares: telling is their choice
  * each time, as a pint press is. Not to someone they blocked, who cannot see the line. */
 function bigNightPlan(event: Extract<PushEvent, { kind: 'big_night' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
@@ -127,11 +139,11 @@ function leagueCrownPlan(state: GroupState, listeners: readonly Listener[]): Pla
   return listeners.map((listener) => ({ personId: listener.personId, kind: 'league_crown', body }));
 }
 
-/** PRD-004's pushes. */
-type AheadPush = Extract<PushEvent, { kind: 'big_night' | 'training_now' | 'league_crown' }>;
+/** PRD-004's pushes, and PRD-009's. */
+type AheadPush = Extract<PushEvent, { kind: 'big_night' | 'training_now' | 'together' | 'league_crown' }>;
+const AHEAD_PUSHES: ReadonlySet<PushEvent['kind']> = new Set(['big_night', 'training_now', 'together', 'league_crown']);
 
-const isAheadPush = (event: PushEvent): event is AheadPush =>
-  event.kind === 'big_night' || event.kind === 'training_now' || event.kind === 'league_crown';
+const isAheadPush = (event: PushEvent): event is AheadPush => AHEAD_PUSHES.has(event.kind);
 
 function aheadPushesOf(event: AheadPush, state: GroupState, listeners: readonly Listener[]): Planned[] {
   switch (event.kind) {
@@ -139,6 +151,8 @@ function aheadPushesOf(event: AheadPush, state: GroupState, listeners: readonly 
       return bigNightPlan(event, state, listeners);
     case 'training_now':
       return trainingNowPlan(event, state, listeners);
+    case 'together':
+      return togetherPlan(event, state, listeners);
     case 'league_crown':
       return leagueCrownPlan(state, listeners);
   }
@@ -152,6 +166,7 @@ export const RACE_KINDS: ReadonlySet<PushKind> = new Set<PushKind>([
   'challenge_set',
   'trained_today',
   'training_now',
+  'together',
   'league_crown',
 ]);
 

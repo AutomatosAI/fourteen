@@ -11,6 +11,9 @@
 //                    { target: { type: "library", id }, reason, note? }
 //                                                         a recipe or a workout in the library
 //                                                         (book/library-store.ts); no group is needed
+//                    { target: { type: "together" | "dinners", id }, reason, note? }
+//                                                         a room's workout, or a group's dinners for a
+//                                                         week (PRD-009): 503 not_ready until built
 //
 // A group item is kept here with its words as they stood (safety/find-item.ts finds it), and its
 // picture when it has one (photos/report-picture.ts), for as long as the report is kept; a book item
@@ -39,6 +42,7 @@ import {
   itemNotFound,
   libraryItemNotFound,
   noGroup,
+  notReady,
   reportLimitReached,
   reportUnavailable,
 } from '../http/failure.js';
@@ -69,7 +73,9 @@ const ReplyBody = z.strictObject({ coach: coachSchema, replyId: z.uuid(), ...com
 const BookBody = z.strictObject({ target: z.strictObject({ type: z.literal('book'), id: z.uuid() }), ...common });
 const TeamBody = z.strictObject({ target: z.strictObject({ type: z.literal('team'), id: z.uuid() }), ...common });
 const LibraryBody = z.strictObject({ target: z.strictObject({ type: z.literal('library'), id: libraryId }), ...common });
-const ReportBody = z.union([ItemBody, ReplyBody, BookBody, TeamBody, LibraryBody]);
+const TogetherBody = z.strictObject({ target: z.strictObject({ type: z.literal('together'), id: z.uuid() }), ...common });
+const DinnersBody = z.strictObject({ target: z.strictObject({ type: z.literal('dinners'), id: z.uuid() }), ...common });
+const ReportBody = z.union([ItemBody, ReplyBody, BookBody, TeamBody, LibraryBody, TogetherBody, DinnersBody]);
 
 type Common = Pick<NewReport, 'reporter' | 'reason' | 'note' | 'at'>;
 
@@ -197,6 +203,8 @@ async function reportOf(deps: Deps, person: Person, { body, ask }: Asked, base: 
   const { type, id } = body.target;
   if (type === 'team') return reportTeam(deps, person, id, base, ask);
   if (type === 'library') return reportLibrary(deps, id, base);
+  // not built yet, as the routes that show them are not (routes/together.ts, routes/dinners-shared.ts)
+  if (type === 'together' || type === 'dinners') throw notReady();
   return reportBook(deps, person, id, base, ask);
 }
 

@@ -33,9 +33,9 @@ describe('the wording that names health figures (2027-03)', () => {
     const h = await harness(db, { tuning: { writeBurst: 20 } });
     const ana = await signedUp(h);
     expect((await agree(h, ana, '2027-02')).json()).toEqual({ agreed: true, version: '2027-02' });
-    expect(await consentOf(h, ana)).toEqual({ agreed: true, version: '2027-02', current: '2027-03', photos: true, health: false, activity: false, more: false });
+    expect(await consentOf(h, ana)).toEqual({ agreed: true, version: '2027-02', current: '2027-03', photos: true, health: false, activity: false, more: false, shared: false });
     expect((await agree(h, ana, '2027-03')).json()).toEqual({ agreed: true, version: '2027-03' });
-    const now = { agreed: true, version: '2027-03', current: '2027-03', photos: true, health: true, activity: false, more: false };
+    const now = { agreed: true, version: '2027-03', current: '2027-03', photos: true, health: true, activity: false, more: false, shared: false };
     expect(await consentOf(h, ana)).toEqual(now);
     for (const older of ['2027-01', '2027-02']) {
       expect((await agree(h, ana, older)).json()).toEqual({ agreed: true, version: older });
@@ -50,7 +50,7 @@ describe('the wording that names health figures (2027-03)', () => {
     const bo = await signedUp(h);
     expect(errorOf(await agree(h, bo, '2027-09')).code).toBe('consent_version_stale');
     expect((await agree(h, bo, '2027-01')).statusCode).toBe(200);
-    expect(await consentOf(h, bo)).toEqual({ agreed: true, version: '2027-01', current: '2027-03', photos: false, health: false, activity: false, more: false });
+    expect(await consentOf(h, bo)).toEqual({ agreed: true, version: '2027-01', current: '2027-03', photos: false, health: false, activity: false, more: false, shared: false });
     expect(errorOf(await h.request({ method: 'GET', url: '/v1/today', headers: bo.headers })).code).toBe('no_group');
   });
 });
@@ -60,7 +60,7 @@ describe('the wording that names the week ahead (2027-05)', () => {
     const h = await harness(db);
     const cy = await signedUp(h);
     expect((await agree(h, cy, '2027-05')).json()).toEqual({ agreed: true, version: '2027-05' });
-    expect(await consentOf(h, cy)).toEqual({ agreed: true, version: '2027-05', current: '2027-03', photos: true, health: true, activity: true, more: true });
+    expect(await consentOf(h, cy)).toEqual({ agreed: true, version: '2027-05', current: '2027-03', photos: true, health: true, activity: true, more: true, shared: false });
   });
 
   it('is what refuseWithoutMoreConsent asks for', async () => {

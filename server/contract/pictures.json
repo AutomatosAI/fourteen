@@ -1,0 +1,80 @@
+{
+  "about": "The pictures on recipes and workouts (docs/api.md): what `picture` holds, read by the server's tests and the app's. Every id here is made up.",
+  "recipe": {
+    "good": [
+      {
+        "id": "0123456789abcdef0123456789abcdef",
+        "small": "fedcba9876543210fedcba9876543210",
+        "alt": "A bowl of red lentil and carrot soup",
+        "width": 1200,
+        "height": 675
+      }
+    ],
+    "bad": [
+      {
+        "id": "5b0f2c1e-0000-4000-8000-000000000040",
+        "small": "fedcba9876543210fedcba9876543210",
+        "alt": "A bowl of red lentil and carrot soup",
+        "width": 1200,
+        "height": 675
+      },
+      {
+        "id": "0123456789abcdef0123456789abcdef",
+        "small": "fedcba9876543210fedcba9876543210",
+        "alt": "",
+        "width": 1200,
+        "height": 675
+      },
+      {
+        "id": "0123456789abcdef0123456789abcdef",
+        "small": null,
+        "alt": "A bowl of red lentil and carrot soup",
+        "width": 1200,
+        "height": 675
+      },
+      {
+        "id": "0123456789abcdef0123456789abcdef",
+        "small": "fedcba9876543210fedcba9876543210",
+        "width": 1200,
+        "height": 675
+      },
+      {
+        "id": "0123456789abcdef0123456789abcdef",
+        "small": "fedcba9876543210fedcba9876543210",
+        "alt": "A bowl of red lentil and carrot soup",
+        "width": 0,
+        "height": 675
+      }
+    ]
+  },
+  "workout": {
+    "good": [
+      {
+        "id": "5b0f2c1e-0000-4000-8000-000000000040",
+        "width": 400,
+        "height": 300,
+        "move": "Goblet squat"
+      }
+    ],
+    "bad": [
+      {
+        "id": "0123456789abcdef0123456789abcdef",
+        "width": 400,
+        "height": 300,
+        "move": "Goblet squat"
+      },
+      {
+        "id": "5b0f2c1e-0000-4000-8000-000000000040",
+        "width": 400,
+        "height": 300,
+        "move": ""
+      },
+      {
+        "id": "5b0f2c1e-0000-4000-8000-000000000040",
+        "width": 400,
+        "height": 0,
+        "move": "Goblet squat"
+      }
+    ]
+  }
+}

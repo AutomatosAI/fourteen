@@ -24,6 +24,7 @@ import { z } from 'zod';
 
 import { lockLines, NEXT_SEQ } from '../chat/events-store.js';
 import { eventDataOf } from '../chat/event-data.js';
+import { peopleKept, type TogetherData } from '../chat/shared-data.js';
 import type { ClerkUserId } from '../clerk/index.js';
 import type { Db, Queryable } from './db.js';
 import { clerkHashOf, ERASED_KEPT_MS } from './erased.js';
@@ -138,7 +139,14 @@ async function tombstones(tx: Queryable, memberIds: readonly string[], at: Date)
 
 type Scrub = Readonly<{ kind: 'keep' }> | Readonly<{ kind: 'change' | 'take_back'; data: unknown }>;
 
-/** What becomes of a crown or round-up line once the memberIds are taken out of it. */
+/** A `together` line without them: taken back once fewer than two are left to name. */
+function scrubOfTogether(data: TogetherData, gone: ReadonlySet<string>): Scrub {
+  const kept = peopleKept(data, (id) => !gone.has(id));
+  if (kept === null) return { kind: 'take_back', data: { ...data, people: [] } };
+  return kept === data ? { kind: 'keep' } : { kind: 'change', data: kept };
+}
+
+/** What becomes of a crown, a round-up or a `together` line once the memberIds are taken out of it. */
 function scrubOf(type: string, data: unknown, gone: ReadonlySet<string>): Scrub {
   const line = eventDataOf(type, data);
   if (line?.type === 'crown') {
@@ -150,13 +158,14 @@ function scrubOf(type: string, data: unknown, gone: ReadonlySet<string>): Scrub 
     const people = line.data.people.filter((row) => !gone.has(row.memberId));
     return people.length === line.data.people.length ? { kind: 'keep' } : { kind: 'change', data: { ...line.data, people } };
   }
+  if (line?.type === 'together') return scrubOfTogether(line.data, gone);
   return { kind: 'keep' };
 }
 
 async function scrubWeekLines(tx: Queryable, groupIds: readonly string[], memberIds: readonly string[], at: Date): Promise<void> {
   const found = await tx.query(
     `SELECT id, type, data FROM chat_events
-      WHERE group_id = ANY($1::uuid[]) AND type IN ('crown', 'round_up') AND removed_at IS NULL`,
+      WHERE group_id = ANY($1::uuid[]) AND type IN ('crown', 'round_up', 'together') AND removed_at IS NULL`,
     [[...groupIds]],
   );
   const gone = new Set(memberIds);

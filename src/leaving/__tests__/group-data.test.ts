@@ -14,6 +14,10 @@ import { PageSchema } from '../../chat/schemas';
 import { TodaySchema } from '../../today/schemas';
 import { todayBody } from '../../today/__tests__/fixtures';
 import { WeekPlanSchema } from '../../week-plan/schemas';
+import dinners from '../../../server/contract/group-dinners.json';
+import rooms from '../../../server/contract/together.json';
+import { GroupDinnersSchema, NO_GROUP_DINNERS } from '../../group-dinners/schemas';
+import { RoomNowSchema } from '../../together/schemas';
 import { dropGroupData, dropMemberData, GROUP_DATA } from '../group-data';
 
 const SAM = { memberId: 'm-sam', displayName: 'Sam', you: true };
@@ -37,6 +41,8 @@ const TODAY = TodaySchema.parse({
     ],
   },
   trainingNow: [BOB, ANA],
+  together: { id: 'r-1', by: BOB, title: 'Full body 20', state: 'waiting' },
+  dinnerTonight: { title: 'Tray bake', by: BOB },
 });
 const CHAT = PageSchema.parse(
   page([{ ...checkIn('e-1', 1), cheers: { count: 3, you: true, by: [SAM, BOB, ANA] } }]),
@@ -56,6 +62,12 @@ const WEEK_PLAN = WeekPlanSchema.parse({
     },
   ],
 });
+
+/** The contract's own examples: Tom opened the room and ticked the onions, Bob added to the list. */
+const ROOM = RoomNowSchema.parse({ together: rooms.rooms.going });
+const DINNERS = GroupDinnersSchema.parse(dinners.answer);
+const TOM_ID = rooms.rooms.going.by.memberId;
+const DINNERS_BOB_ID = dinners.answer.list.at(-1)?.addedBy?.memberId ?? '';
 
 /** Each family's key and a sample of what it holds. */
 const SAMPLES: Readonly<
@@ -84,6 +96,9 @@ const SAMPLES: Readonly<
   programmes: { key: queryKeys.programmes(), data: [] },
   weekPlan: { key: queryKeys.weekPlan('2027-01-18'), data: WEEK_PLAN },
   league: { key: queryKeys.league(), data: { id: 'l-1', teams: [] } },
+  together: { key: queryKeys.together(), data: ROOM },
+  groupDinners: { key: queryKeys.groupDinners('2027-02-01'), data: DINNERS },
+  recipePicture: { key: queryKeys.recipePicture('0123456789abcdef'), data: 'bytes' },
 };
 
 const NAMES = Object.keys(KEY_FAMILIES) as KeyFamilyName[];
@@ -147,6 +162,8 @@ describe('leaving, a removal or a change of group', () => {
       'book',
       'weekPlan',
       'league',
+      'together',
+      'groupDinners',
     ];
     for (const name of groupish) expect(GROUP_DATA[name].leave, name).not.toBe('keep');
   });
@@ -171,6 +188,8 @@ describe('leaving one of several groups', () => {
     queryKeys.blocks(groupId),
     queryKeys.book(groupId),
     queryKeys.weekPlan('2027-01-18', groupId),
+    queryKeys.together(groupId),
+    queryKeys.groupDinners('2027-02-01', groupId),
   ];
 
   function twoGroups() {
@@ -222,6 +241,8 @@ describe('a block', () => {
     expect(today?.plans.today).toEqual([]);
     expect(today?.plans.tomorrow.map((plan) => plan.member.memberId)).toEqual(['m-ana']);
     expect(today?.trainingNow).toEqual([ANA]);
+    expect(today?.together).toBeNull();
+    expect(today?.dinnerTonight).toBeNull();
     const chat = queryClient.getQueryData<typeof CHAT>(queryKeys.chat());
     const line = chat?.items[0];
     expect(line?.kind === 'event' ? line.cheers : null).toEqual({
@@ -238,6 +259,38 @@ describe('a block', () => {
     expect(week?.days).toEqual(WEEK_PLAN.days);
     expect(week?.together.map((day) => day.date)).toEqual(['2027-01-20']);
     expect(week?.together[0]?.members.map(({ member }) => member.memberId)).toEqual(['m-sam']);
+  });
+
+  it('takes the member out of the room, and their opening of it, and leaves the rest training', async () => {
+    const queryClient = seeded();
+    await dropMemberData(queryClient, TOM_ID);
+    const room = queryClient.getQueryData<typeof ROOM>(queryKeys.together())?.together;
+    expect(room?.by).toBeNull();
+    expect(room?.people).toEqual(
+      ROOM.together?.people.filter(({ member }) => member.memberId !== TOM_ID),
+    );
+  });
+
+  it('takes what the member added off the list, and their name off a tick', async () => {
+    if (DINNERS.kind !== 'shared') throw new Error('not read');
+    const listAfter = async (memberId: string) => {
+      const queryClient = seeded();
+      await dropMemberData(queryClient, memberId);
+      const now = queryClient.getQueryData<typeof DINNERS>(SAMPLES.groupDinners.key);
+      return now?.kind === 'shared' ? now.list : [];
+    };
+    const [onions, ...others] = DINNERS.list;
+    expect(await listAfter(TOM_ID)).toEqual([
+      { ...onions, ticked: { ...onions?.ticked, member: null } },
+      ...others,
+    ]);
+    expect(await listAfter(DINNERS_BOB_ID)).toEqual(DINNERS.list.slice(0, -1));
+  });
+
+  it('takes the group’s dinners off whole when the member shared them', async () => {
+    const queryClient = seeded();
+    await dropMemberData(queryClient, dinners.answer.by.memberId);
+    expect(queryClient.getQueryData(SAMPLES.groupDinners.key)).toEqual(NO_GROUP_DINNERS);
   });
 
   it('lets no read asked for before put the member’s items back', async () => {

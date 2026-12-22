@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { FigureSchema } from '../../recipe-figures/schemas';
 import { CheckInTypeSchema } from '../../today/schemas';
 import { FOCUSES, KITS } from '../ask';
+import { ItemPictureField, RecipePictureField, WorkoutPictureField } from '../picture';
 import { BY } from '../schemas';
 import { ContentSchema, RecipeSchema, WorkoutSchema } from '../content';
 import { screenedContent, screenedLine } from '../screen-content';
@@ -36,6 +37,7 @@ const RecipeRowSchema = z.object({
   course: z.enum(COURSES),
   /** A portion's, worked out by the server; none while it has no values for one of its foods. */
   figure: FigureSchema.nullable().catch(null),
+  picture: RecipePictureField,
 });
 export type RecipeRow = z.infer<typeof RecipeRowSchema>;
 
@@ -48,6 +50,7 @@ const WorkoutRowSchema = z.object({
   focus: z.enum(FOCUSES),
   /** The kind of check-in its finish offers first; none this version knows is gym's. */
   checkIn: CheckInTypeSchema.catch('strength'),
+  picture: WorkoutPictureField,
 });
 export type WorkoutRow = z.infer<typeof WorkoutRowSchema>;
 
@@ -77,6 +80,7 @@ const RawItemSchema = z.object({
   content: ContentSchema,
   /** A workout's kind of check-in; none for a recipe. */
   checkIn: CheckInTypeSchema.nullable().catch(null),
+  picture: ItemPictureField,
 });
 export type LibraryItem = z.infer<typeof RawItemSchema>;
 

@@ -11,7 +11,7 @@
 import { addDays, datesFrom, dayStateOf, localNowOf, mondayOf, type LocalNow } from './calendar.js';
 import { barsOf, groupSeasonOf, type Bar, type GroupInput, type PersonSeason } from './group.js';
 import type { Week } from './weeks.js';
-import { dryStatusOf, joinedOnOf, sharesOf, targetsIn, type Answer, type DryStatus, type PersonRecord } from './person.js';
+import { dryStatusOf, joinedOnOf, sharesOf, targetsIn, type Answer, type CheckInSource, type DryStatus, type PersonRecord } from './person.js';
 import { isAskedDay, openDaysOf, seasonDryDaysOf, streakOf, type DaySeasons, type Streak } from './streak.js';
 import { inSeason, type SeasonDates, type SeasonState } from './weeks.js';
 
@@ -36,7 +36,8 @@ export type TodayView = Readonly<{
     score: number;
     outOf: number;
     sessions: Readonly<{ done: number; target: number; met: boolean }>;
-    days: readonly Readonly<{ date: string; dry: DryStatus; session: boolean }>[];
+    /** `source` is where the day's session came from, null on a day with none. */
+    days: readonly Readonly<{ date: string; dry: DryStatus; session: boolean; source: CheckInSource | null }>[];
   }> | null;
   group: Readonly<{
     people: number;
@@ -101,6 +102,7 @@ function weekOf(viewer: PersonSeason, week: Week, local: LocalNow): TodayView['w
       date,
       dry: dryStatusOf(viewer.person, date, score.doingDry, local),
       session: viewer.person.checkIns.has(date),
+      source: viewer.person.checkIns.get(date)?.source ?? null,
     })),
   };
 }
