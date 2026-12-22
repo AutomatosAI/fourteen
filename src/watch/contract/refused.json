@@ -1,0 +1,1229 @@
+{
+  "about": "What each side drops, and why. `kind` is all that may be logged. `pad` adds that many spaces to the end of the text, so only its size is wrong. Made up, as messages.json is.",
+  "messages": [
+    {
+      "name": "a newer version",
+      "from": "phone",
+      "message": {
+        "v": 2,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "why": "version",
+      "kind": "note"
+    },
+    {
+      "name": "an older version",
+      "from": "watch",
+      "message": {
+        "v": 0,
+        "kind": "dry",
+        "id": "5b0f2c1e-0000-4000-8000-000000000301",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "day": "2027-02-01", "answer": "dry" }
+      },
+      "why": "version",
+      "kind": "dry"
+    },
+    {
+      "name": "a version said as a text",
+      "from": "phone",
+      "message": {
+        "v": "1",
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "why": "version",
+      "kind": "note"
+    },
+    {
+      "name": "a kind this version does not know",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "voice",
+        "id": "5b0f2c1e-0000-4000-8000-000000000501",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {}
+      },
+      "why": "kind",
+      "kind": "unknown"
+    },
+    {
+      "name": "a newer version of a kind it does not know",
+      "from": "phone",
+      "message": {
+        "v": 2,
+        "kind": "voice",
+        "id": "5b0f2c1e-0000-4000-8000-000000000502",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {}
+      },
+      "why": "version",
+      "kind": "unknown"
+    },
+    {
+      "name": "a dry answer from the iPhone: an answer given there never crosses",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "dry",
+        "id": "5b0f2c1e-0000-4000-8000-000000000301",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "day": "2027-02-01", "answer": "dry" }
+      },
+      "why": "direction",
+      "kind": "dry"
+    },
+    {
+      "name": "a note from the watch",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "why": "direction",
+      "kind": "note"
+    },
+    {
+      "name": "a clear from the watch",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "clear",
+        "id": "5b0f2c1e-0000-4000-8000-000000000004",
+        "mark": null,
+        "at": 1801519500000,
+        "body": {}
+      },
+      "why": "direction",
+      "kind": "clear"
+    },
+    {
+      "name": "a note too large",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "why": "size",
+      "kind": "note",
+      "pad": 8000
+    },
+    {
+      "name": "a tap too large",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "act",
+        "id": "5b0f2c1e-0000-4000-8000-000000000231",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "run": "5b0f2c1e-0000-4000-8000-000000000900", "action": "done", "step": 1 }
+      },
+      "why": "size",
+      "kind": "act",
+      "pad": 600
+    },
+    {
+      "name": "anything longer than the longest message",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "finished",
+        "id": "5b0f2c1e-0000-4000-8000-000000000311",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "saved": true,
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519200000,
+            "touchedAt": 1801519500000,
+            "index": 1,
+            "clock": null,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": 1801519500000,
+            "skipped": [],
+            "programme": null
+          }
+        }
+      },
+      "why": "size",
+      "kind": "unknown",
+      "pad": 20001
+    },
+    {
+      "name": "a field too many on the envelope",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        },
+        "person": "Tom"
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "a field too many in the note: kilos",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": [],
+          "kilos": 84
+        }
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "a field too many in the table: a name",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [
+            { "place": 1, "initial": "T", "score": 12, "you": false, "crown": false, "name": "Tom" }
+          ],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "a field too many on a move: the kilos lifted",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000101",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "trainer-full-body-twenty",
+          "type": "strength",
+          "writer": "trainer",
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": [],
+            "parts": [
+              {
+                "part": "main",
+                "rounds": 1,
+                "moves": [
+                  {
+                    "name": "Squats",
+                    "reps": 12,
+                    "seconds": null,
+                    "rest": 30,
+                    "note": null,
+                    "kilos": 60
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "workout"
+    },
+    {
+      "name": "a field too many beside the player: heart rate",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "finished",
+        "id": "5b0f2c1e-0000-4000-8000-000000000311",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "saved": true,
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519200000,
+            "touchedAt": 1801519500000,
+            "index": 1,
+            "clock": null,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": 1801519500000,
+            "skipped": [],
+            "programme": null
+          },
+          "heartRate": 141
+        }
+      },
+      "why": "shape",
+      "kind": "finished"
+    },
+    {
+      "name": "a field too many in the player",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "finished",
+        "id": "5b0f2c1e-0000-4000-8000-000000000311",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "saved": true,
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519200000,
+            "touchedAt": 1801519500000,
+            "index": 1,
+            "clock": null,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": 1801519500000,
+            "skipped": [],
+            "programme": null,
+            "calories": 210
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "finished"
+    },
+    {
+      "name": "a field too many for a member in a room: minutes",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "room",
+        "id": "5b0f2c1e-0000-4000-8000-000000000211",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "live": true,
+          "people": [{ "initial": "T", "state": "done", "step": 6, "steps": 6, "minutes": 21 }]
+        }
+      },
+      "why": "shape",
+      "kind": "room"
+    },
+    {
+      "name": "a field missing, which is not the same as null",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "a name in place of an initial",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "Tom", "score": 12, "you": false, "crown": false }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "no mark",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "dry",
+        "id": "5b0f2c1e-0000-4000-8000-000000000301",
+        "mark": null,
+        "at": 1801519500000,
+        "body": { "day": "2027-02-01", "answer": "dry" }
+      },
+      "why": "shape",
+      "kind": "dry"
+    },
+    {
+      "name": "a mark too short to be random",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "dry",
+        "id": "5b0f2c1e-0000-4000-8000-000000000301",
+        "mark": "tom",
+        "at": 1801519500000,
+        "body": { "day": "2027-02-01", "answer": "dry" }
+      },
+      "why": "shape",
+      "kind": "dry"
+    },
+    {
+      "name": "an id too long",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "dry",
+        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "day": "2027-02-01", "answer": "dry" }
+      },
+      "why": "shape",
+      "kind": "dry"
+    },
+    {
+      "name": "a moment said as a text",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "dry",
+        "id": "5b0f2c1e-0000-4000-8000-000000000301",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": "2027-02-01T18:05:00Z",
+        "body": { "day": "2027-02-01", "answer": "dry" }
+      },
+      "why": "shape",
+      "kind": "dry"
+    },
+    {
+      "name": "a day that is not one",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "dry",
+        "id": "5b0f2c1e-0000-4000-8000-000000000301",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "day": "1 February", "answer": "dry" }
+      },
+      "why": "shape",
+      "kind": "dry"
+    },
+    {
+      "name": "an answer that is neither",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "dry",
+        "id": "5b0f2c1e-0000-4000-8000-000000000301",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "day": "2027-02-01", "answer": "open" }
+      },
+      "why": "shape",
+      "kind": "dry"
+    },
+    {
+      "name": "a score over the most a week is worth",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 15, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "twelve workouts",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [
+            { "id": "5b0f2c1e-0000-4000-8000-000000000100", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000101", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000102", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000103", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000104", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000105", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000106", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000107", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000108", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000109", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000110", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000111", "as": "book" }
+          ],
+          "handled": []
+        }
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "a next session that is not first",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [
+            { "id": "5b0f2c1e-0000-4000-8000-000000000101", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000102", "as": "next" }
+          ],
+          "handled": []
+        }
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "one workout named twice",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [
+            { "id": "5b0f2c1e-0000-4000-8000-000000000101", "as": "next" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000101", "as": "book" }
+          ],
+          "handled": []
+        }
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "a group's name on two lines",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The\nlads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "a look that is not a name for one",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "Night match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "why": "shape",
+      "kind": "note"
+    },
+    {
+      "name": "a move with both reps and seconds",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000101",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "trainer-full-body-twenty",
+          "type": "strength",
+          "writer": "trainer",
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": [],
+            "parts": [
+              {
+                "part": "main",
+                "rounds": 1,
+                "moves": [{ "name": "Squats", "reps": 12, "seconds": 30, "rest": 30, "note": null }]
+              }
+            ]
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "workout"
+    },
+    {
+      "name": "a move with neither",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000101",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "trainer-full-body-twenty",
+          "type": "strength",
+          "writer": "trainer",
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": [],
+            "parts": [
+              {
+                "part": "main",
+                "rounds": 1,
+                "moves": [
+                  { "name": "Squats", "reps": null, "seconds": null, "rest": 30, "note": null }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "workout"
+    },
+    {
+      "name": "a move whose name shows as nothing",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000101",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "trainer-full-body-twenty",
+          "type": "strength",
+          "writer": "trainer",
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": [],
+            "parts": [
+              {
+                "part": "main",
+                "rounds": 1,
+                "moves": [{ "name": "​", "reps": 12, "seconds": null, "rest": 30, "note": null }]
+              }
+            ]
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "workout"
+    },
+    {
+      "name": "a move whose name turns the text round",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000101",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "trainer-full-body-twenty",
+          "type": "strength",
+          "writer": "trainer",
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": [],
+            "parts": [
+              {
+                "part": "main",
+                "rounds": 1,
+                "moves": [
+                  { "name": "Squats‮", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "workout"
+    },
+    {
+      "name": "a move whose name is piled with marks",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000101",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "trainer-full-body-twenty",
+          "type": "strength",
+          "writer": "trainer",
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": [],
+            "parts": [
+              {
+                "part": "main",
+                "rounds": 1,
+                "moves": [
+                  { "name": "S̵̶̷̸quats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "workout"
+    },
+    {
+      "name": "a workout with no main part",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000101",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "trainer-full-body-twenty",
+          "type": "strength",
+          "writer": "trainer",
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": ["Dumbbell"],
+            "parts": [
+              {
+                "part": "warm_up",
+                "rounds": 1,
+                "moves": [
+                  {
+                    "name": "March on the spot",
+                    "reps": null,
+                    "seconds": 60,
+                    "rest": 0,
+                    "note": null
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "workout"
+    },
+    {
+      "name": "a workout with its parts out of order",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000101",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "trainer-full-body-twenty",
+          "type": "strength",
+          "writer": "trainer",
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": ["Dumbbell"],
+            "parts": [
+              {
+                "part": "main",
+                "rounds": 1,
+                "moves": [
+                  { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                ]
+              },
+              {
+                "part": "warm_up",
+                "rounds": 1,
+                "moves": [
+                  {
+                    "name": "March on the spot",
+                    "reps": null,
+                    "seconds": 60,
+                    "rest": 0,
+                    "note": null
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "workout"
+    },
+    {
+      "name": "a turn below one",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "state",
+        "id": "5b0f2c1e-0000-4000-8000-000000000201",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 0,
+          "rev": 0,
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519500000,
+            "touchedAt": 1801519500000,
+            "index": 1,
+            "clock": 1801519500000,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": null,
+            "skipped": [],
+            "programme": null
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "state"
+    },
+    {
+      "name": "a step that is not whole",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "state",
+        "id": "5b0f2c1e-0000-4000-8000-000000000201",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "rev": 0,
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519500000,
+            "touchedAt": 1801519500000,
+            "index": 1.5,
+            "clock": 1801519500000,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": null,
+            "skipped": [],
+            "programme": null
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "state"
+    },
+    {
+      "name": "a finished workout that has not finished",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "finished",
+        "id": "5b0f2c1e-0000-4000-8000-000000000311",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "saved": true,
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519200000,
+            "touchedAt": 1801519500000,
+            "index": 1,
+            "clock": null,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": null,
+            "skipped": [],
+            "programme": null
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "finished"
+    },
+    {
+      "name": "further than the end of the workout",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "room",
+        "id": "5b0f2c1e-0000-4000-8000-000000000211",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "live": true,
+          "people": [{ "initial": "T", "state": "going", "step": 7, "steps": 6 }]
+        }
+      },
+      "why": "shape",
+      "kind": "room"
+    },
+    {
+      "name": "Done with no step",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "act",
+        "id": "5b0f2c1e-0000-4000-8000-000000000231",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "run": "5b0f2c1e-0000-4000-8000-000000000900", "action": "done", "step": null }
+      },
+      "why": "shape",
+      "kind": "act"
+    },
+    {
+      "name": "Pause with a step",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "act",
+        "id": "5b0f2c1e-0000-4000-8000-000000000231",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "run": "5b0f2c1e-0000-4000-8000-000000000900", "action": "pause", "step": 1 }
+      },
+      "why": "shape",
+      "kind": "act"
+    },
+    {
+      "name": "the pint button with words",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "pint",
+        "id": "5b0f2c1e-0000-4000-8000-000000000241",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "group": "5b0f2c1e-0000-4000-8000-000000000700", "words": "Two pints in" }
+      },
+      "why": "shape",
+      "kind": "pint"
+    }
+  ],
+  "texts": [
+    { "name": "not JSON", "from": "watch", "text": "Yes", "why": "json", "kind": "unknown" },
+    { "name": "nothing", "from": "watch", "text": "", "why": "json", "kind": "unknown" },
+    { "name": "a list", "from": "watch", "text": "[]", "why": "json", "kind": "unknown" },
+    { "name": "no kind", "from": "phone", "text": "{\"v\":1}", "why": "kind", "kind": "unknown" }
+  ]
+}

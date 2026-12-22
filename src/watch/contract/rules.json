@@ -1,0 +1,446 @@
+{
+  "about": "What a side does with a message it could read, and which of two states of a workout stands. Made up, as messages.json is.",
+  "version": 1,
+  "key": "fourteen",
+  "limits": {
+    "textMost": 20000,
+    "packMost": 3,
+    "askLateMs": 10000,
+    "askWaitMs": 20000,
+    "factsMost": 40,
+    "handledMost": 64,
+    "quietDaysMost": 14
+  },
+  "kinds": {
+    "note": { "type": "note", "from": ["phone"], "carrier": "context", "most": 8000 },
+    "clear": { "type": "note", "from": ["phone"], "carrier": "context", "most": 600 },
+    "workout": { "type": "thing", "from": ["phone"], "carrier": "file", "most": 20000 },
+    "state": {
+      "type": "note",
+      "from": ["phone", "watch"],
+      "carrier": "message_and_context",
+      "most": 20000
+    },
+    "room": { "type": "note", "from": ["phone"], "carrier": "message_and_context", "most": 3000 },
+    "held": { "type": "note", "from": ["watch"], "carrier": "context", "most": 1000 },
+    "act": { "type": "ask", "from": ["phone", "watch"], "carrier": "message", "most": 600 },
+    "pint": { "type": "ask", "from": ["watch"], "carrier": "message", "most": 600 },
+    "dry": { "type": "fact", "from": ["watch"], "carrier": "user_info", "most": 600 },
+    "finished": { "type": "fact", "from": ["watch"], "carrier": "user_info", "most": 20000 },
+    "answer": { "type": "answer", "from": ["phone", "watch"], "carrier": "reply", "most": 600 }
+  },
+  "admissions": [
+    {
+      "name": "a note for the person here",
+      "of": "a note, on an ordinary evening",
+      "holding": { "mark": "3f0c7a52-0000-4000-8000-00000000000a", "seen": [] },
+      "admission": "take"
+    },
+    {
+      "name": "the first note on a watch that shows nobody",
+      "of": "a note, on an ordinary evening",
+      "holding": { "mark": null, "seen": [] },
+      "admission": "new_mark"
+    },
+    {
+      "name": "a note with another mark: everything of the old one goes first",
+      "of": "a note, on an ordinary evening",
+      "holding": { "mark": "9b1de644-0000-4000-8000-00000000000b", "seen": [] },
+      "admission": "new_mark"
+    },
+    {
+      "name": "the figures cleared, for the person here: facts not yet handled stay",
+      "of": "clear the figures: the session ended by itself",
+      "holding": { "mark": "3f0c7a52-0000-4000-8000-00000000000a", "seen": [] },
+      "admission": "take"
+    },
+    {
+      "name": "the figures cleared for someone else: everything here goes",
+      "of": "clear the figures: the session ended by itself",
+      "holding": { "mark": "9b1de644-0000-4000-8000-00000000000b", "seen": [] },
+      "admission": "new_mark"
+    },
+    {
+      "name": "everything cleared",
+      "of": "clear everything: signed out, left the last group, or deleted",
+      "holding": { "mark": "3f0c7a52-0000-4000-8000-00000000000a", "seen": [] },
+      "admission": "new_mark"
+    },
+    {
+      "name": "a workout for another mark",
+      "of": "a workout of the library",
+      "holding": { "mark": "9b1de644-0000-4000-8000-00000000000b", "seen": [] },
+      "admission": "other_mark"
+    },
+    {
+      "name": "a workout under way, before any note",
+      "of": "a workout just started on the iPhone",
+      "holding": { "mark": null, "seen": [] },
+      "admission": "other_mark"
+    },
+    {
+      "name": "a dry answer",
+      "of": "dry today",
+      "holding": {
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "seen": ["5b0f2c1e-0000-4000-8000-000000000399"]
+      },
+      "admission": "take"
+    },
+    {
+      "name": "a dry answer seen before",
+      "of": "dry today",
+      "holding": {
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "seen": ["5b0f2c1e-0000-4000-8000-000000000399", "5b0f2c1e-0000-4000-8000-000000000301"]
+      },
+      "admission": "seen"
+    },
+    {
+      "name": "a finished workout seen before",
+      "of": "a finished workout, saved to Apple Health",
+      "holding": {
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "seen": ["5b0f2c1e-0000-4000-8000-000000000311"]
+      },
+      "admission": "seen"
+    },
+    {
+      "name": "a dry answer of another mark",
+      "of": "dry today",
+      "holding": { "mark": "9b1de644-0000-4000-8000-00000000000b", "seen": [] },
+      "admission": "other_mark"
+    },
+    {
+      "name": "a dry answer of another mark, its id seen",
+      "of": "dry today",
+      "holding": {
+        "mark": "9b1de644-0000-4000-8000-00000000000b",
+        "seen": ["5b0f2c1e-0000-4000-8000-000000000301"]
+      },
+      "admission": "other_mark"
+    },
+    {
+      "name": "a dry answer with nobody signed in",
+      "of": "dry today",
+      "holding": { "mark": null, "seen": [] },
+      "admission": "other_mark"
+    },
+    {
+      "name": "the pint button of another mark",
+      "of": "the pint button",
+      "holding": { "mark": "9b1de644-0000-4000-8000-00000000000b", "seen": [] },
+      "admission": "other_mark"
+    },
+    {
+      "name": "an answer, whoever it names",
+      "of": "an answer: signed_out",
+      "holding": { "mark": "3f0c7a52-0000-4000-8000-00000000000a", "seen": [] },
+      "admission": "take"
+    }
+  ],
+  "clears": [
+    {
+      "name": "a clear from a newer version",
+      "message": {
+        "v": 7,
+        "kind": "clear",
+        "id": "5b0f2c1e-0000-4000-8000-000000000005",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "why": "ended", "until": 3 }
+      },
+      "mark": "3f0c7a52-0000-4000-8000-00000000000a"
+    },
+    {
+      "name": "a clear with fields it should not have",
+      "message": {
+        "v": 1,
+        "kind": "clear",
+        "id": "5b0f2c1e-0000-4000-8000-000000000004",
+        "mark": null,
+        "at": 1801519500000,
+        "body": {},
+        "note": "gone"
+      },
+      "mark": null
+    },
+    {
+      "name": "a clear whose mark cannot be read: everything goes",
+      "message": { "v": 1, "kind": "clear", "mark": 17 },
+      "mark": null
+    }
+  ],
+  "strangers": [
+    {
+      "name": "a newer note for someone else",
+      "message": {
+        "v": 2,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "week": "new" }
+      },
+      "holding": { "mark": "9b1de644-0000-4000-8000-00000000000b", "seen": [] },
+      "clears": true
+    },
+    {
+      "name": "a newer note for the person here",
+      "message": {
+        "v": 2,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "holding": { "mark": "3f0c7a52-0000-4000-8000-00000000000a", "seen": [] },
+      "clears": false
+    },
+    {
+      "name": "a note that does not fit, for someone else",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": [],
+          "kilos": 84
+        }
+      },
+      "holding": { "mark": "9b1de644-0000-4000-8000-00000000000b", "seen": [] },
+      "clears": true
+    },
+    {
+      "name": "a newer note with no mark to read",
+      "message": {
+        "v": 2,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": 5,
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
+          "workouts": [],
+          "handled": []
+        }
+      },
+      "holding": { "mark": "3f0c7a52-0000-4000-8000-00000000000a", "seen": [] },
+      "clears": false
+    },
+    {
+      "name": "a newer workout of someone else",
+      "message": {
+        "v": 2,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000101",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "trainer-full-body-twenty",
+          "type": "strength",
+          "writer": "trainer",
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": [],
+            "parts": [
+              {
+                "part": "main",
+                "rounds": 1,
+                "moves": [
+                  { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "holding": { "mark": "9b1de644-0000-4000-8000-00000000000b", "seen": [] },
+      "clears": false
+    }
+  ],
+  "claims": [
+    {
+      "name": "the next change",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 4,
+        "startedAt": 1801519500000
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 5,
+        "startedAt": 1801519500000
+      },
+      "stands": "got"
+    },
+    {
+      "name": "a change that came late",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 5,
+        "startedAt": 1801519500000
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 4,
+        "startedAt": 1801519500000
+      },
+      "stands": "held"
+    },
+    {
+      "name": "the same state twice",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 5,
+        "startedAt": 1801519500000
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 5,
+        "startedAt": 1801519500000
+      },
+      "stands": "same"
+    },
+    {
+      "name": "carried on elsewhere: a higher turn wins, however few its changes",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 40,
+        "startedAt": 1801519500000
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 2,
+        "rev": 0,
+        "startedAt": 1801519500000
+      },
+      "stands": "got"
+    },
+    {
+      "name": "the first owner, back in reach, still on the old turn",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 2,
+        "rev": 0,
+        "startedAt": 1801519500000
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 41,
+        "startedAt": 1801519500000
+      },
+      "stands": "held"
+    },
+    {
+      "name": "a workout started later, on the other device",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 3,
+        "rev": 9,
+        "startedAt": 1801519500000
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000901",
+        "turn": 1,
+        "rev": 0,
+        "startedAt": 1801519560000
+      },
+      "stands": "got"
+    },
+    {
+      "name": "a workout started earlier, on the other device",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 0,
+        "startedAt": 1801519500000
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000901",
+        "turn": 3,
+        "rev": 9,
+        "startedAt": 1801519440000
+      },
+      "stands": "held"
+    },
+    {
+      "name": "two started at one moment: the greater run, on both devices",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 0,
+        "startedAt": 1801519500000
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000901",
+        "turn": 1,
+        "rev": 0,
+        "startedAt": 1801519500000
+      },
+      "stands": "got"
+    }
+  ],
+  "late": [
+    { "name": "at once", "at": 1801519500000, "now": 1801519500400, "late": false },
+    {
+      "name": "after the iPhone app was woken",
+      "at": 1801519500000,
+      "now": 1801519510000,
+      "late": false
+    },
+    {
+      "name": "when nobody is waiting any more",
+      "at": 1801519500000,
+      "now": 1801519510001,
+      "late": true
+    },
+    {
+      "name": "from a clock a little ahead",
+      "at": 1801519502000,
+      "now": 1801519500000,
+      "late": false
+    }
+  ]
+}

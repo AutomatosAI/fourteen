@@ -1,0 +1,68 @@
+name: Watch
+
+# The watch's Swift, checked on every push that touches it (PRD-009): nothing compiles Swift where the
+# app's own checks run, and native-compile.yml takes over an hour and is started by hand. Two quick
+# jobs. Logic: `swift test` over targets/watch/Core on Linux, on purpose: there is no SwiftUI, WatchKit
+# or HealthKit there, so logic that reaches for one does not compile. Its tests read the same examples
+# as the iPhone's (src/watch/contract). Types: every Swift file of the watch app, and of its face, read
+# by the compiler against Apple's watch SDK. No pods, no prebuild and no simulator, so it finds a wrong
+# type or a call watchOS 10 does not have, and not what only a whole compile shows.
+#
+# It runs on a push and on nothing else: a pull request from a fork never starts it. It signs nothing,
+# holds no secret and ships nothing.
+
+on:
+  push:
+    paths:
+      - 'targets/watch/**'
+      - 'targets/watch-widgets/**'
+      - 'src/watch/**'
+      - '.github/workflows/watch.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  logic:
+    name: Watch logic (swift test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Test the watch's logic
+        run: swift test --package-path targets/watch/Core
+
+  types:
+    name: Watch types (watchOS SDK)
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      TARGET: arm64-apple-watchos10.0-simulator
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # The same as native-compile.yml's, which says why.
+      - name: Select Xcode 26.0.1
+        run: sudo xcode-select -s /Applications/Xcode_26.0.1.app
+
+      # Core's sources are compiled into the app (plugins/with-watch-app.js), so they are read with it;
+      # its manifest and its tests are not the app's.
+      - name: Check the watch app's types
+        run: |
+          find targets/watch -name '*.swift' -not -path '*/Core/Tests/*' -not -name Package.swift \
+            -print0 | sort -z > "$RUNNER_TEMP/app"
+          tr '\0' '\n' < "$RUNNER_TEMP/app"
+          xargs -0 xcrun --sdk watchsimulator swiftc -typecheck -parse-as-library \
+            -target "$TARGET" < "$RUNNER_TEMP/app"
+
+      - name: Check the face's types
+        run: |
+          find targets/watch-widgets -name '*.swift' -print0 | sort -z > "$RUNNER_TEMP/face"
+          tr '\0' '\n' < "$RUNNER_TEMP/face"
+          xargs -0 xcrun --sdk watchsimulator swiftc -typecheck -parse-as-library \
+            -application-extension -target "$TARGET" < "$RUNNER_TEMP/face"
