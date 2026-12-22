@@ -1,10 +1,18 @@
 // The copy the scanner reads: only what ships in the app (settings.json `ships`), with the two
-// native projects `expo prebuild` has just made. The rest of the repository is left out on purpose.
-// Tests, documents and the server are not in the app, and the scanner takes any mention as proof:
-// a test that says "delete account" would stand for a deletion screen that is not there.
+// native projects `expo prebuild` has just made. The rest of the repository is left out on purpose:
 //
-// The words a waiver accepts are taken out of the copy here (waivers.mjs says why), each letter
-// and digit turned into an x, so every line keeps its number and its length.
+// - Tests, documents and the server are not in the app, and the scanner takes any mention as
+//   proof: a test that says "delete account" would stand for a deletion screen that is not there.
+// - app.json is the recipe. The native projects are what was made of it, and they are what is read.
+//
+// Two things in the copy are changed so that it says what the built app says:
+//
+// - A permission the app takes out (`tools:node="remove"`, from app.json's blockedPermissions) is
+//   not one it asks for. Some of the scanner's rules read its line as a request, so the line goes.
+//   The built file is still checked for it: scripts/release/scan-apk.mjs reads the merged manifest.
+// - The words a waiver accepts are crossed out (waivers.mjs says why), each letter and digit an x.
+//
+// Every line keeps its number, so a finding's place is the place in the repository.
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -12,6 +20,8 @@ import path from 'node:path';
 /** Never in the app, wherever it is met: installed packages, tests and build output. */
 const NEVER_SHIPS = ['node_modules', '__tests__', '__fixtures__', 'Pods', 'build', '.gradle'];
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
+const MANIFEST = 'android/app/src/main/AndroidManifest.xml';
+const TAKEN_OUT = /<uses-permission\b[^>]*\btools:node="remove"[^>]*>/g;
 
 function ships(root, leavesOut) {
   return (source) => {
@@ -22,6 +32,18 @@ function ships(root, leavesOut) {
       !leavesOut.includes(path.relative(root, source))
     );
   };
+}
+
+/** Takes the refused permissions out of the copy's manifest; how many there were. */
+function dropRefused(out) {
+  const manifest = path.join(out, MANIFEST);
+  if (!existsSync(manifest)) return 0;
+  const before = readFileSync(manifest, 'utf8');
+  writeFileSync(
+    manifest,
+    before.replace(TAKEN_OUT, (line) => line.replace(/[^\n]/g, '')),
+  );
+  return before.match(TAKEN_OUT)?.length ?? 0;
 }
 
 /**
@@ -38,6 +60,7 @@ export function assemble({ root, out, settings }) {
       filter: ships(root, settings.leaves_out),
     });
   }
+  const refused = dropRefused(out);
   const missing = settings.ships.filter((entry) => !present.includes(entry));
   const native = settings.native.filter((file) => !existsSync(path.join(out, file)));
   return {
@@ -48,14 +71,15 @@ export function assemble({ root, out, settings }) {
     notScanned: [
       ...readdirSync(root).filter((entry) => !settings.ships.includes(entry) && entry !== '.git'),
       ...settings.leaves_out,
-    ].sort(),
+      ...(refused === 0 ? [] : [`${refused} Android permissions the app refuses`]),
+    ],
   };
 }
 
 const crossedOut = (text) => text.replace(/[\p{L}\p{N}]/gu, 'x');
 
 /**
- * Takes each accepted text out of the copy at `out`.
+ * Crosses each accepted text out of the copy at `out`.
  * @param {{ out: string, waivers: readonly { finding_id: string, file: string, text: string }[] }} input
  * @returns {readonly string[]} the ones that were not there: their waivers have had their day
  */

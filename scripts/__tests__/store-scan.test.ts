@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { assemble, takeOut } from '../store-scan/assemble.mjs';
 import { judge, verdictLines } from '../store-scan/judge.mjs';
-import { proofProblems, readWaivers, shapeProblems } from '../store-scan/waivers.mjs';
+import { isDue, proofProblems, readWaivers, shapeProblems } from '../store-scan/waivers.mjs';
 
 const REPO = path.join(__dirname, '..', '..');
 const TODAY = '2026-12-22';
@@ -24,7 +24,7 @@ const words = {
   text: 'you@example.com',
   reason: 'An email hint.',
   reviewed_by: 'A person',
-  expires: '2027-03-01',
+  checked_on: '2026-12-01',
 };
 const claim = {
   finding_id: 'NO-DELETION',
@@ -32,7 +32,7 @@ const claim = {
   proof: [{ file: 'src/erase.ts', text: 'DELETE' }],
   reason: 'It is in Settings.',
   reviewed_by: 'A person',
-  expires: '2027-03-01',
+  checked_on: '2026-12-01',
 };
 
 let root = '';
@@ -87,6 +87,25 @@ describe('the copy the scanner reads', () => {
     ]);
   });
 
+  it('loses the permissions the app refuses, and keeps every line in its place', () => {
+    const manifest = 'repo/android/app/src/main/AndroidManifest.xml';
+    const asked = '<uses-permission android:name="android.permission.CAMERA"/>';
+    const refused =
+      '<uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove"/>';
+    write('repo/src/a.ts', 'a');
+    write(manifest, `<manifest>\n  ${refused}\n  ${asked}\n</manifest>\n`);
+    const out = path.join(root, 'copy');
+    const { notScanned } = assemble({
+      root: path.join(root, 'repo'),
+      out,
+      settings: { ships: ['src', 'android'], leaves_out: [], native: [] },
+    });
+    expect(readFileSync(path.join(out, 'android/app/src/main/AndroidManifest.xml'), 'utf8')).toBe(
+      `<manifest>\n  \n  ${asked}\n</manifest>\n`,
+    );
+    expect(notScanned).toContain('1 Android permissions the app refuses');
+  });
+
   it('loses the accepted words only: the line, its length and the rest of the file stay', () => {
     write(words.file, "one\nhint: 'you@example.com',\nother: 'me@example.com'\n");
     expect(takeOut({ out: root, waivers: [words] })).toEqual([]);
@@ -102,9 +121,9 @@ describe('the copy the scanner reads', () => {
 });
 
 describe('a waiver', () => {
-  it('is usable when it is whole, in date and, for a claim, proven', () => {
+  it('is usable when it is whole and, for a claim, proven', () => {
     write('src/erase.ts', "method: 'DELETE'");
-    expect(readWaivers({ root, waivers: [words, claim], today: TODAY })).toEqual({
+    expect(readWaivers({ root, waivers: [words, claim] })).toEqual({
       usable: [words, claim],
       problems: [],
     });
@@ -113,25 +132,21 @@ describe('a waiver', () => {
   it.each([
     ['no reason', { reason: ' ' }, 'missing reason'],
     ['a medium finding', { severity: 'medium' }, 'severity is critical or high'],
-    ['a date that is not one', { expires: '2027-02-31x' }, 'expires is not a YYYY-MM-DD date'],
-    ['a date gone by', { expires: '2026-12-21' }, 'it ended on 2026-12-21'],
-    ['a date too far off', { expires: '2027-06-21' }, 'it ends more than 180 days from now'],
+    ['a date that is not one', { checked_on: '2026-13-01' }, 'checked_on is not a YYYY-MM-DD date'],
     ['words with no file', { file: undefined }, 'text needs its file'],
     ['neither words nor a proof', { text: undefined }, 'it needs a text in a file, or a proof'],
   ])('is refused with %s', (_, change, problem) => {
-    expect(shapeProblems({ ...words, ...change }, TODAY)).toEqual([
-      expect.stringContaining(problem),
-    ]);
+    expect(shapeProblems({ ...words, ...change })).toEqual([expect.stringContaining(problem)]);
   });
 
-  it('may end today, and 180 days from today', () => {
-    expect(shapeProblems({ ...words, expires: TODAY }, TODAY)).toEqual([]);
-    expect(shapeProblems({ ...words, expires: '2027-06-20' }, TODAY)).toEqual([]);
+  it('is due another look after 180 days, and not before', () => {
+    expect(isDue({ checked_on: '2026-06-25' }, TODAY)).toBe(false);
+    expect(isDue({ checked_on: '2026-06-24' }, TODAY)).toBe(true);
   });
 
   it('falls with its proof', () => {
     write('src/erase.ts', 'gone');
-    expect(readWaivers({ root, waivers: [claim], today: TODAY })).toEqual({
+    expect(readWaivers({ root, waivers: [claim] })).toEqual({
       usable: [],
       problems: ['NO-DELETION: its proof is gone: src/erase.ts does not hold "DELETE"'],
     });
@@ -139,7 +154,7 @@ describe('a waiver', () => {
 
   it('is refused when a claim is written twice', () => {
     write('src/erase.ts', 'DELETE');
-    const { usable, problems } = readWaivers({ root, waivers: [claim, claim], today: TODAY });
+    const { usable, problems } = readWaivers({ root, waivers: [claim, claim] });
     expect(usable).toEqual([]);
     expect(problems).toHaveLength(2);
   });
@@ -160,6 +175,7 @@ describe('the bar', () => {
     platforms: ['ios', 'android'],
     waivers: [],
     problems: [],
+    today: TODAY,
     ...change,
   });
   const found = (...findings: object[]) => ({ scanned: { coverage, note: '', findings } });
@@ -213,6 +229,16 @@ describe('the bar', () => {
     expect(verdict.problems.join('\n')).toContain(problem);
   });
 
+  it('lists a waiver due another look, and does not fail for it', () => {
+    const old = { ...words, checked_on: '2026-01-01' };
+    const verdict = judge(scan({ waivers: [old] }));
+    expect(verdict).toMatchObject({ ok: true, accepted: [old], due: [old] });
+    const text = verdictLines({ app: 'App', scanner: '2.5.7', verdict, notScanned: [] });
+    expect(text.join('\n')).toContain(
+      '`BOTH-PLACEHOLDER (src/auth/strings.ts)`, last on 2026-01-01',
+    );
+  });
+
   it('fails when the scanner says it skipped a part', () => {
     const report = 'Note. Template strings in JS and TS files were not checked for localhost.';
     expect(judge(scan({ report })).problems).toEqual([report]);
@@ -228,7 +254,7 @@ describe('the bar', () => {
     const text = verdictLines({ app: 'App', scanner: '2.5.7', verdict, notScanned: ['docs'] });
     expect(text[0]).toBe('## Store scan: App, FAIL');
     expect(text.join('\n')).toContain('- **high** `NEW` NEW');
-    expect(text.join('\n')).toContain('- `NO-DELETION` until 2027-03-01: It is in Settings.');
+    expect(text.join('\n')).toContain('- `NO-DELETION`: It is in Settings.');
     expect(text.at(-1)).toBe('docs');
   });
 });

@@ -75,7 +75,9 @@ talks to Automatos. Read `server/README.md` before working there.
 CI (`.github/workflows/ci.yml`): jobs `typecheck · lint · test` and `expo-doctor · iOS bundle`
 (names are read by branch protection: do not rename). `key-scan.yml` runs the key scan;
 `server.yml` is the server's; `native-compile.yml` compiles both phones natively, unsigned, by hand only
-(Run workflow, or the label `native-compile` put on a pull request);
+(Run workflow, or the label `native-compile` put on a pull request); `store-scan.yml` reads the app
+against the App Store's and Google Play's rules on every pull request (`docs/release/store-scan.md`:
+how to answer a finding);
 `malware-scan.yml` is never edited. Actions are pinned by SHA
 (`src/config/__tests__/workflow-pins.test.ts`).
 

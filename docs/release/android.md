@@ -98,10 +98,14 @@ iOS build number is.
 
 ## (c) Google Play internal testing
 
-1. **The developer account.** Play Console, as an organisation if Automatos AI has its D-U-N-S
-   number (recommended). A personal account made after November 2023 must run a closed test with
-   at least 12 testers for 14 days in a row before Google lets it apply for production (check the
-   current numbers on screen): plan (d) around it.
+1. **The developer account: an organisation.** Google asks for one when an app is a health app, and
+   counts fitness apps among those ([Play Console
+   requirements](https://support.google.com/googleplay/android-developer/answer/10788890), 1.2, and
+   [health app categories](https://support.google.com/googleplay/android-developer/answer/13996367),
+   both read on 22 December 2026). It needs a registered company and its D-U-N-S number, which can
+   take up to 30 days to get: start there. The closed test that a personal account made after
+   November 2023 must run first (at least 12 testers for 14 days in a row) is not asked of an
+   organisation: (d) is then a choice (check both on screen).
 2. **Create the app.** "Create app": name as [store-listing.md](store-listing.md) decides, default
    language English (United Kingdom), App, Free; accept the declarations. The developer name shown
    must be "Automatos AI", as the server's `/delete-account` page says.

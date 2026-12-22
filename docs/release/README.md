@@ -16,6 +16,9 @@ Android has its own runbook, [android.md](android.md): Firebase, Play Console, t
 hand-started workflows and the device checks. Before the first upload of every native Android
 build, run `node scripts/release/scan-apk.mjs <app.apk|app.aab>`: it must say PASS.
 
+Every pull request is read against both stores' written rules before any of this:
+[store-scan.md](store-scan.md).
+
 ## Store record
 
 What each store form is answered with, and the files that make each answer true:

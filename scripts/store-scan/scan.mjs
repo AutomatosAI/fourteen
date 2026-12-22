@@ -35,7 +35,7 @@ import { isClaim, readWaivers } from './waivers.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..', '..');
-/** The scanner took three to five minutes on this app in December 2026. */
+/** The scanner takes seconds on GitHub's machines and minutes on a busy one. */
 const TIMEOUT_SECONDS = 1200;
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
@@ -91,7 +91,7 @@ export function run(argv, out = (line) => process.stdout.write(`${line}\n`)) {
   const settings = readJson(path.join(HERE, 'settings.json'));
   const today = new Date().toISOString().slice(0, 10);
   const { waivers: written } = readJson(path.join(HERE, 'waivers.json'));
-  const waivers = readWaivers({ root: ROOT, waivers: written, today });
+  const waivers = readWaivers({ root: ROOT, waivers: written });
   const copy = path.join(work, 'app');
   const assembled = assemble({ root: ROOT, out: copy, settings });
   const gone = takeOut({ out: copy, waivers: waivers.usable.filter((item) => !isClaim(item)) });
@@ -103,6 +103,7 @@ export function run(argv, out = (line) => process.stdout.write(`${line}\n`)) {
     platforms,
     waivers: waivers.usable,
     problems: [...assembled.problems, ...waivers.problems, ...gone],
+    today,
   });
   const version = readFileSync(path.join(scanner, 'VERSION'), 'utf8').trim();
   const lines = verdictLines({

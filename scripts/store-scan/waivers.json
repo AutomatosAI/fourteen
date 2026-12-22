@@ -5,9 +5,9 @@
       "severity": "critical",
       "file": "src/lib/host-text.ts",
       "text": "LOOPBACK_NAME = 'localhost'",
-      "reason": "The name the app refuses, not an address it calls: a server at localhost is the phone itself. The app's one server is EXPO_PUBLIC_SERVER_URL, https only in a release build (scripts/check-release-env.js).",
-      "reviewed_by": "Automatos AI (confirmed by merging the pull request)",
-      "expires": "2027-06-18"
+      "reason": "The name the app refuses, not an address it calls: a server at localhost is the phone itself. The one server a release build may call is EXPO_PUBLIC_SERVER_URL, https only (scripts/check-release-env.js).",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
     },
     {
       "finding_id": "BOTH-PLACEHOLDER",
@@ -15,8 +15,8 @@
       "file": "src/auth/strings.ts",
       "text": "you@example.com",
       "reason": "The hint inside the empty email field, on an address reserved for examples (RFC 2606). It is not unfinished copy.",
-      "reviewed_by": "Automatos AI (confirmed by merging the pull request)",
-      "expires": "2027-06-18"
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
     },
     {
       "finding_id": "APPLE-5.1.1-NO-ACCOUNT-DELETION",
@@ -35,9 +35,94 @@
           "text": "DeleteAllScreen"
         }
       ],
-      "reason": "Deleting the account is in the app: Settings, Delete all my data, which deletes the account and everything kept about the person. The scanner looks for the words \"delete account\".",
-      "reviewed_by": "Automatos AI (confirmed by merging the pull request)",
-      "expires": "2027-06-18"
+      "reason": "It is in the app: Settings, Delete all my data deletes the account and everything kept about the person. The scanner looks for the words \"delete account\".",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "BOTH-UNSAFE-DEEPLINK",
+      "severity": "high",
+      "proof": [
+        {
+          "file": "plugins/build-environment.js",
+          "text": "autoVerify: true"
+        },
+        {
+          "file": "plugins/build-environment.js",
+          "text": "applinks:${host}"
+        },
+        {
+          "file": "server/src/routes/app-links.ts",
+          "text": "/.well-known/assetlinks.json"
+        },
+        {
+          "file": "server/src/routes/app-links.ts",
+          "text": "/.well-known/apple-app-site-association"
+        }
+      ],
+      "reason": "The app's own links are https, on the server's host. The build claims them and the server proves the claim with both stores' association files, which are not in the app and so not in the scan. On the iPhone the claim is switched on once the App ID has Associated Domains (docs/release/android.md). What a link carries is checked before anything opens (src/navigation/outside-links.ts).",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "GOOGLE-ORG-REGISTRATION-REQUIRED",
+      "severity": "high",
+      "proof": [
+        {
+          "file": "docs/release/android.md",
+          "text": "**The developer account: an organisation.**"
+        }
+      ],
+      "reason": "True, and about the Play Console account, not the code: Google wants an organisation account for a health app. It is the first step of the Play runbook.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "ANDROID-R8-OPTIMIZATION-MISSING",
+      "severity": "high",
+      "proof": [
+        {
+          "file": "app.json",
+          "text": "\"enableMinifyInReleaseBuilds\": true"
+        },
+        {
+          "file": "app.json",
+          "text": "\"enableShrinkResourcesInReleaseBuilds\": true"
+        }
+      ],
+      "reason": "R8 is on. Expo writes it as a Gradle property (enableMinifyInReleaseBuilds), and the scanner looks for the word true beside minifyEnabled.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "GOOGLE-DATASAFETY-MISMATCH",
+      "severity": "high",
+      "proof": [
+        {
+          "file": "src/release/__tests__/dependency-audit.test.ts",
+          "text": "RELEASE_SDK_DENYLIST"
+        },
+        {
+          "file": "package.json",
+          "text": "\"react-native\""
+        }
+      ],
+      "reason": "React Native's own packages are named com.facebook.react, and the scanner reads com.facebook as the Facebook SDK. The app has no analytics, advertising or tracking SDK: the release audit reads every installed package and refuses one.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "ANDROID-RUNTIME-PERMISSIONS",
+      "severity": "high",
+      "proof": [
+        {
+          "file": "src/reminders/native.ts",
+          "text": "Notifications.getPermissionsAsync()"
+        }
+      ],
+      "reason": "The notification permission is read before it is asked for and again after, and a refusal is an answer the app shows. The scanner looks for a function named explainPermission.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
     }
   ]
 }

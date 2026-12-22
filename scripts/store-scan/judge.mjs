@@ -3,7 +3,7 @@
 // waiver, a scan that did not cover both phones, and a waiver that no longer fits. Medium findings
 // are advice: they are listed, and never fail.
 
-import { isClaim, nameOf } from './waivers.mjs';
+import { LOOK_AGAIN_DAYS, isClaim, isDue, nameOf } from './waivers.mjs';
 
 const STOPS = ['critical', 'high'];
 /** The scanner's own way of saying a part was skipped. It is a note there, and a failure here. */
@@ -31,9 +31,10 @@ function answers(claims, finding) {
  *   platforms: readonly string[],
  *   waivers: readonly object[],
  *   problems: readonly string[],
+ *   today: string,
  * }} input `scanned` is the sweep's result for the app, `report` the scanner's whole text
  */
-export function judge({ scanned, report, platforms, waivers, problems }) {
+export function judge({ scanned, report, platforms, waivers, problems, today }) {
   const claims = waivers.filter(isClaim);
   const stops = scanned.findings.filter((finding) => STOPS.includes(finding.severity));
   const answered = stops.filter((finding) => answers(claims, finding));
@@ -54,6 +55,7 @@ export function judge({ scanned, report, platforms, waivers, problems }) {
     ok: failures.unanswered.length === 0 && failures.problems.length === 0,
     ...failures,
     accepted: waivers.filter((waiver) => !idle.includes(waiver)),
+    due: waivers.filter((waiver) => isDue(waiver, today)),
     advice: scanned.findings.filter((finding) => !STOPS.includes(finding.severity)),
   };
 }
@@ -70,7 +72,7 @@ function section(title, lines) {
 
 /** The verdict as Markdown: the log and the run's summary page show the same lines. */
 export function verdictLines({ app, scanner, verdict, notScanned }) {
-  const { ok, unanswered, problems, accepted, advice } = verdict;
+  const { ok, unanswered, problems, accepted, due, advice } = verdict;
   return [
     `## Store scan: ${app}, ${ok ? 'pass' : 'FAIL'}`,
     '',
@@ -83,7 +85,11 @@ export function verdictLines({ app, scanner, verdict, notScanned }) {
     ),
     ...section(
       'Accepted',
-      accepted.map((waiver) => `- \`${nameOf(waiver)}\` until ${waiver.expires}: ${waiver.reason}`),
+      accepted.map((waiver) => `- \`${nameOf(waiver)}\`: ${waiver.reason}`),
+    ),
+    ...section(
+      `Accepted more than ${LOOK_AGAIN_DAYS} days ago: read the code again before the next submission`,
+      due.map((waiver) => `- \`${nameOf(waiver)}\`, last on ${waiver.checked_on}`),
     ),
     ...section('Advice (never fails the scan)', advice.flatMap(findingLines)),
     ...section('Not in the app, so not scanned', [notScanned.join(', ')]),
