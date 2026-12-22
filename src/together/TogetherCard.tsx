@@ -17,6 +17,7 @@ import { Button, Card, Text } from '../ui';
 import { roomPath } from './path';
 import { todayWords } from './room-view';
 import { TODAY_ROOM_COPY } from './strings';
+import { useRoomLink } from './use-link';
 import { useRoomProgress } from './use-room-progress';
 
 type TogetherCardProps = Readonly<{ today: Today; now: number; readAt: number }>;
@@ -26,6 +27,7 @@ export function TogetherCard({ today, now, readAt }: TogetherCardProps) {
   const { spacing } = useTokens();
   const consent = useMe().data?.consent;
   const groupId = useMyGroups().onScreen?.id;
+  const link = useRoomLink();
   useRoomProgress();
   const room = today.together;
   const fresh = readOnSameDay(now, readAt) && now - readAt <= READ_FRESH_MS;
@@ -35,7 +37,7 @@ export function TogetherCard({ today, now, readAt }: TogetherCardProps) {
     <Card header={{ label: TODAY_ROOM_COPY.title }}>
       <View style={{ gap: spacing.space3 }}>
         <Text level={3} weight={600}>
-          {todayWords(room)}
+          {todayWords(room, link?.roomId === room.id)}
         </Text>
         <Button
           label={TODAY_ROOM_COPY.open}

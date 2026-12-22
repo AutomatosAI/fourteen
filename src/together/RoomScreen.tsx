@@ -6,6 +6,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ContentView } from '../book/ContentView';
 import { sharedOffered } from '../consent/health';
@@ -28,12 +29,14 @@ import {
 } from '../ui';
 import { CountFace } from '../workouts/Dial';
 import { FINISH_FACE } from '../workouts/dial-model';
+import { usePlayer } from '../workouts/use-player';
 import { onPhoneClock, secondsToStart } from './clock';
 import { newLink } from './link';
 import { People } from './People';
+import { progressOf } from './progress';
 import { RoomFinish } from './RoomFinish';
 import { LeaveRoom, RoomFoot } from './RoomFoot';
-import { canLeave, marksOf, mineIn, phaseOf, type Phase } from './room-view';
+import { adopts, canLeave, marksOf, phaseOf, type Phase } from './room-view';
 import { statusWords, writerWords } from './room-words';
 import type { Room } from './schemas';
 import { ROOM_COPY } from './strings';
@@ -48,8 +51,7 @@ const ABOVE_THE_FOOT = ['top', 'left', 'right'] as const;
 /** A room the server has the person in is kept on the phone, also when another launch joined it. */
 function useAdopt(room: Room | null, groupId: string) {
   useEffect(() => {
-    if (room === null || room.state === 'over' || mineIn(room) === null) return;
-    if (readLink()?.roomId === room.id) return;
+    if (room === null || !adopts(room, readLink())) return;
     writeLink(newLink({ roomId: room.id, groupId, replaces: null, mine: null }, Date.now()));
   }, [room, groupId]);
 }
@@ -85,33 +87,71 @@ type ShownProps = Readonly<{
   refetch: () => void;
 }>;
 
+/** The workout's name, and who wrote it: a coach's words carry the AI caption. */
+function Title({ room }: Readonly<{ room: Room }>) {
+  const { spacing } = useTokens();
+  const writer = writerWords(room);
+  return (
+    <View style={{ gap: spacing.space1 }}>
+      <Text variant="title" level={2} accessibilityRole="header">
+        {room.content?.title ?? ROOM_COPY.held}
+      </Text>
+      {writer === null ? null : (
+        <Text level={5} tone="subtle">
+          {writer}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** The room's workout in full, and Report this for it. */
+function TheWorkout({ room }: Readonly<{ room: Room }>) {
+  const [reporting, setReporting] = useState(false);
+  return (
+    <>
+      {room.content === null ? null : <ContentView content={room.content} />}
+      <Button label={ROOM_COPY.report} variant="ghost" onPress={() => setReporting(true)} />
+      <ReportSheet
+        visible={reporting}
+        target={{ kind: 'together', roomId: room.id }}
+        onClose={() => setReporting(false)}
+      />
+    </>
+  );
+}
+
+/** Who is in, the person's own mark from their player while this room's is under way. */
+function useMarks(room: Room, running: boolean, stale: boolean) {
+  const player = usePlayer();
+  const own = running && player !== null ? progressOf(player) : null;
+  const marks = marksOf(room, own, stale);
+  useAnnounce(ROOM_COPY.cameIn(listInWords(marks.map((mark) => mark.name))), true, {
+    changesOnly: true,
+  });
+  return marks;
+}
+
 function Shown({ room, groupId, offset, stale, on, refetch }: ShownProps) {
   const { spacing } = useTokens();
+  // with no bar at the foot, the last of the page clears the phone's own bottom edge
+  const { bottom } = useSafeAreaInsets();
   const goBack = useGoBack(routes.home);
   const begin = useBegin(room, offset, on);
-  const [reporting, setReporting] = useState(false);
   const phase = phaseOf(room, offset, Date.now());
-  const marks = marksOf(room, null, stale);
-  const writer = writerWords(room);
-  const names = listInWords(marks.map((mark) => mark.name));
-  useAnnounce(ROOM_COPY.cameIn(names), true, { changesOnly: true });
+  const marks = useMarks(room, begin.kind === 'running', stale);
   const foot = { room, groupId, refetch, left: goBack };
   return (
     <>
       <ScrollView
         style={styles.grow}
-        contentContainerStyle={{ padding: spacing.space4, gap: spacing.space4 }}
+        contentContainerStyle={{
+          padding: spacing.space4,
+          paddingBottom: spacing.space4 + bottom,
+          gap: spacing.space4,
+        }}
       >
-        <View style={{ gap: spacing.space1 }}>
-          <Text variant="title" level={2} accessibilityRole="header">
-            {room.content?.title ?? ROOM_COPY.held}
-          </Text>
-          {writer === null ? null : (
-            <Text level={5} tone="subtle">
-              {writer}
-            </Text>
-          )}
-        </View>
+        <Title room={room} />
         <Status
           room={room}
           phase={phase}
@@ -120,23 +160,17 @@ function Shown({ room, groupId, offset, stale, on, refetch }: ShownProps) {
         />
         {stale ? (
           <Text level={4} tone="muted" accessibilityLiveRegion="polite">
-            {ROOM_COPY.noSignal}
+            {begin.kind === 'running' ? ROOM_COPY.noSignal : ROOM_COPY.lastRead}
           </Text>
         ) : null}
         {phase === 'over' || phase === 'ended_mine' ? (
           <RoomFinish room={room} stale={stale} />
         ) : null}
         <People marks={marks} stale={stale} />
-        {room.content === null ? null : <ContentView content={room.content} />}
         {canLeave(room) ? <LeaveRoom {...foot} /> : null}
-        <Button label={ROOM_COPY.report} variant="ghost" onPress={() => setReporting(true)} />
+        <TheWorkout room={room} />
       </ScrollView>
       <RoomFoot {...foot} phase={phase} begin={begin} />
-      <ReportSheet
-        visible={reporting}
-        target={{ kind: 'together', roomId: room.id }}
-        onClose={() => setReporting(false)}
-      />
     </>
   );
 }

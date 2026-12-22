@@ -8,7 +8,14 @@ import { liveRetryable } from '../../chat/live-api';
 import { isLiveUp, LIVE_CLOSED, nextLive } from '../../chat/live-machine';
 import { sharedOffered } from '../../consent/health';
 import type { Me } from '../../onboarding/me';
-import { READ_GAP_MS, readRoomLive, readThrottle } from '../live';
+import {
+  READ_BESIDE_STREAM_MS,
+  READ_GAP_MS,
+  READ_WITHOUT_STREAM_MS,
+  readEvery,
+  readRoomLive,
+  readThrottle,
+} from '../live';
 import { sourceOf } from '../source';
 
 async function* chunksOf(chunks: readonly string[], then: Error | null) {
@@ -54,6 +61,15 @@ describe('the stream', () => {
     });
     expect([isLiveUp(open), waiting.status]).toEqual([true, 'waiting']);
     expect(liveRetryable(new ApiError('not_found', { status: 404 }))).toBe(false);
+  });
+});
+
+describe('reading on the clock', () => {
+  it('is every 5 seconds with no stream, seldom beside one, and never off screen', () => {
+    expect(readEvery(true, false)).toBe(READ_WITHOUT_STREAM_MS);
+    expect(READ_WITHOUT_STREAM_MS).toBe(5_000);
+    expect(readEvery(true, true)).toBe(READ_BESIDE_STREAM_MS);
+    expect(readEvery(false, false)).toBe(false);
   });
 });
 

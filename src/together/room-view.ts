@@ -77,6 +77,19 @@ export function finishedWords(marks: readonly Mark[]): string | null {
   return names.length === 0 ? null : MARK_COPY.finished(listInWords(names), names.length);
 }
 
+/**
+ * The room a workout is done in, as the latest read has it, else as it was last read: one that has
+ * ended and gone, or given way to a newer one, stays. Never another room's people.
+ */
+export function lastRead(
+  kept: Room | null,
+  read: Room | null | undefined,
+  roomId: string,
+): Room | null {
+  if (read && read.id === roomId) return read;
+  return kept?.id === roomId ? kept : null;
+}
+
 export const mineIn = (room: Room): RoomPerson | null =>
   room.people.find((person) => person.member.you) ?? null;
 
@@ -113,6 +126,34 @@ export function canLeave(room: Room): boolean {
   );
 }
 
+/** The keys at the foot of the room's page: none for a workout that cannot be shown. */
+export function keysOf(room: Room, phase: Phase, begin: Begin['kind']) {
+  const shown = room.content !== null;
+  return {
+    join: shown && phase === 'joinable',
+    start: shown && canStart(room),
+    /** Begin it now, over the workout under way. */
+    now: begin === 'ask',
+    /** Back to the workout this room began. */
+    back: begin === 'running',
+  };
+}
+
+/** A read's room; a "no room" from before this screen asked may be out of date, so not read yet. */
+export function readSoFar(
+  kept: Room | null | undefined,
+  asked: boolean,
+): Room | null | undefined {
+  return kept === null && !asked ? undefined : kept;
+}
+
+/**
+ * The server has this person in it, still on their way, and the phone does not hold it: another
+ * launch joined it. One they have finished never takes the place of a room still under way.
+ */
+export const adopts = (room: Room, link: RoomLink | null): boolean =>
+  canLeave(room) && link?.roomId !== room.id;
+
 export type Begin =
   /** Not this phone's to begin: not in it, not started, or already at its end. */
   | Readonly<{ kind: 'none' }>
@@ -135,28 +176,32 @@ export type BeginInput = Readonly<{
   now: number;
 }>;
 
+const NOT_TO_BEGIN: Begin = Object.freeze({ kind: 'none' });
+
 /** Where a room that has started has got to for this phone, before its own player has begun. */
 function beginNow(input: BeginInput, link: RoomLink, phase: 'countdown' | 'going'): Begin {
   const { room, player, offset, now } = input;
   const startsLocal = onPhoneClock(room.startsAt ?? room.now, offset);
   // an old read of a room that has ended since starts nothing
-  if (now - startsLocal > ROOM_MOST_MS) return { kind: 'none' };
+  if (now - startsLocal > ROOM_MOST_MS) return NOT_TO_BEGIN;
   if (phase === 'countdown') return { kind: 'wait', startsLocal };
   if (player !== null && player.startedAt !== link.replaces) return { kind: 'ask', other: player };
   return { kind: 'begin', at: beginAt(startsLocal, now) };
 }
 
+/** What became of the room's player, once it has been begun on this phone. */
+function begun(startedAt: number, link: RoomLink, player: Player | null): Begin {
+  if (player?.startedAt === startedAt) return { kind: 'running' };
+  return { kind: link.last?.state === 'done' ? 'finished' : 'put_away' };
+}
+
 export function beginOf(input: BeginInput): Begin {
   const { room, link, player, offset, now } = input;
-  if (link === null || link.roomId !== room.id) return { kind: 'none' };
-  if (link.startedAt !== null) {
-    if (player?.startedAt === link.startedAt) return { kind: 'running' };
-    return { kind: link.last?.state === 'done' ? 'finished' : 'put_away' };
-  }
+  if (link === null || link.roomId !== room.id) return NOT_TO_BEGIN;
+  if (link.startedAt !== null) return begun(link.startedAt, link, player);
   const phase = phaseOf(room, offset, now);
-  if ((phase !== 'countdown' && phase !== 'going') || room.content === null)
-    return { kind: 'none' };
-  return beginNow(input, link, phase);
+  if (phase !== 'countdown' && phase !== 'going') return NOT_TO_BEGIN;
+  return room.content === null ? NOT_TO_BEGIN : beginNow(input, link, phase);
 }
 
 /** The server's own code for a refusal. */
@@ -169,10 +214,11 @@ export function roomRefusalWords(error: unknown): string {
   return (code === undefined ? undefined : ROOM_REFUSALS[code]) ?? userMessage(error);
 }
 
-/** Today's line about the group's room. */
-export function todayWords(room: TogetherToday): string {
+/** Today's line about the group's room; `inIt` once this phone is in it. */
+export function todayWords(room: TogetherToday, inIt = false): string {
   const workout = room.title ?? TODAY_ROOM_COPY.aWorkout;
   if (room.by?.you) return TODAY_ROOM_COPY.yours(workout);
+  if (inIt) return TODAY_ROOM_COPY.inIt(workout);
   const name = room.by?.displayName;
   if (room.state === 'waiting') {
     return name === undefined

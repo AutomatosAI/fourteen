@@ -1,21 +1,25 @@
 // Who is drawn and in what order, what a phone may do with a room, and when its player begins.
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import examples from '../../../server/contract/together.json';
 import { ApiError } from '../../api/errors';
 import { WorkoutSchema } from '../../book/content';
 import { startPlayer } from '../../workouts/player';
 import { finishersOf, stillGoing } from '../finishers';
-import { newLink, liveLink, LINK_MOST_MS, LinkSchema, type RoomLink } from '../link';
+import { keptWhileLive, newLink, liveLink, LINK_MOST_MS, LinkSchema, type RoomLink } from '../link';
 import {
+  adopts,
   beginOf,
   canLeave,
   canStart,
   finishedWords,
   JOIN_LATE_MS,
+  keysOf,
+  lastRead,
   marksOf,
   phaseOf,
+  readSoFar,
   ROOM_MOST_MS,
   roomRefusalWords,
   todayWords,
@@ -107,6 +111,35 @@ describe('what this phone may do', () => {
   });
 });
 
+describe('the keys at the foot', () => {
+  const none = { join: false, start: false, now: false, back: false };
+
+  it('offers Join to one who is not in, and Start to the one who may', () => {
+    expect(keysOf(without(waiting), 'joinable', 'none')).toEqual({ ...none, join: true });
+    const mine = { ...waiting, by: { memberId: 'm', displayName: 'Ann', you: true } };
+    expect(keysOf(mine, 'waiting', 'none')).toEqual({ ...none, start: true });
+    expect(keysOf(waiting, 'waiting', 'none')).toEqual(none);
+  });
+
+  it('offers the way back to a workout begun, and to begin one held for another', () => {
+    expect(keysOf(going, 'going', 'running')).toEqual({ ...none, back: true });
+    expect(keysOf(going, 'going', 'ask')).toEqual({ ...none, now: true });
+  });
+
+  it('offers nobody a workout that cannot be shown', () => {
+    expect(keysOf({ ...without(waiting), content: null }, 'joinable', 'none')).toEqual(none);
+  });
+});
+
+describe('what a screen has read', () => {
+  it('takes “no room” from before it asked as not read yet', () => {
+    expect(readSoFar(null, false)).toBeUndefined();
+    expect(readSoFar(null, true)).toBeNull();
+    expect(readSoFar(going, false)).toBe(going);
+    expect(readSoFar(undefined, true)).toBeUndefined();
+  });
+});
+
 describe('when the player begins', () => {
   const begin = (from: Room, now: number, change: Partial<RoomLink> = {}, player = null) =>
     beginOf({ room: from, link: { ...link, ...change }, player, offset: OFFSET, now });
@@ -167,7 +200,7 @@ describe('the words', () => {
     const today = examples.today.flatMap((each) =>
       each === null ? [] : [TogetherTodaySchema.parse(each)],
     );
-    expect(today.map(todayWords)).toEqual([
+    expect(today.map((each) => todayWords(each))).toEqual([
       'Tom is about to start Full body 20. Join in?',
       'Full body 20 has started. Join in?',
     ]);
@@ -177,6 +210,12 @@ describe('the words', () => {
     );
   });
 
+  it('does not ask a person already in the room to join it', () => {
+    const tom = { memberId: 'm', displayName: 'Tom', you: false };
+    const open = { id: 'r', by: tom, title: 'Full body 20', state: 'waiting' } as const;
+    expect(todayWords(open, true)).toBe('You’re in the room for Full body 20.');
+  });
+
   it('says where the room has got to, and who wrote the workout', () => {
     expect(statusWords(waiting, 'joinable', 'none')).toBe('Waiting for Tom to start it.');
     expect(statusWords(going, 'going', 'put_away')).toBe(ROOM_COPY.putAway);
@@ -184,6 +223,62 @@ describe('the words', () => {
     expect(statusWords(going, 'too_late', 'none')).toBe(ROOM_COPY.tooLate);
     expect(writerWords(waiting)).toBe('Written by AI · Trainer');
     expect(writerWords(room('ownWords'))).toBeNull();
+  });
+});
+
+describe('a room taken up by the phone', () => {
+  it('is one the server has the person in and on their way, that the phone does not hold', () => {
+    expect(adopts(going, null)).toBe(true);
+    expect(adopts(going, { ...link, roomId: 'another' })).toBe(true);
+    expect(adopts(going, { ...link, roomId: going.id })).toBe(false);
+    expect(adopts(without(going), null)).toBe(false);
+    expect(adopts(over, null)).toBe(false);
+  });
+
+  it('never takes the place of a room under way once the person has finished this one', () => {
+    const finished: Room = {
+      ...going,
+      people: going.people.map((person) =>
+        person.member.you ? { ...person, state: 'done', minutes: 12 } : person,
+      ),
+    };
+    expect(adopts(finished, { ...link, roomId: 'the one running' })).toBe(false);
+  });
+});
+
+describe('a room that ends while its workout is under way', () => {
+  it('stays as it was last read, when there is none or a newer one in its place', () => {
+    expect(lastRead(going, null, going.id)).toBe(going);
+    expect(lastRead(going, undefined, going.id)).toBe(going);
+    expect(lastRead(going, { ...waiting, id: 'newer' }, going.id)).toBe(going);
+  });
+
+  it('shows its end when the read says it is over', () => {
+    expect(lastRead(going, over, over.id)).toBe(over);
+  });
+
+  it('never shows another room’s people', () => {
+    expect(lastRead(null, going, 'another')).toBeNull();
+    expect(lastRead(going, null, 'another')).toBeNull();
+  });
+});
+
+describe('what a call leaves on the phone', () => {
+  it('keeps the answer while the session is the one it was asked in', async () => {
+    const keep = vi.fn();
+    expect(await keptWhileLive(() => true, async () => 'room', keep)).toBe(true);
+    expect(keep).toHaveBeenCalledWith('room');
+  });
+
+  it('keeps nothing when the person left while it was on its way', async () => {
+    let live = true;
+    const keep = vi.fn();
+    const call = async () => {
+      live = false;
+      return 'room';
+    };
+    expect(await keptWhileLive(() => live, call, keep)).toBe(false);
+    expect(keep).not.toHaveBeenCalled();
   });
 });
 

@@ -44,7 +44,7 @@ export function RoomFinish({ room, stale }: Readonly<{ room: Room; stale: boolea
         )}
         {stale ? (
           <Text level={NOTE_LEVEL} tone="muted">
-            {ROOM_COPY.noSignal}
+            {ROOM_COPY.lastRead}
           </Text>
         ) : null}
       </View>

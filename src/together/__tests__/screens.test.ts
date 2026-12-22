@@ -11,7 +11,7 @@ const src = (file: string) => readFileSync(path.join(__dirname, '..', '..', file
 describe('training together on the screens', () => {
   it('asks for the wording first, at the button and at Join', () => {
     expect(src('together/TrainTogether.tsx')).toContain('more.first(begin)');
-    expect(src('together/TrainTogether.tsx')).toContain('isSharedRefusal(error)');
+    expect(src('together/use-open-room.ts')).toContain('isSharedRefusal(error)');
     expect(src('together/RoomFoot.tsx')).toContain('more.first(join)');
     expect(src('together/use-room-actions.ts')).toContain('isSharedRefusal(error)');
   });
@@ -33,5 +33,12 @@ describe('training together on the screens', () => {
 
   it('reports the room', () => {
     expect(src('together/RoomScreen.tsx')).toContain("kind: 'together', roomId: room.id");
+  });
+
+  it('writes nothing of a room for a session that has been left', () => {
+    for (const file of ['together/use-open-room.ts', 'together/use-room-actions.ts']) {
+      expect(src(file)).toContain('keptWhileLive(');
+      expect(src(file)).toContain('liveNow()');
+    }
   });
 });

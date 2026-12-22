@@ -62,7 +62,12 @@ export function useRoomLive(
   const [state, dispatch] = useReducer(nextLive, LIVE_CLOSED);
   const changed = useRef(onChanged);
   changed.current = onChanged;
-  useEffect(() => dispatch({ type: id === null ? 'hide' : 'show' }), [id]);
+  // each room is shown afresh: a refusal of the one before says nothing of this one
+  useEffect(() => {
+    if (id === null) return undefined;
+    dispatch({ type: 'show' });
+    return () => dispatch({ type: 'hide' });
+  }, [id]);
   const streaming = isStreaming(state) && id !== null;
   const { status, failures, opens } = state;
   useEffect(() => {

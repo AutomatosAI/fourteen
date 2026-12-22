@@ -13,6 +13,12 @@ export const READ_GAP_MS = 2_000;
 export const READ_WITHOUT_STREAM_MS = 5_000;
 export const READ_BESIDE_STREAM_MS = 60_000;
 
+/** How often a room is read on the clock; not at all off screen. */
+export function readEvery(on: boolean, up: boolean): number | false {
+  if (!on) return false;
+  return up ? READ_BESIDE_STREAM_MS : READ_WITHOUT_STREAM_MS;
+}
+
 export async function readRoomLive(
   client: Pick<ApiClient, 'stream'>,
   input: Readonly<{ id: string; signal: AbortSignal; onOpen: () => void; onChanged: () => void }>,

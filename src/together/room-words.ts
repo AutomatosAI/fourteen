@@ -11,25 +11,19 @@ function waitingWords(room: Room): string {
   return room.by.you ? ROOM_COPY.waitingYou : ROOM_COPY.waitingFor(room.by.displayName);
 }
 
+/** Where things stand, by the part of the room; anything else has started. */
+const PHASE_WORDS: Readonly<Partial<Record<Phase, string>>> = Object.freeze({
+  too_late: ROOM_COPY.tooLate,
+  countdown: ROOM_COPY.countingDown,
+  ended_mine: ROOM_COPY.finishedIt,
+  over: ROOM_COPY.over,
+});
+
 export function statusWords(room: Room, phase: Phase, begin: Begin['kind']): string {
   if (phase === 'going' && begin === 'put_away') return ROOM_COPY.putAway;
   if (phase === 'going' && begin === 'finished') return ROOM_COPY.finishedIt;
-  switch (phase) {
-    case 'waiting':
-      return waitingWords(room);
-    case 'joinable':
-      return room.state === 'waiting' ? waitingWords(room) : ROOM_COPY.begun;
-    case 'too_late':
-      return ROOM_COPY.tooLate;
-    case 'countdown':
-      return ROOM_COPY.countingDown;
-    case 'ended_mine':
-      return ROOM_COPY.finishedIt;
-    case 'over':
-      return ROOM_COPY.over;
-    default:
-      return ROOM_COPY.begun;
-  }
+  const waiting = phase === 'waiting' || (phase === 'joinable' && room.state === 'waiting');
+  return waiting ? waitingWords(room) : (PHASE_WORDS[phase] ?? ROOM_COPY.begun);
 }
 
 /** A coach's words carry the AI caption; the app's own say so; a person's say nothing. */

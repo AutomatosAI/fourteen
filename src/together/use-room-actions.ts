@@ -1,19 +1,20 @@
 // What the room's page does: join, start everyone, leave. A refusal says why and the room is read
-// again; a join refused for want of the wording shows its lines. Join keeps the room on the phone
-// (link.ts), with the workout the person agreed to put away for it.
+// again; a join refused for want of the wording shows its lines. An answer that arrives after the
+// person has left the app's session writes nothing (link.ts keptWhileLive).
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 
-import { queryKeys } from '../api/query-keys';
 import { isSharedRefusal } from '../consent/MoreFirst';
 import { useGroupClient } from '../group/use-on-screen';
 import { useOneAtATime } from '../lib/one-at-a-time';
+import { liveNow } from '../session/generation';
 import { useToast } from '../ui';
 import { joinRoom, leaveRoom, startRoom } from './api';
-import { newLink } from './link';
+import { keptWhileLive } from './link';
 import { roomRefusalWords } from './room-view';
 import type { Room } from './schemas';
-import { readLink, writeLink } from './use-link';
+import { useKeepRoom } from './use-keep-room';
+import { readLink } from './use-link';
 
 type Ports = Readonly<{
   groupId: string;
@@ -24,13 +25,12 @@ type Ports = Readonly<{
   left: () => void;
 }>;
 
-export function useRoomActions({ groupId, room, ask, refetch, left }: Ports) {
-  const { client, groupId: scoped } = useGroupClient(groupId);
-  const queryClient = useQueryClient();
+/** One call at a time, its refusal said. */
+function useSend({ ask, refetch }: Pick<Ports, 'ask' | 'refetch'>) {
   const toast = useToast();
   const once = useOneAtATime();
-  const action = useMutation({ mutationFn: (run: () => Promise<void>) => run() });
-  const send = (run: () => Promise<void>, again: () => void) =>
+  const action = useMutation({ mutationFn: (run: () => Promise<unknown>) => run() });
+  const send = (run: () => Promise<unknown>, again: () => void) =>
     once((settled) =>
       action.mutate(run, {
         onError: (error) => {
@@ -41,27 +41,37 @@ export function useRoomActions({ groupId, room, ask, refetch, left }: Ports) {
         onSettled: settled,
       }),
     );
+  return { send, busy: action.isPending };
+}
+
+export function useRoomActions({ groupId, room, ask, refetch, left }: Ports) {
+  const { client, groupId: scoped } = useGroupClient(groupId);
+  const keep = useKeepRoom(scoped);
+  const { send, busy } = useSend({ ask, refetch });
   const join = (replaces: number | null): void =>
     send(
-      async () => {
-        const joined = await joinRoom(client, room.id);
-        const link = { roomId: joined.id, groupId: scoped, replaces, mine: null };
-        writeLink(newLink(link, Date.now()));
-        queryClient.setQueryData(queryKeys.together(scoped), { together: joined });
-      },
+      () =>
+        keptWhileLive(
+          liveNow(),
+          () => joinRoom(client, room.id),
+          (joined) => keep.entered(joined, { replaces, mine: null }),
+        ),
       () => join(replaces),
     );
   const startAll = (): void =>
-    send(async () => {
-      await startRoom(client, room.id);
-      refetch();
-    }, startAll);
+    send(() => keptWhileLive(liveNow(), () => startRoom(client, room.id), refetch), startAll);
   const leave = (): void =>
-    send(async () => {
-      await leaveRoom(client, room.id);
-      if (readLink()?.roomId === room.id) writeLink(null);
-      refetch();
-      left();
-    }, leave);
-  return { join, startAll, leave, busy: action.isPending };
+    send(
+      () =>
+        keptWhileLive(
+          liveNow(),
+          () => leaveRoom(client, room.id),
+          () => {
+            keep.left(readLink()?.roomId === room.id);
+            left();
+          },
+        ),
+      leave,
+    );
+  return { join, startAll, leave, busy };
 }

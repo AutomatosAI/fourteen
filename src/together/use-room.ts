@@ -9,7 +9,8 @@ import { queryKeys } from '../api/query-keys';
 import { useGroupClient } from '../group/use-on-screen';
 import { readRoom } from './api';
 import { nextOffset } from './clock';
-import { READ_BESIDE_STREAM_MS, READ_WITHOUT_STREAM_MS } from './live';
+import { readEvery } from './live';
+import { readSoFar } from './room-view';
 import type { Room } from './schemas';
 import { useRoomLive } from './use-room-live';
 
@@ -32,10 +33,10 @@ export function useRoom(groupId: string | null, on: boolean): FollowedRoom {
     enabled: groupId !== null,
     retry: false,
     staleTime: 0,
-    refetchInterval: () =>
-      on ? (up.current ? READ_BESIDE_STREAM_MS : READ_WITHOUT_STREAM_MS) : false,
+    refetchInterval: () => readEvery(on, up.current),
   });
-  const room = groupId === null ? undefined : query.data?.together;
+  const kept = groupId === null ? undefined : query.data?.together;
+  const room = readSoFar(kept, query.isFetchedAfterMount);
   const { refetch } = query;
   const again = useCallback(() => void refetch(), [refetch]);
   const streamed = on && room !== undefined && room !== null && room.state !== 'over';

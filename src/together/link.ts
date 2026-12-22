@@ -5,6 +5,7 @@
 
 import { z } from 'zod';
 
+import type { Live } from '../session/generation';
 import { CheckInTypeSchema } from '../today/schemas';
 import { ProgrammeSessionSchema } from '../workouts/player';
 import { PERSON_STATES } from './schemas';
@@ -55,4 +56,19 @@ export function newLink(
 /** The link while it can still be about a room. */
 export function liveLink(link: RoomLink | null, now: number): RoomLink | null {
   return link === null || now - link.joinedAt > LINK_MOST_MS ? null : link;
+}
+
+/**
+ * A call's answer is kept only while the session it was asked in is still the phone's: one that
+ * arrives after the person left writes nothing into the cleared phone. False when nothing was kept.
+ */
+export async function keptWhileLive<T>(
+  live: Live,
+  call: () => Promise<T>,
+  keep: (answer: T) => void,
+): Promise<boolean> {
+  const answer = await call();
+  if (!live()) return false;
+  keep(answer);
+  return true;
 }

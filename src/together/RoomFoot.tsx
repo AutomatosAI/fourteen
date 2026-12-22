@@ -12,7 +12,7 @@ import { Button, Text } from '../ui';
 import { PlayerFoot } from '../workouts/PlayerFoot';
 import { BIG_BUTTON } from '../workouts/layout';
 import { usePlayer } from '../workouts/use-player';
-import { canStart, type Begin, type Phase } from './room-view';
+import { keysOf, type Begin, type Phase } from './room-view';
 import type { Room } from './schemas';
 import { JOIN_LINE, ROOM_COPY, TOGETHER_WORDING_COPY } from './strings';
 import { replaceWords, ReplaceSheet } from './TrainTogether';
@@ -43,14 +43,11 @@ const BIG = { fullWidth: true, minHeight: BIG_BUTTON } as const;
 /** The bar and its keys; no bar when there is nothing to press. */
 function Keys({ room, phase, begin, busy, onJoin, onStart, onBegin }: KeysProps) {
   const router = useRouter();
-  const held = room.content === null;
-  const joinable = phase === 'joinable' && !held;
-  const starts = canStart(room) && !held;
-  const running = begin.kind === 'running';
-  if (![joinable, starts, running, begin.kind === 'ask'].includes(true)) return null;
+  const keys = keysOf(room, phase, begin.kind);
+  if (!Object.values(keys).includes(true)) return null;
   return (
     <PlayerFoot>
-      {joinable ? (
+      {keys.join ? (
         <>
           <Text level={4} tone="muted">
             {JOIN_LINE}
@@ -58,14 +55,14 @@ function Keys({ room, phase, begin, busy, onJoin, onStart, onBegin }: KeysProps)
           <Button label={ROOM_COPY.join} busy={busy} onPress={onJoin} {...BIG} />
         </>
       ) : null}
-      {starts ? <Button label={ROOM_COPY.startAll} busy={busy} onPress={onStart} {...BIG} /> : null}
-      {begin.kind === 'ask' ? (
-        <Button label={ROOM_COPY.beginNow} onPress={onBegin} {...BIG} />
+      {keys.start ? (
+        <Button label={ROOM_COPY.startAll} busy={busy} onPress={onStart} {...BIG} />
       ) : null}
-      {running ? (
+      {keys.now ? <Button label={ROOM_COPY.beginNow} onPress={onBegin} {...BIG} /> : null}
+      {keys.back ? (
         <Button
           label={ROOM_COPY.carryOn}
-          onPress={() => router.push(routes.workoutPlayer)}
+          onPress={() => router.dismissTo(routes.workoutPlayer)}
           {...BIG}
         />
       ) : null}
@@ -109,8 +106,8 @@ export function RoomFoot({ room, groupId, phase, begin, refetch, left }: RoomFoo
 /** Leave, while the person is in a room that goes on. */
 export function LeaveRoom(props: Omit<RoomFootProps, 'phase' | 'begin'>) {
   const { room, groupId, refetch, left } = props;
-  const more = useMoreFirst(SHARED_WORDING);
-  const actions = useRoomActions({ groupId, room, ask: more.ask, refetch, left });
+  // leaving needs no wording, so there is nothing to ask
+  const actions = useRoomActions({ groupId, room, ask: () => undefined, refetch, left });
   return (
     <Button label={ROOM_COPY.leave} variant="ghost" busy={actions.busy} onPress={actions.leave} />
   );

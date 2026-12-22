@@ -12,7 +12,7 @@ export const JOIN_LINE = 'The others see which move you’re on and when you fin
 /** Under Start on a workout's page. */
 export const TOGETHER_START_COPY = Object.freeze({
   open: (group: string) => `Train together · ${group}`,
-  openSaid: (group: string) => `Train together with ${group}`,
+  openSaid: (group: string, workout: string) => `Train together with ${group}: ${workout}`,
   change: 'Change group',
   changeSaid: (group: string) => `Change group, now ${group}`,
   groupsTitle: 'Train together with',
@@ -54,6 +54,7 @@ export const ROOM_COPY = Object.freeze({
   report: 'Report this',
   held: 'This workout can’t be shown.',
   noSignal: 'No signal. Your workout carries on.',
+  lastRead: 'No signal. This is the room as it was last read.',
   cameIn: (names: string) => `In the room: ${names}`,
 });
 
@@ -99,6 +100,7 @@ export const TODAY_ROOM_COPY = Object.freeze({
   waiting: (name: string, workout: string) => `${name} is about to start ${workout}. Join in?`,
   going: (name: string, workout: string) => `${name} has started ${workout}. Join in?`,
   yours: (workout: string) => `Your room for ${workout} is open.`,
+  inIt: (workout: string) => `You’re in the room for ${workout}.`,
   waitingSomeone: (workout: string) => `${workout} is about to start. Join in?`,
   goingSomeone: (workout: string) => `${workout} has started. Join in?`,
   aWorkout: 'a workout',
