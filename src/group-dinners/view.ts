@@ -2,7 +2,9 @@
 // `content.shopping`: an aisle at a time in the order a shop is walked, and in an aisle as the server
 // gave it. Who may take a thing off or take the dinners back is the contract's. Pure.
 
+import { LIVE_POLL_MS, POLL_MS } from '../chat/poll';
 import { AISLES, itemWords, type Aisle } from '../dinners/content';
+import type { Weeks } from '../dinners/week';
 import type { MemberRef } from '../group/member-ref';
 import type { GroupDinners, ListItem } from './schemas';
 import { GROUP_LIST_COPY, GROUP_DINNERS_CARD_COPY } from './strings';
@@ -71,4 +73,33 @@ export function cardOf(dinners: GroupDinners): string | null {
   const { by, list } = dinners;
   const who = by.you ? GROUP_LIST_COPY.you : by.displayName;
   return GROUP_DINNERS_CARD_COPY.line(who, tickedIn(list), list.length);
+}
+
+export type PlaceWeek = Readonly<{
+  week: string;
+  title: string;
+  /** Undefined while the week is not read yet. */
+  dinners: GroupDinners | undefined;
+}>;
+
+/** The one row the Group place gives the dinners, over the chat: the first week that has some. */
+export function placeRowOf(
+  weeks: readonly PlaceWeek[],
+): Readonly<{ week: string; title: string; summary: string }> | null {
+  for (const { week, title, dinners } of weeks) {
+    const summary = dinners === undefined ? null : cardOf(dinners);
+    if (summary !== null) return { week, title, summary };
+  }
+  return null;
+}
+
+/** How often the week on screen is read, false for not at all: as the chat reads its timeline. */
+export function readEvery(onScreen: boolean, streamUp: boolean): number | false {
+  if (!onScreen) return false;
+  return streamUp ? LIVE_POLL_MS : POLL_MS;
+}
+
+/** Dinners are planned for this week or the next one only. */
+export function mayPlan(week: string, { current, next }: Weeks): boolean {
+  return week === current || week === next;
 }

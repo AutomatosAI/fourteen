@@ -5,8 +5,9 @@
 
 import X from 'lucide-react-native/icons/x';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { userMessage } from '../api/errors';
 import { MoreFirstSheet, useMoreFirst } from '../consent/MoreFirst';
 import { SHARED_WORDING } from '../consent/late-wordings';
 import { itemWords } from '../dinners/content';
@@ -18,7 +19,6 @@ import { useGroup } from '../group/use-group';
 import { useGroupClient, useMyGroups } from '../group/use-on-screen';
 import { useTokens } from '../styles/theme';
 import { Card, IconButton, Text, useAnnounce, useToast } from '../ui';
-import { userMessage } from '../api/errors';
 import { AddThing } from './AddThing';
 import { overlaid } from './outbox';
 import type { ListItem } from './schemas';
@@ -26,6 +26,9 @@ import { GROUP_DINNERS_WORDING_COPY, GROUP_LIST_COPY } from './strings';
 import { useTakeOff } from './use-list-changes';
 import { useListTicks, type ListTicks } from './use-ticks';
 import { aislesOf, mayTakeOff, rowLabel, tickedIn, type Standing } from './view';
+
+/** The room a row's words keep at the usual text size before the take-off key moves under them. */
+const WORDS_LEAST = 180;
 
 /** The person as a tick names them, before the server has said so. */
 function useYou(): MemberRef | null {
@@ -43,10 +46,13 @@ type RowProps = Readonly<{
 
 function Row({ item, waiting, onToggle, onTakeOff }: RowProps) {
   const { spacing } = useTokens();
+  const { fontScale } = useWindowDimensions();
   const member = item.ticked?.member ?? null;
+  // on a narrow phone at a large text size the key to take it off goes under the words
+  const words = { flexBasis: WORDS_LEAST * Math.max(fontScale, 1) };
   return (
-    <View style={[styles.row, { gap: spacing.space2 }]}>
-      <View style={styles.grow}>
+    <View style={[styles.row, { columnGap: spacing.space2 }]}>
+      <View style={[styles.grow, words]}>
         <TickRow
           item={{ words: itemWords(item) }}
           ticked={item.ticked !== null}
@@ -116,7 +122,7 @@ export function GroupList({ week, items, shared, freshAt, stale }: GroupListProp
   const more = useMoreFirst(SHARED_WORDING);
   const list = overlaid(items, ticks.waiting, useYou());
   const count = SHOPPING_COPY.count(tickedIn(list), list.length);
-  const unsent = ticks.waiting.size > 0 && (stale || ticks.ended !== 'done');
+  const unsent = ticks.waiting.size > 0 && (stale || ticks.ended === 'kept');
   const { ended, flush } = ticks;
   const { ask } = more;
   // the server wants the wording before it takes what waits: asked for, then sent
@@ -154,6 +160,6 @@ export function GroupList({ week, items, shared, freshAt, stale }: GroupListProp
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center' },
-  grow: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' },
+  grow: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
 });

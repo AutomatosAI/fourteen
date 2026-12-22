@@ -6,9 +6,9 @@ import { focusManager } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
-import { LIVE_POLL_MS, POLL_MS } from '../chat/poll';
 import { useLive } from '../chat/use-live';
 import { useGroupDinners } from './use-group-dinners';
+import { readEvery } from './view';
 
 /** True while this screen is on top and the app is in front. */
 function useOnScreen(): boolean {
@@ -27,7 +27,7 @@ function useOnScreen(): boolean {
 export function useLiveWeek(week: string) {
   const onScreen = useOnScreen();
   const [up, setUp] = useState(false);
-  const query = useGroupDinners(week, onScreen && (up ? LIVE_POLL_MS : POLL_MS));
+  const query = useGroupDinners(week, readEvery(onScreen, up));
   const { refetch } = query;
   const live = useLive(onScreen, () => void refetch());
   useEffect(() => setUp(live.up), [live.up]);

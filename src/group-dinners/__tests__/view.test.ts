@@ -3,8 +3,20 @@
 import { describe, expect, it } from 'vitest';
 
 import examples from '../../../server/contract/group-dinners.json';
+import { LIVE_POLL_MS, POLL_MS } from '../../chat/poll';
 import { GroupDinnersSchema, type ListItem } from '../schemas';
-import { aislesOf, cardOf, mayReport, mayTakeBack, mayTakeOff, rowLabel, withItem } from '../view';
+import {
+  aislesOf,
+  cardOf,
+  mayReport,
+  mayTakeBack,
+  mayTakeOff,
+  mayPlan,
+  placeRowOf,
+  readEvery,
+  rowLabel,
+  withItem,
+} from '../view';
 
 const read = GroupDinnersSchema.parse(examples.answer);
 if (read.kind !== 'shared') throw new Error('not read');
@@ -72,5 +84,34 @@ describe('the group’s list', () => {
     expect(cardOf({ ...read, by: { ...by, you: true } })).toBe('Shared by you · 3 of 6 ticked');
     expect(cardOf({ kind: 'none' })).toBeNull();
     expect(cardOf({ kind: 'held', id: 'd-1' })).toBeNull();
+  });
+
+  it('takes one row above the chat: this week’s, or next week’s when this week has none', () => {
+    const current = { week: '2027-02-01', title: 'This week’s dinners', dinners: read };
+    const next = { week: '2027-02-08', title: 'Next week’s dinners', dinners: read };
+    expect(placeRowOf([current, next])).toMatchObject({ week: '2027-02-01' });
+    expect(placeRowOf([{ ...current, dinners: { kind: 'none' } }, next])).toEqual({
+      week: '2027-02-08',
+      title: 'Next week’s dinners',
+      summary: 'Shared by Sam · 3 of 6 ticked',
+    });
+    expect(placeRowOf([{ ...current, dinners: undefined }])).toBeNull();
+  });
+});
+
+describe('the week on screen', () => {
+  it('is read every five seconds with no stream, once a minute with one, not off screen', () => {
+    expect(POLL_MS).toBe(5000);
+    expect(readEvery(true, false)).toBe(POLL_MS);
+    expect(readEvery(true, true)).toBe(LIVE_POLL_MS);
+    expect(readEvery(false, false)).toBe(false);
+    expect(readEvery(false, true)).toBe(false);
+  });
+
+  it('offers to plan this week or next, never a week that has passed', () => {
+    const weeks = { current: '2027-02-08', next: '2027-02-15' };
+    expect(mayPlan('2027-02-08', weeks)).toBe(true);
+    expect(mayPlan('2027-02-15', weeks)).toBe(true);
+    expect(mayPlan('2027-02-01', weeks)).toBe(false);
   });
 });

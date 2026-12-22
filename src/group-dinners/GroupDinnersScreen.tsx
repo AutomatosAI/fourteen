@@ -22,8 +22,16 @@ import { SharedWeek } from './SharedWeek';
 import { GROUP_WEEK_COPY } from './strings';
 import { useGroupDinnersOffered, useGroupWeeks } from './use-group-dinners';
 import { useLiveWeek } from './use-live-week';
+import { mayPlan } from './view';
 
-function Week({ week, today }: Readonly<{ week: string; today: string }>) {
+type WeekProps = Readonly<{
+  week: string;
+  today: string;
+  /** This week or next: the person may still plan dinners for it. */
+  plannable: boolean;
+}>;
+
+function Week({ week, today, plannable }: WeekProps) {
   const { spacing } = useTokens();
   const router = useRouter();
   const query = useLiveWeek(week);
@@ -46,13 +54,18 @@ function Week({ week, today }: Readonly<{ week: string; today: string }>) {
         </>
       ) : (
         <View style={{ gap: spacing.space3 }}>
-          <EmptyState title={GROUP_WEEK_COPY.none} message={GROUP_WEEK_COPY.noneLine} />
-          <Button
-            label={GROUP_WEEK_COPY.plan}
-            variant="outline"
-            onPress={() => router.push(dinnersPath(week))}
-            fullWidth
+          <EmptyState
+            title={GROUP_WEEK_COPY.none}
+            message={plannable ? GROUP_WEEK_COPY.noneLine : undefined}
           />
+          {plannable ? (
+            <Button
+              label={GROUP_WEEK_COPY.plan}
+              variant="outline"
+              onPress={() => router.push(dinnersPath(week))}
+              fullWidth
+            />
+          ) : null}
         </View>
       )}
     </View>
@@ -65,6 +78,7 @@ function PickWeek({ named }: { readonly named: string | null }) {
   const group = useMyGroups().onScreen;
   const [picked, setPicked] = useState<string | null>(named);
   const week = picked ?? current;
+  const plannable = mayPlan(week, { current, next });
   const options = [
     { value: current, label: DINNERS_COPY.thisWeek },
     { value: next, label: DINNERS_COPY.nextWeek },
@@ -76,7 +90,7 @@ function PickWeek({ named }: { readonly named: string | null }) {
           {group.name}
         </Text>
       )}
-      {week === current || week === next ? (
+      {plannable ? (
         <SegmentedControl
           options={options}
           value={week}
@@ -84,7 +98,7 @@ function PickWeek({ named }: { readonly named: string | null }) {
           accessibilityLabel={GROUP_WEEK_COPY.whichWeek}
         />
       ) : null}
-      <Week key={`${group?.id} ${week}`} week={week} today={today} />
+      <Week key={`${group?.id} ${week}`} week={week} today={today} plannable={plannable} />
     </View>
   );
 }
