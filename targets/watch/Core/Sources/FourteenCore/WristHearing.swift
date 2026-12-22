@@ -191,7 +191,8 @@ extension Heard {
   func settled(from before: Wrist, at now: Moment, in zone: TimeZone) -> Heard {
     let wasGoing = before.underway.map { $0.player.finishedAt == nil } ?? false
     let isGone = wasGoing && before.underway?.run != wrist.underway?.run
-    let isRenewed = before.context(at: now, in: zone) != wrist.context(at: now, in: zone)
+    // against what was given, not what would be now: a workout put away by the clock left it too
+    let isRenewed = before.given != wrist.context(at: now, in: zone)
     let ended: [WristTask] = isGone ? [.endWorkout] : []
     let renewed: [WristTask] = isRenewed ? [.renewContext] : []
     var next = self

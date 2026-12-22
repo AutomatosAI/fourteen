@@ -208,10 +208,19 @@ final class UnderwayTests: XCTestCase {
 
   func testAFinishedStateStaysInTheContextForItsDay() throws {
     let end = now + 25 * MadeUp.minute
+    let nextDay = now + 6 * MadeUp.hour
     let finished = try XCTUnwrap(try MadeUp.training().tapped(.finish, at: end, in: zone).heard).wrist
     let state = try XCTUnwrap(finished.underway?.state)
     let holds = LinkBody.held(HeldBody(workouts: [MadeUp.legs, MadeUp.arms]))
     XCTAssertEqual(finished.context(at: now + 5 * MadeUp.hour, in: zone), [holds, .state(state)])
-    XCTAssertEqual(finished.context(at: now + 6 * MadeUp.hour, in: zone), [holds])
+    XCTAssertEqual(
+      finished.context(at: nextDay, in: zone), [holds, .state(state)], "it is still to be told")
+    let told = try XCTUnwrap(
+      finished.tellingFinish(saved: true, id: "fact-of-tom-00000001", at: end, in: zone)).wrist
+    XCTAssertEqual(told.context(at: now + 5 * MadeUp.hour, in: zone), [holds, .state(state)])
+    let after = told.ticked(at: nextDay, in: zone)
+    XCTAssertEqual(after.wrist.context(at: nextDay, in: zone), [holds])
+    XCTAssertEqual(after.tasks, [.renewContext], "the day being over is a change to hand over")
+    XCTAssertEqual(after.wrist.ticked(at: nextDay, in: zone).tasks, [], "once")
   }
 }

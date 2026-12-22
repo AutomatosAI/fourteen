@@ -67,11 +67,12 @@ struct Wrist: Equatable {
     return live?.player.finishedAt == nil ? live : nil
   }
 
-  /** What is left once what was kept too long is gone: a workout left alone, and everything but the
-      facts after 14 days with no word, which are not counted while a workout runs. */
+  /** What is left once what was kept too long is gone: a workout left alone, a finished one that was told
+      and whose day is over, and everything but the facts after 14 days with no word, which are not
+      counted while a workout runs. */
   func tidied(at now: Moment, in zone: TimeZone) -> Wrist {
     var tidy = self
-    tidy.underway = kept(at: now, in: zone)
+    tidy.underway = kept(at: now, in: zone).flatMap { $0.isDealtWith(at: now, in: zone) ? nil : $0 }
     if tidy.underway == nil { tidy.room = nil }
     let isQuiet = lastWord.map { now - $0 >= Wrist.quietMostMs } ?? false
     return isQuiet && going(at: now, in: zone) == nil ? tidy.withFiguresGone() : tidy
@@ -82,14 +83,14 @@ struct Wrist: Equatable {
 
   /** The whole of this watch's own context: what it holds, and the workout when it has it. A finished one
       stays for the rest of its day, so an iPhone that was away ends at the right moment. */
-  func context(at now: Moment, in zone: TimeZone) -> [LinkBody] {
+  func context(at now: Moment, in zone: TimeZone) -> [LinkBody] { tidied(at: now, in: zone).given }
+
+  /** The same with no look at the clock: what the iPhone was last given. */
+  var given: [LinkBody] {
     guard mark != nil else { return [] }
     let holds = LinkBody.held(HeldBody(workouts: held))
-    guard let mine = kept(at: now, in: zone), mine.isMine else { return [holds] }
-    let isOver = mine.player.finishedAt.map {
-      LocalDay.number(of: $0, in: zone) != LocalDay.number(of: now, in: zone)
-    }
-    return isOver == true ? [holds] : [holds, .state(mine.state)]
+    guard let underway, underway.isMine else { return [holds] }
+    return [holds, .state(underway.state)]
   }
 }
 

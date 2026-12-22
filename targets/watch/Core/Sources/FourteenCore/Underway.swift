@@ -44,6 +44,14 @@ struct Underway: Codable, Equatable {
     return Underway(state: ours, isMine: true, at: now, isTold: false)
   }
 
+  /** This watch's own, finished on a day that is over, with nothing of it left to tell the iPhone. */
+  func isDealtWith(at now: Moment, in zone: TimeZone) -> Bool {
+    guard isMine, let finishedAt = player.finishedAt, isTold || player.end == .thrownAway else {
+      return false
+    }
+    return LocalDay.number(of: finishedAt, in: zone) < LocalDay.number(of: now, in: zone)
+  }
+
   func told() -> Underway { Underway(state: state, isMine: isMine, at: at, isTold: true) }
 }
 
