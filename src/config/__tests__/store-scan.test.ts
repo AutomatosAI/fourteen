@@ -44,6 +44,11 @@ describe('Store scan', () => {
     expect(text).not.toMatch(/upload-artifact|eas-cli|expo-github-action|\beas\s|fastlane/i);
   });
 
+  it('saves no cache: the outside scanner has run by then, and other workflows read it', () => {
+    expect(steps.filter((step) => step.uses?.startsWith('actions/cache'))).toEqual([]);
+    expect(steps.filter((step) => step.with?.cache !== undefined)).toEqual([]);
+  });
+
   it('makes both projects from a clean install, on Linux, with a time limit', () => {
     const [job] = Object.values(workflow.jobs);
     expect(job?.['runs-on']).toBe('ubuntu-24.04');

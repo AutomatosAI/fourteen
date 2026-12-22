@@ -5,11 +5,14 @@
 //   proof: a test that says "delete account" would stand for a deletion screen that is not there.
 // - app.json is the recipe. The native projects are what was made of it, and they are what is read.
 //
-// Two things in the copy are changed so that it says what the built app says:
+// Three things in the copy are changed so that it says what the built app says:
 //
 // - A permission the app takes out (`tools:node="remove"`, from app.json's blockedPermissions) is
 //   not one it asks for. Some of the scanner's rules read its line as a request, so the line goes.
 //   The built file is still checked for it: scripts/release/scan-apk.mjs reads the merged manifest.
+// - React Native's own packages are named com.facebook.react, and its image library's
+//   com.facebook.fresco. The scanner reads com.facebook as the Facebook SDK, so those two names are
+//   crossed out of the Android project. Any other com.facebook is still found.
 // - The words a waiver accepts are crossed out (waivers.mjs says why), each letter and digit an x.
 //
 // Every line keeps its number, so a finding's place is the place in the repository.
@@ -24,6 +27,11 @@ const DEBUG_ONLY = ['android/app/src/debug', 'android/app/src/debugOptimized'];
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const MANIFEST = 'android/app/src/main/AndroidManifest.xml';
 const TAKEN_OUT = /<uses-permission\b[^>]*\btools:node="remove"[^>]*>/g;
+/** React Native and its image library: named com.facebook, and not the Facebook SDK. */
+const REACT_NATIVE = /\bcom\.facebook\.(?:react|fresco)\b/g;
+const ANDROID_TEXT = /\.(?:gradle|kts?|java|pro|properties|xml)$/;
+
+const crossedOut = (text) => text.replace(/[\p{L}\p{N}]/gu, 'x');
 
 function ships(root, leavesOut) {
   const never = [...DEBUG_ONLY, ...leavesOut];
@@ -49,6 +57,23 @@ function dropRefused(out) {
   return before.match(TAKEN_OUT)?.length ?? 0;
 }
 
+/** Crosses React Native's own names out of the copy's Android project. */
+function crossOutReactNative(out) {
+  const android = path.join(out, 'android');
+  if (!existsSync(android)) return;
+  const texts = readdirSync(android, { recursive: true, withFileTypes: true }).filter(
+    (entry) => entry.isFile() && ANDROID_TEXT.test(entry.name),
+  );
+  for (const { parentPath, name } of texts) {
+    const file = path.join(parentPath, name);
+    const before = readFileSync(file, 'utf8');
+    writeFileSync(
+      file,
+      before.replace(REACT_NATIVE, (text) => crossedOut(text)),
+    );
+  }
+}
+
 /**
  * Copies what ships from `root` into `out` (a folder that does not exist yet).
  * @param {{ root: string, out: string, settings: { ships: readonly string[], leaves_out: readonly string[], native: readonly string[] } }} input
@@ -64,6 +89,7 @@ export function assemble({ root, out, settings }) {
     });
   }
   const refused = dropRefused(out);
+  crossOutReactNative(out);
   const missing = settings.ships.filter((entry) => !present.includes(entry));
   const native = settings.native.filter((file) => !existsSync(path.join(out, file)));
   return {
@@ -78,8 +104,6 @@ export function assemble({ root, out, settings }) {
     ],
   };
 }
-
-const crossedOut = (text) => text.replace(/[\p{L}\p{N}]/gu, 'x');
 
 /**
  * Crosses each accepted text out of the copy at `out`.

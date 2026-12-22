@@ -106,6 +106,30 @@ describe('the copy the scanner reads', () => {
     expect(notScanned).toContain('1 Android permissions the app refuses');
   });
 
+  it("loses React Native's own names in the Android project, and no other com.facebook", () => {
+    const main = 'android/app/src/main/java/App.kt';
+    const gradle = 'android/app/build.gradle';
+    write(
+      `repo/${main}`,
+      'import com.facebook.react.ReactHost\nimport com.facebook.appevents.Log\n',
+    );
+    write(`repo/${gradle}`, 'id "com.facebook.react"\nlibs.fresco // com.facebook.fresco:webp\n');
+    write('repo/src/a.ts', "'com.facebook.react'");
+    const out = path.join(root, 'copy');
+    assemble({
+      root: path.join(root, 'repo'),
+      out,
+      settings: { ships: ['src', 'android'], leaves_out: [], native: [] },
+    });
+    expect(read(`copy/${main}`)).toBe(
+      'import xxx.xxxxxxxx.xxxxx.ReactHost\nimport com.facebook.appevents.Log\n',
+    );
+    expect(read(`copy/${gradle}`)).toBe(
+      'id "xxx.xxxxxxxx.xxxxx"\nlibs.fresco // xxx.xxxxxxxx.xxxxxx:webp\n',
+    );
+    expect(read('copy/src/a.ts')).toBe("'com.facebook.react'");
+  });
+
   it("leaves out Android's debug folders, and nothing else that is named debug", () => {
     const shipped = ['android/app/src/main/a.xml', 'src/debug/b.ts'];
     const debug = ['android/app/src/debug/c.xml', 'android/app/src/debugOptimized/d.xml'];

@@ -9,12 +9,14 @@
 //   hide every later one. No line number is kept: an edit above the words does not matter.
 // - a claim about the whole app (`proof`, no `text`): the scanner says something is missing, or
 //   there, that is not so. `proof` is a list of files and the words that must be in each. The day
-//   one goes, the waiver goes with it and the finding is back.
+//   one goes, the waiver goes with it and the finding is back. A claim answers its rule for the
+//   whole app, so a second case of that rule is not reported: where the rule was set off by some
+//   words, name the words.
 //
 // Every waiver names who accepted it and the day the code was last read for it. After 180 days
 // (the scanner's own limit) it is listed as due another look. That alone never fails the scan: a
 // date must not turn a change red that has nothing to do with it. A waiver that no longer fits (its
-// words or its proof gone, its finding not reported any more) does, until it is taken out.
+// words or its proof gone, or a claim's finding not reported any more) does, until it is taken out.
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';

@@ -44,6 +44,10 @@
       "severity": "high",
       "proof": [
         {
+          "file": "src/navigation/outside-links.ts",
+          "text": "APP_SCHEMES: readonly string[] = Object.freeze(['fourteen', 'com.automatos.fourteen'])"
+        },
+        {
           "file": "plugins/build-environment.js",
           "text": "autoVerify: true"
         },
@@ -60,7 +64,7 @@
           "text": "/.well-known/apple-app-site-association"
         }
       ],
-      "reason": "The app's own links are https, on the server's host. The build claims them and the server proves the claim with both stores' association files, which are not in the app and so not in the scan. On the iPhone the claim is switched on once the App ID has Associated Domains (docs/release/android.md). What a link carries is checked before anything opens (src/navigation/outside-links.ts).",
+      "reason": "The app has two schemes of its own (fourteen, and its bundle id on the iPhone), and another app could claim them. They open three things: an invite, the pint sheet and the page about health data; every other link opens a page that says it goes nowhere. (Expo's development client adds a third, exp+fourteen: in a build people get it opens the app's first page and nothing else.) No sign-in comes back through any of them, so the most another app could catch is an invite code. The https links are verified: the build claims the server's host, and the server answers with both stores' association files, which are not in the app and so not in the scan. On the iPhone that claim waits for Associated Domains on the App ID (docs/release/android.md). A new scheme changes the list in the proof, and this finding is back.",
       "reviewed_by": "Automatos AI, confirmed by merging the pull request",
       "checked_on": "2026-12-22"
     },
@@ -95,32 +99,11 @@
       "checked_on": "2026-12-22"
     },
     {
-      "finding_id": "GOOGLE-DATASAFETY-MISMATCH",
-      "severity": "high",
-      "proof": [
-        {
-          "file": "src/release/__tests__/dependency-audit.test.ts",
-          "text": "RELEASE_SDK_DENYLIST"
-        },
-        {
-          "file": "package.json",
-          "text": "\"react-native\""
-        }
-      ],
-      "reason": "React Native's own packages are named com.facebook.react, and the scanner reads com.facebook as the Facebook SDK. The app has no analytics, advertising or tracking SDK: the release audit reads every installed package and refuses one.",
-      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
-      "checked_on": "2026-12-22"
-    },
-    {
       "finding_id": "ANDROID-RUNTIME-PERMISSIONS",
       "severity": "high",
-      "proof": [
-        {
-          "file": "src/reminders/native.ts",
-          "text": "Notifications.getPermissionsAsync()"
-        }
-      ],
-      "reason": "The notification permission is read before it is asked for and again after, and a refusal is an answer the app shows. The scanner looks for a function named explainPermission.",
+      "file": "src/reminders/native.ts",
+      "text": "Notifications.requestPermissionsAsync",
+      "reason": "The notification permission. It is read before it is asked for and again after, the app says why first, and a refusal is an answer it shows. The scanner looks for a function named explainPermission. This is the one call in the app that it reads as asking for a permission.",
       "reviewed_by": "Automatos AI, confirmed by merging the pull request",
       "checked_on": "2026-12-22"
     },

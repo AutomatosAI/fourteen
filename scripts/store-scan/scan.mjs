@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -46,8 +47,10 @@ function parseArgs(argv) {
   if (!scanner || !existsSync(path.join(scanner, 'scripts', 'fleet-sweep.py'))) {
     throw new Error('--scanner <folder> must be a checkout of app-store-compliance');
   }
-  const work = value('--work') ?? mkdtempSync(path.join(os.tmpdir(), 'store-scan-'));
-  return { scanner: path.resolve(scanner), work: path.resolve(work) };
+  const base = path.resolve(value('--work') ?? os.tmpdir());
+  mkdirSync(base, { recursive: true });
+  // A new folder for every run: what an earlier run left is never read as this one's answer.
+  return { scanner: path.resolve(scanner), work: mkdtempSync(path.join(base, 'store-scan-')) };
 }
 
 /**

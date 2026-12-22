@@ -13,7 +13,9 @@ release audits (`src/release/__tests__/`), the scans of the built file (`scan-ip
    documents and the server stay out: the scanner takes any mention as proof, so a test that says
    "delete account" would stand for a screen that is not there. `app.json` stays out too: the two
    projects are what was made of it. The Android permissions the app refuses are taken out of the
-   copy, because some rules read a refusal as a request (`scan-apk.mjs` checks the built file).
+   copy, because some rules read a refusal as a request (`scan-apk.mjs` checks the built file). React
+   Native's own names (`com.facebook.react`, `com.facebook.fresco`) are crossed out of it, because the
+   scanner takes `com.facebook` for the Facebook SDK; any other `com.facebook` is still found.
 3. Runs the scanner over the copy, and judges the answer by our own bar.
 
 It fails on:
@@ -58,9 +60,17 @@ its proof instead, each a file and a text that must be in it:
 "proof": [{ "file": "src/erase/routes.ts", "text": "path: '/v1/me'" }]
 ```
 
-If the proof goes, the waiver goes with it. A waiver whose words, proof or finding is gone fails the
-scan until it is taken out. One checked more than 180 days ago is listed as due another look: read the
-code again, then change `checked_on`, before the next submission.
+If the proof goes, the waiver goes with it.
+
+A claim answers its rule for the whole app: a second case of that rule, added later, is not reported.
+So a claim is only for a rule with one answer for the whole app. Where some words set the rule off,
+name the words.
+
+A waiver fails the scan until it is taken out when its words or its proof are gone, or when the scanner
+does not make a claim's finding any more. It cannot tell when it would no longer mind some accepted
+words: take those out of the list and scan again when the scanner moves to a newer commit. A waiver
+checked more than 180 days ago is listed as due another look: read the code again, then change
+`checked_on`, before the next submission.
 
 `npx vitest run scripts/__tests__/store-scan.test.ts` checks the words and the proofs in seconds.
 
