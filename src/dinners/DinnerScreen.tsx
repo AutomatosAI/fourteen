@@ -38,7 +38,8 @@ import { useDinners } from './use-dinners';
 import { useUndecided } from './use-planner';
 import { nightName } from './week';
 
-function SaveToBook({ recipe }: { readonly recipe: Recipe }) {
+/** A group's dinner saves the same way (src/group-dinners). */
+export function SaveToBook({ recipe }: { readonly recipe: Recipe }) {
   const router = useRouter();
   const toast = useToast();
   const once = useOneAtATime();

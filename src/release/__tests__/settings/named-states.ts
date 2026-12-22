@@ -97,6 +97,7 @@ export const OUT_OF_DATE_LINES: readonly Pick<Shown, 'file' | 'reads'>[] = froze
   { file: 'src/me/MeScreen.tsx', reads: 'ME_COPY.outOfDate' },
   { file: 'src/book/BookScreen.tsx', reads: 'BOOK_COPY.outOfDate' },
   { file: 'src/dinners/DinnersScreen.tsx', reads: 'DINNERS_COPY.outOfDate' },
+  { file: 'src/group-dinners/GroupDinnersScreen.tsx', reads: 'GROUP_WEEK_COPY.outOfDate' },
   { file: 'src/programmes/ProgrammeScreen.tsx', reads: 'PROGRAMME_COPY.outOfDate' },
   { file: 'src/programmes/ProgrammesSection.tsx', reads: 'PROGRAMME_COPY.outOfDate' },
   { file: 'src/week-plan/WeekScreen.tsx', reads: 'WEEK_PLAN_COPY.outOfDate' },
