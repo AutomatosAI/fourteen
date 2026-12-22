@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { logger } from '../../lib/logger';
 import { startOnWatch } from '../watch-start';
-import { startOnWatch as onAndroid } from '../watch-start.android';
 
 const kit = vi.hoisted(() => ({ startWatchApp: vi.fn(async (_: unknown) => true) }));
 vi.mock('@kingstinct/react-native-healthkit', () => kit);
@@ -37,7 +36,8 @@ describe('starting on the watch', () => {
   });
 
   it('Android starts nothing', async () => {
-    expect(await onAndroid('strength', HAS_ONE)).toBe(false);
+    const android = await import('../watch-start.android');
+    expect(await android.startOnWatch('strength', HAS_ONE)).toBe(false);
     expect(kit.startWatchApp).not.toHaveBeenCalled();
   });
 });
