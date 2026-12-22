@@ -44,7 +44,6 @@ import {
   itemNotFound,
   libraryItemNotFound,
   noGroup,
-  notReady,
   reportLimitReached,
   reportUnavailable,
 } from '../http/failure.js';
@@ -56,6 +55,7 @@ import { WebhookError, type ReportNotice } from '../safety/webhook.js';
 import { findItem, type Found, type ItemDeps } from '../safety/find-item.js';
 import { REPORT_REASONS, type Kept, type NewReport, type ReportTarget } from '../safety/reports-store.js';
 import { libraryId } from '../book/library-store.js';
+import { reportTextsOf } from '../dinners/group-lines.js';
 import { groupBookFor, reportWordsOf } from '../book/view.js';
 import type { BookItem, Writer } from '../book/store.js';
 import { reportedPictureOf } from '../photos/report-picture.js';
@@ -208,6 +208,22 @@ async function reportTogether(deps: Deps, person: Person, id: string, base: Comm
   return { ...(await deps.safety.reports.add({ ...base, groupId, target: 'together', targetId: roomId, ...words })), target: 'together' };
 }
 
+/** A group's dinners for a week, as the reader sees them (dinners/group-lines.ts): not the ones shared
+ * by someone apart from them. No name of who added a line goes with it. */
+async function reportDinners(deps: Deps, person: Person, id: string, base: Common, ask: GroupAsk): Promise<Made> {
+  for (const { groupId } of await groupsToSearch(deps, person, ask)) {
+    const shared = await deps.chat.dinners.group.byId(groupId, id);
+    const apart = await deps.safety.blocks.apartIn(person.id, groupId);
+    if (shared === null || apart.has(shared.sharerId)) continue;
+    const roster = await deps.chat.rooms.rosterOf(groupId);
+    const authorPersonId = roster.find((entry) => entry.memberId === shared.sharerId)?.personId ?? null;
+    const dinners = { groupId, target: 'dinners', targetId: shared.id, authorPersonId, authorCoach: coachOf(shared.by) } as const;
+    const kept = await deps.safety.reports.add({ ...base, ...dinners, words: reportTextsOf(shared, apart), automatosStatus: null });
+    return { ...kept, target: 'dinners' };
+  }
+  throw itemNotFound();
+}
+
 type Asked = Readonly<{ body: z.infer<typeof ReportBody>; ask: GroupAsk }>;
 
 async function reportOf(deps: Deps, person: Person, { body, ask }: Asked, base: Common, res: Response): Promise<Made> {
@@ -217,8 +233,7 @@ async function reportOf(deps: Deps, person: Person, { body, ask }: Asked, base: 
   if (type === 'team') return reportTeam(deps, person, id, base, ask);
   if (type === 'library') return reportLibrary(deps, id, base);
   if (type === 'together') return reportTogether(deps, person, id, base, ask);
-  // not built yet, as the routes that show them are not (routes/dinners-shared.ts)
-  if (type === 'dinners') throw notReady();
+  if (type === 'dinners') return reportDinners(deps, person, id, base, ask);
   return reportBook(deps, person, id, base, ask);
 }
 
