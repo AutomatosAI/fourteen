@@ -1,26 +1,35 @@
 // The chat's "Sam shared the week's dinners." line, made a way to that week. Against a server
-// without a group's dinners it stays a line.
+// without a group's dinners it is the plain line every other event is.
 
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import { MIN_TOUCH } from '../ui/paint';
+import { FixedLine } from '../coaches/Bubbles';
+import { joinLabel, MIN_TOUCH } from '../ui/paint';
 import { groupDinnersPath } from './paths';
 import { GROUP_DINNERS_LINE_COPY } from './strings';
 import { useGroupDinnersOffered } from './use-group-dinners';
 
-export function DinnersLine({ week, children }: Readonly<{ week: string; children: ReactNode }>) {
+export type DinnersLineProps = Readonly<{
+  /** The Monday of the week shared. */
+  week: string;
+  text: string;
+  time?: string;
+}>;
+
+export function DinnersLine({ week, text, time }: DinnersLineProps) {
   const router = useRouter();
-  if (!useGroupDinnersOffered()) return <>{children}</>;
+  const line = <FixedLine text={text} time={time} />;
+  if (!useGroupDinnersOffered()) return line;
   return (
     <Pressable
       onPress={() => router.push(groupDinnersPath(week))}
       accessibilityRole="button"
+      accessibilityLabel={joinLabel(text, time)}
       accessibilityHint={GROUP_DINNERS_LINE_COPY.hint}
       style={styles.line}
     >
-      {children}
+      {line}
     </Pressable>
   );
 }
