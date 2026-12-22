@@ -12,6 +12,7 @@ import { runRoundUps } from '../../chat/round-up.js';
 import { runJobs } from '../../jobs.js';
 import { createLater } from '../../later.js';
 import { createMoveStore } from '../../moves/store.js';
+import { NO_RECIPE_PICTURES, type RecipePictures } from '../../book/pictures.js';
 import { createFoodStore } from '../../catalogue/store.js';
 import type { Catalogue } from '../../catalogue/client.js';
 import type { LibraryCopy } from '../../library/client.js';
@@ -86,6 +87,8 @@ export type HarnessOptions = Partial<
     coachPhotos?: boolean;
     /** The moves with a picture and the wger they come from; an empty list, and no wger, unless set. */
     moves?: Partial<Pick<AppDeps['moves'], 'list' | 'wger'>>;
+    /** The library's recipe pictures; none unless set. */
+    recipePictures?: RecipePictures;
     /** The food catalogue's copy; none (CATALOGUE_URL not set) unless set. */
     catalogue?: Catalogue;
     /** The moves library's copy; none (CATALOGUE_URL not set) unless set. */
@@ -131,10 +134,12 @@ const hostOf = (options: HarnessOptions): Pick<AppDeps, 'trustRealIp' | 'commit'
   ...(options.commit === undefined ? {} : { commit: options.commit }),
 });
 
-/** The coaches' agents and the offer the test sets: the three coaches and no offer unless it does. */
-const settingsOf = (options: HarnessOptions): Pick<AppDeps, 'coaches' | 'offer'> => ({
+/** The coaches' agents, the offer and the recipe pictures the test sets: the three coaches, no offer and
+ * no picture unless it does. */
+const settingsOf = (options: HarnessOptions): Pick<AppDeps, 'coaches' | 'offer' | 'recipePictures'> => ({
   coaches: options.coaches ?? TEST_AGENTS,
   offer: options.offer ?? null,
+  recipePictures: options.recipePictures ?? NO_RECIPE_PICTURES,
 });
 
 /** The pictures of the moves the test sets: none, and a wger that answers nothing, unless it does. */

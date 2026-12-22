@@ -94,14 +94,14 @@ afterAll(() => db.close());
 
 /** The routes the contract names that nothing answers yet: each leaves this list as it is built. */
 const NOT_BUILT = readManifest().filter(
-  ({ path }) => path.startsWith('/v1/together') || path.startsWith('/v1/groups/current/dinners') || path.startsWith('/v1/book/library/pictures'),
+  ({ path }) => path.startsWith('/v1/together') || path.startsWith('/v1/groups/current/dinners'),
 );
 
 describe('what is not built yet', () => {
   it('answers 503 not_ready on every route, and to a report of a room or of a group’s dinners', async () => {
     const h = await harness(db);
     const { sam } = await seasonGroup(h);
-    expect(NOT_BUILT).toHaveLength(14);
+    expect(NOT_BUILT).toHaveLength(13);
     for (const { method, path } of NOT_BUILT) {
       const answer = await h.request({ method, url: filled(path, 'x'), headers: sam.headers });
       expect([path, answer.statusCode, errorOf(answer).code]).toEqual([path, 503, 'not_ready']);

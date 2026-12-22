@@ -22,6 +22,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean -
 COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
 COPY site ./site
+COPY assets ./assets
 USER node
 ENV PORT=8080
 EXPOSE 8080

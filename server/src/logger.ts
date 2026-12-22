@@ -122,6 +122,7 @@ export type LogEvent =
   | 'counting.set'
   | 'usage.totalled'
   | 'usage.expired'
+  | 'recipe_picture.left_out'
   | 'move.fetched'
   | 'move.fetch_failed'
   | 'catalogue.failed'
