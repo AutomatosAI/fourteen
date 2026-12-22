@@ -26,7 +26,7 @@ import { requestIdOf } from '../http/request-id.js';
 import { errorKindOf } from '../logger.js';
 import { inputForCoach } from '../scoring/index.js';
 import { weekTableOf } from '../scoring/week-table.js';
-import { anyLeftOut, audienceOf, inTableFor, linesForAutomatos } from '../chat/audience.js';
+import { audienceOf, inTableFor, linesForAutomatos } from '../chat/audience.js';
 import { agentOf, coachOfAgent, hasCoach, type Coach } from '../chat/coaches.js';
 import { CONTEXT_EVENT_LINES, roomContextOf } from '../chat/facts.js';
 import { messageItemOf, type MessageItem } from '../chat/items.js';
@@ -76,10 +76,9 @@ async function contextFor(deps: ChatDeps, group: InGroup, at: Date): Promise<str
   const lines = linesForAutomatos([...newest].reverse(), audience, inBlock).slice(-CONTEXT_EVENT_LINES);
   const nameOf = (memberId: string | null): string => group.reader.roster.member(memberId).displayName;
   const inTable = inTableFor(audience);
-  return roomContextOf(group.state.banter, weekTableOf(input, inTable), lines, nameOf, {
-    ...(forCoach === input ? {} : { table: weekTableOf(forCoach, inTable) }),
-    more: anyLeftOut(newest),
-  });
+  const table = weekTableOf(input, inTable);
+  const without = forCoach === input ? table : weekTableOf(forCoach, inTable);
+  return roomContextOf(group.state.banter, table, lines, nameOf, without);
 }
 
 /** Posts into the group's room, putting the room right and trying once more if it was refused. */

@@ -102,26 +102,26 @@ describe('where a check-in was read', () => {
 });
 
 describe('a coach asked in the group', () => {
-  it('is given nothing of a Health Connect check-in, and told there is a gap, never whose', async () => {
+  it('is given nothing of a Health Connect check-in, and no word that anything is kept from it', async () => {
     const all = await two();
+    const before = (await asksAuto(all)).split('\n');
     await checksIn(all.h, all.bob, ANDROID_RUN);
     const context = await asksAuto(all);
     expect(context).not.toContain('checked in');
     expect(context).not.toContain('leads the week');
     expect(context).not.toContain('Nobody has scored');
-    expect(context).toContain(FACT_WORDS.leftOut);
     expect(context.replace('"Bob" joined the group.', '')).not.toContain('Bob');
+    // every line of it is one the group was given with no such check-in at all
+    expect(before).toEqual(expect.arrayContaining(context.split('\n')));
   });
 
-  it('never says that nothing has happened when a line was left out', async () => {
+  it('is told the same of the recent events when the only one is kept from it as when there was none', async () => {
     const all = await two();
-    await db.query("UPDATE chat_events SET removed_at = now() WHERE type <> 'check_in'");
-    expect(await asksAuto(all)).toContain(FACT_WORDS.noEvents);
+    await db.query('UPDATE chat_events SET removed_at = now()');
+    const recent = async (): Promise<string> => (await asksAuto(all)).split(FACT_WORDS.eventsHeading)[1] ?? '';
+    expect(await recent()).toBe(`\n${FACT_WORDS.noEvents}`);
     await checksIn(all.h, all.bob, ANDROID_RUN);
-    await db.query("UPDATE chat_events SET removed_at = now() WHERE type NOT IN ('check_in')");
-    const context = await asksAuto(all);
-    expect(context).not.toContain(FACT_WORDS.noEvents);
-    expect(context).not.toContain(FACT_WORDS.eventsHeading);
+    expect(await recent()).toBe(`\n${FACT_WORDS.noEvents}`);
   });
 
   it('names a leader only when they lead with and without it', async () => {
@@ -132,9 +132,7 @@ describe('a coach asked in the group', () => {
     expect(await asksAuto(all)).toContain('"Sam" leads the week.');
     // now Bob shares the lead by what Health Connect gave: neither the tie nor "Sam leads" may be said
     expect((await answerDry(h, bob, TUESDAY)).statusCode).toBe(200);
-    const context = await asksAuto(all);
-    expect(context).not.toMatch(/leads? the week|share the lead/);
-    expect(context).toContain(FACT_WORDS.leftOut);
+    expect(await asksAuto(all)).not.toMatch(/leads? the week|share the lead/);
   });
 
   it('is given a typed check-in on Android, and the typed one when Health Connect took its place', async () => {
@@ -144,7 +142,6 @@ describe('a coach asked in the group', () => {
     const typed = await asksAuto(all);
     expect(typed).toContain('"Bob" checked in: a swim (self-reported).');
     expect(typed).toContain('"Bob" leads the week.');
-    expect(typed).not.toContain(FACT_WORDS.leftOut);
     await checksIn(h, bob, ANDROID_RUN);
     expect(await rows()).toMatchObject([{ source: 'health', origin: 'health_connect', typed: { minutes: 45, type: 'swim' } }]);
     expect((await timeline(h, sam)).items.find((item) => item.type === 'check_in')?.data).toMatchObject({ type: 'run', source: 'health' });
@@ -157,7 +154,6 @@ describe('a coach asked in the group', () => {
     const context = await asksAuto(all);
     expect(context).toContain('"Bob" checked in: a run.');
     expect(context).toContain('"Bob" leads the week.');
-    expect(context).not.toContain(FACT_WORDS.leftOut);
   });
 });
 
@@ -206,7 +202,8 @@ describe('what is worked out from a check-in', () => {
     setClock(h, '2027-01-10T19:00:00Z');
     await h.roundUps();
     const roundUp = lastContext(h);
-    expect(roundUp).toContain(FACT_WORDS.leftOut);
+    expect(roundUp).toContain(FACT_WORDS.notAll);
+    expect(roundUp).not.toContain('Health Connect');
     expect(roundUp).not.toContain('Bob');
     expect(roundUp).not.toContain('leads the week');
     setClock(h, '2027-01-11T12:01:00Z');
@@ -232,7 +229,7 @@ describe('what is worked out from a check-in', () => {
     setClock(h, `${SUNDAY}T19:31:00Z`);
     await h.roundUps();
     const roundUp = lastContext(h);
-    expect(roundUp).toContain(FACT_WORDS.leftOut);
+    expect(roundUp).toContain(FACT_WORDS.weekHeading);
     expect(roundUp).not.toMatch(/leads? the week|share the lead/);
     // the group reads its table with no word of where a check-in was read, and a coach may still be
     // told there was a round-up: that line says nothing of anyone's
@@ -248,7 +245,6 @@ describe('what is worked out from a check-in', () => {
     await h.roundUps();
     expect((await marks('round_up')).map(({ marked }) => marked)).toEqual([false]);
     expect(lastContext(h)).toContain('"Bob" leads the week.');
-    expect(lastContext(h)).not.toContain(FACT_WORDS.leftOut);
   });
 
   it("is kept from Auto in the league's standing, and from every coach in the league's crown", async () => {
@@ -263,8 +259,8 @@ describe('what is worked out from a check-in', () => {
     await h.roundUps();
     await h.idle();
     const said = h.core.calls().map(({ body }) => JSON.stringify(body ?? ''));
-    expect(said.filter((body) => body.includes('the league'))).toEqual([]);
-    expect(said.filter((body) => body.includes('what Health Connect reads'))).toHaveLength(2);
+    expect(said.filter((body) => body.includes('round-up for the group'))).toHaveLength(2);
+    expect(said.filter((body) => /the league|Health Connect/.test(body))).toEqual([]);
     setClock(h, '2027-01-11T12:00:00Z');
     await h.jobs();
     await h.idle();

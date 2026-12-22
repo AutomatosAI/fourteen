@@ -11,7 +11,7 @@
 //   (chat/ahead-facts.ts).
 // - Nothing that rests on what was read from Health Connect (docs/api.md, "What a mentioned coach is
 //   given"): a line marked with it is left out, and a check-in that took a typed one's place is the
-//   typed one. The table's words are cut in left-out.ts.
+//   typed one. The week's lines are held against the table without it in facts.ts.
 // - The week's table (and a crown's holders) only those on the score board: sharing both check-ins
 //   and dry days.
 
@@ -55,9 +55,6 @@ function withoutHealthConnect(line: EventLine): EventLine | null {
   // the minutes are the read session's; no minutes ever go to a coach (facts.ts), and none do here
   return { ...line, data: { type: line.data.typed, minutes: 0, source: 'manual' } };
 }
-
-/** Whether any of the lines is one a coach is not given for resting on Health Connect. */
-export const anyLeftOut = (lines: readonly EventLine[]): boolean => lines.some((line) => withoutHealthConnect(line) === null);
 
 /** One line as Automatos may see it: unchanged, a crown cut to the holders it may name, or null. */
 function lineFor(held: EventLine, audience: Audience): EventLine | null {

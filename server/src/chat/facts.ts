@@ -8,9 +8,10 @@
 //   (ahead-facts.ts) and the banter level.
 //
 // Nothing read from Health Connect is in them, nor anything worked out from it (docs/api.md, "What a
-// mentioned coach is given"). `Without` is the week's table worked out without it: a line of the week goes
-// in only when it is said both with it and without it, so each is true of the board the group sees
-// and none needs what Health Connect gave. When anything was left out, one fixed line says so.
+// mentioned coach is given"). The week's table comes twice, as the group sees it and `without` what
+// Health Connect gave, and a line of the week goes in only when both say it: each is true of the
+// board the group sees, and none needs what Health Connect gave. Nothing says that a line was kept
+// back. Every group is told the same: the facts may not hold everything.
 //
 // Nothing here reads a person's memories, a private turn, a person's own targets or a number.
 
@@ -135,55 +136,34 @@ export function eventWords(line: EventLine, displayNameOf: (memberId: string | n
   return isAheadLine(line) ? aheadWords(line, nameOf) : firstWords(line, nameOf);
 }
 
-/** What was left out for resting on Health Connect. */
-export type Without = Readonly<{
-  /** The week's table worked out without it; not given when that is the table itself. */
-  table?: FactTable | null;
-  /** Something else was left out: an event line, or the league's. */
-  more?: boolean;
-}>;
-
-type WeekWords = Readonly<{ lines: readonly string[]; leftOut: boolean }>;
-
-/** The week's lines that hold with and without what Health Connect gave, and whether any did not. */
-function weekWords(table: FactTable | null, without: Without): WeekWords {
-  const all = tableWords(table);
-  if (without.table === undefined) return { lines: all, leftOut: without.more === true };
-  const also = new Set(tableWords(without.table));
-  const lines = all.filter((line) => also.has(line));
-  return { lines, leftOut: without.more === true || lines.length < all.length };
-}
-
 const bullets = (lines: readonly string[]): string[] => lines.map((line) => `- ${line}`);
 
-/** The week under its heading, then the line on what was left out, if anything was. */
-const weekPart = ({ lines, leftOut }: WeekWords): string[] => [
-  ...(lines.length === 0 ? [] : [FACT_WORDS.weekHeading, ...bullets(lines)]),
-  ...(leftOut ? [FACT_WORDS.leftOut] : []),
-];
+/** What every context opens with: how to read it, the banter level, and that it may not hold everything. */
+const opening = (banter: Banter): string[] => [ROOM_CONTEXT_HEADING, BANTER_WORDS[banter], FACT_WORDS.notAll];
 
-/** The recent events under their heading. With none to give, "nothing has happened" only when that is so. */
-function eventsPart(events: readonly string[], leftOut: boolean): string[] {
-  if (events.length > 0) return [FACT_WORDS.eventsHeading, ...bullets(events)];
-  return leftOut ? [] : [FACT_WORDS.eventsHeading, FACT_WORDS.noEvents];
+/** The week's lines that both tables say, under their heading. */
+function weekPart(table: FactTable | null, without: FactTable | null): string[] {
+  const also = new Set(tableWords(without));
+  const lines = tableWords(table).filter((line) => also.has(line));
+  return lines.length === 0 ? [] : [FACT_WORDS.weekHeading, ...bullets(lines)];
 }
 
-/** The context for a turn a member starts in the group. `lines` are oldest first. */
+/** The context for a turn a member starts in the group. `lines` are oldest first; `without` is the
+ * week's table worked out without what Health Connect gave, `table` itself when it gave none of it. */
 export function roomContextOf(
   banter: Banter,
   table: FactTable | null,
   lines: readonly EventLine[],
   nameOf: (memberId: string | null) => string,
-  without: Without = {},
+  without: FactTable | null,
 ): string {
-  const week = weekWords(table, without);
-  const events = lines.map((line) => eventWords(line, nameOf));
-  return [ROOM_CONTEXT_HEADING, BANTER_WORDS[banter], ...weekPart(week), ...eventsPart(events, week.leftOut)].join('\n');
+  const events = lines.length === 0 ? [FACT_WORDS.noEvents] : bullets(lines.map((line) => eventWords(line, nameOf)));
+  return [...opening(banter), ...weekPart(table, without), FACT_WORDS.eventsHeading, ...events].join('\n');
 }
 
 /** The context for the Sunday round-up. `ahead` are the week ahead's facts, already in words; none is
- * said of a week with nothing in it. */
-export function roundUpContextOf(banter: Banter, table: FactTable, ahead: readonly string[] = [], without: Without = {}): string {
+ * said of a week with nothing in it. `without` is as for a turn a member starts. */
+export function roundUpContextOf(banter: Banter, table: FactTable, ahead: readonly string[], without: FactTable | null): string {
   const next = ahead.length === 0 ? [] : [FACT_WORDS.aheadHeading, ...bullets(ahead)];
-  return [ROOM_CONTEXT_HEADING, BANTER_WORDS[banter], ...weekPart(weekWords(table, without)), ...next].join('\n');
+  return [...opening(banter), ...weekPart(table, without), ...next].join('\n');
 }

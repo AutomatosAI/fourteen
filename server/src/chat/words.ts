@@ -78,16 +78,18 @@ export const FACT_WORDS = {
     onCourse ? "The group's training total is on course." : "The group's training total is behind.",
   dryBar: (onCourse: boolean): string =>
     onCourse ? "The group's dry days total is on course." : "The group's dry days total is behind.",
-  /** Said when anything was left out for resting on Health Connect: the coach is told there is a gap,
-   * so it takes no silence for a person who did nothing, and never what was in it or whose it was. */
-  leftOut:
-    "Some of the group's training is not in these facts: the coaches are not given what Health Connect reads. " +
-    'Say who leads, who holds the crown or who has met a target only if a line here says it, and never say that ' +
-    'anyone has not trained, is behind or did nothing.',
+  /** In every group turn and every round-up, the same for every group, so a coach takes no silence for
+   * a person who did nothing. It is never a sign that something was kept from this one: whether
+   * anything was is itself worked out from what was kept (facts.ts). */
+  notAll:
+    "These facts may not hold all of the group's training: people train without logging it, or keep it to " +
+    'themselves. Say who leads, who holds the crown or who has met a target only when a line here says so, and ' +
+    'never state as a fact that somebody did not train.',
   aheadHeading: 'The week ahead:',
   inTogether: (names: string, day: string): string => `${names} are in on ${day}.`,
   eventsHeading: 'Recent events in the group, oldest first:',
-  noEvents: 'Nothing has happened in the group yet.',
+  /** True whether nothing happened or a line is kept from the coaches. */
+  noEvents: 'None to pass on.',
 } as const;
 
 /** A big night in words, after "has". */
