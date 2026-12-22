@@ -60,7 +60,9 @@ jobs:
           xargs -0 xcrun --sdk watchsimulator swiftc -typecheck -parse-as-library \
             -target "$TARGET" < "$RUNNER_TEMP/app"
 
+      # Also after a failure above, so one run says everything that is wrong.
       - name: Check the face's types
+        if: ${{ !cancelled() }}
         run: |
           find targets/watch-widgets -name '*.swift' -print0 | sort -z > "$RUNNER_TEMP/face"
           tr '\0' '\n' < "$RUNNER_TEMP/face"

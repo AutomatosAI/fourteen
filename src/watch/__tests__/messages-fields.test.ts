@@ -78,7 +78,7 @@ const NEVER = [
   /kilo|weight|lift/i,
   /drink|pint|money|spent|streak|missed/i,
   /message|words|memor|chat/i,
-  /sleep|heart|pulse|bpm|calori|energy|steps?Taken/i,
+  /sleep|heart|pulse|bpm|calori|energy|distance|photo/i,
   /displayName|memberId|email|token|address/i,
 ];
 
