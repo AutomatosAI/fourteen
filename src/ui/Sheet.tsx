@@ -8,6 +8,11 @@
 // shade cast upwards; in a light look none, as before. The sheet stays mounted while it animates
 // out; the logic is in overlay.ts (pure, tested). A5: the dress gives the top radius (14 Studio, 14
 // Play, 0 HUD) and the grabber's (HUD's square).
+//   From medium up it is a card in the middle of the window that fades in (the iPad standard, T6;
+// src/layout/use-card-sheet.ts), in the same tree, so turning or resizing keeps what is typed in
+// it. It turns with the window: a Modal is portrait only unless it says otherwise. A keyboard's
+// Escape reaches it where the system sends it as the request to close (Android) or as the
+// accessibility escape.
 
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -30,6 +35,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useCardSheet } from '../layout/use-card-sheet';
 import { useDress } from '../styles/dress/use-dress';
 import { useTokens } from '../styles/theme';
 import {
@@ -47,6 +53,13 @@ import { KEYBOARD_AVOIDING_BEHAVIOUR, useKeyboardHeight } from './use-keyboard-h
 
 const EASING = Easing.bezier(...SHEET_EASING);
 
+const ORIENTATIONS = [
+  'portrait',
+  'portrait-upside-down',
+  'landscape-left',
+  'landscape-right',
+] as const;
+
 export type SheetProps = {
   readonly visible: boolean;
   readonly onClose: () => void;
@@ -59,7 +72,11 @@ export function Sheet({ visible, onClose, children }: SheetProps) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const keyboard = useKeyboardHeight();
-  const { slide, durationMs } = sheetMotion(useReducedMotion());
+  const motion = sheetMotion(useReducedMotion());
+  const card = useCardSheet(sheetRadius);
+  const { durationMs } = motion;
+  // a card fades where it stands; a sheet slides up, unless Reduce Motion is on
+  const slide = motion.slide && !card;
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
   const progress = useSharedValue(0);
@@ -90,6 +107,7 @@ export function Sheet({ visible, onClose, children }: SheetProps) {
       transparent
       animationType="none"
       onRequestClose={onClose}
+      supportedOrientations={[...ORIENTATIONS]}
       statusBarTranslucent
       navigationBarTranslucent
     >
@@ -111,7 +129,7 @@ export function Sheet({ visible, onClose, children }: SheetProps) {
       </Animated.View>
       <KeyboardAvoidingView
         behavior={KEYBOARD_AVOIDING_BEHAVIOUR}
-        style={styles.dock}
+        style={[styles.dock, card?.dock]}
         pointerEvents="box-none"
       >
         <Animated.View
@@ -128,6 +146,7 @@ export function Sheet({ visible, onClose, children }: SheetProps) {
               borderTopRightRadius: sheetRadius,
               boxShadow: depth.docked,
             },
+            card?.sheet,
             sheetStyle,
           ]}
         >
@@ -141,6 +160,7 @@ export function Sheet({ visible, onClose, children }: SheetProps) {
               style={[
                 styles.grabber,
                 { backgroundColor: colours.muted, borderRadius: grabberRadius },
+                card?.grabber,
               ]}
             />
           </View>
@@ -151,6 +171,8 @@ export function Sheet({ visible, onClose, children }: SheetProps) {
               paddingTop: spacing.space3,
               paddingHorizontal: spacing.space9,
               paddingBottom: sheetBottomPadding(spacing.space7, insets.bottom, keyboard),
+              // a card is clear of the home indicator already
+              ...(card ? { paddingBottom: spacing.space7 } : null),
             }}
           >
             {children}
