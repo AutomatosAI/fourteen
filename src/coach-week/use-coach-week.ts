@@ -19,7 +19,7 @@ import { keptEntry, useKept } from '../lib/use-kept';
 import { liveNow } from '../session/generation';
 import { COACH_WEEK_STORAGE_KEY, CoachWeekSwitchSchema, WEEK_OFF } from './memory';
 import { readWeek, WEEK_READ_LIMIT_MS, withinLimit, type WeekKinds } from './read-week';
-import { takesWeek, type CoachWeek } from './week';
+import { takesWeek, weekOffered, type CoachWeek } from './week';
 
 export const coachWeekEntry = keptEntry(COACH_WEEK_STORAGE_KEY, CoachWeekSwitchSchema, WEEK_OFF);
 
@@ -53,8 +53,12 @@ export function readWeekNow(): Promise<CoachWeek | null> {
   });
 }
 
-/** The week a private turn with this coach carries: none while off, for Chef, or after the limit. */
+/**
+ * The week a private turn with this coach carries: none while off, for Chef, or after the limit, and
+ * none on a phone that reads Health Connect, whatever the switch says.
+ */
 export async function weekForTurn(coach: string): Promise<CoachWeek | undefined> {
+  if (!weekOffered(healthPort.source)) return undefined;
   if (!takesWeek(coach) || !coachWeekEntry.get().on) return undefined;
   const week = await withinLimit(readWeekNow(), WEEK_READ_LIMIT_MS, null);
   return week ?? undefined;

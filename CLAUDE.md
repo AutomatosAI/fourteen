@@ -161,7 +161,7 @@ src/health/           Apple Health and Health Connect behind one port (native.ts
 src/weight/           weight, private: kept in the encrypted store only, the percent worked out on the phone
 src/weight-share/     Share as percent (US-303): the percent alone is sent, with its own consent; never kilos, never a coach
 src/activity-share/   steps and distance shared with a group: one total a week, its own consent (2027-04); never scored, never a coach
-src/coach-week/       Let coaches see my week (US-305): the week's averages with a private turn, with its own consent; never weight
+src/coach-week/       Let coaches see my week (US-305): the week's averages with a private turn, with its own consent; never weight; iPhone only (nothing from Health Connect reaches a coach)
 src/reminders/        the daily dry question and the planned days' reminders, local notifications (expo-notifications), in Settings
 src/push/             push: the token sent with permission, a tap opening the chat, mute and the settings
 src/sharing/          what the group sees: the sharing switches, the preview and the "Who sees this" lines

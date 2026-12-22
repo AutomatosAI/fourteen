@@ -10,12 +10,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useApiClient } from '../app-state/session';
+import { useHealthPort } from '../health/use-health';
 import { useRefreshPerson } from '../onboarding/use-me';
 import { useTokens } from '../styles/theme';
 import { Button, Text, useAnnounce } from '../ui';
 import { agree, agreeRefusal } from './consent';
 import { CONSENT_VERSION, HEALTH_CONSENT_COPY, type AddedLinesCopy } from './strings';
-import { addedSections, addedSince } from './wording';
+import { addedSections, addedSince, forStore } from './wording';
 
 const LINE_LEVEL = 4;
 
@@ -38,9 +39,10 @@ function Sections({
   readonly version: string;
 }) {
   const { spacing } = useTokens();
+  const port = useHealthPort();
   return (
     <>
-      {addedSections(addedSince(agreed, version)).map((section) => (
+      {addedSections(forStore(addedSince(agreed, version), port.source)).map((section) => (
         <View key={section.heading} style={{ gap: spacing.space1 }}>
           <Text variant="eyebrow" tone="muted" accessibilityRole="header">
             {section.heading}

@@ -23,7 +23,7 @@ the drinks not had and money kept, worked out on the phone; photos for the group
 The full app (PRD-003): up to five groups for one person; Step back (off the boards, still in the
 chat); a weight percent shared with a group, if the person chooses, never the kilos; two more
 coaches, Physio and Sleep; the week's averages sent to a coach with a private message, if the person
-chooses; a card that offers a kind way out; the group chat live; home-screen widgets; and the
+chooses (iPhone only); a card that offers a kind way out; the group chat live; home-screen widgets; and the
 store's age signal, read on the phone.
 The week ahead (PRD-004): a suggested week to keep or change, and the group's week with "Me too"; big
 nights marked ahead; a week of dinners from Chef with one shopping list; programmes from Trainer that

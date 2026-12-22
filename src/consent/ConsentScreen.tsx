@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useSignOut } from '../app-state/use-sign-out';
+import { useHealthPort } from '../health/use-health';
 import { useOneAtATime } from '../lib/one-at-a-time';
 import { OUTSIDE_PAGES } from '../navigation/links-out';
 import { openPage } from '../navigation/open-page';
@@ -21,7 +22,7 @@ import { useTokens } from '../styles/theme';
 import { Button, Card, Text, useAnnounce } from '../ui';
 import { agree, agreeRefusal, appIsBehind, firstRunVersion } from './consent';
 import { CONSENT_COPY, CONSENT_NOTES } from './strings';
-import { addedFor, consentSections } from './wording';
+import { addedFor, ALL_ADDED, consentSections, forStore } from './wording';
 
 const HEADING_LEVEL = 5;
 const LINE_LEVEL = 2;
@@ -29,10 +30,12 @@ const NOTE_LEVEL = 3;
 
 function Sections({ version }: { readonly version: string }) {
   const { spacing } = useTokens();
+  const port = useHealthPort();
+  const added = forStore(addedFor(version) ?? ALL_ADDED, port.source);
   return (
     <Card padding="space5">
       <View style={{ gap: spacing.space5 }}>
-        {consentSections(undefined, addedFor(version) ?? undefined).map((section) => (
+        {consentSections(undefined, added).map((section) => (
           <View key={section.heading} style={{ gap: spacing.space2 }}>
             <Text variant="title" level={HEADING_LEVEL} accessibilityRole="header">
               {section.heading}

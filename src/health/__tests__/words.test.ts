@@ -1,7 +1,9 @@
-// Health's words (words.ts): what a phone without a store is told, and C-13's lines.
+// Health's words (words.ts): what a phone without a store is told, C-13's lines, and what Your health
+// data says of the coaches (the screen Health Connect opens: Android's only).
 
 import { describe, expect, it } from 'vitest';
 
+import { HEALTH_PRIVACY_COPY } from '../privacy/strings';
 import { HEALTH_MISSING_COPY } from '../strings';
 import { foundWords, missingWords } from '../words';
 
@@ -34,5 +36,18 @@ describe('a workout found', () => {
       from: 'From Apple Health, Saturday 16 January',
       line: 'Gym, 52 min, 18:10.',
     });
+  });
+});
+
+describe('Your health data, the screen Health Connect opens', () => {
+  const words = HEALTH_PRIVACY_COPY.sections.flatMap((section) => section.lines).join('\n');
+
+  it('says nothing read from Health Connect goes to a coach, and what does reach one', () => {
+    expect(words).toContain('Nothing Fourteen reads from Health Connect goes to a coach');
+    expect(words).toContain('A check-in you type in by hand');
+  });
+
+  it('offers no way to let the coaches see a week', () => {
+    expect(words).not.toMatch(/see your week|averages/);
   });
 });

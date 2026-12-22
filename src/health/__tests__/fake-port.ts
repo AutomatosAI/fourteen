@@ -8,6 +8,7 @@ import type {
   HealthKind,
   HealthPort,
   HealthScope,
+  HealthSource,
   MoreKind,
   SleepSpan,
   WeightReading,
@@ -40,6 +41,7 @@ export function fakePort(
   held: Readonly<{ workouts?: readonly Workout[]; weights?: readonly WeightReading[] }> &
     HeldMore = {},
   found: HealthAvailability = 'available',
+  source: HealthSource = 'apple',
 ): FakePort {
   const prompts: HealthScope[] = [];
   const kindPrompts: MoreKind[] = [];
@@ -53,7 +55,7 @@ export function fakePort(
     'restingHeart',
   ]);
   return {
-    source: 'apple',
+    source,
     prompts,
     kindPrompts,
     ranges,

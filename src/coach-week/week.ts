@@ -7,7 +7,7 @@
 
 import { z } from 'zod';
 
-import type { DayFigure, Workout } from '../health/types';
+import type { DayFigure, HealthSource, Workout } from '../health/types';
 import { minutesOf } from '../health/qualify';
 import { lastWeekMean } from '../health-more/since';
 import { MINUTES_FEWEST, MINUTES_MOST } from '../today/check-in';
@@ -37,6 +37,15 @@ const WEEK_COACHES: ReadonlySet<string> = new Set(['auto', 'trainer', 'physio', 
 /** Whether a private turn with this coach may carry the week, by its name alone. */
 export function takesWeek(coach: string): boolean {
   return WEEK_COACHES.has(coach);
+}
+
+/**
+ * Whether the week is offered at all on this phone: from Apple Health only. Nothing read from Health
+ * Connect goes to a coach, so on Android there is no switch, no "Sees your week" and no week on a
+ * turn, and the server refuses one (403 week_not_taken).
+ */
+export function weekOffered(source: HealthSource): boolean {
+  return source === 'apple';
 }
 
 /** What the phone read for the week: each kind's figures, or null when it does not read the kind. */

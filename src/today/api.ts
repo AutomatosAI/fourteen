@@ -4,6 +4,7 @@
 // (use-today.ts). No body carries a weight, a place, a route or a heart rate (US-109, 6.12).
 
 import type { ApiClient } from '../api/client';
+import type { HealthSource } from '../health/types';
 import { todayRoutes } from './routes';
 import {
   CheckInAnswerSchema,
@@ -41,25 +42,36 @@ export type CheckInSource = 'manual' | 'health';
 async function sendCheckIn(
   client: ApiClient,
   session: ManualCheckIn,
-  source: CheckInSource,
+  from: Readonly<{ source: CheckInSource; origin?: 'health_connect' }>,
 ): Promise<CheckIn> {
   const body = {
     startedAt: session.startedAt,
     minutes: session.minutes,
     type: session.type,
-    source,
+    ...from,
   };
   const answer = await client.request(todayRoutes.checkIn, { body, schema: CheckInAnswerSchema });
   return answer.checkIn;
 }
 
 export function checkInByHand(client: ApiClient, session: ManualCheckIn): Promise<CheckIn> {
-  return sendCheckIn(client, session, 'manual');
+  return sendCheckIn(client, session, { source: 'manual' });
 }
 
-/** A finished workout found in Health, sent once (src/health/sync.ts). */
-export function checkInFromHealth(client: ApiClient, session: ManualCheckIn): Promise<CheckIn> {
-  return sendCheckIn(client, session, 'health');
+/**
+ * A finished workout found in Health, sent once (src/health/sync.ts). One read from Health Connect
+ * names it as its origin: the server gives the coaches nothing that came from there. One from Apple
+ * Health is sent as it always was.
+ */
+export function checkInFromHealth(
+  client: ApiClient,
+  session: ManualCheckIn,
+  store: HealthSource,
+): Promise<CheckIn> {
+  return sendCheckIn(client, session, {
+    source: 'health',
+    ...(store === 'health-connect' ? { origin: 'health_connect' as const } : {}),
+  });
 }
 
 export function takeBackCheckIn(client: ApiClient, date: string): Promise<void> {

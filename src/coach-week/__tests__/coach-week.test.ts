@@ -19,7 +19,7 @@ import { logger } from '../../lib/logger';
 import { advanceGeneration, ALWAYS_LIVE, liveNow } from '../../session/generation';
 import { readWeek, withinLimit, type WeekContext, type WeekKinds } from '../read-week';
 import { COACH_WEEK_COPY } from '../strings';
-import { CoachWeekSchema, sessionsOf, takesWeek, weekOf } from '../week';
+import { CoachWeekSchema, sessionsOf, takesWeek, weekOf, weekOffered } from '../week';
 import { weekLines } from '../words';
 
 const TODAY = '2027-01-17';
@@ -196,6 +196,17 @@ describe('the turn', () => {
       words: COACH_WEEK_COPY.consentNeeded,
       tryAgain: false,
     });
+  });
+
+  it('is offered from Apple Health only: on Android no switch, no bar and no week on a turn', () => {
+    expect(weekOffered('apple')).toBe(true);
+    expect(weekOffered('health-connect')).toBe(false);
+    const read = (file: string) => readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+    expect(read('CoachWeekRow.tsx')).toContain('if (!weekOffered(port.source)) return null;');
+    expect(read('WeekBar.tsx')).toContain('if (!weekOffered(port.source) || !takesWeek(coach))');
+    expect(read('use-coach-week.ts')).toContain(
+      'if (!weekOffered(healthPort.source)) return undefined;',
+    );
   });
 
   it('the thread draws the bar, the turn reads the week by the coach’s name, Settings has the switch', () => {

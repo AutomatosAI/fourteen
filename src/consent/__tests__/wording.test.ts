@@ -17,12 +17,14 @@ import {
   BEFORE_PHOTOS_VERSION,
   CONSENT_COPY,
   CONSENT_VERSION,
+  HEALTH_CONNECT_LINE,
   HEALTH_LINES,
   MORE_LINES,
   MORE_VERSION,
   NOTHING_ADDED,
   PHOTO_LINES,
   PHOTOS_VERSION,
+  WEEK_AVERAGES_LINE,
 } from '../strings';
 import {
   addedFor,
@@ -31,6 +33,7 @@ import {
   ALL_ADDED,
   coachesLine,
   consentSections,
+  forStore,
   listInWords,
   policyLine,
   wordingText,
@@ -58,6 +61,20 @@ const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
   '2027-03': '25720f6060fc1c7e36b734454220a2ffdde777a31184d2e67bcfaabe6dcc49e3',
   '2027-04': 'd8e0a8ec2099ea8b5dc1438b7a4a2c83055f70343e881f8a154cf18ca31813cf',
   '2027-05': '8e916e655ef4d8923754a8e54cd93b4488ccbf1bbc46b17fbf9a19ebb48e629d',
+});
+
+/**
+ * The same versions as Android shows them, by their digests. Append only, as above. One line differs
+ * from "2027-03" on: the week's averages are not offered on Android, and the line says that nothing
+ * read from Health Connect goes to a coach. Recorded before any Android release, so nobody has agreed
+ * to another wording there; the versions before "2027-03" are the same on both.
+ */
+const ANDROID_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
+  '2027-01': 'f8cada4015b55a19af7e2231cf670954a310d2485dceb635a7dc519b35771839',
+  '2027-02': 'd589370cdcf35ef9fa6a85c1c1a970ea2ac1a9735b65a154edc594320c712fa8',
+  '2027-03': '821c66bdce6185b2beae914fbc0777e335abfaa8e229fcc16b641992fd3f93a0',
+  '2027-04': '8abd9b6189aebc4b41400ee5477ac67d51581afe0edc6af64a1cd1b7cab3c024',
+  '2027-05': 'b72f093ea0d52898fa1db09aebb0a1356dbfb5fe64f8bf6bcb1ee6a5defdfbd6',
 });
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -217,6 +234,38 @@ describe('the wording and its version', () => {
   it('gives each version one digest, and no two versions the same words', () => {
     const digests = Object.values(WORDING_DIGESTS);
     expect(new Set(digests).size).toBe(digests.length);
+  });
+});
+
+describe('the wording on Android', () => {
+  const android = (version: string) => {
+    const added = addedFor(version);
+    if (added === null) throw new Error(`no lines for ${version}`);
+    return forStore(added, 'health-connect');
+  };
+
+  it('is recorded for every version, by its own digest', () => {
+    expect(Object.keys(ANDROID_DIGESTS)).toEqual(Object.keys(WORDING_DIGESTS));
+    for (const [version, recorded] of Object.entries(ANDROID_DIGESTS)) {
+      expect(digest(wordingText(AI_COMPANIES, android(version))), version).toBe(recorded);
+    }
+  });
+
+  it('differs from the iPhone’s in one line, and offers no week', () => {
+    for (const version of [CONSENT_VERSION, ACTIVITY_VERSION, MORE_VERSION]) {
+      const iphone = wordingText(AI_COMPANIES, addedFor(version) ?? undefined);
+      const text = wordingText(AI_COMPANIES, android(version));
+      expect(iphone.replace(WEEK_AVERAGES_LINE, HEALTH_CONNECT_LINE)).toBe(text);
+      expect(text).not.toContain('let coaches see your week');
+    }
+    expect(forStore(ALL_ADDED, 'apple')).toBe(ALL_ADDED);
+  });
+
+  it('is what both consent screens draw', () => {
+    for (const file of ['ConsentScreen.tsx', 'HealthConsentStep.tsx']) {
+      const screen = readFileSync(path.resolve(__dirname, '..', file), 'utf8');
+      expect(screen).toMatch(/forStore\(.+, port\.source\)/);
+    }
   });
 });
 

@@ -1,7 +1,8 @@
 // Workouts found in Health, sent once (C-13 Check-in found; US-107). Reads the store for the days
 // still open, picks what qualifies (qualify.ts) and posts each with source "health", in order. The
 // phone remembers every workout it has sent, and every one the person said was not a workout, in
-// the encrypted store, so none is sent twice. What the server answers:
+// the encrypted store, so none is sent twice. One read from Health Connect says so (src/today/api.ts):
+// the server keeps it from the coaches. What the server answers:
 // - 201, the check-in kept: counted, and the screen shows it (the last one counted this run).
 // - 200 with another check-in: the day already had one; remembered as sent, not an error.
 // - 409 session_not_finished: not remembered; it goes again once it has ended.
@@ -62,9 +63,9 @@ export type SyncResult = Readonly<{ counted: Counted | null; sent: number }>;
 
 type Step = Readonly<{ remember: boolean; counted: Counted | null; stop: boolean }>;
 
-async function sendOne(client: ApiClient, session: FoundSession): Promise<Step> {
+async function sendOne(input: SyncInput, session: FoundSession): Promise<Step> {
   try {
-    const kept = await checkInFromHealth(client, session);
+    const kept = await checkInFromHealth(input.client, session, input.port.source);
     const counted = wasAdded(session, kept, 'health')
       ? { workoutId: session.workoutId, checkIn: kept }
       : null;
@@ -105,7 +106,7 @@ export async function syncWorkouts(input: SyncInput): Promise<SyncResult> {
   let result = NOTHING;
   for (const session of sessions) {
     if (!input.live()) break;
-    const step = await sendOne(input.client, session);
+    const step = await sendOne(input, session);
     if (step.stop || !input.live()) break;
     if (step.remember) rememberSent(input.store, [session.workoutId]);
     result = { counted: step.counted ?? result.counted, sent: result.sent + 1 };
