@@ -100,12 +100,10 @@ describe('eas.json: the Android profiles', () => {
     });
   });
 
-  it('submits to the internal and closed tracks, and to production only as a draft', () => {
-    expect(SUBMIT['play-internal']?.android).toEqual({
-      track: 'internal',
-      releaseStatus: 'completed',
-    });
-    expect(SUBMIT['play-closed']?.android).toEqual({ track: 'alpha', releaseStatus: 'completed' });
+  // A person rolls each one out, once the built file has been scanned.
+  it('submits to each Play track as a draft', () => {
+    expect(SUBMIT['play-internal']?.android).toEqual({ track: 'internal', releaseStatus: 'draft' });
+    expect(SUBMIT['play-closed']?.android).toEqual({ track: 'alpha', releaseStatus: 'draft' });
     expect(SUBMIT.production?.android).toEqual({ track: 'production', releaseStatus: 'draft' });
   });
 

@@ -6,7 +6,8 @@ can use it", `server/src/legal/words.ts` `TERMS`) and the privacy policy says so
 Fourteen", `PRIVACY`). No screen asks a person's age (PRD-001 FR-19). Where the phone's store can
 say, the app listens: it reads Apple's Declared Age Range (iOS 26 and later) or Google Play's Age
 Signals once, before sign-up; a person the store says is under 18 sees "Fourteen is for 18 and over"
-and goes no further, and the answer stays on the phone (`src/age/`, PRD-003 US-309). This page gives the answers to
+and goes no further until the store says 18 or over, and the answer stays on the phone (`src/age/`,
+PRD-003 US-309). This page gives the answers to
 Play's IARC questionnaire, Play's Target audience and content, and Apple's age rating, each with
 its reason. The questionnaires' wording was not read here: match each answer to its question by
 topic, and check the name on screen.

@@ -65,13 +65,13 @@
     "play-internal": {
       "android": {
         "track": "internal",
-        "releaseStatus": "completed"
+        "releaseStatus": "draft"
       }
     },
     "play-closed": {
       "android": {
         "track": "alpha",
-        "releaseStatus": "completed"
+        "releaseStatus": "draft"
       }
     },
     "production": {

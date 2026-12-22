@@ -470,9 +470,9 @@ describe('16 KB pages', () => {
 
 describe('secrets', () => {
   it.each([
-    ['automatos', 'automatos key (check-no-keys.mjs)'],
-    ['clerk', 'clerk key (check-no-keys.mjs)'],
-    ['webhook', 'webhook key (check-no-keys.mjs)'],
+    ['automatos', 'automatos key'],
+    ['clerk', 'clerk key'],
+    ['webhook', 'webhook key'],
     ['pem', 'a PEM private key'],
     ['serviceAccount', 'a service-account "private_key" field'],
     ['aws', 'an AWS key id (AKIA)'],
@@ -500,6 +500,24 @@ describe('secrets', () => {
     const result = await scan(withValues(apk({ extra })));
     expect(result.out).toContain('  res/raw/keys.bin: looks like clerk key');
   });
+
+  it('finds a key with a string length or another string right before it (DEX, Hermes)', () => {
+    const key = `sk_live_${'A1b2'.repeat(12)}`;
+    expect(String.fromCharCode(key.length)).toMatch(/[0-9A-Za-z]/);
+    const dex = Buffer.concat([Buffer.from([0, key.length]), Buffer.from(key), Buffer.from([0])]);
+    expect(findSecrets(dex)).toEqual(['clerk key']);
+    expect(findSecrets(Buffer.from(`toString${key}`))).toEqual(['clerk key']);
+    expect(findSecrets(Buffer.from(`ON${FAKE.aws()}Text`))).toEqual(['an AWS key id (AKIA)']);
+  });
+
+  // The first is a real bundle's: Clerk's own word, then whatever Hermes packed behind it.
+  it.each(['V2mouseButtonotDoingDry streak', 'Utf8DecoderOverloadYieldragleaveCaselectTextInput'])(
+    'takes no packed words for a key: the library’s bare sk_test_, then %s',
+    (next) => {
+      expect(findSecrets(Buffer.from(`Dry goodsk_test_${next}`))).toEqual([]);
+      expect(findSecrets(Buffer.from(`sk_test_${next}${FAKE.clerk()}`))).toEqual(['clerk key']);
+    },
+  );
 
   it.each([false, true])(
     'finds a key cut by the 1 MiB window boundary (deflated: %s)',
@@ -660,11 +678,11 @@ describe('scan-apk.mjs as a command', () => {
     expect((lib?.dataOffset ?? 1) % 16384).toBe(0);
   });
 
-  it('imports only Node built-ins and the key scan; nothing that reaches the network', () => {
+  it('imports only Node built-ins and the key shapes; nothing that reaches the network', () => {
     const source = readFileSync(SCRIPT, 'utf8');
     const imports = [...source.matchAll(/from '([^']+)'/g)].map(([, name]) => name).sort();
     expect(imports).toEqual([
-      '../check-no-keys.mjs',
+      './key-shapes.mjs',
       'node:buffer',
       'node:fs',
       'node:path',
