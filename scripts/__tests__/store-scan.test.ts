@@ -106,6 +106,20 @@ describe('the copy the scanner reads', () => {
     expect(notScanned).toContain('1 Android permissions the app refuses');
   });
 
+  it("leaves out Android's debug folders, and nothing else that is named debug", () => {
+    const shipped = ['android/app/src/main/a.xml', 'src/debug/b.ts'];
+    const debug = ['android/app/src/debug/c.xml', 'android/app/src/debugOptimized/d.xml'];
+    for (const file of [...shipped, ...debug]) write(`repo/${file}`, 'x');
+    const out = path.join(root, 'copy');
+    assemble({
+      root: path.join(root, 'repo'),
+      out,
+      settings: { ships: ['src', 'android'], leaves_out: [], native: [] },
+    });
+    expect(shipped.filter((file) => !existsSync(path.join(out, file)))).toEqual([]);
+    expect(debug.filter((file) => existsSync(path.join(out, file)))).toEqual([]);
+  });
+
   it('loses the accepted words only: the line, its length and the rest of the file stay', () => {
     write(words.file, "one\nhint: 'you@example.com',\nother: 'me@example.com'\n");
     expect(takeOut({ out: root, waivers: [words] })).toEqual([]);

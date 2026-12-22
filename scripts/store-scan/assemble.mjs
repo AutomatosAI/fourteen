@@ -19,17 +19,20 @@ import path from 'node:path';
 
 /** Never in the app, wherever it is met: installed packages, tests and build output. */
 const NEVER_SHIPS = ['node_modules', '__tests__', '__fixtures__', 'Pods', 'build', '.gradle'];
+/** Android's own folders for a debug build. Prebuild makes them; a release build has nothing of them. */
+const DEBUG_ONLY = ['android/app/src/debug', 'android/app/src/debugOptimized'];
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const MANIFEST = 'android/app/src/main/AndroidManifest.xml';
 const TAKEN_OUT = /<uses-permission\b[^>]*\btools:node="remove"[^>]*>/g;
 
 function ships(root, leavesOut) {
+  const never = [...DEBUG_ONLY, ...leavesOut];
   return (source) => {
     const name = path.basename(source);
     return (
       !NEVER_SHIPS.includes(name) &&
       !TEST_FILE.test(name) &&
-      !leavesOut.includes(path.relative(root, source))
+      !never.includes(path.relative(root, source))
     );
   };
 }
