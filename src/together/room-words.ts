@@ -2,7 +2,7 @@
 
 import { BOOK_COPY } from '../book/strings';
 import { COACH_NAME } from '../coaches/strings';
-import type { Begin, Phase } from './room-view';
+import { mineIn, type Begin, type Phase } from './room-view';
 import type { Room } from './schemas';
 import { ROOM_COPY } from './strings';
 
@@ -19,11 +19,20 @@ const PHASE_WORDS: Readonly<Partial<Record<Phase, string>>> = Object.freeze({
   over: ROOM_COPY.over,
 });
 
+/** What the person's own workout in the room says of them, over what the room says; else null. */
+function ownWords(room: Room, phase: Phase, begin: Begin['kind']): string | null {
+  if (phase === 'ended_mine') {
+    return mineIn(room)?.state === 'stopped' ? ROOM_COPY.stoppedIt : null;
+  }
+  if (phase !== 'going') return null;
+  if (begin === 'put_away') return ROOM_COPY.putAway;
+  return begin === 'finished' ? ROOM_COPY.finishedIt : null;
+}
+
 export function statusWords(room: Room, phase: Phase, begin: Begin['kind']): string {
-  if (phase === 'going' && begin === 'put_away') return ROOM_COPY.putAway;
-  if (phase === 'going' && begin === 'finished') return ROOM_COPY.finishedIt;
   const waiting = phase === 'waiting' || (phase === 'joinable' && room.state === 'waiting');
-  return waiting ? waitingWords(room) : (PHASE_WORDS[phase] ?? ROOM_COPY.begun);
+  if (waiting) return waitingWords(room);
+  return ownWords(room, phase, begin) ?? PHASE_WORDS[phase] ?? ROOM_COPY.begun;
 }
 
 /** A coach's words carry the AI caption; the app's own say so; a person's say nothing. */

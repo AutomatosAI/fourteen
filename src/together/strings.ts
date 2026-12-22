@@ -49,6 +49,7 @@ export const ROOM_COPY = Object.freeze({
   beginNow: 'Start now',
   putAway: 'You put this workout away.',
   finishedIt: 'You’ve finished this one.',
+  stoppedIt: 'You stopped this one early.',
   leave: 'Leave the room',
   leaveFailed: 'You couldn’t leave. Try again.',
   report: 'Report this',

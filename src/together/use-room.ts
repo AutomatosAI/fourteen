@@ -5,6 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useRef } from 'react';
 
+import { limitHolds } from '../api/query-client';
 import { queryKeys } from '../api/query-keys';
 import { useGroupClient } from '../group/use-on-screen';
 import { readRoom } from './api';
@@ -33,7 +34,8 @@ export function useRoom(groupId: string | null, on: boolean): FollowedRoom {
     enabled: groupId !== null,
     retry: false,
     staleTime: 0,
-    refetchInterval: () => readEvery(on, up.current),
+    // a limit the server named is not polled through: it is read as seldom as beside a stream
+    refetchInterval: (read) => readEvery(on, up.current || limitHolds(read)),
   });
   const kept = groupId === null ? undefined : query.data?.together;
   const room = readSoFar(kept, query.isFetchedAfterMount);

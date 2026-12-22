@@ -6,7 +6,7 @@ import { useRef } from 'react';
 
 import type { Player } from '../workouts/player';
 import { progressOf } from './progress';
-import { lastRead, marksOf, type Mark } from './room-view';
+import { lastRead, marksOf, roomRefusalCode, type Mark } from './room-view';
 import type { Room } from './schemas';
 import { useRoomLink } from './use-link';
 import { useOnView } from './use-on-view';
@@ -25,9 +25,10 @@ export function usePlayerRoom(player: Player | null): PlayerRoom | null {
   const link = useRoomLink();
   const mine = link !== null && player !== null && link.startedAt === player.startedAt;
   const on = useOnView();
-  const { room, stale } = useRoom(mine ? link.groupId : null, on);
+  const { room, stale, error } = useRoom(mine ? link.groupId : null, on);
   const last = useRef<Room | null>(null);
-  if (!mine || player === null) return null;
+  // out of that group now: nothing of its room is shown, not even as it was last read
+  if (!mine || player === null || roomRefusalCode(error) === 'no_group') return null;
   const shown = lastRead(last.current, room, link.roomId);
   last.current = shown;
   if (shown === null) return null;

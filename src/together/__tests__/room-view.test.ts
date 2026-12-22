@@ -221,6 +221,13 @@ describe('the words', () => {
     expect(statusWords(going, 'going', 'put_away')).toBe(ROOM_COPY.putAway);
     expect(statusWords(going, 'ended_mine', 'put_away')).toBe(ROOM_COPY.finishedIt);
     expect(statusWords(going, 'too_late', 'none')).toBe(ROOM_COPY.tooLate);
+    const stopped: Room = {
+      ...going,
+      people: going.people.map((person) =>
+        person.member.you ? { ...person, state: 'stopped' } : person,
+      ),
+    };
+    expect(statusWords(stopped, 'ended_mine', 'put_away')).toBe(ROOM_COPY.stoppedIt);
     expect(writerWords(waiting)).toBe('Written by AI · Trainer');
     expect(writerWords(room('ownWords'))).toBeNull();
   });
