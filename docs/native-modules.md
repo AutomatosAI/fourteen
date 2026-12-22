@@ -170,7 +170,7 @@ a pull request), and scans the APK, before a paid build is spent on it.
   (`com.google.android.play:age-signals` 0.0.2, through Gradle); its own manifest is empty, and
   what Play's library declares is read by the APK scan of the first build. The answer is read on
   the phone, never sent and never logged; the phone keeps only "under 18"
-  (`automatos.under-18` in the encrypted store, `src/age/mark.ts`).
+  (`automatos.under-18` in the encrypted store, `src/age/mark.ts`), until the store says 18 or over.
 - **`@bacons/apple-targets` 4.0.7**, exact: a config plugin that links `targets/widget` (Swift,
   `expo-target.config.js`, `Info.plist`, `PrivacyInfo.xcprivacy`) into the Xcode project as a
   WidgetKit extension, `com.automatos.fourteen.widget`, iOS 17, with the App Group

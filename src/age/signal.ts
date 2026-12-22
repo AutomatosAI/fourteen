@@ -4,7 +4,9 @@
 // it's for" and sign-up. Pure: the platforms' readers (read.ts) turn each answer into a reading, and
 // decideAge turns a reading into one of three outcomes. Only a range whose top is under 18 stops the
 // app; a declined sheet, a failure, a phone too old to ask and a range with no bounds are no answer,
-// and not knowing is never treated as a no. Nothing here is sent or logged (never-sent.test.ts).
+// and not knowing is never treated as a no. A phone the store has already called under 18 is the one
+// exception: it stays stopped until the store says 18 or over (decideWithMark). Nothing here is sent
+// or logged (never-sent.test.ts).
 
 /** The age the app is for: the threshold asked of Apple, and the line a range's top must reach. */
 export const ADULT_AGE = 18;
@@ -39,6 +41,15 @@ export function decideAge(reading: AgeReading): AgeDecision {
   if (isAge(reading.lowerBound) && reading.lowerBound >= ADULT_AGE) return 'carry-on';
   if (isAge(reading.upperBound) && reading.upperBound < ADULT_AGE) return 'under-18';
   return 'no-answer';
+}
+
+/**
+ * The same rule on a phone that may hold the mark (mark.ts). Once stopped, only a clear 18 or over
+ * lets the person on: no answer keeps the stop, so no network and a declined sheet do not lift it.
+ */
+export function decideWithMark(reading: AgeReading, marked: boolean): AgeDecision {
+  const decision = decideAge(reading);
+  return marked && decision === 'no-answer' ? 'under-18' : decision;
 }
 
 /** True when the app may go on to sign-up. */

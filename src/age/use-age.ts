@@ -56,7 +56,7 @@ export function useContinueToSignUp(goOn: () => void): {
 
 /**
  * On "Fourteen is for 18 and over" at an open with the mark already kept: one read again this
- * launch; any answer but under 18 takes the mark away and calls leave().
+ * launch; a clear 18 or over takes the mark away and calls leave(), and nothing else does.
  */
 export function useReadAgainAtOpen(leave: () => void): void {
   useEffect(() => {

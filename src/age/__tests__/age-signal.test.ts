@@ -9,7 +9,7 @@ import { memoryStorage } from '../../storage/encrypted-storage';
 import { createAgeCheck } from '../check';
 import { keepUnder18, readUnder18, UNDER_18_STORAGE_KEY } from '../mark';
 import { DECLINED_CODE, iosMajor, readApple, readGoogle, readingOf } from '../read';
-import { decideAge, type AgeReading } from '../signal';
+import { decideAge, decideWithMark, type AgeReading } from '../signal';
 
 const coded = (code: string) => Object.assign(new Error('refused'), { code });
 
@@ -121,6 +121,19 @@ describe('the decision', () => {
     expect(decideAge(reading)).toBe(decision);
   });
 
+  it.each<[AgeReading, string]>([
+    [{ kind: 'range', lowerBound: 18, upperBound: null }, 'carry-on'],
+    [{ kind: 'range', lowerBound: 16, upperBound: 17 }, 'under-18'],
+    [{ kind: 'range', lowerBound: null, upperBound: null }, 'under-18'],
+    [{ kind: 'range', lowerBound: 13, upperBound: null }, 'under-18'],
+    [{ kind: 'declined' }, 'under-18'],
+    [{ kind: 'failed' }, 'under-18'],
+    [{ kind: 'unsupported' }, 'under-18'],
+  ])('on a phone already stopped, %j is %s', (reading, decision) => {
+    expect(decideWithMark(reading, true)).toBe(decision);
+    expect(decideWithMark(reading, false)).toBe(decideAge(reading));
+  });
+
   it('reads a malformed answer as a range with no bounds', () => {
     expect(readingOf(null)).toEqual({ kind: 'range', lowerBound: null, upperBound: null });
     expect(readingOf({ lowerBound: '18', upperBound: Number.NaN })).toEqual({
@@ -157,7 +170,7 @@ describe('what the phone keeps: "under 18", or nothing', () => {
     expect(storage.keys()).toEqual([]);
   });
 
-  it('reads again at the next open, and a different answer takes the mark away', async () => {
+  it('reads again at the next open: under 18 keeps the mark, 18 or over takes it away', async () => {
     const storage = memoryStorage();
     keepUnder18(storage, true);
     const check = createAgeCheck({ read: reader(UNDER, ADULT), storage: () => storage });
@@ -165,6 +178,23 @@ describe('what the phone keeps: "under 18", or nothing', () => {
     expect(check.marked()).toBe(true);
     expect(await check.readAgain()).toBe(false);
     expect(check.marked()).toBe(false);
+  });
+
+  it('once stopped, no answer does not lift it: only 18 or over does', async () => {
+    const storage = memoryStorage();
+    keepUnder18(storage, true);
+    const silent: AgeReading[] = [
+      { kind: 'declined' },
+      { kind: 'failed' },
+      { kind: 'unsupported' },
+    ];
+    const check = createAgeCheck({ read: reader(...silent, ADULT), storage: () => storage });
+    for (const answer of silent) {
+      expect(await check.readAgain(), answer.kind).toBe(true);
+      expect(storage.keys()).toEqual([UNDER_18_STORAGE_KEY]);
+    }
+    expect(await check.readAgain()).toBe(false);
+    expect(storage.keys()).toEqual([]);
   });
 
   it('a reader that throws is no answer, and a store that cannot be read is not marked', async () => {
