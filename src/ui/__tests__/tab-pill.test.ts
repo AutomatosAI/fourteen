@@ -11,7 +11,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { PLACE_COPY } from '../../places/strings';
-import { blendOver } from '../../styles/tokens/colour-read';
 import { LOOK_IDS, LOOK_ROLES, tokensFor } from '../../styles/tokens';
 import { TYPE_SPECS } from '../../styles/type';
 import { MARK_CONTRAST, TEXT_CONTRAST, markRatio } from '../accent';

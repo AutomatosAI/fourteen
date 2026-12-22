@@ -43,6 +43,7 @@ recipe with its calories and protein a portion. Real trainers are a later phase.
   the group's goal.
 - `docs/prd/PRD-005-THE-CATALOGUE.md`, `docs/prd/PRD-006-THE-MOVES-LIBRARY.md` and
   `docs/prd/PRD-007-THE-RECIPES-AND-WORKOUTS-LIBRARY.md`: the foods and moves of wger, and the two libraries.
+- `docs/prd/PRD-008-DEPTH.md`: how the app is drawn: keys, wells and lamps.
 - `docs/design/`: the design's tokens and vectors, and how its step names map onto the app's.
 - `docs/persona/`: the personas of the five agents (Auto, Trainer, Chef, Physio, Sleep), as they are
   given to Automatos.

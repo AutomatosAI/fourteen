@@ -17,7 +17,7 @@ import {
 import { STYLE_CONTROLS } from '../../tokens/controls';
 import { STYLE_RADII } from '../../tokens/radii';
 import { MIN_TEXT_SIZE } from '../../type';
-import { dressOf, type Dress } from '../dress';
+import { dressOf } from '../dress';
 import { ALL_STYLES, FOURTEEN_LIGHT } from './fixtures';
 
 const CONTROLS = STYLE_CONTROLS.fourteen;
