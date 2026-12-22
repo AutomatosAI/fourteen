@@ -1,13 +1,15 @@
 // The Start button of a workout (PRD-002 US-204), on the item screen and on a coach's draft. With no
 // workout under way it starts this one and opens the player. With one under way, running, paused or
 // finished and not yet checked in, it asks first (startAsk): start this one and put that one away,
-// or carry on with that one. Nothing is put away without the person saying so.
+// or carry on with that one. Nothing is put away without the person saying so. Under it, Train
+// together (src/together), where the workout is one the server holds.
 
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { routes } from '../navigation/routes';
+import { TrainTogether } from '../together/TrainTogether';
 import { useTokens } from '../styles/theme';
 import { useTellTrainingNow } from '../training-now/use-tell';
 import { Button, Sheet, Text } from '../ui';
@@ -49,6 +51,7 @@ export function StartWorkout({ label, accessibilityLabel, input }: StartWorkoutP
         onPress={ask === null ? go : () => setAsking(true)}
         fullWidth
       />
+      <TrainTogether input={input} />
       <Sheet visible={asking && ask !== null} onClose={() => setAsking(false)}>
         <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
           <Text variant="title" level={3} accessibilityRole="header">

@@ -5,7 +5,8 @@
 // The state is the phone's (use-player.ts, kept in the encrypted store): the clock is worked out
 // from kept times, so a locked phone or a closed app loses nothing. The screen stays awake while a
 // workout runs (expo-keep-awake, linked through the `expo` package). Each new step is told to
-// VoiceOver once. Once it ends, the finish (FinishView.tsx).
+// VoiceOver once. Once it ends, the finish (FinishView.tsx). A workout done in a room has one line
+// more, how far each person is (src/together); the player itself knows nothing of rooms.
 
 import { useKeepAwake } from 'expo-keep-awake';
 import Pause from 'lucide-react-native/icons/pause';
@@ -17,6 +18,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useMoveHelp } from '../moves/use-moves';
 import { routes } from '../navigation/routes';
 import { useGoBack } from '../navigation/use-go-back';
+import { RoomLine } from '../together/RoomLine';
+import { usePlayerRoom, type PlayerRoom } from '../together/use-player-room';
 import { useTokens } from '../styles/theme';
 import {
   Button,
@@ -114,7 +117,9 @@ function StopLine() {
   );
 }
 
-function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
+type LiveProps = Readonly<{ player: Player; step: Step; room: PlayerRoom | null }>;
+
+function Live({ player, step, room }: LiveProps) {
   const { spacing } = useTokens();
   const [asking, setAsking] = useState(false);
   const paused = player.pausedAt !== null;
@@ -149,6 +154,9 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
           onPress={() => setAsking(true)}
         />
       </View>
+      {room === null ? null : (
+        <RoomLine marks={room.marks} stale={room.stale} groupId={room.groupId} />
+      )}
       <KeyboardLift>
         <ScrollView
           style={styles.grow}
@@ -194,6 +202,7 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
 export function PlayerScreen() {
   const player = usePlayer();
   const goBack = useGoBack(routes.workouts);
+  const room = usePlayerRoom(player);
   const done = () => {
     putAwayWorkout();
     goBack();
@@ -212,13 +221,13 @@ export function PlayerScreen() {
   if (step === null) {
     return (
       <Screen edges={ABOVE_THE_FOOT}>
-        <FinishView player={player} onDone={done} />
+        <FinishView player={player} onDone={done} room={room} />
       </Screen>
     );
   }
   return (
     <Screen edges={ABOVE_THE_FOOT}>
-      <Live player={player} step={step} />
+      <Live player={player} step={step} room={room} />
     </Screen>
   );
 }
