@@ -116,7 +116,7 @@
       "symbol": "HKHealthStore",
       "framework": "HealthKit",
       "keys": ["NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"],
-      "reason": "Health data; @kingstinct/react-native-healthkit (through @react-native-healthkit/core) references it. Fourteen reads workouts, and weight when it is on; it never writes, but the class also writes, so both keys."
+      "reason": "Health data; @kingstinct/react-native-healthkit (through @react-native-healthkit/core) references it. Fourteen reads workouts, and weight when it is on; its Apple Watch app also saves the workouts done with it, so both keys."
     },
     {
       "symbol": "NFCNDEFReaderSession",

@@ -44,8 +44,10 @@ describe('app.json identity (D-IDENTITY)', () => {
     expect(expo.newArchEnabled).toBe(true);
   });
 
-  it(`is an iPhone-only iOS app with bundle id ${bundleId}`, () => {
-    expect(expo.ios.supportsTablet).toBe(false);
+  // PRD-009 (iPad, "Every inch") changed this rule: Fourteen was an iPhone app only, and is now one
+  // app for the iPhone and the iPad.
+  it(`is an iPhone and iPad app with bundle id ${bundleId}`, () => {
+    expect(expo.ios.supportsTablet).toBe(true);
     expect(expo.ios.bundleIdentifier).toBe(bundleId);
   });
 
@@ -129,7 +131,8 @@ describe('app.json plugins: every native module wired in the first build (US-002
   // batch adds Apple Health, Health Connect and the local notification; photos (US-209) add
   // expo-image-picker; the home-screen widgets (PRD-003 US-308) add @bacons/apple-targets (the
   // iPhone's widget extension, targets/widget) and react-native-android-widget
-  // (docs/native-modules.md).
+  // (docs/native-modules.md). PRD-009's watch app is @bacons/apple-targets' too, and brings our own
+  // with-watch-core, listed before it for the same reason as the Health privacy plugin below.
   // In order: the Health privacy plugin comes before react-native-health-connect because a manifest
   // mod listed earlier runs later, and it must see the library's rationale filter to move it.
   it('wires every module that ships a config plugin, and nothing else', () => {
@@ -145,6 +148,7 @@ describe('app.json plugins: every native module wired in the first build (US-002
       'react-native-health-connect',
       'expo-notifications',
       'expo-image-picker',
+      './plugins/with-watch-core',
       '@bacons/apple-targets',
       'react-native-android-widget',
       './plugins/with-gradle-memory',
@@ -162,10 +166,11 @@ describe('app.json plugins: every native module wired in the first build (US-002
     });
   });
 
-  // Read only, in the foreground: no background delivery entitlement. Both usage strings live in
+  // The phone reads only, in the foreground: no background delivery entitlement. The one that writes
+  // to Apple Health is the watch app, by itself (PRD-009, targets/watch). Both usage strings live in
   // app.json's infoPlist with the others (the plugin keeps a string already there), where the
   // release audit reads them.
-  it('wires HealthKit read only, with no background delivery', () => {
+  it('wires HealthKit for the phone, with no background delivery', () => {
     expect(options('@kingstinct/react-native-healthkit')).toEqual({ background: false });
   });
 
@@ -275,7 +280,8 @@ describe('app.json links and background modes', () => {
     expect(expo.android).not.toHaveProperty('intentFilters');
   });
 
-  it('declares no background mode', () => {
+  // The watch app has its own, in its own Info.plist (watch-targets.test.ts).
+  it('declares no background mode on the phone', () => {
     expect(expo.ios.infoPlist).not.toHaveProperty('UIBackgroundModes');
   });
 });
@@ -378,6 +384,18 @@ describe('the evaluated native config (expo config --type introspect)', () => {
 
   it('Info.plist ends with no background mode', () => {
     expect(ios.infoPlist).not.toHaveProperty('UIBackgroundModes');
+  });
+
+  // Apple wants all four on an iPad app that shares the screen (ITMS-90474). The iPhone stays upright.
+  it('turns every way on an iPad, stays upright on an iPhone, and shares the iPad’s screen', () => {
+    const ways = (names: string[]) => names.map((name) => `UIInterfaceOrientation${name}`).sort();
+    expect(
+      [...(ios.infoPlist['UISupportedInterfaceOrientations~ipad'] as string[])].sort(),
+    ).toEqual(ways(['Portrait', 'PortraitUpsideDown', 'LandscapeLeft', 'LandscapeRight']));
+    expect(ios.infoPlist.UISupportedInterfaceOrientations).toEqual(
+      ways(['Portrait', 'PortraitUpsideDown']),
+    );
+    expect(ios.infoPlist.UIRequiresFullScreen).not.toBe(true);
   });
 
   // HealthKit (read, no background delivery), expo-notifications' push environment, and PRD-003's

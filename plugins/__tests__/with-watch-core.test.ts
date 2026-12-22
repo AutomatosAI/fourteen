@@ -1,0 +1,135 @@
+// The Xcode project the config plugins make for the Apple Watch (PRD-009), from Expo's own template
+// and this repository's targets/: the watch app inside the iPhone app, its face inside the watch app
+// and not the iPhone app, and Core's manifest and tests left out of what the watch app compiles.
+// Nothing is written into the repository: the project is made in a temporary folder.
+
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import {
+  expo,
+  pluginOptions,
+  PROJECT_ROOT,
+  requireFromRoot,
+  type PluginEntry,
+} from '../../src/config/__tests__/app-json';
+
+type Plugin = (config: object, options?: unknown) => { mods: { ios: Record<string, Mod> } };
+type Mod = (config: object) => Promise<unknown>;
+
+const withWatchCore = requireFromRoot('./plugins/with-watch-core') as Plugin & {
+  leaveOut: (project: object, files: string[]) => void;
+  notTheApp: (root: string) => string[];
+};
+const withTargets = requireFromRoot('@bacons/apple-targets/app.plugin.js') as Plugin;
+
+const MOD = 'xcodeProjectBeta2';
+const roots: string[] = [];
+afterAll(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
+
+function newProject(): { root: string; project: string } {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'fourteen-xcode-'));
+  roots.push(root);
+  const template = execFileSync('tar', [
+    '-xzOf',
+    path.join(PROJECT_ROOT, 'node_modules/expo/template.tgz'),
+    'package/ios/HelloWorld.xcodeproj/project.pbxproj',
+  ]).toString();
+  mkdirSync(path.join(root, 'ios/Fourteen.xcodeproj'), { recursive: true });
+  mkdirSync(path.join(root, 'ios/Fourteen'));
+  const project = path.join(root, 'ios/Fourteen.xcodeproj/project.pbxproj');
+  writeFileSync(project, template.replaceAll('HelloWorld', 'Fourteen'));
+  writeFileSync(path.join(root, 'ios/Fourteen/Info.plist'), '<plist version="1.0"><dict/></plist>');
+  cpSync(path.join(PROJECT_ROOT, 'targets'), path.join(root, 'targets'), { recursive: true });
+  return { root, project };
+}
+
+/** The project file after both plugins, in app.json's order, with app.json's own options. */
+async function made(): Promise<string> {
+  const { root, project } = newProject();
+  const base = { ...expo, _internal: { projectRoot: root } };
+  const options = pluginOptions(expo.plugins as readonly PluginEntry[], '@bacons/apple-targets');
+  const config = withTargets(withWatchCore(base), options);
+  await config.mods.ios[MOD]?.({
+    ...config,
+    modRequest: {
+      projectRoot: root,
+      platformProjectRoot: path.join(root, 'ios'),
+      platform: 'ios',
+      modName: MOD,
+      introspect: false,
+    },
+  });
+  return readFileSync(project, 'utf8');
+}
+
+/** The project's objects of one kind that hold `text`, each as its block of the file. */
+const blocks = (project: string, isa: string, text: string) =>
+  [...project.matchAll(/^\t\t\w{24} .*? = \{\n[\s\S]*?^\t\t\};/gm)]
+    .map(([block]) => block)
+    .filter((block) => block.includes(`isa = ${isa};`) && block.includes(text));
+
+describe('the Xcode project', () => {
+  let project = '';
+  beforeAll(async () => {
+    project = await made();
+  }, 60_000);
+
+  it('puts the watch app in the iPhone app’s Watch folder', () => {
+    const [copy, ...more] = blocks(project, 'PBXCopyFilesBuildPhase', 'FourteenWatch.app in');
+    expect(more).toEqual([]);
+    expect(copy).toContain('dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"');
+  });
+
+  it('puts the face in the watch app only, and the iPhone’s widgets in the iPhone app only', () => {
+    const embedded = (name: string) => {
+      const [phase, ...more] = blocks(project, 'PBXCopyFilesBuildPhase', `${name}.appex in`);
+      expect(more).toEqual([]);
+      const id = /^\t\t(\w{24})/.exec(phase ?? '')?.[1] ?? 'none';
+      return blocks(project, 'PBXNativeTarget', `${id} `).map(
+        (target) => /\tname = (\w+);/.exec(target)?.[1],
+      );
+    };
+    expect(embedded('FourteenWatchWidgets')).toEqual(['FourteenWatch']);
+    expect(embedded('FourteenWidgets')).toEqual(['Fourteen']);
+  });
+
+  it('leaves Core’s manifest and tests out of the watch app, and its sources in', () => {
+    const [left] = blocks(
+      project,
+      'PBXFileSystemSynchronizedBuildFileExceptionSet',
+      '/* FourteenWatch */',
+    );
+    expect(left).toContain('Core/Package.swift,');
+    expect(left).toContain('Core/Tests/FourteenCoreTests/AppNameTests.swift,');
+    expect(left).toContain('Info.plist,');
+    expect(left).not.toContain('Core/Sources');
+  });
+
+  it('gives all three targets the app’s version and its build number', () => {
+    const settings = blocks(project, 'XCBuildConfiguration', 'com.automatos.fourteen');
+    expect(settings).toHaveLength(6);
+    for (const block of settings) {
+      expect(block).toContain(`MARKETING_VERSION = ${expo.version};`);
+      expect(block).toContain('CURRENT_PROJECT_VERSION = 1;');
+    }
+  });
+});
+
+describe('with-watch-core', () => {
+  it('names the manifest and every test, and no source', () => {
+    const files = withWatchCore.notTheApp(PROJECT_ROOT);
+    expect(files).toContain('Core/Package.swift');
+    expect(files.filter((file) => file.startsWith('Core/Tests/')).length).toBeGreaterThan(0);
+    expect(files.filter((file) => file.includes('Sources'))).toEqual([]);
+  });
+
+  it('stops the build when there is no watch target', () => {
+    const empty = { rootObject: { props: { targets: [] } } };
+    expect(() => withWatchCore.leaveOut(empty, [])).toThrow(/no watch target/);
+  });
+});

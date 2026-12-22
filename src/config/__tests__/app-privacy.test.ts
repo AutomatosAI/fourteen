@@ -189,17 +189,21 @@ describe('iOS privacy manifest (US-002f, ITMS-91053)', () => {
 
   // The widget extension is its own bundle with its own manifest (targets/widget): it reads the
   // App Group's defaults, so it declares 1C8F.1 and nothing else, and collects nothing.
-  it('gives the widget extension its own manifest: the App Group’s defaults, nothing collected', () => {
-    const xml = readFileSync(
-      path.join(PROJECT_ROOT, 'targets/widget/PrivacyInfo.xcprivacy'),
-      'utf8',
-    );
-    expect(xcprivacyReasons(xml).reasons).toEqual([
-      'NSPrivacyAccessedAPICategoryUserDefaults 1C8F.1',
-    ]);
-    expect(xml).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
-    expect(xml).toMatch(/<key>NSPrivacyCollectedDataTypes<\/key>\s*<array\/>/);
-  });
+  // The watch app and its face (PRD-009) are bundles too, and share an App Group of their own.
+  it.each(['widget', 'watch', 'watch-widgets'])(
+    'gives targets/%s its own manifest: the App Group’s defaults, nothing collected',
+    (target) => {
+      const xml = readFileSync(
+        path.join(PROJECT_ROOT, 'targets', target, 'PrivacyInfo.xcprivacy'),
+        'utf8',
+      );
+      expect(xcprivacyReasons(xml).reasons).toEqual([
+        'NSPrivacyAccessedAPICategoryUserDefaults 1C8F.1',
+      ]);
+      expect(xml).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
+      expect(xml).toMatch(/<key>NSPrivacyCollectedDataTypes<\/key>\s*<array\/>/);
+    },
+  );
 
   it("survives Expo's build-time merge into PrivacyInfo.xcprivacy, also on a re-run", () => {
     const { mergePrivacyInfo } = IOSConfig.PrivacyInfo;
