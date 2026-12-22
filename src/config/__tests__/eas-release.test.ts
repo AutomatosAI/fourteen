@@ -147,12 +147,17 @@ describe('eas.json: the profiles the workflows name', () => {
     expect(easJson.build.production).not.toHaveProperty('distribution');
   });
 
-  it('the testflight submit profile names the team and the App Store Connect app', () => {
-    expect(easJson.submit.testflight.ios).toEqual({
-      appleTeamId: APP_IDENTITY.eas.appleTeamId,
-      ascAppId: APP_IDENTITY.eas.ascAppId,
-    });
-  });
+  // Both name it: without ascAppId, eas-cli looks for the app itself, and asks to make one when it
+  // finds none (docs/release/README.md, "First release").
+  it.each(['testflight', 'production'] as const)(
+    'the %s submit profile names the team and the App Store Connect app',
+    (profile) => {
+      expect(easJson.submit[profile].ios).toEqual({
+        appleTeamId: APP_IDENTITY.eas.appleTeamId,
+        ascAppId: APP_IDENTITY.eas.ascAppId,
+      });
+    },
+  );
 });
 
 describe('.eas/workflows/testflight.yml (started by hand only)', () => {
