@@ -95,13 +95,16 @@ export function addedSince(agreed: string | null, to: string = CONSENT_VERSION):
   });
 }
 
+/** " on models from A and B", or nothing while the list is empty. */
+export const onModelsFrom = (companies: readonly string[]): string =>
+  companies.length === 0 ? '' : ` on models from ${listInWords(companies)}`;
+
 /**
  * "Auto, Trainer and Chef are AI, run by Automatos AI." then, with companies, "…, on models from A
  * and B." Then what they read.
  */
 export function coachesLine(companies: readonly string[]): string {
-  const models = companies.length === 0 ? '' : ` on models from ${listInWords(companies)}`;
-  return `${CONSENT_COPY.coachesRunBy}${models}. ${CONSENT_COPY.coachesRead}`;
+  return `${CONSENT_COPY.coachesRunBy}${onModelsFrom(companies)}. ${CONSENT_COPY.coachesRead}`;
 }
 
 /** What stays on the phone, in the words of the version that added `added`. */

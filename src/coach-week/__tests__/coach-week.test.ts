@@ -14,13 +14,14 @@ import { ApiError } from '../../api/errors';
 import { fakeTransport, reply, SERVER } from '../../api/__tests__/fake-transport';
 import { sendTurn } from '../../coaches/api';
 import { refusalOf } from '../../coaches/refusals';
+import { AI_COMPANIES } from '../../consent/strings';
 import { fakePort, workout } from '../../health/__tests__/fake-port';
 import { logger } from '../../lib/logger';
 import { advanceGeneration, ALWAYS_LIVE, liveNow } from '../../session/generation';
 import { readWeek, withinLimit, type WeekContext, type WeekKinds } from '../read-week';
 import { COACH_WEEK_COPY } from '../strings';
 import { CoachWeekSchema, sessionsOf, takesWeek, weekOf, weekOffered } from '../week';
-import { weekLines } from '../words';
+import { runByLine, weekLines } from '../words';
 
 const TODAY = '2027-01-17';
 const NOW = new Date(2027, 0, 17, 20, 0).getTime();
@@ -144,6 +145,15 @@ describe('the shape', () => {
       'Steps: 8,200 a day, on average',
     ]);
     expect(weekLines(null)[1]).toBe(COACH_WEEK_COPY.notRead('Hours asleep'));
+  });
+
+  it('says beside the switch who runs the coaches and on whose models', () => {
+    const runBy = 'The coaches are AI, run by Automatos AI';
+    expect(runByLine(['A', 'B'])).toBe(`${runBy} on models from A and B.`);
+    expect(runByLine([])).toBe(`${runBy}.`);
+    for (const company of AI_COMPANIES) expect(runByLine()).toContain(company);
+    const sheet = readFileSync(path.resolve(__dirname, '../WeekSheet.tsx'), 'utf8');
+    expect(sheet).toContain('<Text level={LINE_LEVEL}>{runByLine()}</Text>');
   });
 });
 
