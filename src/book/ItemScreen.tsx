@@ -27,6 +27,8 @@ import { ItemActions } from './ItemActions';
 import { isLibraryId } from './library/id';
 import { BOOK_LIBRARY_COPY } from './library/strings';
 import { useBookLibrary, useLibraryItem } from './library/use-book-library';
+import { RecipeHero } from './pictures/RecipeHero';
+import { recipePictureOf } from './pictures/stand';
 import { BOOK_COPY, ITEM_COPY } from './strings';
 import { useBook } from './use-book';
 
@@ -40,6 +42,9 @@ function Body({ found }: { readonly found: Found }) {
   const lines = itemLines(found);
   return (
     <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
+      {content.kind === 'recipe' && found.item.picture !== undefined ? (
+        <RecipeHero picture={recipePictureOf(found.item.picture)} />
+      ) : null}
       <Text variant="title" level={2} accessibilityRole="header">
         {content.title}
       </Text>

@@ -1,8 +1,9 @@
 // The pictures on a recipe and a workout (PRD-009 US-901, US-902; docs/api.md, "A recipe's picture"
 // and "A workout's picture"), read with zod. The server's side is server/src/book/picture-schemas.ts;
 // both are held to one file of examples, server/contract/pictures.json. A picture is named, never
-// sent: its id, its size and its words. None, one this version cannot read, or a server before them
-// all read as no picture, and the row or the page is drawn as it was without one.
+// sent: its id, its size and its words. Two kinds of nothing are told apart: `null` (none, or one this
+// version cannot read) has a stand-in drawn in its room (pictures/stand.ts); left out, by a server
+// before pictures, the row or the page is drawn as it was before them.
 
 import { z } from 'zod';
 
@@ -34,11 +35,12 @@ export const WorkoutPictureSchema = z.object({
 export type WorkoutPicture = z.infer<typeof WorkoutPictureSchema>;
 
 /** As a recipe's row carries it. */
-export const RecipePictureField = RecipePictureSchema.nullable().catch(null);
+export const RecipePictureField = RecipePictureSchema.nullable().optional().catch(null);
 /** As a workout's row carries it. */
-export const WorkoutPictureField = WorkoutPictureSchema.nullable().catch(null);
+export const WorkoutPictureField = WorkoutPictureSchema.nullable().optional().catch(null);
 /** As an item of either kind carries it. */
 export const ItemPictureField = z
   .union([RecipePictureSchema, WorkoutPictureSchema])
   .nullable()
+  .optional()
   .catch(null);
