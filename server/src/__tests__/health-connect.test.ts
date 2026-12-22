@@ -34,7 +34,7 @@ const OKHTTP = Object.freeze({ 'user-agent': 'okhttp/4.9.2' });
 
 type Two = Readonly<{ h: Harness; sam: Someone; bob: Someone; groupId: string }>;
 
-/** Sam and Bob in a group in January 2027, on the morning of Tuesday 5th (Monday still open). */
+/** Sam and Bob in a group, on the morning of Tuesday the 5th (Monday still open). */
 async function two(): Promise<Two> {
   const h = await harness(db, { tuning: ROOMY });
   setClock(h, `${MONDAY}T06:00:00Z`);
