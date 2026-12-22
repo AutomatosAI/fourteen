@@ -36,8 +36,8 @@ export async function agreedToShared(h: Harness, who: Someone): Promise<void> {
 }
 
 /** Sam owns the group; Bob and Ann are members. All three agreed to 2027-06. */
-export async function trio(db: TestDb): Promise<Trio> {
-  const h = await harness(db, { tuning: { personBurst: 500, writeBurst: 500 } });
+export async function trio(db: TestDb, writeBurst = 500): Promise<Trio> {
+  const h = await harness(db, { tuning: { personBurst: 500, writeBurst } });
   setClock(h, NOW);
   const { sam } = await seasonGroup(h);
   const bob = await joinsNow(h, sam, 'Bob');
@@ -87,8 +87,8 @@ export async function added(h: Harness, who: Someone, item: string): Promise<str
 }
 
 /** Sam shares the week's dinners: the trio with a list to work on. */
-export async function sharedTrio(db: TestDb): Promise<Trio> {
-  const t = await trio(db);
+export async function sharedTrio(db: TestDb, writeBurst?: number): Promise<Trio> {
+  const t = await trio(db, writeBurst);
   await kept(t.h, t.sam);
   expect((await share(t.h, t.sam)).statusCode).toBe(200);
   return t;

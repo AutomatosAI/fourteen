@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ListItem } from '../dinners/shared-schemas.js';
-import { lineCalled, NOW, sharedTrio, tick, type Trio } from './support/group-dinners.js';
+import { add, lineCalled, NOW, sharedTrio, tick, type Trio } from './support/group-dinners.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 
 let db: TestDb;
@@ -69,6 +69,15 @@ describe('a tick', () => {
     await tick(w.h, w.bob, w.id, true, AT_07);
     await tick(w.h, w.ann, w.id, true, AT_09);
     expect(item(await tick(w.h, w.sam, w.id, false, AT_08)).ticked?.member).toMatchObject({ memberId: w.bobId });
+  });
+
+  it('is not behind the limit on writes: a phone back from a shop sends a list at once', async () => {
+    const t = await sharedTrio(db, 10);
+    const { id } = await lineCalled(t.h, t.sam, 'red onions');
+    let status = 201;
+    while (status === 201) status = (await add(t.h, t.bob, 'Soap')).statusCode;
+    expect(status).toBe(429); // Bob's writes are used up
+    expect((await tick(t.h, t.bob, id)).statusCode).toBe(200);
   });
 
   it('from a clock set before time began is taken as the earliest there is', async () => {

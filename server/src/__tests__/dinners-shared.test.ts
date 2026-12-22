@@ -1,6 +1,6 @@
 // A group's dinners (PRD-009 US-904; docs/api.md, "A group's dinners"): sharing the kept week,
-// taking its place, taking it back, the one line a week, what Today shows, the report and when the
-// jobs delete them.
+// taking its place, taking it back, the one line a week, the list, who may use it and what Today
+// shows. The report and the jobs are in dinners-shared-after.test.ts.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -332,53 +332,5 @@ describe('Today', () => {
     await db.query("UPDATE groups SET time_zone = 'Pacific/Auckland'");
     setClock(t.h, '2027-01-17T11:30:00Z'); // Sunday in UTC, Monday the 18th in Auckland
     expect(await tonight(t)).toMatchObject({ title });
-  });
-});
-
-describe('a report', () => {
-  const reported = (t: Trio, who: 'bob' | 'ann', id: string) =>
-    report(t.h, t[who], { target: { type: 'dinners', id }, reason: 'offensive' });
-
-  it("keeps every text the reporter can see, with the writer's person and no name of who added", async () => {
-    const t = await sharedTrio(db);
-    await added(t.h, t.ann, 'Rude words');
-    const { id } = await viewed(t.h, t.bob);
-    const first = await reported(t, 'bob', id);
-    expect(first.statusCode).toBe(201);
-    const again = await reported(t, 'bob', id);
-    expect([again.statusCode, again.json()]).toEqual([200, first.json()]);
-    const rows = (await db.query('SELECT target, target_id, group_id, author_person_id, author_coach, words FROM reports')).rows;
-    expect(rows).toEqual([expect.objectContaining({ target: 'dinners', target_id: id, group_id: t.groupId, author_person_id: t.sam.id, author_coach: null })]);
-    const words = String((rows[0] as { words: string }).words);
-    for (const text of ['Rude words', 'red onions', 'chickpeas', dinnersFor('mon').nights[0]?.recipe.title ?? '']) expect(words).toContain(text);
-    expect(words).not.toContain('Ann');
-    expect(errorOf(await reported(t, 'ann', MISSING_ID)).code).toBe('item_not_found');
-  });
-});
-
-describe('the jobs', () => {
-  const left = async () => (await db.query('SELECT week_monday::text AS week FROM group_dinners')).rows;
-
-  it("deletes a group's dinners 14 days after the week's Sunday, on the group's clock", async () => {
-    const t = await sharedTrio(db);
-    await added(t.h, t.bob, 'Soap');
-    setClock(t.h, '2027-01-31T23:59:00Z'); // the 14th day after Sunday 17 January
-    await t.h.jobs();
-    expect(await left()).toEqual([{ week: WEEK }]);
-    setClock(t.h, '2027-02-01T00:01:00Z');
-    await t.h.jobs();
-    expect(await left()).toEqual([]);
-    expect((await db.query('SELECT 1 FROM group_dinner_items')).rows).toEqual([]);
-  });
-
-  it("waits for the group's midnight", async () => {
-    const t = await sharedTrio(db);
-    await db.query("UPDATE groups SET time_zone = 'America/New_York'");
-    setClock(t.h, '2027-02-01T04:59:00Z');
-    await t.h.jobs();
-    expect(await left()).toEqual([{ week: WEEK }]);
-    setClock(t.h, '2027-02-01T05:01:00Z');
-    await t.h.jobs();
-    expect(await left()).toEqual([]);
   });
 });
