@@ -145,7 +145,8 @@ async function sendRows(desk: Desk, held: () => HeldWorkouts | null): Promise<vo
   const mark = desk.person()?.mark;
   if (mark === undefined || desk.kept.note.get() === null) return;
   const going = (await desk.deps.port.filesGoing()).map(idOf);
-  for (const row of toSend(desk.kept.shelf.get().rows, held(), going)) {
+  const { rows } = desk.kept.shelf.get();
+  for (const row of toSend(rows, held(), going, desk.deps.now())) {
     // the person may have left while the last was handed over: nothing more of theirs goes
     if (desk.person()?.mark !== mark) return;
     await sendRow(desk, row, mark);

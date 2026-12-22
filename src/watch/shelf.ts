@@ -22,6 +22,9 @@ type Place = Row['as'];
 /** The workouts the watch last said it has, and when it said so. */
 export type HeldWorkouts = Readonly<{ ids: readonly string[]; at: number }>;
 
+/** One the watch did not keep is not sent again sooner than this, or it could go back and forth all day. */
+export const SENT_AGAIN_MS = 10 * 60 * 1000;
+
 const PROBE = '0000000000000000';
 const isKept = (thing: Thing) =>
   writeMessage(makeMessage('workout', { id: PROBE, mark: PROBE, at: 0 }, thing), 'phone') !== null;
@@ -112,16 +115,18 @@ export const shelfRows = (rows: readonly Row[]) => rows.map(({ id, as }) => ({ i
 
 /**
  * The workouts to send: each one never sent; and each one sent that the watch does not have by a word
- * of its own since, unless it is on its way.
+ * of its own since, unless it is on its way or went a moment ago.
  */
 export function toSend(
   rows: readonly Row[],
   held: HeldWorkouts | null,
   going: readonly string[],
+  now: number,
 ): readonly Row[] {
   return rows.filter((row) => {
     if (held?.ids.includes(row.id) === true || going.includes(row.id)) return false;
-    return row.sentAt === null || (held !== null && held.at > row.sentAt);
+    if (row.sentAt === null) return true;
+    return held !== null && held.at > row.sentAt && now - row.sentAt >= SENT_AGAIN_MS;
   });
 }
 

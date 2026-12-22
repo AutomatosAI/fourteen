@@ -115,13 +115,17 @@ final class Bench {
   private(set) var logged: [LinkKind?] = []
   private var timers: [(at: Moment, work: @MainActor () -> Void)] = []
   private var ids = 0
+  private var desks: [LinkDesk<SmallState>] = []
 
   nonisolated static let tom = "mark-of-tom-00000001"
   nonisolated static let ana = "mark-of-ana-00000001"
   nonisolated static let run = "run-0000000000000001"
 
+  /** Kept here too: the wire holds a desk only weakly, as Apple's session does. */
   func desk() -> LinkDesk<SmallState> {
-    LinkDesk(port: port(), store: store, face: face)
+    let desk = LinkDesk<SmallState>(port: port(), store: store, face: face)
+    desks += [desk]
+    return desk
   }
 
   func port() -> LinkPort {

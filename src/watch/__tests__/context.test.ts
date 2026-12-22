@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { writePlayer } from '../../workouts/kept';
 import { readMessage, type Message } from '../messages';
 import { SAID_AGAIN_MS } from '../send';
+import { SENT_AGAIN_MS } from '../shelf';
 import { ended, EVENING, MINUTE, noteInput, started, thing, watchKit, type Kit } from './kit';
 
 let kit: Kit;
@@ -118,7 +119,11 @@ describe('the workouts', () => {
     await held([legs ?? '']);
     expect(names()).toHaveLength(2);
     kit.watch.state.going = [];
+    // it went a moment ago: not again and again, were the watch to refuse it each time
     kit.clock.now += MINUTE;
+    await held([legs ?? '']);
+    expect(names()).toHaveLength(2);
+    kit.clock.now += SENT_AGAIN_MS;
     await held([legs ?? '']);
     expect(names()).toHaveLength(3);
     expect(names().at(-1)).toBe(`${push}.json`);
