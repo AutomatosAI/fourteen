@@ -75,7 +75,7 @@ talks to Automatos. Read `server/README.md` before working there.
 CI (`.github/workflows/ci.yml`): jobs `typecheck · lint · test` and `expo-doctor · iOS bundle`
 (names are read by branch protection: do not rename). `key-scan.yml` runs the key scan;
 `server.yml` is the server's; `native-compile.yml` compiles both phones natively, unsigned, by hand only
-(Run workflow, or the label `native-compile` put on a pull request);
+(Run workflow, or the label `native-compile` put on a pull request), and scans the APK it made;
 `malware-scan.yml` is never edited. Actions are pinned by SHA
 (`src/config/__tests__/workflow-pins.test.ts`).
 
@@ -241,6 +241,9 @@ colour literals; copy in one `strings.ts` per feature.
   compiles both phones by hand, unsigned, before a paid build (Commands, above).
 - **Only `.android` files import `react-native-android-widget`**: its module throws when asked
   for on an iPhone (`src/widgets/__tests__/widget-wiring.test.ts`).
+- **R8 shrinks the Android release build** (`app.json`, `expo-build-properties`). A library whose
+  classes are reached by name needs a keep rule that reaches the app: read a new native module's
+  `build.gradle` for `consumerProguardFiles` first (`docs/native-modules.md`, R8).
 - **ITMS-90683.** App Store Connect bounces a binary that references a privacy framework without
   its usage string, even if the app never asks. Every referenced framework has an honest notice
   naming Fourteen (`docs/native-modules.md`, Symbols and usage keys).

@@ -74,4 +74,20 @@ describe('Native compile (US-310)', () => {
     expect(gradle).toHaveLength(1);
     expect(gradle[0]).toMatch(/^JAVA_HOME="\$\{JAVA_HOME_17_X64:\?\}" \.\/gradlew /);
   });
+
+  // The scan takes the server address and the key from the same variables the bundle was made with
+  // (scripts/release/scan-apk.mjs), so the step names no value, and nothing lets it fail quietly.
+  it('scans the APK it has just compiled, with the placeholders, and fails with the scan', () => {
+    const steps = workflow.jobs.android?.steps ?? [];
+    const compile = steps.findIndex((step) => step.run?.includes(':app:assembleRelease'));
+    expect(steps[compile + 1]).toEqual({
+      name: 'Scan the APK',
+      run: 'node scripts/release/scan-apk.mjs android/app/build/outputs/apk/release/app-release.apk',
+    });
+    expect(steps).toHaveLength(compile + 2);
+    expect(Object.keys(workflow.env)).toEqual(
+      expect.arrayContaining(['EXPO_PUBLIC_SERVER_URL', 'EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY']),
+    );
+    expect(text).not.toMatch(/continue-on-error|\|\| true/);
+  });
 });

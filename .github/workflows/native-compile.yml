@@ -14,6 +14,10 @@ name: Native compile
 # 26.0): expo-age-range imports DeclaredAgeRange, which only the iOS 26 SDK has. The Android job is
 # held to Ubuntu 24.04 and its Java 17, as the cloud builder's: Gradle 8 does not run on the Java 25
 # that ubuntu-latest now starts with. ios/ and android/ are made on the runner and thrown away.
+#
+# The Android release build is shrunk by R8 (app.json, expo-build-properties), so this is where a
+# class R8 cannot find, or a rule it cannot read, shows first. The APK is then scanned as a store file
+# is (scripts/release/scan-apk.mjs), and a failed scan fails the job.
 
 on:
   workflow_dispatch:
@@ -94,3 +98,9 @@ jobs:
       - name: Compile the release build
         working-directory: android
         run: JAVA_HOME="${JAVA_HOME_17_X64:?}" ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+
+      # The same scan a store file gets (docs/release/README.md), on the file just made: the merged
+      # permissions, the 16 KB pages and no secret. The server address and the key it looks for in the
+      # bundle are the placeholders above. A failed check fails the job.
+      - name: Scan the APK
+        run: node scripts/release/scan-apk.mjs android/app/build/outputs/apk/release/app-release.apk
