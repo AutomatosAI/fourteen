@@ -30,6 +30,13 @@ export const ACTIVITY_VERSION = '2027-04';
  */
 export const MORE_VERSION = '2027-05';
 
+/**
+ * The wording that names what people do together ("2027-06", PRD-009 section 9): "2027-05" with the
+ * lines on a room trained in together and a group's dinners. A new person agrees to it at the start; a
+ * person already in is asked at the first use (403 shared_consent_required), never on Today.
+ */
+export const SHARED_VERSION = '2027-06';
+
 /** The wording that added photos: what the photo step agrees to (the server still takes it). */
 export const PHOTOS_VERSION = '2027-02';
 
@@ -182,6 +189,21 @@ export const MORE_LINES: AddedLines = Object.freeze({
     'Your shopping list’s ticks',
     'How far you have stepped up a programme, and whether you did every rep',
   ]),
+});
+
+/**
+ * What "2027-06" added to "2027-05" (PRD-009 section 9). The ticks on a person's own list still stay
+ * on the phone, as "2027-05" says; the ones on a group's list are the group's, and the words say which.
+ */
+export const SHARED_LINES: AddedLines = Object.freeze({
+  groupSees: Object.freeze([
+    'If you train together: that you joined, the move you’re on and when you finish',
+    'If you share your dinners: the dinners, the shopping list, what you ticked and what you added',
+  ]),
+  serversKeep: Object.freeze([
+    'A room you trained in, for a day. A group’s dinners, with what was ticked and added, for two weeks after their week. The ticks on a list you keep to yourself stay on this phone',
+  ]),
+  coachesRead: Object.freeze([]),
 });
 
 /** Nothing added: the wording as "2027-01" had it. */

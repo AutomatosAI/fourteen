@@ -37,6 +37,8 @@ const NAMED: readonly string[] = [
   'PUT /v1/big-nights/{date}',
   '/v1/me/league-count',
   '/v1/me/goal-share',
+  'POST /v1/together',
+  'GET /v1/together/current',
 ];
 
 /** What goes to every group (docs/api.md, "What goes to every group"): never a group. */
@@ -53,6 +55,7 @@ const PERSON_WIDE: readonly ManifestRoute[] = [
   { method: 'GET', path: '/v1/me' },
   { method: 'POST', path: '/v1/groups' },
   { method: 'POST', path: '/v1/invites/{code}/join' },
+  { method: 'POST', path: '/v1/together/{id}/join' },
 ];
 
 function named(route: ManifestRoute): boolean {

@@ -13,6 +13,7 @@ export const recipeRow = (overrides: Overrides = {}) => ({
   serves: 4,
   course: 'lunch',
   figure: { kcal: 420, protein: 21 },
+  picture: null,
   ...overrides,
 });
 
@@ -24,6 +25,7 @@ export const workoutRow = (overrides: Overrides = {}) => ({
   kit: 'none',
   focus: 'legs',
   checkIn: 'strength',
+  picture: null,
   ...overrides,
 });
 
@@ -32,6 +34,7 @@ export const libraryRecipe = (overrides: Overrides = {}) => ({
   by: 'chef',
   content: RECIPE,
   checkIn: null,
+  picture: null,
   ...overrides,
 });
 
@@ -40,5 +43,6 @@ export const libraryWorkout = (overrides: Overrides = {}) => ({
   by: 'trainer',
   content: WORKOUT,
   checkIn: 'hiit',
+  picture: null,
   ...overrides,
 });

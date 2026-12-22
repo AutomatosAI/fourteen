@@ -23,6 +23,8 @@ import {
 } from '../../book/api';
 import { RECIPE, WORKOUT } from '../../book/__tests__/fixtures';
 import { takeBackBigNight, tellBigNight } from '../../big-nights/api';
+import { addToList, shareDinners, tickOnList } from '../../group-dinners/api';
+import { joinRoom, leaveRoom, openRoom, sendProgress, startRoom } from '../../together/api';
 import { swapChallenge } from '../../challenge/api';
 import { deleteDinners, keepDinners, requestDinnersDraft } from '../../dinners/api';
 import { DINNERS, MONDAY } from '../../dinners/__tests__/fixtures';
@@ -98,6 +100,11 @@ const PHONE_ONLY_KEYS: ReadonlySet<string> = new Set([
   'skipped',
   'full',
 ]);
+/**
+ * The one place a `step` may go (PRD-009 US-903): the move of the workout the person is on, by its
+ * number, in a room they joined. Where they are in a programme is still in no body.
+ */
+const ROOM_PROGRESS = /^POST \/v1\/together\/[^/]+\/progress$/;
 /** Run together, whatever the case: "heartRate", "HEART_RATE", "bodyweight". */
 const BANNED_RUNS = ['heartrate', 'weight', 'kilo', 'percent'];
 
@@ -346,6 +353,16 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) => putGoalShare(client, { amount: 54, currency: '€' }),
   (client) => putGoalShare(client, { amount: 54, currency: '€' }, { start: true }),
   (client) => deleteGoalShare(client),
+  // PRD-009 US-903: a room, by which workout and never the workout, and the move the person is on
+  (client) => openRoom(client, { type: 'programme', id: 'p-1', session: 0 }),
+  (client) => joinRoom(client, 'r-1'),
+  (client) => startRoom(client, 'r-1'),
+  (client) => sendProgress(client, 'r-1', { state: 'going', step: 6 }),
+  (client) => leaveRoom(client, 'r-1'),
+  // PRD-009 US-904: the week's dinners shared, never sent, and one list
+  (client) => shareDinners(client, MONDAY, false),
+  (client) => tickOnList(client, MONDAY, 'i-1', { ticked: true, at: '2027-02-01T17:20:11.000Z' }),
+  (client) => addToList(client, MONDAY, { aisle: 'other', item: 'Milk', amount: '2 litres' }),
 ];
 
 async function sendEveryCall() {
@@ -458,9 +475,18 @@ describe('what a request body may carry', () => {
   });
 
   it('no body says where the person is in a programme: a step, a hit, a skip or every rep', async () => {
-    const keys = (await sendEveryCall()).bodies().flatMap((body) => keysOf(body));
+    const server = await sendEveryCall();
+    const calls = server.calls();
+    const keys = server
+      .bodies()
+      .flatMap((body, index) =>
+        keysOf(body).map((each) => ({ ...each, call: calls[index] ?? '' })),
+      );
     expect(keys.map((each) => each.key)).toContain('extraRoundAt');
-    expect(keys.filter((each) => PHONE_ONLY_KEYS.has(each.key))).toEqual([]);
+    const held = keys.filter((each) => PHONE_ONLY_KEYS.has(each.key));
+    expect(held.filter(({ at, call }) => !(at === 'step' && ROOM_PROGRESS.test(call)))).toEqual([]);
+    const room = keys.filter(({ call }) => ROOM_PROGRESS.test(call));
+    expect(room.map(({ at }) => at)).toEqual(['state', 'step']);
   });
 
   it('no body names how many drinks or what one costs; the money kept goes to the goal alone', async () => {
@@ -478,10 +504,13 @@ describe('what a request body may carry', () => {
     expect(money.map((each) => each.call)).toEqual([
       'PUT /v1/me/goal-share',
       'PUT /v1/me/goal-share',
+      // how much of a thing on the group's list: words, and no money
+      `POST /v1/groups/current/dinners/${MONDAY}/list`,
     ]);
     expect(money.map((each) => each.keys.map(({ at }) => at))).toEqual([
       ['amount', 'currency'],
       ['amount', 'currency', 'start'],
+      ['aisle', 'item', 'amount'],
     ]);
   });
 

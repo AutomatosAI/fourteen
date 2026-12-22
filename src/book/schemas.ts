@@ -8,6 +8,7 @@
 import { z } from 'zod';
 
 import { MemberRefSchema } from '../group/member-ref';
+import { ItemPictureField } from './picture';
 import { ContentSchema, RecipeSchema, WorkoutSchema, type Content } from './content';
 import { screenedContent } from './screen-content';
 
@@ -33,6 +34,8 @@ const RawItemSchema = z.object({
    */
   sharedIn: z.array(z.string().min(1).max(200)).max(10).optional().catch(undefined),
   createdAt: z.string().datetime({ offset: true }),
+  /** Its picture, by the content's kind (PRD-009); null for none, or from a server before them. */
+  picture: ItemPictureField,
 });
 export type BookItem = z.infer<typeof RawItemSchema>;
 

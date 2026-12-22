@@ -36,6 +36,9 @@ const SAMPLES: Readonly<Record<KeyFamilyName, readonly unknown[]>> = {
   programmes: queryKeys.programmes(),
   weekPlan: queryKeys.weekPlan('2027-01-18'),
   league: queryKeys.league(),
+  together: queryKeys.together(),
+  groupDinners: queryKeys.groupDinners('2027-02-01'),
+  recipePicture: queryKeys.recipePicture('0123456789abcdef0123456789abcdef'),
 };
 
 describe('query keys', () => {
@@ -104,6 +107,12 @@ describe('query keys', () => {
     expect(queryKeys.weekPlan('2027-01-18')).toEqual(['week-plan', '2027-01-18']);
   });
 
+  it('keeps a group’s dinners for the shop, but never a room or a picture’s bytes', () => {
+    expect(isPersistableKey(SAMPLES.groupDinners)).toBe(true);
+    expect(isPersistableKey(SAMPLES.together)).toBe(false);
+    expect(isPersistableKey(SAMPLES.recipePicture)).toBe(false);
+  });
+
   it('claims no key outside the families', () => {
     expect(familyOf(['workspace'])).toBeNull();
     expect(familyOf(['mine'])).toBeNull();
@@ -144,6 +153,8 @@ describe('the keys about one group', () => {
     book: queryKeys.book(GROUP),
     weekPlan: queryKeys.weekPlan('2027-01-18', GROUP),
     league: queryKeys.league(GROUP),
+    together: queryKeys.together(GROUP),
+    groupDinners: queryKeys.groupDinners('2027-02-01', GROUP),
   };
 
   it('are these families: every one about a group, and not the person’s own', () => {
@@ -187,7 +198,11 @@ describe('the keys about one group', () => {
     /(useQuery|useInfiniteQuery|useSuspenseQuery|fetchQuery|prefetchQuery|setQueryData|getQueryData)(<[^>]*>)?\(/g;
   const BUILDER = /queryKeys\.(\w+)\(([^)]*)\)/;
   /** How many arguments a key that names its group takes. */
-  const NAMED_ARGS: Readonly<Record<string, number>> = { days: 3, weekPlan: 2 };
+  const NAMED_ARGS: Readonly<Record<string, number>> = {
+    days: 3,
+    weekPlan: 2,
+    groupDinners: 2,
+  };
 
   /** Where the call names its key: its first argument, or its options up to the query function. */
   function keyPart(after: string): string {

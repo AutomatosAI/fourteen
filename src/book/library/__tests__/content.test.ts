@@ -72,11 +72,11 @@ describe('every recipe in it', () => {
 describe('the server’s answers about them', () => {
   const recipeRow = ({ id, by, course, content }: SeededRow) => {
     const { title, minutes, serves } = content as Recipe;
-    return { id, title, by, minutes, serves, course, figure: null };
+    return { id, title, by, minutes, serves, course, figure: null, picture: null };
   };
   const workoutRow = ({ id, by, kit, focus, checkIn, content }: SeededRow) => {
     const { title, minutes } = content as Workout;
-    return { id, title, by, minutes, kit, focus, checkIn };
+    return { id, title, by, minutes, kit, focus, checkIn, picture: null };
   };
 
   it('are read with no row left out', () => {
@@ -90,7 +90,7 @@ describe('the server’s answers about them', () => {
   it('are read an item each, under an id of the library', () => {
     for (const { id, by, content, checkIn } of SEEDED_ROWS) {
       expect(isLibraryId(id), id).toBe(true);
-      const item = { id, by, content, checkIn };
+      const item = { id, by, content, checkIn, picture: null };
       expect(LibraryItemAnswerSchema.parse({ item }), id).toEqual(item);
     }
   });
