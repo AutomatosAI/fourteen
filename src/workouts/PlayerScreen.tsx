@@ -18,7 +18,16 @@ import { useMoveHelp } from '../moves/use-moves';
 import { routes } from '../navigation/routes';
 import { useGoBack } from '../navigation/use-go-back';
 import { useTokens } from '../styles/theme';
-import { Button, EmptyState, IconButton, Screen, Sheet, Text, useAnnounce } from '../ui';
+import {
+  Button,
+  EmptyState,
+  IconButton,
+  KeyboardLift,
+  Screen,
+  Sheet,
+  Text,
+  useAnnounce,
+} from '../ui';
 import { ICON_STROKE } from '../ui/paint';
 import { FinishView } from './FinishView';
 import { BIG_BUTTON, CLOCK_REDRAW_MS } from './layout';
@@ -140,25 +149,28 @@ function Live({ player, step }: Readonly<{ player: Player; step: Step }>) {
           onPress={() => setAsking(true)}
         />
       </View>
-      <ScrollView
-        style={styles.grow}
-        contentContainerStyle={{
-          paddingHorizontal: spacing.space4,
-          paddingTop: spacing.space1,
-          paddingBottom: spacing.space5,
-        }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <PlayerStep
-          key={player.index}
-          step={step}
-          left={secondsLeft(player, now)}
-          share={shareLeft(player, now)}
-          next={next}
-          startedAt={player.startedAt}
-          help={step.kind === 'rest' ? null : helpFor(step.move.name)}
-        />
-      </ScrollView>
+      <KeyboardLift>
+        <ScrollView
+          style={styles.grow}
+          contentContainerStyle={{
+            paddingHorizontal: spacing.space4,
+            paddingTop: spacing.space1,
+            paddingBottom: spacing.space5,
+          }}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
+          <PlayerStep
+            key={player.index}
+            step={step}
+            left={secondsLeft(player, now)}
+            share={shareLeft(player, now)}
+            next={next}
+            startedAt={player.startedAt}
+            help={step.kind === 'rest' ? null : helpFor(step.move.name)}
+          />
+        </ScrollView>
+      </KeyboardLift>
       <PlayerFoot>
         <StopLine />
         <Button

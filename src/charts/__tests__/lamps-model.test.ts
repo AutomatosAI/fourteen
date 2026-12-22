@@ -1,19 +1,10 @@
-// The lit drawings' numbers (PRD-008): the parts of a stacked bar inside their trough, a race's end
-// circles kept off each other, a lamp's glow and lip, and which colours a look lights.
+// The lit drawings' numbers (PRD-008): the parts of a stacked bar inside their trough, a
+// lamp's glow and lip, and which colours a look lights.
 
 import { describe, expect, it } from 'vitest';
 
 import { LOOK_ROLES, tokensFor } from '../../styles/tokens';
-import {
-  END_SIZE,
-  PART_GAP,
-  glowRoom,
-  lipOf,
-  litPairOf,
-  partsIn,
-  spreadEnds,
-} from '../lamps-model';
-import { placeEnds } from '../race-ends-model';
+import { PART_GAP, glowRoom, lipOf, litPairOf, partsIn } from '../lamps-model';
 
 const TOKENS = tokensFor('classic', 'dark');
 const ROLES = LOOK_ROLES.classic.dark;
@@ -45,45 +36,6 @@ describe('a stacked bar’s parts', () => {
     expect(parts[1].x + parts[1].width).toBeCloseTo(98.5);
     expect(parts[2].width).toBe(0);
     expect(partsIn([{ start: 0, length: 0 }], 0)).toEqual([{ x: 0, width: 0 }]);
-  });
-});
-
-describe('a race’s end circles', () => {
-  const clear = (ys: readonly number[]) => {
-    const order = [...ys].sort((a, b) => a - b);
-    return order.every((y, index) => index === 0 || y - order[index - 1] >= END_SIZE);
-  };
-
-  it('stay on their own line where there is room', () => {
-    expect(spreadEnds([100, 30], 0, 200)).toEqual([100, 30]);
-  });
-
-  it('move apart where lines end together, in the same order and inside the chart', () => {
-    for (const ends of [
-      [50, 50, 50],
-      [0, 1, 2, 3],
-      [198, 199, 200],
-      [10, 190, 12, 188],
-    ]) {
-      const ys = spreadEnds(ends, 0, 200) ?? [];
-      expect(ys).toHaveLength(ends.length);
-      expect(clear(ys)).toBe(true);
-      expect(Math.min(...ys)).toBeGreaterThanOrEqual(END_SIZE / 2);
-      expect(Math.max(...ys)).toBeLessThanOrEqual(200 - END_SIZE / 2);
-    }
-  });
-
-  it('are not drawn at all where they would not fit', () => {
-    expect(spreadEnds([1, 2, 3], 0, END_SIZE * 2)).toBeNull();
-  });
-
-  it('go only to the lines that reach the last point', () => {
-    const end = (key: string) => ({ key, initial: key, colour: 'x', strong: false });
-    const last = (key: string) => (key === 'a' ? { x: 5, y: 60 } : null);
-    expect(placeEnds([end('a'), end('b')], last, 200)).toEqual([
-      { ...end('a'), from: { x: 5, y: 60 }, y: 60 },
-    ]);
-    expect(placeEnds([end('a')], last, 10)).toEqual([]);
   });
 });
 

@@ -7,12 +7,16 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTokens } from '../styles/theme';
 
+const LINE = 1;
+
 export type FootProps = {
   readonly children: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
+  /** It carries on below a shelf that has drawn the bar's top (foot-shelf.ts): it has none itself. */
+  readonly joined?: boolean;
 };
 
-export function Foot({ children, style }: FootProps) {
+export function Foot({ children, style, joined = false }: FootProps) {
   const { colours, depth, radii, spacing } = useTokens();
   return (
     <View
@@ -21,10 +25,11 @@ export function Foot({ children, style }: FootProps) {
         {
           backgroundColor: colours.card,
           borderTopColor: colours.border,
-          borderTopLeftRadius: radii.card,
-          borderTopRightRadius: radii.card,
-          boxShadow: depth.docked,
-          paddingTop: spacing.space3,
+          borderTopWidth: joined ? 0 : LINE,
+          borderTopLeftRadius: joined ? 0 : radii.card,
+          borderTopRightRadius: joined ? 0 : radii.card,
+          boxShadow: joined ? undefined : depth.docked,
+          paddingTop: joined ? 0 : spacing.space3,
           paddingHorizontal: spacing.space4,
         },
         style,
@@ -36,5 +41,5 @@ export function Foot({ children, style }: FootProps) {
 }
 
 const styles = StyleSheet.create({
-  foot: { borderTopWidth: 1, zIndex: 1 },
+  foot: { zIndex: 1 },
 });

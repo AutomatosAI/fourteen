@@ -21,6 +21,7 @@ describe('arcPath', () => {
     const whole = 'M50 10A40 40 0 0 1 50 90A40 40 0 0 1 50 10';
     expect(arcPath(50, 40, 1)).toBe(whole);
     expect(arcPath(50, 40, 3)).toBe(whole);
+    expect(arcPath(50, 40, 0.99999)).toBe(whole);
   });
 });
 

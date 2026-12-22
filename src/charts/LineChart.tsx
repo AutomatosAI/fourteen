@@ -6,7 +6,7 @@
 // TalkBack read the summary and move point by point (use-pick.ts). No animation: what is drawn is
 // the final state, so reduced motion is always kept. Colours come from the caller, from the tokens.
 
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
 import { CrownMark } from '../boards/CrownMark';
@@ -15,8 +15,8 @@ import { AxisWords, TickLines } from './Axis';
 import { ChartBox } from './ChartBox';
 import { yOf } from './geometry';
 import { dotsOn, lineModel, type LineModel } from './model';
-import { placeEnds, type RaceEnd } from './race-ends-model';
-import { ENDS_ROOM, EndDiscs, EndLeaders } from './RaceEnds';
+import { discSize, endsRoom, placeEnds, type RaceEnd } from './race-ends-model';
+import { EndDiscs, EndLeaders } from './RaceEnds';
 import { SoftFill } from './SoftFill';
 import { CHART_COPY } from './strings';
 import { pickHandlers, type Pick } from './use-pick';
@@ -184,6 +184,7 @@ function endsOf(lines: readonly ChartLine[]): readonly RaceEnd[] {
 
 function Drawn(props: LineChartProps & { readonly width: number }) {
   const { colours } = useTokens();
+  const { fontScale } = useWindowDimensions();
   const values = props.lines.map((line) => ({ key: line.key, values: line.values }));
   const named = endsOf(props.lines);
   const model = lineModel(
@@ -192,7 +193,7 @@ function Drawn(props: LineChartProps & { readonly width: number }) {
     {
       width: props.width,
       height: props.height,
-      right: named.length === 0 ? undefined : ENDS_ROOM,
+      right: named.length === 0 ? undefined : endsRoom(fontScale),
     },
     props.fixedTop,
   );
@@ -200,6 +201,7 @@ function Drawn(props: LineChartProps & { readonly width: number }) {
     named,
     (key) => model.lines.find((one) => one.key === key)?.points.at(-1) ?? null,
     model.plot.top + model.plot.height,
+    discSize(fontScale),
   );
   const rule = props.pick.selected === null ? null : (model.xs[props.pick.selected] ?? null);
   return (

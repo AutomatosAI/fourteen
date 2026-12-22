@@ -34,6 +34,12 @@ export function useFirstSeen(name: string) {
       frame = requestAnimationFrame(fill);
     };
     const check = () => {
+      // another drawing of the same figure was seen first, on another place: this one is just full
+      if (wasSeen(name)) {
+        clearInterval(look);
+        setFilled(1);
+        return;
+      }
       if (ref.current === null) return;
       ref.current.measureInWindow((_x, y, _width, height) => {
         if (!wasSeen(name) && onScreen({ y, height }, Dimensions.get('window').height)) begin();

@@ -35,6 +35,7 @@ Fourteen's screens were flat. Now light falls from straight above: what you pres
 - The title of a pushed screen is 20 pt.
 - The message box keeps the height it had.
 - On a phone narrower than 360 pt the chosen tab's name is one size smaller.
+- A race of more people is drawn taller so every circle fits; past about eleven lines (fewer at large text) none has one, and the legend shows the plain marks.
 - The league's chart has the same circles as the race; a person's own line has no fill under it on either.
 
 ## 4. Files

@@ -16,6 +16,12 @@ import { useReduceMotion } from '../styles/provider/reduce-motion';
 import { useTokens } from '../styles/theme';
 import { KEY_MOTION } from './key-motion';
 
+/**
+ * The key's line, and its well's (SegmentedControl.tsx, tab-pill.ts TAB_WELL). A part's place is
+ * told from outside the well's line, and an absolute child is placed from inside it.
+ */
+const LINE = 1;
+
 const SLIDE = { duration: KEY_MOTION.slide, easing: Easing.out(Easing.cubic) } as const;
 
 /** Where each part sits in its well, by its key, as the parts' own layout events tell it. */
@@ -70,7 +76,7 @@ export function SlidingKey({ at }: SlidingKeyProps) {
       style={[
         styles.key,
         {
-          top: at.y,
+          top: at.y - LINE,
           height: at.height,
           borderRadius: radii.full,
           backgroundColor: key.background,
@@ -84,5 +90,5 @@ export function SlidingKey({ at }: SlidingKeyProps) {
 }
 
 const styles = StyleSheet.create({
-  key: { position: 'absolute', left: 0, borderWidth: 1 },
+  key: { position: 'absolute', left: -LINE, borderWidth: LINE },
 });

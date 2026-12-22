@@ -17,6 +17,9 @@ import { Text } from '../ui';
 import { ARC_GLOW_WIDER, pitchOn, type DialSize, type FaceSize } from './dial-model';
 import { useRefill } from './use-refill';
 
+/** The part of the face's width its unit may take, where the face is narrower under the count. */
+const UNIT_PART = 0.7;
+
 export type CountProps = Readonly<{ value: number; label: string; unit: string }>;
 
 type DiscProps = Readonly<{
@@ -57,6 +60,8 @@ function Count({ value, label, unit, face, pitch }: CountProps & Omit<FaceSize, 
         level={1}
         weight={600}
         tone="muted"
+        fit
+        style={[styles.unit, { maxWidth: face * UNIT_PART }]}
         accessibilityElementsHidden
         importantForAccessibility="no"
       >
@@ -127,4 +132,5 @@ const styles = StyleSheet.create({
   disc: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   over: { position: 'absolute', left: 0, top: 0 },
   count: { alignItems: 'center' },
+  unit: { textAlign: 'center' },
 });

@@ -5,9 +5,10 @@
 // says so plainly.
 
 import { useState } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 
 import { LineChart, type ChartLine } from '../charts/LineChart';
+import { raceFrame } from '../charts/race-ends-model';
 import { useRivalColour } from '../charts/rival-colour';
 import { Legend } from '../charts/Legend';
 import { CHART_COPY } from '../charts/strings';
@@ -18,7 +19,6 @@ import { raceOf, racePicked, raceSummary, WEEK_TOP, type Race, type RaceMode } f
 import type { Boards } from './schemas';
 import { CHART_WORDS } from './strings';
 
-const HEIGHT = 214;
 const MODES = [
   { value: 'week', label: CHART_WORDS.raceWeek },
   { value: 'total', label: CHART_WORDS.raceTotal },
@@ -29,7 +29,7 @@ function initialsOf(boards: Boards): ReadonlyMap<string, string> {
   return new Map(boards.people.map((each) => [each.memberId, initialOf(each.displayName)]));
 }
 
-function useLines(race: Race, initials: ReadonlyMap<string, string>): readonly ChartLine[] {
+function useLines(race: Race, initials: ReadonlyMap<string, string> | null): readonly ChartLine[] {
   const roles = useRoles();
   const rival = useRivalColour();
   return race.lines.map((line) => ({
@@ -37,7 +37,7 @@ function useLines(race: Race, initials: ReadonlyMap<string, string>): readonly C
     values: line.values,
     colour: line.you ? roles.session : rival(line.name),
     strong: line.you,
-    initial: initials.get(line.key) ?? initialOf(line.name),
+    initial: initials === null ? undefined : (initials.get(line.key) ?? initialOf(line.name)),
   }));
 }
 
@@ -46,7 +46,8 @@ type DrawnProps = Readonly<{ race: Race; mode: RaceMode; initials: ReadonlyMap<s
 function Drawn({ race, mode, initials }: DrawnProps) {
   const { spacing } = useTokens();
   const [selected, setSelected] = useState<number | null>(null);
-  const lines = useLines(race, initials);
+  const frame = raceFrame(race.lines.length, useWindowDimensions().fontScale);
+  const lines = useLines(race, frame.circles ? initials : null);
   const at = selected === null ? null : Math.min(selected, race.weeks.length - 1);
   const picked = at === null ? null : racePicked(race, at);
   return (
@@ -54,7 +55,7 @@ function Drawn({ race, mode, initials }: DrawnProps) {
       <LineChart
         lines={lines}
         labels={race.weeks.map(CHART_COPY.weekShort)}
-        height={HEIGHT}
+        height={frame.height}
         fixedTop={mode === 'week' ? WEEK_TOP : undefined}
         crowns={race.crowns}
         pick={{ selected: at, onSelect: setSelected }}

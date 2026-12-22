@@ -76,13 +76,13 @@ export type TabBarProps = Pick<RouterTabBarProps, 'state' | 'navigation'> & {
   readonly chrome?: TabBarChrome;
 };
 
+/** Every tab is at least the touch target wide. */
+const MIN_TAB = MIN_TOUCH;
+
 /**
  * How a fault in the list is made loud: an error to the app's log (which says nothing in a release
  * build, src/lib/logger.ts), and a thrown error in a development build.
  */
-/** Every tab is at least the touch target wide. */
-const MIN_TAB = MIN_TOUCH;
-
 const FAULTS = Object.freeze({
   development: typeof __DEV__ !== 'undefined' && __DEV__,
   log: (message: string) => logger.error(message),
@@ -182,15 +182,17 @@ function useFootRoom(chrome: TabBarChrome) {
 }
 
 /**
- * The bar under the well: the Foot, or, where the place on screen holds a shelf above the tabs
- * (foot-shelf.ts), the rest of the shelf's own bar, with no top of its own.
+ * The bar under the well: the Foot, which has no top of its own where the place on screen holds a
+ * shelf above the tabs (foot-shelf.ts). One tree either way, so the places are never mounted again
+ * as a shelf comes and goes: the key keeps sliding and VoiceOver keeps its place.
  */
 function Ground({ shelf, room, children }: GroundProps) {
   const { colours } = useStyle().tokens;
-  if (shelf) return <View style={[{ backgroundColor: colours.card }, room]}>{children}</View>;
   return (
-    <View style={{ backgroundColor: colours.background }}>
-      <Foot style={room}>{children}</Foot>
+    <View style={{ backgroundColor: shelf ? colours.card : colours.background }}>
+      <Foot style={room} joined={shelf}>
+        {children}
+      </Foot>
     </View>
   );
 }

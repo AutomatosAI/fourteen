@@ -68,15 +68,18 @@ function SwitchTrack({ value, disabled, held }: FaceProps) {
   }, [value, still, progress]);
 
   const { off, on, edge } = paint;
-  const trackStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(clampProgress(progress.value), [0, 1], [off, on]),
-    borderColor: interpolateColor(clampProgress(progress.value), [0, 1], [edge, on]),
-  }));
+  // off, it is flat: told inside the one animated style, so nothing of the old fill is left on it
+  const trackStyle = useAnimatedStyle(() => {
+    if (disabled) return { backgroundColor: 'transparent', borderColor: edge };
+    return {
+      backgroundColor: interpolateColor(clampProgress(progress.value), [0, 1], [off, on]),
+      borderColor: interpolateColor(clampProgress(progress.value), [0, 1], [edge, on]),
+    };
+  });
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: thumbOffset(progress.value) }],
   }));
   const thumbShadow = held ? paint.thumbHeldShadow : paint.thumbShadow;
-  const locked = { backgroundColor: 'transparent', borderColor: edge } as const;
   return (
     <Animated.View
       accessible={false}
@@ -87,7 +90,7 @@ function SwitchTrack({ value, disabled, held }: FaceProps) {
           borderStyle: disabled ? 'dashed' : 'solid',
           boxShadow: value || disabled ? undefined : paint.wellShadow,
         },
-        disabled ? locked : trackStyle,
+        trackStyle,
       ]}
     >
       <Animated.View

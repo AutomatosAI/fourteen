@@ -26,8 +26,12 @@ export type KeyPressProps = Omit<PressableProps, 'style' | 'children'> & {
 export function KeyPress({ face, children, onPressIn, onPressOut, ...rest }: KeyPressProps) {
   const still = useReduceMotion();
   const [held, setHeld] = useState(false);
-  // a key that went off under a finger never hears it lift
-  const pressed = held && rest.disabled !== true;
+  const off = rest.disabled === true;
+  const pressed = held && !off;
+  // a key that went off under a finger may never hear it lift: it is up when it comes back on
+  useEffect(() => {
+    if (off) setHeld(false);
+  }, [off]);
   const sunk = useSharedValue(0);
   useEffect(() => {
     const to = pressed && !still ? 1 : 0;

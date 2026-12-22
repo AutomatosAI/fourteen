@@ -36,13 +36,17 @@ export function ringOf(size: number, stroke: number, share: number): RingBox {
   };
 }
 
+const NEAR_WHOLE = 0.999;
+
 /**
  * The part of a ring drawn, clockwise from the top, as an SVG path; empty for none. A whole ring is
  * two halves, as an arc that ends where it starts draws nothing. A path and not a turned dash, so a
  * fill from the top down stays from the top down.
  */
 export function arcPath(centre: number, radius: number, share: number): string {
-  const kept = Math.min(Math.max(share, 0), 1);
+  const held = Math.min(Math.max(share, 0), 1);
+  // so near whole that its two ends round to one point, which would draw nothing
+  const kept = held > NEAR_WHOLE ? 1 : held;
   if (kept === 0 || radius <= 0) return '';
   const at = (part: number) => {
     const angle = TOP + TURN * part;

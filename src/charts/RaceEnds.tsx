@@ -3,20 +3,15 @@
 // The person's own is filled. The same circle is the line's mark in the legend. Drawing only: the
 // chart's own words say every name.
 
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Line } from 'react-native-svg';
 
 import { useTokens } from '../styles/theme';
 import { Text } from '../ui';
-import { END_SIZE } from './lamps-model';
-import type { PlacedEnd, RaceEnd } from './race-ends-model';
+import { REACH, discSize, type PlacedEnd, type RaceEnd } from './race-ends-model';
 
 const RING = 2;
-const DISC = END_SIZE - 1;
 const LEADER = 1.5;
-/** From the last point to the circle, and the room the two of them need on the right. */
-const REACH = 12;
-export const ENDS_ROOM = DISC + REACH + 1;
 
 /** The short lines from the last points to the circles, inside the chart's Svg. */
 export function EndLeaders({ ends }: { readonly ends: readonly PlacedEnd[] }) {
@@ -40,12 +35,14 @@ export function EndLeaders({ ends }: { readonly ends: readonly PlacedEnd[] }) {
 /** One circle with its initial. */
 export function InitialDisc({ initial, colour, strong }: Omit<RaceEnd, 'key'>) {
   const { colours } = useTokens();
+  const size = discSize(useWindowDimensions().fontScale);
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.disc,
+        { width: size, height: size, borderRadius: size / 2 },
         { borderColor: colour, backgroundColor: strong ? colour : colours.card },
       ]}
     >
@@ -63,13 +60,14 @@ export function InitialDisc({ initial, colour, strong }: Omit<RaceEnd, 'key'>) {
 
 /** The circles, laid over the Svg. */
 export function EndDiscs({ ends }: { readonly ends: readonly PlacedEnd[] }) {
+  const half = discSize(useWindowDimensions().fontScale) / 2;
   return (
     <>
       {ends.map((end) => (
         <View
           key={end.key}
           pointerEvents="none"
-          style={[styles.placed, { left: end.from.x + REACH, top: end.y - DISC / 2 }]}
+          style={[styles.placed, { left: end.from.x + REACH, top: end.y - half }]}
         >
           <InitialDisc initial={end.initial} colour={end.colour} strong={end.strong} />
         </View>
@@ -81,9 +79,6 @@ export function EndDiscs({ ends }: { readonly ends: readonly PlacedEnd[] }) {
 const styles = StyleSheet.create({
   placed: { position: 'absolute' },
   disc: {
-    width: DISC,
-    height: DISC,
-    borderRadius: DISC / 2,
     borderWidth: RING,
     alignItems: 'center',
     justifyContent: 'center',

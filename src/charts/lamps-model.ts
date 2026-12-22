@@ -107,30 +107,3 @@ export function partsIn(
     return { x: TROUGH_INSET + segment.start * scale, width: Math.max(width, 1) };
   });
 }
-
-/** The end of a race line: its circle's middle, kept clear of its neighbours. */
-export const END_SIZE = 23;
-
-/**
- * Where each line's end circle sits, given where the lines end: as near its own line as it can be
- * with no circle over another, inside `top` to `foot`; none at all where they would not fit.
- */
-export function spreadEnds(
-  ends: readonly number[],
-  top: number,
-  foot: number,
-): readonly number[] | null {
-  const half = END_SIZE / 2;
-  if (ends.length * END_SIZE > foot - top) return null;
-  const order = ends.map((y, index) => ({ y, index })).sort((a, b) => a.y - b.y);
-  const down = order.reduce<readonly number[]>((placed, { y }) => {
-    const least = placed.length === 0 ? top + half : (placed.at(-1) ?? 0) + END_SIZE;
-    return [...placed, Math.max(y, least)];
-  }, []);
-  const up = [...down].reverse().reduce<readonly number[]>((placed, y) => {
-    const most = placed.length === 0 ? foot - half : (placed.at(-1) ?? 0) - END_SIZE;
-    return [...placed, Math.min(y, most)];
-  }, []);
-  const settled = [...up].reverse();
-  return ends.map((_, index) => settled[order.findIndex((each) => each.index === index)] ?? 0);
-}
