@@ -10,10 +10,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { MoveHelp } from '../moves/schemas';
+import { MOVES_COPY } from '../moves/strings';
 import { useMoveHelp } from '../moves/use-moves';
 import { FigureLine } from '../recipe-figures/FigureLine';
 import { useTokens } from '../styles/theme';
-import { Card, Text } from '../ui';
+import { Card, SectionNote, Text } from '../ui';
 import { ICON_STROKE, MIN_TOUCH } from '../ui/paint';
 import type { Content, Part, Recipe, Workout } from './content';
 import { MoveRow } from './MoveRow';
@@ -30,12 +31,20 @@ function PartCard({ part, helpFor }: Readonly<{ part: Part; helpFor: FindHelp }>
     <Card header={{ label: ITEM_COPY.parts[part.part], value: ITEM_COPY.rounds(part.rounds) }}>
       <View style={{ gap: spacing.space4 }}>
         {part.moves.map((move, index) => (
-          <MoveRow key={`${move.name}-${index}`} move={move} help={helpFor(move.name)} />
+          <MoveRow
+            key={`${move.name}-${index}`}
+            move={move}
+            number={index + 1}
+            help={helpFor(move.name)}
+          />
         ))}
       </View>
     </Card>
   );
 }
+
+const hasPictures = (workout: Workout, helpFor: FindHelp): boolean =>
+  workout.parts.some((part) => part.moves.some((move) => helpFor(move.name)?.picture != null));
 
 function WorkoutView({ workout }: { readonly workout: Workout }) {
   const { spacing } = useTokens();
@@ -50,6 +59,7 @@ function WorkoutView({ workout }: { readonly workout: Workout }) {
       {workout.parts.map((part) => (
         <PartCard key={part.part} part={part} helpFor={helpFor} />
       ))}
+      {hasPictures(workout, helpFor) ? <SectionNote>{MOVES_COPY.movesFrom}</SectionNote> : null}
     </View>
   );
 }

@@ -24,4 +24,7 @@ export const MOVES_COPY = Object.freeze({
   unchanged: 'Shown as it was made.',
   asText: 'Shown as plain text.',
   close: 'Close',
+  /** Under a list of workouts, and under a workout's moves (PRD-009): where the pictures are from. */
+  rowsFrom: 'Pictures are from wger. Open a workout and tap a move’s picture for its credit.',
+  movesFrom: 'Pictures are from wger. Tap one for its credit.',
 });
