@@ -8,6 +8,8 @@ import { LOOK_AGAIN_DAYS, isClaim, isDue, nameOf } from './waivers.mjs';
 const STOPS = ['critical', 'high'];
 /** The scanner's own way of saying a part was skipped. It is a note there, and a failure here. */
 const SKIPPED = /^Note\..*(?:not checked|could not)/i;
+/** Those notes are only in the scanner's own text, so a scan without it is not a whole one. */
+const NO_REPORT = "the scanner's report is missing, so a part it skipped could go unseen";
 
 function coverageProblems({ coverage, note, platforms }) {
   if (!coverage) return [`the app was not scanned: ${note || 'no reason given'}`];
@@ -46,6 +48,7 @@ export function judge({ scanned, report, platforms, waivers, problems, today }) 
     unanswered: stops.filter((finding) => !answered.includes(finding)),
     problems: [
       ...coverageProblems({ ...scanned, platforms }),
+      ...(report.trim() === '' ? [NO_REPORT] : []),
       ...notes.map((line) => line.trim()),
       ...problems,
       ...idle.map((claim) => `${nameOf(claim)}: not reported any more, take the waiver out`),

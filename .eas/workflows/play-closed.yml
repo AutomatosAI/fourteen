@@ -90,7 +90,7 @@ jobs:
       profile: play-closed
 
   submit_play_closed:
-    name: Send the build to Play closed testing
+    name: Send the build to Play closed testing (a draft)
     needs: [build_android]
     type: submit
     params:

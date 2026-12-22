@@ -17,8 +17,9 @@ Four destinations, each a workflow started by hand. Nothing builds or ships on a
 
 Each one fingerprints the tree; when a build with that Android fingerprint exists it publishes an
 over-the-air update instead of building (no build quota), otherwise it builds and, for Play,
-submits. The version code is counted by EAS (`appVersionSource: remote`, `autoIncrement`), as the
-iOS build number is.
+uploads a **draft**: nobody gets it until a person rolls it out in Play Console, after the scan. The
+version code is counted by EAS (`appVersionSource: remote`, `autoIncrement`), as the iOS build
+number is.
 
 (b) Push is not a destination: it is the steps that give Android builds a push token.
 
@@ -63,10 +64,14 @@ iOS build number is.
    compiles the release build with R8 and scans the APK, at no cost. Then
    `npx eas-cli workflow:run .eas/workflows/android-apk.yml`. The first run builds (no
    Android build has this fingerprint yet).
-4. **Scan.** Download the APK from the build's page on expo.dev and run
-   `node scripts/release/scan-apk.mjs <app.apk>` from a checkout of the same commit. It must say
-   PASS. A permission it does not know came with a library: block it in `app.json` or record it, with
-   its reason, in [android-permissions.json](android-permissions.json).
+4. **Scan.** Download the APK from the build's page on expo.dev. From a checkout of the same commit,
+   run `node scripts/release/scan-apk.mjs <app.apk> --server-url <EXPO_PUBLIC_SERVER_URL's value>
+   --publishable-key <EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY's value>`. It must say PASS; without the two
+   values it cannot. A permission it does not know came with a library: block it in `app.json` or
+   record it, with its reason, in [android-permissions.json](android-permissions.json). A "clerk key"
+   in `index.android.bundle` is read by hand first: about one clean build in a hundred gives that alarm
+   for nothing (`scripts/release/key-shapes.mjs` says why). If it is not a key and nothing else failed,
+   the build goes on, and the pull request says what was read.
 5. **Invite links on the APK (optional for testers).** The same `npx eas-cli credentials` screen
    shows the keystore's SHA-256 fingerprint. Put it in the server's `ANDROID_CERT_SHA256` and
    redeploy the server. Check `https://<server>/.well-known/assetlinks.json` lists it.
@@ -76,6 +81,19 @@ iOS build number is.
 7. **Updates.** Run the same workflow again after a merge: with no native change it publishes an
    update for both platforms on channel `testflight`, which the APKs and the TestFlight builds pick
    up on their next launch. `testflight.yml` publishes to Android testers too.
+8. **Google's developer verification.** From January 2027 Google starts checking that an app belongs
+   to a verified developer: in seven stores first, then "over several months" in every country and
+   for every way to install, an APK from a link included. It gives no date for links. Where the
+   check applies, an app that is not registered installs only with adb, or after the phone's owner
+   turns on "Allow apps from unverified developers", which takes a day. To be ready: step c2
+   registers the app's name to the account, and the key this APK is signed with is added to it (Play
+   Console, "Android developer verification", "Package names": the SHA-256 from step 5; check the
+   names on screen). Google may ask for an APK signed with that key as proof, and does not say
+   whether the upload key counts by itself.
+   ([Announcement](https://developer.android.com/blog/posts/android-developer-verification-2027),
+   [questions and answers](https://developer.android.com/developer-verification/guides/faq),
+   [adding a key](https://support.google.com/googleplay/android-developer/answer/16762301), read 22
+   December 2026.)
 
 ## (b) Push
 
@@ -113,7 +131,8 @@ iOS build number is.
    (check both on screen).
 2. **Create the app.** "Create app": name as [store-listing.md](store-listing.md) decides, default
    language English (United Kingdom), App, Free; accept the declarations. The developer name shown
-   must be "Automatos AI", as the server's `/delete-account` page says.
+   must be "Automatos AI", as the server's `/delete-account` page says. Creating the app also
+   registers `com.automatos.fourteen` to the account (a8).
 3. **App content** ("Policy", "App content"; check the names on screen), each from its page:
    - Privacy policy: `https://<server>/privacy`.
    - App access: [review-access.md](review-access.md).
@@ -126,12 +145,14 @@ iOS build number is.
    - Government apps, financial features, news: No.
 4. **The store listing.** "Grow", "Store presence", "Main store listing": the words and the list of
    graphics in [store-listing.md](store-listing.md).
-5. **The first upload, by hand.** Google takes API uploads only after the app's first release
-   exists. Run `npx eas-cli build --platform android --profile play-internal`, download the AAB
-   from the build's page, scan it (`node scripts/release/scan-apk.mjs <app.aab>`, must say PASS),
-   then in Play Console "Test and release", "Testing", "Internal testing", "Create new release",
-   upload it. Play App Signing is on by default: Google keeps the app signing key and the EAS
-   keystore stays the upload key.
+5. **The first upload.** The workflow can make it (step 9), once the service account is in place
+   (6): `eas submit` makes an app's first release itself, on the internal testing track ([Expo's
+   page](https://docs.expo.dev/submit/android/), read 22 December 2026). By hand works too and needs
+   no service account: run `npx eas-cli build --platform android --profile play-internal`, download
+   the AAB from the build's page, scan it as in (a4) (`scan-apk.mjs` reads an AAB too; PASS), then
+   in Play Console "Test and release", "Testing", "Internal testing", "Create new release", upload
+   it. Play App Signing is on by default: Google keeps the app signing key and the EAS keystore
+   stays the upload key.
 6. **The service account for submissions.** In Google Cloud (the project Play Console links, or a
    new one): "IAM & Admin", "Service accounts", create one, then "Keys", "Add key", JSON. In Play
    Console "Users and permissions", invite the service account's address with access to Fourteen:
@@ -146,21 +167,23 @@ iOS build number is.
    `ANDROID_CERT_SHA256`, after the upload key's from (a5), comma-separated; redeploy the server.
    Play Console's "Deep links" page then shows `https://<server>/j/` verified.
 9. **From then on:** `npx eas-cli workflow:run .eas/workflows/play-internal.yml`. A native change
-   builds an AAB and submits it to the internal track, released at once to the testers; anything
-   else is an update on channel `testflight`.
+   builds an AAB and uploads it to the internal track as a draft. Scan it from the build's page
+   (a4, PASS), then "Internal testing", the draft release, "Save and publish" (check the
+   names on screen). Anything else is an update on channel `testflight`.
 
 ## (d) Production
 
 1. **Closed testing first when Google asks for it** (step c1):
    `npx eas-cli workflow:run .eas/workflows/play-closed.yml`, or promote the internal release to
-   "Closed testing" in Play Console, which spends no build. Then "Apply for production" on the
-   dashboard (check the name on screen).
+   "Closed testing" in Play Console, which spends no build. The workflow uploads a draft: scan it
+   (a4, PASS) before it is rolled out. Then "Apply for production" on the dashboard (check the name on
+   screen).
 2. **The production environment.** `production` holds the four `EXPO_PUBLIC_*` values with a
    `pk_live_` key (the release check refuses a test key) and `GOOGLE_SERVICES_JSON`.
 3. **Every App content item is complete and the health declaration approved** (step c3).
 4. **Build and submit.** `npx eas-cli workflow:run .eas/workflows/play-production.yml`. It
    uploads the AAB to the production track as a **draft**: nobody gets it yet. Scan the AAB from
-   the build's page (`scan-apk.mjs`, PASS).
+   the build's page (a4, PASS).
 5. **Countries.** "Production", "Countries / regions" (check the name on screen): every country except
    mainland China ([store-listing.md](store-listing.md), Countries). Testing tracks have their own list.
 6. **Release.** Play Console, "Production", the draft release: add the release notes, "Next",
@@ -291,8 +314,8 @@ three buttons where marked, in light and in dark, unless it says otherwise.
    keeps its first name because the TestFlight builds already installed listen on it; a new name
    would cut them off until their next native build. The other choice, a channel per destination,
    costs one update run per destination per change.
-2. **Production on Play is uploaded as a draft.** The owner sends it for review and rolls it out in
-   Play Console; the workflow never releases to the public on its own.
+2. **Every Play upload is a draft**, as in Automatos Go. A person rolls it out in Play Console, after
+   the scan; no workflow releases anything on its own.
 3. **Play production updates are Android only.** No App Store production workflow exists yet.
 4. **No native ripple.** The shared primitives draw the same pressed colour on both platforms.
 5. **Clerk's native module is left out of the Android app** (`docs/native-modules.md`, Clerk on
