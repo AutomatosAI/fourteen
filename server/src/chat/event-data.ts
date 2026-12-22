@@ -16,9 +16,10 @@
 //   season     { startsOn, endsOn }: a season the owner added has begun (no member)
 //
 // `healthConnect` on a check_in, crown, challenge_done or league_crown line says it rests on what was
-// read from Health Connect, so no coach is given it (chat/audience.ts); a check_in's `typed` is the
-// type of the typed one it took the place of, which a coach is given. Neither is in what an app
-// reads (chat/items.ts).
+// read from Health Connect, so no coach is given it (chat/audience.ts); on a round_up line it says the
+// table was worked out with some, so its words are held against the week without any whenever the ask
+// is sent (chat/round-up.ts). A check_in's `typed` is the type of the typed one it took the place of,
+// which a coach is given. Neither is in what an app reads (chat/items.ts).
 //
 //   PRD-004's lines (the week, big nights, leagues, the goal) are in ahead-data.ts.
 
@@ -93,6 +94,7 @@ export const RoundUpData = z.strictObject({
   week: z.strictObject({ number: COUNT, monday: z.string(), startsOn: z.string(), endsOn: z.string() }),
   people: z.array(TableRowData).max(100),
   bars: z.strictObject({ sessions: Bar, dryDays: Bar }),
+  healthConnect: HEALTH_CONNECT,
 });
 export type RoundUpData = z.infer<typeof RoundUpData>;
 
@@ -171,11 +173,13 @@ export function eventDataOf(type: string, data: unknown): EventData | null {
   return parsed.success ? ({ type, data: parsed.data } as EventData) : null;
 }
 
-/** A week's table as a round_up line keeps it: by memberId, no names. */
-export function roundUpDataOf(table: WeekTable): RoundUpData {
+/** A week's table as a round_up line keeps it: by memberId, no names, and marked when Health Connect
+ * gave any of what it was worked out from. */
+export function roundUpDataOf(table: WeekTable, healthConnect: boolean): RoundUpData {
   return {
     week: table.week,
     people: table.people.map(({ displayName: _name, ...row }) => row),
     bars: table.bars,
+    ...(healthConnect ? { healthConnect: true as const } : {}),
   };
 }

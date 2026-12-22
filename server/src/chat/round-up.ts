@@ -12,7 +12,8 @@
 // Auto is given nothing that rests on what was read from Health Connect (facts.ts, audience.ts): the
 // table's words are held against the same week worked out without it when the ask is sent, the league's
 // standing goes only when it is the same without it, and a crown line that needs it is marked, so no
-// coach is given it later.
+// coach is given it later. The round_up line is marked too when it was worked out with any: a check-in
+// taken back before the second try is still in the line's table, and no longer in the group's records.
 //
 // Then every ask that is due is claimed (one statement: the try counted, the next one 30 minutes
 // on) and sent: Auto posts in the room, with the facts in words and no figure (the week's table, and
@@ -70,7 +71,8 @@ async function writeRoundUp(deps: RoundUpDeps, state: GroupState, input: GroupIn
   if (week === undefined) return;
   const table = weekTableOf(input, inTableFor(await audienceOf(deps, state)), week.startsOn);
   if (table === null) return;
-  const written = await deps.chat.events.roundUpLine(state.id, week.startsOn, roundUpDataOf(table), now);
+  const data = roundUpDataOf(table, inputForCoach(input) !== input);
+  const written = await deps.chat.events.roundUpLine(state.id, week.startsOn, data, now);
   // The line is the claim; the ask is opened on every run until the week is final, and opening it
   // twice changes nothing, so a server stopped between the two still leaves the week its ask.
   await deps.chat.roundUps.openAsk(state.id, week.startsOn, now);
@@ -128,11 +130,15 @@ async function leaguePartOf(deps: RoundUpDeps, groupId: string, now: Date): Prom
   return standingWords(forCoach, held.teamId) === words ? { lines: [words], leftOut: false } : { lines: [], leftOut: true };
 }
 
-/** The week's table worked out without what Health Connect gave; nothing when it gave none of it. */
-async function tableWithout(deps: RoundUpDeps, state: GroupState, audience: Audience, week: Week, season: Season, now: Date): Promise<Without> {
-  const input = await groupInputOf(deps, state, now, season);
+type AskedWeek = Readonly<{ season: Season; week: Week; data: RoundUpData }>;
+
+/** The week's table worked out without what Health Connect gave; nothing when it gave none of it, to
+ * the line when it was written or to the group's records now. */
+async function tableWithout(deps: RoundUpDeps, state: GroupState, audience: Audience, asked: AskedWeek, now: Date): Promise<Without> {
+  const input = await groupInputOf(deps, state, now, asked.season);
   const forCoach = inputForCoach(input);
-  return forCoach === input ? {} : { table: weekTableOf(forCoach, inTableFor(audience), week.startsOn) };
+  if (forCoach === input && asked.data.healthConnect !== true) return {};
+  return { table: weekTableOf(forCoach, inTableFor(audience), asked.week.startsOn) };
 }
 
 async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
@@ -149,7 +155,7 @@ async function sendAsk(deps: RoundUpDeps, ask: Ask, now: Date): Promise<void> {
   const audience = await audienceOf(deps, state);
   const ahead = await aheadFactsOf(deps, state, audience, week.endsOn);
   const league = await leaguePartOf(deps, ask.groupId, now);
-  const without: Without = { ...(await tableWithout(deps, state, audience, week, season, now)), more: league.leftOut };
+  const without: Without = { ...(await tableWithout(deps, state, audience, { season, week, data }, now)), more: league.leftOut };
   const appContext = roundUpContextOf(state.banter, await factTableOf(deps, state, audience, data), ahead, without);
   const message = await whileAnswering(deps, ask.groupId, 'auto', () =>
     deps.automatos.agentPost({

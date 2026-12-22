@@ -43,8 +43,10 @@ export async function audienceOf(deps: Pick<AppDeps, 'chat'>, state: GroupState)
   };
 }
 
-/** Whether a line rests on what was read from Health Connect. */
-const restsOnHealthConnect = (line: EventLine): boolean => 'healthConnect' in line.data && line.data.healthConnect === true;
+/** Whether a line says something that rests on what was read from Health Connect. A round_up line's
+ * mark is for its own ask (round-up.ts): as a line it says only that there was one (facts.ts). */
+const restsOnHealthConnect = (line: EventLine): boolean =>
+  line.type !== 'round_up' && 'healthConnect' in line.data && line.data.healthConnect === true;
 
 /** The line without what Health Connect gave: itself, the typed check-in under it, or null. */
 function withoutHealthConnect(line: EventLine): EventLine | null {

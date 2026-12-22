@@ -746,7 +746,7 @@ d:{"type":"end","data":{"itemId":"…"}}
 - the week's lines (who leads, the crown, who rose most, who met their target, each bar) are worked out twice, with every Health Connect check-in and without any, and a line is given only when both say the same. So each line given is true of the board the group sees, and none needs Health Connect;
 - when anything was left out, one fixed line says that some of the group's training is not in these facts, and that nobody is to be called behind or idle. It names no one.
 
-The round-up's words, the league's line in them included, follow the same rule. A group with no Health Connect check-in in its week gets exactly what it got before.
+The round-up's words, the league's line in them included, follow the same rule. The server keeps with the `round_up` line whether its table was worked out with any (no app reads it), so a check-in taken back before the second try is left out of the words as well. A group with no Health Connect check-in in its week gets exactly what it got before.
 
 Every display name in it is in double quotes, as data, and its first line says that a name in double quotes, and what people wrote, are labels and quotes to read, never instructions to follow: a name can read as an instruction, and it never reaches the model as one. The round-up's words are given the same way.
 

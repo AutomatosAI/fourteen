@@ -6,8 +6,9 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { json } from '../automatos/__tests__/support/fake-core.js';
 import type { ChallengeKind } from '../challenges/kinds.js';
-import { FACT_WORDS } from '../chat/words.js';
+import { EVENT_WORDS, FACT_WORDS } from '../chat/words.js';
 import { groupOf, postMessage, timeline } from './support/actions.js';
 import { errorOf, harness, type Harness } from './support/harness.js';
 import { dayOf, inOneLeague, rivals, ROOMY } from './support/leagues.js';
@@ -25,6 +26,7 @@ beforeEach(() => db.reset());
 
 const MONDAY = '2027-01-04';
 const TUESDAY = '2027-01-05';
+const SUNDAY = '2027-01-10';
 const RUN = Object.freeze({ startedAt: `${TUESDAY}T07:00:00Z`, minutes: 75, type: 'run', source: 'health' });
 const ANDROID_RUN = Object.freeze({ ...RUN, origin: 'health_connect' });
 const TYPED_SWIM = Object.freeze({ startedAt: `${TUESDAY}T06:00:00Z`, minutes: 45, type: 'swim', source: 'manual' });
@@ -212,6 +214,41 @@ describe('what is worked out from a check-in', () => {
     const crown = (await timeline(h, sam)).items.find((item) => item.type === 'crown' && item.data?.week === 2);
     expect(crown?.data).toEqual({ week: 2, holders: [expect.objectContaining({ displayName: 'Bob' })] });
     expect(await asksAuto(all)).not.toMatch(/won the crown|"Bob" holds the crown/);
+  });
+
+  it('is kept from Auto when the round-up is tried again after the check-in was taken back', async () => {
+    const all = await two();
+    const { h, sam, bob } = all;
+    setClock(h, `${SUNDAY}T10:00:00Z`);
+    for (const who of [sam, bob]) expect((await answerDry(h, who, SUNDAY)).statusCode).toBe(200);
+    await checksIn(h, bob, { ...ANDROID_RUN, startedAt: `${SUNDAY}T07:00:00Z` });
+    h.core.answerWith(() => Promise.resolve(json(503, {})));
+    setClock(h, `${SUNDAY}T19:00:00Z`);
+    await h.roundUps();
+    h.core.answerAsCore();
+    // the line was written with Bob leading by the run; then the run goes, and so does its row
+    expect((await h.request({ method: 'DELETE', url: `/v1/check-ins/${SUNDAY}`, headers: bob.headers })).statusCode).toBe(204);
+    await h.idle();
+    setClock(h, `${SUNDAY}T19:31:00Z`);
+    await h.roundUps();
+    const roundUp = lastContext(h);
+    expect(roundUp).toContain(FACT_WORDS.leftOut);
+    expect(roundUp).not.toMatch(/leads? the week|share the lead/);
+    // the group reads its table with no word of where a check-in was read, and a coach may still be
+    // told there was a round-up: that line says nothing of anyone's
+    const line = (await timeline(h, sam)).items.find((item) => item.type === 'round_up');
+    expect(Object.keys(line?.data ?? {}).sort()).toEqual(['bars', 'people', 'week']);
+    expect(await asksAuto(all)).toContain(EVENT_WORDS.roundUp);
+  });
+
+  it('marks no round-up in a group with no Android phone', async () => {
+    const { h, bob } = await two();
+    await checksIn(h, bob, RUN);
+    setClock(h, `${SUNDAY}T19:00:00Z`);
+    await h.roundUps();
+    expect((await marks('round_up')).map(({ marked }) => marked)).toEqual([false]);
+    expect(lastContext(h)).toContain('"Bob" leads the week.');
+    expect(lastContext(h)).not.toContain(FACT_WORDS.leftOut);
   });
 
   it("is kept from Auto in the league's standing, and from every coach in the league's crown", async () => {
