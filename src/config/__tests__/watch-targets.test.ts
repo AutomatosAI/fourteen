@@ -1,7 +1,7 @@
 // The Apple Watch app and its face (PRD-009): what targets/watch and targets/watch-widgets tell
 // Xcode. Ids, the lowest watchOS, the App Group they share, the entitlements and the background
 // modes each cost a paid build, or a store refusal, when wrong. Where they land in the Xcode project
-// is plugins/__tests__/with-watch-core.test.ts's.
+// is plugins/__tests__/with-watch-app.test.ts's.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';

@@ -280,7 +280,7 @@
           "microphonePermission": "Fourteen does not use the microphone; a bundled library references it, so Apple requires this notice; the app never asks for access."
         }
       ],
-      "./plugins/with-watch-core",
+      "./plugins/with-watch-app",
       [
         "@bacons/apple-targets",
         {

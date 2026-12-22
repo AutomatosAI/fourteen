@@ -47,7 +47,7 @@ describe('Native compile (US-310)', () => {
     expect(text).not.toMatch(
       /upload-artifact|eas-cli|expo-github-action|\beas\s|fastlane|keystore/i,
     );
-    const ios = runs.find((run) => run.includes('xcodebuild')) ?? '';
+    const ios = runs.find((run) => run.includes('xcodebuild -workspace')) ?? '';
     expect(ios).toContain('CODE_SIGNING_ALLOWED=NO');
     // PRD-009 changed this: `-sdk iphonesimulator` gave the watch app inside the iPhone app the
     // iPhone's SDK, so the destination alone names the simulator now.
@@ -79,6 +79,12 @@ describe('Native compile (US-310)', () => {
     expect(job?.steps.map((step) => step.run).filter(Boolean)).toEqual([
       'swift test --package-path targets/watch/Core',
     ]);
+  });
+
+  it('asks for the watch’s icon first, and fetches a simulator only when it is missing', () => {
+    const ask = runs.find((run) => run.includes('actool')) ?? '';
+    expect(ask).toContain('for platform in watchos watchsimulator');
+    expect(ask).toContain('if [ -n "$missing" ]; then xcodebuild -downloadPlatform watchOS; fi');
   });
 
   // The number goes in as the cloud builder writes it, and every bundle must come out with it.

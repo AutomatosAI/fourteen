@@ -8,7 +8,7 @@
 // an App Group never crosses between two devices.
 //
 // Core/ is a Swift package, so its logic is tested on Linux. Its sources are compiled into this
-// target; its manifest and its tests are kept out of it by plugins/with-watch-core.js.
+// target; its manifest and its tests are kept out of it by plugins/with-watch-app.js.
 
 /** @type {import('@bacons/apple-targets/app.plugin').ConfigFunction} */
 module.exports = () => ({

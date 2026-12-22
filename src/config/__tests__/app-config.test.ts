@@ -132,7 +132,7 @@ describe('app.json plugins: every native module wired in the first build (US-002
   // expo-image-picker; the home-screen widgets (PRD-003 US-308) add @bacons/apple-targets (the
   // iPhone's widget extension, targets/widget) and react-native-android-widget
   // (docs/native-modules.md). PRD-009's watch app is @bacons/apple-targets' too, and brings our own
-  // with-watch-core, listed before it for the same reason as the Health privacy plugin below.
+  // with-watch-app, listed before it for the same reason as the Health privacy plugin below.
   // In order: the Health privacy plugin comes before react-native-health-connect because a manifest
   // mod listed earlier runs later, and it must see the library's rationale filter to move it.
   it('wires every module that ships a config plugin, and nothing else', () => {
@@ -148,7 +148,7 @@ describe('app.json plugins: every native module wired in the first build (US-002
       'react-native-health-connect',
       'expo-notifications',
       'expo-image-picker',
-      './plugins/with-watch-core',
+      './plugins/with-watch-app',
       '@bacons/apple-targets',
       'react-native-android-widget',
       './plugins/with-gradle-memory',

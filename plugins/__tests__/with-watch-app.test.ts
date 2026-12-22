@@ -1,6 +1,7 @@
 // The Xcode project the config plugins make for the Apple Watch (PRD-009), from Expo's own template
 // and this repository's targets/: the watch app inside the iPhone app, its face inside the watch app
-// and not the iPhone app, and Core's manifest and tests left out of what the watch app compiles.
+// and not the iPhone app, Core's manifest and tests left out of what the watch app compiles, and the
+// watch's own privacy manifest named where React Native's `pod install` looks for one.
 // Nothing is written into the repository: the project is made in a temporary folder.
 
 import { execFileSync } from 'node:child_process';
@@ -21,7 +22,7 @@ import {
 type Plugin = (config: object, options?: unknown) => { mods: { ios: Record<string, Mod> } };
 type Mod = (config: object) => Promise<unknown>;
 
-const withWatchCore = requireFromRoot('./plugins/with-watch-core') as Plugin & {
+const withWatchApp = requireFromRoot('./plugins/with-watch-app') as Plugin & {
   leaveOut: (project: object, files: string[]) => void;
   notTheApp: (root: string) => string[];
 };
@@ -53,7 +54,7 @@ async function made(): Promise<string> {
   const { root, project } = newProject();
   const base = { ...expo, _internal: { projectRoot: root } };
   const options = pluginOptions(expo.plugins as readonly PluginEntry[], '@bacons/apple-targets');
-  const config = withTargets(withWatchCore(base), options);
+  const config = withTargets(withWatchApp(base), options);
   await config.mods.ios[MOD]?.({
     ...config,
     modRequest: {
@@ -110,6 +111,27 @@ describe('the Xcode project', () => {
     expect(left).not.toContain('Core/Sources');
   });
 
+  // privacy_manifest_utils.rb adds the iPhone's to an app target whose resources name none; both at
+  // once stop the build ("Multiple commands produce ... PrivacyInfo.xcprivacy").
+  it('names the watch’s own privacy manifest in its resources, and takes no second from the folder', () => {
+    const resources = blocks(
+      project,
+      'PBXResourcesBuildPhase',
+      'PrivacyInfo.xcprivacy in Resources',
+    );
+    expect(resources).toHaveLength(1);
+    const phase = /^\t\t(\w{24})/.exec(resources[0] ?? '')?.[1] ?? 'none';
+    const [owner] = blocks(project, 'PBXNativeTarget', `${phase} `);
+    expect(owner).toContain('name = FourteenWatch;');
+    expect(project).toMatch(/isa = PBXFileReference;[^}]*path = watch\/PrivacyInfo\.xcprivacy;/);
+    const [left] = blocks(
+      project,
+      'PBXFileSystemSynchronizedBuildFileExceptionSet',
+      '/* FourteenWatch */',
+    );
+    expect(left).toContain('PrivacyInfo.xcprivacy,');
+  });
+
   it('gives all three targets the app’s version and its build number', () => {
     const settings = blocks(project, 'XCBuildConfiguration', 'com.automatos.fourteen');
     expect(settings).toHaveLength(6);
@@ -120,9 +142,24 @@ describe('the Xcode project', () => {
   });
 });
 
-describe('with-watch-core', () => {
+describe('React Native’s pod install', () => {
+  // The day it stops, or looks elsewhere, the second half of the plugin has no reason left.
+  it('still adds the iPhone’s manifest to every app target whose resources name none', () => {
+    const script = readFileSync(
+      path.join(
+        PROJECT_ROOT,
+        'node_modules/react-native/scripts/cocoapods/privacy_manifest_utils.rb',
+      ),
+      'utf8',
+    );
+    expect(script).toContain('t.symbol_type == :application');
+    expect(script).toContain('target.resources_build_phase.files_references.any?');
+  });
+});
+
+describe('with-watch-app', () => {
   it('names the manifest and every test, and no source', () => {
-    const files = withWatchCore.notTheApp(PROJECT_ROOT);
+    const files = withWatchApp.notTheApp(PROJECT_ROOT);
     expect(files).toContain('Core/Package.swift');
     expect(files.filter((file) => file.startsWith('Core/Tests/')).length).toBeGreaterThan(0);
     expect(files.filter((file) => file.includes('Sources'))).toEqual([]);
@@ -130,6 +167,6 @@ describe('with-watch-core', () => {
 
   it('stops the build when there is no watch target', () => {
     const empty = { rootObject: { props: { targets: [] } } };
-    expect(() => withWatchCore.leaveOut(empty, [])).toThrow(/no watch target/);
+    expect(() => withWatchApp.leaveOut(empty, [])).toThrow(/no watch target/);
   });
 });

@@ -67,6 +67,27 @@ jobs:
         working-directory: ios
         run: pod install
 
+      # Xcode's icon compiler can need a watchOS simulator of its own SDK's age, and a machine can have
+      # the SDK without one. Asked first, for a real watch and for the simulator, and said on the run's
+      # page: the cloud builder's machine has the same Xcode. The simulator is fetched only when it is
+      # missing.
+      - name: Ask Xcode for the watch's icon, and fetch a watch simulator if it cannot
+        run: |
+          missing=''
+          for platform in watchos watchsimulator; do
+            out="$RUNNER_TEMP/icon-$platform"
+            mkdir -p "$out"
+            if xcrun actool targets/watch/Assets.xcassets --compile "$out" --platform "$platform" \
+              --minimum-deployment-target 10.0 --app-icon AppIcon --target-device watch \
+              --output-partial-info-plist "$out/partial.plist" --output-format human-readable-text; then
+              echo "::notice::The watch icon compiles for $platform with the Xcode this machine has."
+            else
+              echo "::notice::The watch icon does not compile for $platform without a watch simulator."
+              missing=yes
+            fi
+          done
+          if [ -n "$missing" ]; then xcodebuild -downloadPlatform watchOS; fi
+
       # The cloud builder writes the build number into each target's Info.plist just before it
       # compiles (docs/native-modules.md, Apple Watch). The same here, with a number nothing else
       # uses, shows that all four bundles then carry it: Apple refuses a watch app whose numbers are
