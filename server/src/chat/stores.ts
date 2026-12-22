@@ -14,6 +14,7 @@ import type { Db } from '../people/db.js';
 import { createPlanStore, type PlanStore } from '../plans/store.js';
 import { createWeekPlanStore, type WeekPlanStore } from '../plans/week-store.js';
 import { createProgrammeStore, type ProgrammeStore } from '../programmes/store.js';
+import { createTogetherStore, type TogetherStore } from '../together/store.js';
 import { createCoachStore, type CoachStore } from './coach-store.js';
 import { createEventStore, type EventStore } from './events-store.js';
 import { createPintStore, type PintStore } from './pint-store.js';
@@ -38,6 +39,8 @@ export type ChatStores = Readonly<{
   receipts: DraftReceiptStore;
   dinners: DinnerStore;
   programmes: ProgrammeStore;
+  /** PRD-009's rooms to train in (together/store.ts); `rooms`, above, is the group's room in Automatos. */
+  together: TogetherStore;
 }>;
 
 export function createChatStores(db: Db): ChatStores {
@@ -58,5 +61,6 @@ export function createChatStores(db: Db): ChatStores {
     receipts: createDraftReceiptStore(db),
     dinners: createDinnerStore(db),
     programmes: createProgrammeStore(db),
+    together: createTogetherStore(db),
   });
 }

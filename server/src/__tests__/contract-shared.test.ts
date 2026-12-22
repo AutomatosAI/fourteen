@@ -94,21 +94,21 @@ afterAll(() => db.close());
 
 /** The routes the contract names that nothing answers yet: each leaves this list as it is built. */
 const NOT_BUILT = readManifest().filter(
-  ({ path }) => path.startsWith('/v1/together') || path.startsWith('/v1/groups/current/dinners') || path.startsWith('/v1/book/library/pictures'),
+  ({ path }) => path.startsWith('/v1/groups/current/dinners') || path.startsWith('/v1/book/library/pictures'),
 );
 
 describe('what is not built yet', () => {
-  it('answers 503 not_ready on every route, and to a report of a room or of a group’s dinners', async () => {
+  it('answers 503 not_ready on every route, and to a report of a group’s dinners', async () => {
     const h = await harness(db);
     const { sam } = await seasonGroup(h);
-    expect(NOT_BUILT).toHaveLength(14);
+    expect(NOT_BUILT).toHaveLength(7);
     for (const { method, path } of NOT_BUILT) {
       const answer = await h.request({ method, url: filled(path, 'x'), headers: sam.headers });
       expect([path, answer.statusCode, errorOf(answer).code]).toEqual([path, 503, 'not_ready']);
     }
     const id = '5b0f2c1e-0000-4000-8000-000000000010';
+    expect(errorOf(await report(h, sam, { target: { type: 'dinners', id }, reason: 'offensive' })).code).toBe('not_ready');
     for (const type of ['together', 'dinners']) {
-      expect(errorOf(await report(h, sam, { target: { type, id }, reason: 'offensive' })).code).toBe('not_ready');
       expect(errorOf(await report(h, sam, { target: { type, id: 'x' }, reason: 'offensive' })).code).toBe('invalid_request');
     }
   });

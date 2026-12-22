@@ -33,7 +33,7 @@ import type { GroupState, Season } from '../groups/store.js';
 import type { Person } from '../people/store.js';
 import { activityBoardOf } from '../activity/board.js';
 import type { ActivityKind } from '../activity/store.js';
-import type { TogetherToday } from '../together/schemas.js';
+import { togetherTodayOf } from '../together/view.js';
 import { trainingNowOf } from '../training/view.js';
 import { markLater, type MarkDeps } from '../usage/mark.js';
 import { boardsOf, daysOf, historyOf, localDateOf, localNowOf, todayOf, type GroupInput } from '../scoring/index.js';
@@ -111,8 +111,8 @@ export async function todayAnswerOf(deps: TodayDeps, person: Person, ask: GroupA
     plans: own.plans,
     trainingNow: await trainingNowOf(deps, state, viewer, input.now),
     bigNight: await bigNightOf(deps, person, today),
-    // PRD-009: neither is built yet, so both say there is none
-    together: null satisfies TogetherToday | null,
+    together: await togetherTodayOf(deps, state.id, viewer, input.now),
+    // PRD-009: not built yet, so it says there is none
     dinnerTonight: null satisfies DinnerTonight | null,
   };
 }

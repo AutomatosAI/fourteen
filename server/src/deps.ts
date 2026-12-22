@@ -82,8 +82,8 @@ export type AppDeps = Readonly<{
   erasing: EraseStore;
   /** Work started after a route has answered. */
   later: Later;
-  /** The live chat: this process's streams and the coaches' answering notice (src/live/). Left out,
-   * GET /v1/groups/current/chat/live answers 503 not_ready and nothing is told. */
+  /** The live chat: this process's streams and the coaches' answering notice, and the streams of the rooms
+   * people train in (src/live/). Left out, both `/live` routes answer 503 not_ready and nothing is told. */
   live?: Live;
   /** The https address invite links start with (INVITE_LINK_BASE_URL), no trailing slash. */
   inviteLinkBase: string;

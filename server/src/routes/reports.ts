@@ -11,9 +11,11 @@
 //                    { target: { type: "library", id }, reason, note? }
 //                                                         a recipe or a workout in the library
 //                                                         (book/library-store.ts); no group is needed
-//                    { target: { type: "together" | "dinners", id }, reason, note? }
-//                                                         a room's workout, or a group's dinners for a
-//                                                         week (PRD-009): 503 not_ready until built
+//                    { target: { type: "together", id }, reason, note? }
+//                                                         a room's workout (PRD-009; together/view.ts)
+//                    { target: { type: "dinners", id }, reason, note? }
+//                                                         a group's dinners for a week (PRD-009): 503
+//                                                         not_ready until built
 //
 // A group item is kept here with its words as they stood (safety/find-item.ts finds it), and its
 // picture when it has one (photos/report-picture.ts), for as long as the report is kept; a book item
@@ -57,6 +59,7 @@ import { libraryId } from '../book/library-store.js';
 import { groupBookFor, reportWordsOf } from '../book/view.js';
 import type { BookItem, Writer } from '../book/store.js';
 import { reportedPictureOf } from '../photos/report-picture.js';
+import { reportedRoomFor } from '../together/view.js';
 import { inGroupOrRefuse } from './chat.js';
 import { chosenOf, groupAskOf, type GroupAsk } from './which-group.js';
 import type { Membership } from '../groups/several.js';
@@ -195,6 +198,16 @@ async function reportTeam(deps: Deps, person: Person, id: string, base: Common, 
   throw itemNotFound();
 }
 
+/** A room's workout, by the room the person can read now or was in within the hour (together/view.ts): never who opened it. */
+async function reportTogether(deps: Deps, person: Person, id: string, base: Common, ask: GroupAsk): Promise<Made> {
+  const roomId = id.toLowerCase();
+  const room = await reportedRoomFor(deps, person.id, roomId, await groupsToSearch(deps, person, ask), base.at);
+  if (room === null) throw itemNotFound();
+  const { groupId, content, writer } = room;
+  const words = { authorPersonId: null, authorCoach: coachOf(writer), words: reportWordsOf(content), automatosStatus: null };
+  return { ...(await deps.safety.reports.add({ ...base, groupId, target: 'together', targetId: roomId, ...words })), target: 'together' };
+}
+
 type Asked = Readonly<{ body: z.infer<typeof ReportBody>; ask: GroupAsk }>;
 
 async function reportOf(deps: Deps, person: Person, { body, ask }: Asked, base: Common, res: Response): Promise<Made> {
@@ -203,8 +216,9 @@ async function reportOf(deps: Deps, person: Person, { body, ask }: Asked, base: 
   const { type, id } = body.target;
   if (type === 'team') return reportTeam(deps, person, id, base, ask);
   if (type === 'library') return reportLibrary(deps, id, base);
-  // not built yet, as the routes that show them are not (routes/together.ts, routes/dinners-shared.ts)
-  if (type === 'together' || type === 'dinners') throw notReady();
+  if (type === 'together') return reportTogether(deps, person, id, base, ask);
+  // not built yet, as the routes that show them are not (routes/dinners-shared.ts)
+  if (type === 'dinners') throw notReady();
   return reportBook(deps, person, id, base, ask);
 }
 

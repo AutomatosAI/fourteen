@@ -16,7 +16,9 @@ import { createFoodStore } from '../../catalogue/store.js';
 import type { Catalogue } from '../../catalogue/client.js';
 import type { LibraryCopy } from '../../library/client.js';
 import { createLibraryStore } from '../../library/store.js';
-import { createHub, createLiveStore, type HubTuning } from '../../live/index.js';
+import { createHub, createLiveStore, createRoomsHub, type HubTuning } from '../../live/index.js';
+import { createRoomAudience } from '../../together/live-view.js';
+import { createTogetherStore } from '../../together/store.js';
 import { createEraseStore } from '../../people/erase-store.js';
 import { createActivityStore } from '../../activity/store.js';
 import { createTrainingStore } from '../../training/store.js';
@@ -166,6 +168,8 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
   let ids = 0;
   const liveStore = createLiveStore(db);
   const liveHub = createHub({ store: liveStore, log, now: () => clock.now.getTime(), tuning: { coalesceMs: 1, ...options.liveTuning } });
+  const audience = createRoomAudience({ rooms: createTogetherStore(db), blocks: createBlockStore(db), now: () => clock.now });
+  const rooms = createRoomsHub({ audience, log, tuning: { coalesceMs: 1, ...options.liveTuning } });
   const deps: AppDeps = {
     store,
     consents: createConsentStore(db),
@@ -222,7 +226,7 @@ export async function harness(db: TestDb, options: HarnessOptions = {}): Promise
     goals: createGoalStore(db),
     erasing: createEraseStore(db),
     later: createLater(log),
-    live: { store: liveStore, hub: liveHub },
+    live: { store: liveStore, hub: liveHub, rooms },
     inviteLinkBase: INVITE_BASE,
     androidCertFingerprints: certificatesOf(options),
     log,

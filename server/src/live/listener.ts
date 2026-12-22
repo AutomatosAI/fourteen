@@ -3,8 +3,8 @@
 // the tests run the same hub on PGlite's own listen, with no socket.
 //
 // The pg one: connects, LISTENs on both channels (channel.ts), and hands every notification to the
-// hub as a Notice (an unknown channel or payload is dropped). When the connection fails or ends, it
-// waits (RECONNECT_FIRST_MS, doubled after each failure, RECONNECT_MOST_MS at most) and connects
+// hub as a Notice (an unknown channel or payload is dropped); on the rooms' channel too when it is given
+// somewhere to hand a room's id. When the connection fails or ends, it waits (RECONNECT_FIRST_MS, doubled after each failure, RECONNECT_MOST_MS at most) and connects
 // again; once back it tells the hub, which tells every open stream `changed`, since a notification
 // sent while it was away is lost. A connection can also die with no word (a proxy dropping an idle
 // one), so it is asked SELECT 1 every PING_MS, and no answer in QUERY_TIMEOUT_MS is a lost
@@ -13,7 +13,7 @@
 import pg from 'pg';
 
 import { errorKindOf, type Logger } from '../logger.js';
-import { LIVE_CHANNELS, noticeOf, type Notice } from './channel.js';
+import { LIVE_CHANNELS, noticeOf, roomIdOf, ROOMS_CHANNEL, type Notice } from './channel.js';
 
 export const RECONNECT_FIRST_MS = 1000;
 export const RECONNECT_MOST_MS = 30_000;
@@ -23,6 +23,8 @@ const QUERY_TIMEOUT_MS = 5000;
 
 export type ListenHandlers = Readonly<{
   notice: (notice: Notice) => void;
+  /** A room to train in changed: its id. With this left out, the rooms' channel is not listened to. */
+  room?: (roomId: string) => void;
   /** Connected again after the connection was lost. */
   back: () => void;
 }>;
@@ -113,6 +115,11 @@ function later(state: ListenerState): void {
 function clientFor(state: ListenerState, told: ListenHandlers): ListenClient {
   const next = state.options.newClient();
   next.on('notification', (message: Notification) => {
+    if (message.channel === ROOMS_CHANNEL) {
+      const roomId = roomIdOf(message.payload ?? '');
+      if (roomId !== null) told.room?.(roomId);
+      return;
+    }
     const notice = noticeOf(message.channel, message.payload ?? '');
     if (notice !== null) told.notice(notice);
   });
@@ -129,7 +136,7 @@ async function connect(state: ListenerState): Promise<void> {
   state.client = next;
   try {
     await next.connect();
-    for (const channel of LIVE_CHANNELS) await next.query(`LISTEN ${channel}`);
+    for (const channel of told.room === undefined ? LIVE_CHANNELS : [...LIVE_CHANNELS, ROOMS_CHANNEL]) await next.query(`LISTEN ${channel}`);
   } catch (error) {
     lost(state, next, error);
     return;
