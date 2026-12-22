@@ -187,20 +187,21 @@ export function joinsAtOf(room: Room, at: Date): Date {
   return last === undefined ? at : latest([at, plus(last.joinedAt, 1)]);
 }
 
+/** What ends a person's workout, for good. */
+export const isLast = (state: Progress['state']): boolean => state === 'done' || state === 'stopped';
+
+/** The pause a person is in after saying `state` at `at`, and all their time paused before it. */
+function pauseAfter(person: RoomPerson, state: Progress['state'], at: Date): Pick<RoomPerson, 'pausedAt' | 'pausedMs'> {
+  if (state === 'paused') return { pausedAt: person.pausedAt ?? at, pausedMs: person.pausedMs };
+  const pausedFor = person.pausedAt === null ? 0 : Math.max(0, at.getTime() - person.pausedAt.getTime());
+  return { pausedAt: null, pausedMs: person.pausedMs + pausedFor };
+}
+
 /** The person after what their phone says at `at`; the same person when it changes nothing: before the start, and once they have finished. */
 export function progressed(room: Room, person: RoomPerson, { state, step }: Progress, at: Date): RoomPerson {
   if (room.startsAt === null || at.getTime() < room.startsAt.getTime() || person.finishedAt !== null) return person;
   if (person.state === state && person.step === step) return person;
-  const pausedFor = person.pausedAt === null ? 0 : Math.max(0, at.getTime() - person.pausedAt.getTime());
-  const paused = state === 'paused';
-  return {
-    ...person,
-    state,
-    step,
-    pausedAt: paused ? (person.pausedAt ?? at) : null,
-    pausedMs: paused ? person.pausedMs : person.pausedMs + pausedFor,
-    finishedAt: state === 'done' || state === 'stopped' ? at : null,
-  };
+  return { ...person, state, step, ...pauseAfter(person, state, at), finishedAt: isLast(state) ? at : null };
 }
 
 /** Whom the chat's line names: who finished, in the order they did, less those who keep check-ins private. */

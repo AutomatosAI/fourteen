@@ -33,6 +33,7 @@ import {
   beginsOf,
   byOf,
   endedOf,
+  isLast,
   isOpenTo,
   joinsAtOf,
   lineNamesOf,
@@ -184,7 +185,7 @@ async function writePerson(tx: Queryable, roomId: string, person: RoomPerson): P
 
 async function progressIn(tx: Queryable, act: RoomAct & Readonly<{ progress: Progress }>): Promise<Moved> {
   const { progress, viewer, at } = act;
-  if (progress.state === 'done' || progress.state === 'stopped') {
+  if (isLast(progress.state)) {
     await holdGroup(tx, act.groupId);
     await lockLines(tx, act.groupId);
   }

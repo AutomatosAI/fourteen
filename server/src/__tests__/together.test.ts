@@ -1,18 +1,18 @@
 // Train together through the real app (docs/api.md; PRD-009 US-903): a room opened with a workout the server
-// reads itself, joined, started, followed and left; each time limit a moment before and at it; the consent
-// it needs; who starts it when the one who opened it goes; its end, its line, and its rows a day after.
+// reads itself, joined, started, followed and left; the time to join a moment before it is up and at it;
+// the consent it needs; and who starts it when the one who opened it goes. Its end is together-end.test.ts's.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { WORKOUT, RECIPE } from '../book/__tests__/support/fixtures.js';
 import { PROGRAMME } from '../drafts/__tests__/support/ahead.js';
 import { stepsOf } from '../together/schemas.js';
-import { deleteAll, leave, pushedTo, timeline } from './support/actions.js';
-import { errorOf, harness, type Harness } from './support/harness.js';
+import { block, deleteAll, leave, pushedTo } from './support/actions.js';
+import { errorOf, harness } from './support/harness.js';
 import { agreedToMore, consented } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import {
-  agreedToShared, begun, HOUR, later, LEGS, mates, MINUTE, peopleIn, roomCalls, roomFor, roomIn, ROOMY, SECOND, todayFor, took, type RoomCalls,
+  agreedToShared, begun, HOUR, later, LEGS, mates, MINUTE, peopleIn, roomCalls, roomFor, roomIn, ROOMY, SECOND, todayFor, took,
 } from './support/rooms.js';
 import { joinsNow } from './support/season.js';
 import { call, inGroup, twoGroups } from './support/several.js';
@@ -31,9 +31,6 @@ async function room<const N extends readonly string[]>(names: N) {
 }
 
 const codeOf = (answer: Parameters<typeof errorOf>[0]): [number, string] => [answer.statusCode, errorOf(answer).code];
-const togetherLines = async (h: Harness, who: Parameters<typeof timeline>[1]) =>
-  (await timeline(h, who)).items.filter((item) => item.type === 'together').map((item) => item.data as { title: string; people: { displayName: string }[] });
-const namesIn = (line: Readonly<{ people: readonly { displayName: string }[] }> | undefined): string[] => (line?.people ?? []).map((one) => one.displayName);
 
 describe('opening a room', () => {
   it('answers the whole of it, waiting, with the one who opened it in it; the group sees it now and on Today', async () => {
@@ -49,10 +46,12 @@ describe('opening a room', () => {
     expect([pushedTo(h, bob.push), pushedTo(h, sam.push)]).toEqual([[`Sam is about to start ${opened.content.title}. Join in?`], []]);
   });
 
-  it('takes one of the caller’s own book, with no check-in to offer and its writer if it has one', async () => {
+  it('takes one of the caller’s own book, with no check-in to offer', async () => {
     const { calls, h, sam } = await room([]);
     const { id } = (await call(h, sam, 'POST', '/v1/book', { content: WORKOUT })).json<{ item: { id: string } }>().item;
-    expect(roomIn(await calls.open(sam, { type: 'book', id }), 201)).toMatchObject({ content: WORKOUT, writer: null, checkIn: null });
+    const opened = roomIn(await calls.open(sam, { type: 'book', id }), 201);
+    expect(opened).toMatchObject({ content: WORKOUT, writer: null, checkIn: null });
+    expect(opened.people[0]?.steps).toBe(stepsOf(opened.content)); // the database's own count, rounds in it
   });
 
   it('takes a session of the caller’s own programme by its place, and nobody else’s', async () => {
@@ -79,6 +78,9 @@ describe('opening a room', () => {
     expect((await call(h, sam, 'PUT', `/v1/book/${workout}/share`)).statusCode).toBeLessThan(300);
     for (const body of [{ type: 'typed', content: WORKOUT }, { ...LEGS, content: WORKOUT }]) expect(codeOf(await calls.open(sam, body))).toEqual([400, 'invalid_request']);
     expect(roomIn(await calls.open(bob, { type: 'book', id: workout }), 201).content).toEqual(WORKOUT);
+    took(await calls.leaves(bob, (await roomFor(calls, bob))?.id ?? ''));
+    expect((await block(h, sam, bob.memberId)).statusCode).toBe(204);
+    expect(codeOf(await calls.open(bob, { type: 'book', id: workout }))).toEqual([404, 'item_not_found']);
   });
 
   it('keeps the workout as it was: a change to the book after it is opened does not change the room', async () => {
@@ -275,121 +277,5 @@ describe('progress', () => {
       took(await calls.says(sam, id, state, 2));
     }
     expect((await roomFor(calls, bob))?.people[0]).toMatchObject({ state: last, step: 2, minutes: last === 'done' ? 7 : null });
-  });
-});
-
-/** What `calls` shows of the room to someone in it: its state, or the 404. */
-const stands = async (calls: RoomCalls, who: Parameters<RoomCalls['join']>[0], id: string): Promise<string> => {
-  const answer = await calls.join(who, id);
-  return answer.statusCode === 200 ? roomIn(answer, 200).state : errorOf(answer).code;
-};
-
-describe('the end of a room', () => {
-  it('one nobody starts closes at 15 minutes, before any job has run, and is never shown again', async () => {
-    const { h, calls, sam, rest: [bob] } = await room(['Bob']);
-    const { id } = roomIn(await calls.open(sam), 201);
-    later(h, 15 * MINUTE - 1);
-    expect([await stands(calls, sam, id), (await todayFor(h, bob))?.id]).toEqual(['waiting', id]);
-    later(h, 1);
-    expect([await stands(calls, sam, id), await roomFor(calls, sam), await todayFor(h, sam), codeOf(await calls.start(sam, id))]).toEqual(['not_found', null, null, [404, 'not_found']]);
-    roomIn(await calls.open(sam), 201); // and it no longer holds them
-    await h.jobs();
-    expect(await togetherLines(h, sam)).toEqual([]);
-  });
-
-  it('a started one is over at 3 hours, whoever is still going, and names who finished', async () => {
-    const { h, calls, sam, rest: [bob, ann] } = await room(['Bob', 'Ann']);
-    const id = await begun(h, calls, sam, bob, ann);
-    later(h, 20 * MINUTE);
-    took(await calls.says(ann, id, 'done', 3));
-    later(h, SECOND);
-    took(await calls.says(sam, id, 'done', 3));
-    later(h, 2 * HOUR + 40 * MINUTE - SECOND - 1);
-    expect(await stands(calls, bob, id)).toBe('going');
-    later(h, 1);
-    expect(codeOf(await calls.says(bob, id, 'done', 3))).toEqual([404, 'not_found']);
-    expect(await roomFor(calls, bob)).toMatchObject({ id, state: 'over' });
-    expect(await togetherLines(h, bob)).toEqual([]);
-    await h.jobs();
-    const [line, ...more] = await togetherLines(h, bob);
-    expect([namesIn(line), more]).toEqual([['Ann', 'Sam'], []]);
-  });
-
-  it('is over ten minutes after the start when all have finished sooner, then shown for an hour to who was in it', async () => {
-    const { h, calls, sam, rest: [bob, ann] } = await room(['Bob', 'Ann']);
-    const id = await begun(h, calls, sam, bob);
-    later(h, 5 * MINUTE);
-    took(await calls.says(sam, id, 'done', 3));
-    took(await calls.says(bob, id, 'done', 3));
-    later(h, 5 * MINUTE - 1);
-    expect(await stands(calls, sam, id)).toBe('going');
-    later(h, 1);
-    expect([await stands(calls, sam, id), codeOf(await calls.join(ann, id)), await roomFor(calls, ann)]).toEqual(['not_found', [404, 'not_found'], null]);
-    expect(await todayFor(h, sam)).toBeNull();
-    expect((await roomFor(calls, sam))?.people.map((one) => one.minutes)).toEqual([5, 5]);
-    await h.jobs();
-    later(h, HOUR - 1);
-    expect((await roomFor(calls, bob))?.state).toBe('over');
-    later(h, 1);
-    expect(await roomFor(calls, bob)).toBeNull();
-  });
-
-  it('is over at once with the last to finish after ten minutes, and its line is there with no job', async () => {
-    const { h, calls, sam, rest: [bob, ann] } = await room(['Bob', 'Ann']);
-    const id = await begun(h, calls, sam, bob, ann);
-    later(h, 21 * MINUTE);
-    took(await calls.says(bob, id, 'done', 3));
-    took(await calls.says(ann, id, 'stopped', 1));
-    expect(await togetherLines(h, sam)).toEqual([]);
-    later(h, MINUTE);
-    took(await calls.says(sam, id, 'done', 3));
-    const title = (await roomFor(calls, sam))?.content.title;
-    const lines = await togetherLines(h, ann);
-    expect(lines).toEqual([{ title, people: [{ memberId: bob.memberId, displayName: 'Bob', you: false }, { memberId: sam.memberId, displayName: 'Sam', you: false }] }]);
-    await h.jobs();
-    expect(await togetherLines(h, ann)).toHaveLength(1);
-  });
-
-  it('is over when the last one still going leaves it, and leaves them out of the line; with one finished there is none', async () => {
-    const { h, calls, sam, rest: [bob, ann] } = await room(['Bob', 'Ann']);
-    const id = await begun(h, calls, sam, bob, ann);
-    later(h, 2 * HOUR);
-    for (const who of [sam, bob] as const) took(await calls.says(who, id, 'done', 3));
-    later(h, MINUTE);
-    took(await calls.leaves(ann, id));
-    expect([(await roomFor(calls, sam))?.state, await roomFor(calls, ann)]).toEqual(['over', null]);
-    expect(namesIn((await togetherLines(h, ann))[0])).toEqual(['Sam', 'Bob']);
-    const next = await begun(h, calls, sam, bob);
-    later(h, 12 * MINUTE);
-    took(await calls.says(sam, next, 'done', 3));
-    took(await calls.leaves(bob, next));
-    expect([(await roomFor(calls, sam))?.state, (await togetherLines(h, sam)).length]).toEqual(['over', 1]);
-  });
-
-  it('is over at once when nobody is left in it, by leaving it or the group', async () => {
-    const { h, calls, sam, rest: [bob] } = await room(['Bob']);
-    const { id } = roomIn(await calls.open(sam), 201);
-    took(await calls.leaves(sam, id));
-    expect([await roomFor(calls, bob), codeOf(await calls.join(bob, id))]).toEqual([null, [404, 'not_found']]);
-    const next = roomIn(await calls.open(bob), 201).id;
-    expect((await leave(h, bob)).statusCode).toBe(204);
-    expect([await roomFor(calls, sam), codeOf(await calls.join(sam, next))]).toEqual([null, [404, 'not_found']]);
-    await h.jobs();
-    expect((await db.query(`SELECT 1 FROM together_rooms WHERE state <> 'over'`)).rows).toEqual([]);
-  });
-
-  it('goes a day after it was over, everyone’s progress with it, and not a moment before; its line stays', async () => {
-    const { h, calls, sam, rest: [bob] } = await room(['Bob']);
-    const id = await begun(h, calls, sam, bob);
-    later(h, 20 * MINUTE);
-    for (const who of [sam, bob]) took(await calls.says(who, id, 'done', 3));
-    const rows = async () => Promise.all(['together_rooms', 'together_people'].map(async (table) => (await db.query(`SELECT 1 FROM ${table}`)).rows.length));
-    later(h, 24 * HOUR - 1);
-    await h.jobs();
-    expect(await rows()).toEqual([1, 2]);
-    later(h, 1);
-    await h.jobs();
-    expect(await rows()).toEqual([0, 0]);
-    expect(await togetherLines(h, sam)).toHaveLength(1);
   });
 });
