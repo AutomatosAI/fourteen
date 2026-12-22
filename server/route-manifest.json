@@ -97,5 +97,19 @@
   { "method": "PUT", "path": "/v1/groups/current/goal" },
   { "method": "DELETE", "path": "/v1/groups/current/goal" },
   { "method": "PUT", "path": "/v1/me/goal-share" },
-  { "method": "DELETE", "path": "/v1/me/goal-share" }
+  { "method": "DELETE", "path": "/v1/me/goal-share" },
+  { "method": "GET", "path": "/v1/book/library/pictures/{id}" },
+  { "method": "POST", "path": "/v1/together" },
+  { "method": "GET", "path": "/v1/together/current" },
+  { "method": "POST", "path": "/v1/together/{id}/join" },
+  { "method": "POST", "path": "/v1/together/{id}/start" },
+  { "method": "POST", "path": "/v1/together/{id}/progress" },
+  { "method": "POST", "path": "/v1/together/{id}/leave" },
+  { "method": "GET", "path": "/v1/together/{id}/live" },
+  { "method": "PUT", "path": "/v1/groups/current/dinners/{week}" },
+  { "method": "GET", "path": "/v1/groups/current/dinners/{week}" },
+  { "method": "DELETE", "path": "/v1/groups/current/dinners/{week}" },
+  { "method": "POST", "path": "/v1/groups/current/dinners/{week}/list" },
+  { "method": "PUT", "path": "/v1/groups/current/dinners/{week}/list/{itemId}" },
+  { "method": "DELETE", "path": "/v1/groups/current/dinners/{week}/list/{itemId}" }
 ]

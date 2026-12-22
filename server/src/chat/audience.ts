@@ -19,6 +19,7 @@ import type { AppDeps } from '../deps.js';
 import { onScoreBoardOf, sharingOf } from '../groups/sharing.js';
 import type { GroupState } from '../groups/store.js';
 import type { EventLine } from './events-store.js';
+import { isSharedLine } from './shared-data.js';
 import { EVERY_DAY_LINES } from './visible.js';
 
 export type Audience = Readonly<{
@@ -65,6 +66,8 @@ function lineFor(held: EventLine, audience: Audience): EventLine | null {
   if (line.type === 'photo') return null;
   // nor anything of the group's goal: it never goes to Automatos (PRD-004 US-410)
   if (line.type === 'goal_set' || line.type === 'goal_reached') return null;
+  // nor who trained together or shared the week's dinners: the wording says the group sees it (2027-06)
+  if (isSharedLine(line)) return null;
   if (line.type === 'crown') {
     const holders = line.data.holders.filter((holder) => audience.scored.has(holder));
     return holders.length === 0 ? null : { ...line, data: { ...line.data, holders } };

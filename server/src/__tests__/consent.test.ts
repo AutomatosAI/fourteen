@@ -44,7 +44,7 @@ describe('POST /v1/consent', () => {
     const [row] = await consentRows(sam.id);
     expect(row).toMatchObject({ version: CURRENT_CONSENT_VERSION });
     expect(row?.automatos_recorded_at).toBeInstanceOf(Date);
-    expect(await meConsent(h, sam)).toEqual({ agreed: true, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION, photos: true, health: true, activity: false, more: false });
+    expect(await meConsent(h, sam)).toEqual({ agreed: true, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION, photos: true, health: true, activity: false, more: false, shared: false });
     expect(h.logs.some((line) => line.includes('"event":"consent.recorded"'))).toBe(true);
   });
 
@@ -109,7 +109,7 @@ describe('POST /v1/consent', () => {
     expect(answer.payload).not.toContain('MARK-UPSTREAM');
     const [row] = await consentRows(sam.id);
     expect(row).toMatchObject({ version: CURRENT_CONSENT_VERSION, automatos_recorded_at: null });
-    expect(await meConsent(h, sam)).toEqual({ agreed: false, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION, photos: false, health: false, activity: false, more: false });
+    expect(await meConsent(h, sam)).toEqual({ agreed: false, version: CURRENT_CONSENT_VERSION, current: CURRENT_CONSENT_VERSION, photos: false, health: false, activity: false, more: false, shared: false });
     const written = h.logs.join('\n');
     expect(written).not.toContain('MARK-UPSTREAM');
     expect(written).not.toContain(TEST_SERVER_KEY);

@@ -116,6 +116,7 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `POST /v1/book/{id}/copy` | gated | Saves a copy of one in the group's book as the person's own |
 | `GET /v1/book/library` | gated | The recipes and workouts library: every item as a row, a recipe's with its figure (`src/routes/book-library.ts`) |
 | `GET /v1/book/library/{id}` | gated | One item of it whole, with who wrote it |
+| `GET /v1/book/library/pictures/{id}` | gated | A recipe's picture, large or small, by the hash of its bytes. Not built yet: 503 `not_ready` (`src/routes/recipe-pictures.ts`) |
 | `POST /v1/groups/current/challenge/swap` | gated | The owner swaps the week's challenge, once a week, while nobody has done it |
 | `PUT /v1/groups/current/chat/events/{id}/cheer` | gated | Cheers a line about a friend |
 | `DELETE /v1/groups/current/chat/events/{id}/cheer` | gated | Takes the cheer back |
@@ -128,6 +129,19 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `GET /v1/big-nights` | gated | The caller's own told nights from today on, in any of their groups |
 | `PUT /v1/big-nights/{date}` | gated, the wording `2027-05` | Tells one group about a big night, today to 13 days ahead |
 | `DELETE /v1/big-nights/{date}` | gated | Takes it back, whichever group was told |
+| `POST /v1/together` | gated, the wording `2027-06` | Opens a room in the group named with a workout the server reads itself: the library, the book or a programme. Not built yet: 503 `not_ready` (`src/routes/together.ts`) |
+| `GET /v1/together/current` | gated | The group's room the person is in, or could join. Not built yet: 503 `not_ready` |
+| `POST /v1/together/{id}/join` | gated, the wording `2027-06` | Joins it, up to ten minutes after the start. Not built yet: 503 `not_ready` |
+| `POST /v1/together/{id}/start` | gated | Everyone's start, five seconds on, by the one who opened it. Not built yet: 503 `not_ready` |
+| `POST /v1/together/{id}/progress` | gated | The move the person is on; at most one a second. Not built yet: 503 `not_ready` |
+| `POST /v1/together/{id}/leave` | gated | Out of it. Not built yet: 503 `not_ready` |
+| `GET /v1/together/{id}/live` | gated | `text/event-stream`: `changed` when something in the room does, never what. Not built yet: 503 `not_ready` |
+| `PUT /v1/groups/current/dinners/{week}` | gated, the wording `2027-06` | Shares the person's own kept week with the group named. Not built yet: 503 `not_ready` (`src/routes/dinners-shared.ts`) |
+| `GET /v1/groups/current/dinners/{week}` | gated | The group's dinners for a week, and its one list. Not built yet: 503 `not_ready` |
+| `DELETE /v1/groups/current/dinners/{week}` | gated | Takes them from the group: the one who shared them, or the owner. Not built yet: 503 `not_ready` |
+| `POST /v1/groups/current/dinners/{week}/list` | gated, the wording `2027-06` | Adds a thing to the list (at most 40 at once). Not built yet: 503 `not_ready` |
+| `PUT /v1/groups/current/dinners/{week}/list/{itemId}` | gated, the wording `2027-06` | Ticks a thing, or takes the tick off; the latest tick wins. Not built yet: 503 `not_ready` |
+| `DELETE /v1/groups/current/dinners/{week}/list/{itemId}` | gated | Takes off a thing someone added. Not built yet: 503 `not_ready` |
 | `POST /v1/photos` | gated, photos | Takes a JPEG (raw bytes, `Idempotency-Key`), strips its metadata and keeps it (`src/photos/upload.ts`) |
 | `GET /v1/photos/{id}` | gated | The picture, to its person or a member of its own group who may see it (`src/photos/access.ts`) |
 | `DELETE /v1/photos/{id}` | gated | Its person deletes it, wherever it is |
@@ -181,8 +195,8 @@ with the poll: `changed` carries no id or word, and the app reads the timeline a
 
 **The consent gate** (`src/http/consent-gate.ts`): every gated route answers 403
 `consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01`, `2027-02`,
-the current `2027-03`, and the two that only add lines, `2027-04` on steps and distance shared and
-`2027-05` on the week ahead, in
+the current `2027-03`, and the three that only add lines, `2027-04` on steps and distance shared,
+`2027-05` on the week ahead and `2027-06` on training together and a group's dinners, in
 `src/consent/store.ts`) is on record here AND Automatos has taken the
 record. The routes marked "photos" also need `PHOTOS_CONSENT_VERSION` (`2027-02` or later, the
 wording that names photos) on record in both places: 403 `photos_consent_required`
@@ -192,8 +206,9 @@ carry a health figure (a shared percent, a coach turn with the week) need `HEALT
 need `ACTIVITY_CONSENT_VERSION` (`2027-04`): 403 `activity_consent_required`
 (`src/consent/activity.ts`). What PRD-004 keeps needs `2027-05`: 403 `more_consent_required`
 (`src/consent/more.ts`; docs/api.md lists the routes), and the weekly marks skip a person without it.
-`CURRENT_CONSENT_VERSION` stays `2027-03` while the later two only add to it: an app that reads `consent.current` and knows `2027-03` carries on, and `/v1/me` says whether
-the person agreed to the new lines (`consent.activity`, `consent.more`). An older wording sent after a
+Training together and a group's dinners need `2027-06`: 403 `shared_consent_required` (`src/consent/shared.ts`).
+`CURRENT_CONSENT_VERSION` stays `2027-03` while the later three only add to it: an app that reads `consent.current` and knows `2027-03` carries on, and `/v1/me` says whether
+the person agreed to the new lines (`consent.activity`, `consent.more`, `consent.shared`). An older wording sent after a
 newer one changes nothing: the later one stays on record. Pushes and the round-up reach every
 member who agreed to a wording the gate takes, not only the current one. `src/routes/v1.ts` is
 the one table of `/v1` routes, each marked gated or open; `src/__tests__/consent-gate.test.ts`
@@ -505,9 +520,15 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `book_full` | 409 | `POST /v1/book` or a copy when the person holds 100 items |
 | `programmes_full` | 409 | `POST /v1/programmes` when the person holds 5, and it is not one of them |
 | `challenge_settled` | 409 | A swap when the week has no challenge, someone has done it, or it was swapped already |
+| `shared_consent_required` | 403 | Training together or a group's dinners without the wording `2027-06` on record |
+| `already_open` | 409 | The person is in a room already |
+| `too_late` | 409 | The room started more than ten minutes ago |
+| `not_yours` | 403 | A room's start by someone who did not open it; a group's dinners, or a thing on their list, that is someone else's |
+| `already_shared` | 409 | The group has dinners for that week, and the call did not ask to take their place |
+| `list_full` | 409 | 40 things added are on a group's list |
 | `draft_failed` | 502 | A coach's draft that did not fit the schema twice |
 | `not_found` | 404 | No such route |
-| `not_ready` | 503 | `/readyz` cannot reach the database |
+| `not_ready` | 503 | `/readyz` cannot reach the database; or a route or a report's target in the contract that is not built yet (`src/http/not-built.ts`) |
 | `automatos_unavailable` | 502 | Automatos did not take a call the route needed (the consent record, the erase, a report); what the server keeps is kept |
 | `server_error` | 502 | Clerk could not be asked (or failed in the last 5 seconds), or the unknown-key-id limit is reached (below). Never a 401 or a 429, so an outage never signs anyone out. Also delete all when Clerk did not delete the account |
 | `server_error` | 500 | Anything else. No stack and no internal detail |
@@ -839,6 +860,8 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `weight_shares` | One shared percent a membership: the season, the week of the last update, `counts` and `base` (the figure that counts and where the week started, in tenths of a percent). Never the percent sent, never kilos. Goes with the membership, on a stop, when the group's next season begins and 30 days after the season ends | A figure outside -5.0 to 30.0 or lower than a week allows (`weight_shares_within_a_week`) |
 | `activity_shares`, `activity_weeks` | Steps and distance shared (`migrations/1797638400000_fourteen-steps-and-distance.sql`): a switch a membership and kind, and one total a membership, kind, season and week (0 to 2,000,000), dropped with the switch, the membership or the season. Never a single reading; nothing derived | A kind but `steps` or `distance`; a total out of range; a total with no switch |
 | `leagues`, `league_teams`, `league_counts`, `league_crowns` | Leagues (`migrations/1797724800002_fourteen-leagues-and-goal.sql`): the league, its first Monday, weeks and code; each group's team under an id of its own, with the order they joined in, whether it left, was taken out or moved on; who said "Count me in" (a membership and a team); and the weeks whose crown has been given, with the winners' names as their lines said them. No score is kept | A first day that is not a Monday; weeks but 4, 6 or 8; a code used before; a group in two leagues at once; a team with its group's id |
+| `together_rooms`, `together_people` | A room a group trains in (`migrations/1798156800000_fourteen-together.sql`): the workout as it was read, who opened it, its state and times; and each membership in it: state, step and times. Never a weight, a heart rate or a move skipped. No route writes them yet | A state not on the list; a start or an end that does not fit the state; a step over 360; the same membership twice in a room |
+| `group_dinners`, `group_dinner_items` | A week's dinners a member shared with a group (`migrations/1798156800001_fourteen-group-dinners.sql`), and its one list: each thing, who added it, who ticked it and when. No route writes them yet | Two a group a week; a week that does not start on a Monday; an aisle not on the list; a name on a thing nobody ticked |
 | `group_goals`, `goal_shares` | The season's goal (title, money sign, figure to reach, when it was reached) and one whole figure a membership. Never a drink or what one costs | A second goal a season; money but €, £ or $; a figure over 100,000; a figure with no goal |
 | `coach_threads`, `reports` | `physio` and `sleep` added to the coaches the two checks take (`migrations/1797465600002_fourteen-more-coaches.sql`) | An unknown coach |
 | `members.tell_on_start`, `people` (training now) | The two switches (`tell_on_start` off, `friends_training_now` on), and `training_told_at`: when the person's groups were last pushed about a start, emptied after 3 hours (`migrations/1797724800004_fourteen-usage-and-training-now.sql`, as are the rest below) | |

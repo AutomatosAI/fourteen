@@ -20,8 +20,10 @@ export const PUSHES_A_DAY = 12;
 export const MESSAGE_GAP_MS = 15 * 60_000;
 /** At most one `cheer` push a person in this long. */
 export const CHEER_GAP_MS = 60 * 60_000;
+/** At most one `together` push a person in this long, however many rooms are opened. */
+export const TOGETHER_GAP_MS = 15 * 60_000;
 /** The kinds with a gap. */
-const GAPS: Readonly<Partial<Record<PushKind, number>>> = { message: MESSAGE_GAP_MS, cheer: CHEER_GAP_MS };
+const GAPS: Readonly<Partial<Record<PushKind, number>>> = { message: MESSAGE_GAP_MS, cheer: CHEER_GAP_MS, together: TOGETHER_GAP_MS };
 /** Expo's receipts are read this long after a push. */
 export const RECEIPT_AFTER_MS = 15 * 60_000;
 

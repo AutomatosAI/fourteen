@@ -11,6 +11,7 @@ import { inGroupOrRefuse } from '../routes/chat.js';
 import type { GroupAsk } from '../routes/which-group.js';
 import { REPORT_WORDS_MAX } from '../safety/reports-store.js';
 import { textsOf, type Content } from './content.js';
+import type { RecipePicture, WorkoutPicture } from './picture-schemas.js';
 import type { BookItem, Writer } from './store.js';
 
 export type BookItemView = Readonly<{
@@ -20,6 +21,8 @@ export type BookItemView = Readonly<{
   shared: boolean;
   addedBy: MemberRef | null;
   createdAt: string;
+  /** Its picture (docs/api.md, "The book"): null until it is built (PRD-009). */
+  picture: RecipePicture | WorkoutPicture | null;
   /** The person's own items: the groups each is shared in. */
   sharedIn?: readonly string[];
 }>;
@@ -43,6 +46,7 @@ export function itemViewOf(item: BookItem, roster: Roster | null): BookItemView 
     shared,
     addedBy: shared && roster !== null ? roster.member(item.sharedMemberId) : null,
     createdAt: item.createdAt.toISOString(),
+    picture: null,
   };
 }
 

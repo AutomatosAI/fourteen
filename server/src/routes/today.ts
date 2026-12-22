@@ -7,7 +7,8 @@
 //                     challenge, the challenges done this season and who is in today and
 //                     tomorrow (challenges/view.ts, plans/view.ts), who else is training now
 //                     (training/view.ts), the picture on the person's check-in of today (photos/),
-//                     and their own big night today, when they told a group (big-nights/).
+//                     their own big night today, when they told a group (big-nights/), a room
+//                     open in the group (together/) and what the group eats tonight (dinners/).
 // GET /v1/me/days     the person's own days, from a date to a date (at most 92 days).
 // GET /v1/boards      every board, the crowns, the season's end, the weight board (weight/board.ts:
 //                     the shared percents' figures that count, never a score), the season week by
@@ -27,10 +28,12 @@ import { personOf } from '../http/consent-gate.js';
 import { invalidRequest, noGroup } from '../http/failure.js';
 import { seasonBefore } from '../groups/current-season.js';
 import { sharingOf } from '../groups/sharing.js';
+import type { DinnerTonight } from '../dinners/shared-schemas.js';
 import type { GroupState, Season } from '../groups/store.js';
 import type { Person } from '../people/store.js';
 import { activityBoardOf } from '../activity/board.js';
 import type { ActivityKind } from '../activity/store.js';
+import type { TogetherToday } from '../together/schemas.js';
 import { trainingNowOf } from '../training/view.js';
 import { markLater, type MarkDeps } from '../usage/mark.js';
 import { boardsOf, daysOf, historyOf, localDateOf, localNowOf, todayOf, type GroupInput } from '../scoring/index.js';
@@ -108,6 +111,9 @@ export async function todayAnswerOf(deps: TodayDeps, person: Person, ask: GroupA
     plans: own.plans,
     trainingNow: await trainingNowOf(deps, state, viewer, input.now),
     bigNight: await bigNightOf(deps, person, today),
+    // PRD-009: neither is built yet, so both say there is none
+    together: null satisfies TogetherToday | null,
+    dinnerTonight: null satisfies DinnerTonight | null,
   };
 }
 
