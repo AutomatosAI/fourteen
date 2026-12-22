@@ -1,6 +1,6 @@
 {
-  "about": "The Android permissions of Fourteen, as data. allowed is exactly the uses-permission set the evaluated Android manifest keeps (npx expo config --type introspect): app.json android.permissions plus what each wired config plugin adds, each with why the app needs it and the module that asks for it. denied is what the build must never keep: the ones app.json android.blockedPermissions removes (tools:node=\"remove\", which also strips them from a library's manifest at merge time) and the ones no module declares. src/release/__tests__/permissions.test.ts holds the evaluated manifest and every installed library's AndroidManifest.xml to this file, so a plugin or library that adds a permission fails CI. Gradle dependencies (clerk-android among them, and ShortcutBadger through expo-notifications, which declares launcher badge permissions) bring manifests that are not in node_modules: only the built APK shows their merged result.",
-  "reviewed": "2026-12-17",
+  "about": "The Android permissions of Fourteen, as data. allowed is exactly the uses-permission set the evaluated Android manifest keeps (npx expo config --type introspect): app.json android.permissions plus what each wired config plugin adds, each with why the app needs it and the module that asks for it. denied is what the build must never keep: the ones app.json android.blockedPermissions removes (tools:node=\"remove\", which also strips them from a library's manifest at merge time) and the ones no module declares. src/release/__tests__/permissions.test.ts holds the evaluated manifest and every installed library's AndroidManifest.xml to this file, so a plugin or library that adds a permission fails CI. Gradle dependencies (ShortcutBadger among them, through expo-notifications, which declares launcher badge permissions) bring manifests that are not in node_modules: only the built APK shows their merged result.",
+  "reviewed": "2026-12-22",
   "allowed": [
     {
       "name": "android.permission.INTERNET",
@@ -14,7 +14,7 @@
     },
     {
       "name": "android.permission.health.READ_EXERCISE",
-      "why": "Reads finished workouts from Health Connect (the type, how long and when) to check the person in (US-106). With \"Let coaches see my week\" on (off by default), the last seven days' count of sessions and their minutes also go with a private message to Auto, Trainer, Physio or Sleep, for that one reply (US-305). Read only; asked for in the app's own words first.",
+      "why": "Reads finished workouts from Health Connect (the type, how long and when) to check the person in (US-106). Read only; asked for in the app's own words first. No coach is given it, or anything worked out from it.",
       "module": "react-native-health-connect (declared in app.json)"
     },
     {
@@ -24,7 +24,7 @@
     },
     {
       "name": "android.permission.health.READ_STEPS",
-      "why": "Reads the day's steps from Health Connect to show the person their steps today, this week and this month (US-210). Read only, asked for on its own in the app's words first; a day's steps are shown only to the person and not sent. With Steps on for a group (off by default), one total a week goes to the group's Steps board. With \"Let coaches see my week\" on (off by default), the steps a day, on average, go with a private message to Auto, Trainer, Physio or Sleep, for that one reply (US-305).",
+      "why": "Reads the day's steps from Health Connect to show the person their steps today, this week and this month (US-210). Read only, asked for on its own in the app's words first; a day's steps are shown only to the person and not sent. With Steps on for a group (off by default), one total a week goes to the group's Steps board. Never to a coach.",
       "module": "react-native-health-connect (declared in app.json)"
     },
     {
@@ -34,12 +34,12 @@
     },
     {
       "name": "android.permission.health.READ_SLEEP",
-      "why": "Reads sleep sessions from Health Connect to show the person their hours asleep, the last week beside the two weeks before the season, and a chart of up to the last 30 days (US-210). Read only, asked for on its own first; a night's sleep is shown only to the person and not sent. With \"Let coaches see my week\" on (off by default), the hours asleep a night, on average, go with a private message to Auto, Trainer, Physio or Sleep, for that one reply (US-305).",
+      "why": "Reads sleep sessions from Health Connect to show the person their hours asleep, the last week beside the two weeks before the season, and a chart of up to the last 30 days (US-210). Read only, asked for on its own first; a night's sleep is shown only to the person and not sent. Never to a group or a coach.",
       "module": "react-native-health-connect (declared in app.json)"
     },
     {
       "name": "android.permission.health.READ_RESTING_HEART_RATE",
-      "why": "Reads resting heart rate from Health Connect to show the person, the last week beside the two weeks before the season, and a chart of up to the last 30 days (US-210). Read only, asked for on its own first; a reading is shown only to the person and not sent. With \"Let coaches see my week\" on (off by default), the average over the last seven days goes with a private message to Auto, Trainer, Physio or Sleep, for that one reply (US-305).",
+      "why": "Reads resting heart rate from Health Connect to show the person, the last week beside the two weeks before the season, and a chart of up to the last 30 days (US-210). Read only, asked for on its own first; a reading is shown only to the person and not sent. Never to a group or a coach.",
       "module": "react-native-health-connect (declared in app.json)"
     },
     {

@@ -163,6 +163,8 @@ Neither is medical, and both say so. They never name a condition the person migh
 
 A private turn can carry the person's last seven days, worked out on the phone from Health. Settings, Health: **"Let coaches see my week"**. Off until turned on.
 
+**Since 22 December 2026, on an iPhone only.** Google's rules for Health Connect write no exception for a company that works for us, so on Android the switch is not drawn, the server refuses a week (`403 week_not_taken`), and nothing read from Health Connect reaches a coach (`docs/release/health-declaration.md`, "What a coach is given on Android").
+
 - **What goes**, each only if the phone already reads it: sessions and minutes, hours asleep a night, resting heart rate, steps a day. Averages for the week, never a single reading, a time or a place. **Never weight.**
 - **Who gets it.** Auto, Trainer, Physio and Sleep, in private threads only. Not Chef, not the pint button, never the group.
 - **Before it is on**, the screen lists the real figures: "This is what they would get today." While it is on, the thread's bar says "Sees your week", and tapping it shows the same list and the switch.
