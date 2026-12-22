@@ -81,10 +81,19 @@ describe('Native compile (US-310)', () => {
     ]);
   });
 
-  it('asks for the watch’s icon first, and fetches a simulator only when it is missing', () => {
-    const ask = runs.find((run) => run.includes('actool')) ?? '';
-    expect(ask).toContain('for platform in watchos watchsimulator');
-    expect(ask).toContain('if [ -n "$missing" ]; then xcodebuild -downloadPlatform watchOS; fi');
+  // Xcode 26.0.1 refuses the watch's icon with no watchOS simulator of its own age beside it, and the
+  // cloud builder has the same Xcode: both run the one script, after prebuild has drawn the icon.
+  it('readies Xcode for the watch’s icon here and on the cloud builder, with one script', () => {
+    const command = 'bash scripts/watch-simulator.sh';
+    expect(runs.indexOf(command)).toBeGreaterThan(
+      runs.findIndex((run) => run.includes('prebuild')),
+    );
+    const pkg = JSON.parse(readFileSync(path.join(PROJECT_ROOT, 'package.json'), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts['eas-build-post-install']).toBe(command);
+    const script = readFileSync(path.join(PROJECT_ROOT, 'scripts/watch-simulator.sh'), 'utf8');
+    expect(script.indexOf('if compiles watchos')).toBeLessThan(script.indexOf('-downloadPlatform'));
   });
 
   // The number goes in as the cloud builder writes it, and every bundle must come out with it.

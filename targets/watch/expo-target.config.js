@@ -7,8 +7,8 @@
 // the watch's own, shared with the watch face (targets/watch-widgets) and with nothing on the iPhone:
 // an App Group never crosses between two devices.
 //
-// Core/ is a Swift package, so its logic is tested on Linux. Its sources are compiled into this
-// target; its manifest and its tests are kept out of it by plugins/with-watch-app.js.
+// Core/ is a Swift package, so its logic is tested on Linux. plugins/with-watch-app.js compiles its
+// sources into this target and leaves its manifest and its tests out.
 
 /** @type {import('@bacons/apple-targets/app.plugin').ConfigFunction} */
 module.exports = () => ({

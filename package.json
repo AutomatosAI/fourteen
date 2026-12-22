@@ -34,7 +34,8 @@
     "check:doctor": "npx --yes expo-doctor",
     "check:core": "tsx scripts/sync-core.ts --check",
     "check:routes": "tsx scripts/check-routes.ts",
-    "eas-build-pre-install": "node scripts/check-release-env.js"
+    "eas-build-pre-install": "node scripts/check-release-env.js",
+    "eas-build-post-install": "bash scripts/watch-simulator.sh"
   },
   "dependencies": {
     "@bacons/apple-targets": "4.0.7",

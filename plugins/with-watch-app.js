@@ -1,11 +1,13 @@
 // Config plugin: finishes the watch app @bacons/apple-targets makes, in two ways.
 //
-// 1. Core/ is kept to its sources. The library gives a target its whole folder (an Xcode synchronised
-//    folder): every Swift file under targets/watch is compiled into the watch app. Core/ is also a
-//    Swift package, so that its logic can be tested without a Mac, and two of its parts would not
-//    compile there: Package.swift (it imports PackageDescription) and Tests/ (they import XCTest). They
-//    become the target's exceptions, beside the Info.plist and expo-target.config.js the library
-//    already leaves out. The app and `swift test` compile the same Sources/.
+// 1. The app compiles Core's sources. The library gives a target its whole folder (an Xcode
+//    synchronised folder), so every Swift file under targets/watch would be compiled into the watch
+//    app. But Core/ is also a Swift package, so that its logic can be tested without a Mac, and Xcode
+//    takes a folder with a Package.swift in it for a package and compiles nothing from it. So
+//    Core/Sources is given to the watch app as a folder of its own, and everything in Core/ is named as
+//    left out of the first: were Xcode to look inside one day, nothing would be compiled twice, and
+//    Package.swift and Tests/, which do not compile in an app, would stay out. The app and `swift test`
+//    compile the same files.
 //
 // 2. The watch app keeps its own privacy manifest. During `pod install` React Native adds the iPhone
 //    app's PrivacyInfo.xcprivacy to every app target whose resources name none
@@ -20,6 +22,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { PBXFileSystemSynchronizedRootGroup } = require('@bacons/xcode');
 const { withXcodeProjectBeta } = require('@bacons/apple-targets/build/with-bacons-xcode');
 
 const WATCH_DIR = 'targets/watch';
@@ -36,13 +39,11 @@ function filesUnder(dir, base) {
     .map((file) => file.split(path.sep).join('/'));
 }
 
-/** The files of Core/ the app must not compile: the manifest and the tests, relative to targets/watch. */
-function notTheApp(projectRoot) {
+/** Every file of the Core package, relative to targets/watch. */
+function coreFiles(projectRoot) {
   const watch = path.join(projectRoot, WATCH_DIR);
-  return [
-    `${CORE_DIR}/Package.swift`,
-    ...filesUnder(path.join(watch, CORE_DIR, 'Tests'), watch),
-  ].sort();
+  const inCore = (folder) => filesUnder(path.join(watch, CORE_DIR, folder), watch);
+  return [`${CORE_DIR}/Package.swift`, ...inCore('Sources'), ...inCore('Tests')].sort();
 }
 
 /** The watch app in the Xcode project (live objects): its target, its folder and the folder's exceptions. */
@@ -67,28 +68,52 @@ function leaveOut(project, files) {
   exceptions.props.membershipExceptions = [...new Set([...listed, ...files])].sort();
 }
 
+/** The project's group that holds the folders of targets/. */
+function targetsGroup(project, folder) {
+  const group = project.rootObject.props.mainGroup
+    .getChildGroups()
+    .find((one) => one.props.children.includes(folder));
+  if (!group) throw new Error('with-watch-app: the watch folder is in no group of the project.');
+  return group;
+}
+
+/** Gives the watch app Core/Sources as a folder of its own, once. */
+function compileCore(project) {
+  const { target, folder } = watchAppIn(project);
+  const group = targetsGroup(project, folder);
+  const sources = `${path.basename(WATCH_DIR)}/${CORE_DIR}/Sources`;
+  if (group.props.children.some((child) => child.props.path === sources)) return;
+  const core = PBXFileSystemSynchronizedRootGroup.create(project, {
+    path: sources,
+    exceptions: [],
+    explicitFileTypes: {},
+    explicitFolders: [],
+    sourceTree: '<group>',
+  });
+  group.props.children.push(core);
+  target.props.fileSystemSynchronizedGroups.push(core);
+}
+
 /** Names the watch's own privacy manifest in its resources, once, in place of the folder's copy. */
 function nameThePrivacyFile(project) {
   const { target, folder } = watchAppIn(project);
-  const targets = project.rootObject.props.mainGroup
-    .getChildGroups()
-    .find((group) => group.props.children.includes(folder));
-  if (!targets) throw new Error('with-watch-app: the watch folder is in no group of the project.');
+  const group = targetsGroup(project, folder);
   const file = `${path.basename(WATCH_DIR)}/${PRIVACY_FILE}`;
   const reference =
-    targets.props.children.find((child) => child.props.path === file) ??
-    targets.createFile({ path: file, sourceTree: '<group>', lastKnownFileType: 'text.xml' });
+    group.props.children.find((child) => child.props.path === file) ??
+    group.createFile({ path: file, sourceTree: '<group>', lastKnownFileType: 'text.xml' });
   target.getResourcesBuildPhase().ensureFile({ fileRef: reference });
-  leaveOut(project, [PRIVACY_FILE]);
 }
 
 const withWatchApp = (config) =>
   withXcodeProjectBeta(config, async (next) => {
-    leaveOut(next.modResults, notTheApp(next.modRequest.projectRoot));
-    nameThePrivacyFile(next.modResults);
+    const project = next.modResults;
+    leaveOut(project, [...coreFiles(next.modRequest.projectRoot), PRIVACY_FILE]);
+    compileCore(project);
+    nameThePrivacyFile(project);
     return next;
   });
 
 module.exports = withWatchApp;
 module.exports.leaveOut = leaveOut;
-module.exports.notTheApp = notTheApp;
+module.exports.coreFiles = coreFiles;

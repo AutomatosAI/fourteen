@@ -1,6 +1,6 @@
 // The Xcode project the config plugins make for the Apple Watch (PRD-009), from Expo's own template
 // and this repository's targets/: the watch app inside the iPhone app, its face inside the watch app
-// and not the iPhone app, Core's manifest and tests left out of what the watch app compiles, and the
+// and not the iPhone app, Core's sources compiled into the watch app and its manifest and tests not, and the
 // watch's own privacy manifest named where React Native's `pod install` looks for one.
 // Nothing is written into the repository: the project is made in a temporary folder.
 
@@ -24,7 +24,7 @@ type Mod = (config: object) => Promise<unknown>;
 
 const withWatchApp = requireFromRoot('./plugins/with-watch-app') as Plugin & {
   leaveOut: (project: object, files: string[]) => void;
-  notTheApp: (root: string) => string[];
+  coreFiles: (root: string) => string[];
 };
 const withTargets = requireFromRoot('@bacons/apple-targets/app.plugin.js') as Plugin;
 
@@ -99,16 +99,31 @@ describe('the Xcode project', () => {
     expect(embedded('FourteenWidgets')).toEqual(['Fourteen']);
   });
 
-  it('leaves Core’s manifest and tests out of the watch app, and its sources in', () => {
+  // Xcode takes a folder with a Package.swift for a package and compiles nothing from it: "cannot find
+  // 'AppName' in scope". So Core/Sources is a folder of its own.
+  it('gives the watch app Core’s sources as a folder of its own', () => {
+    const [folder, ...more] = blocks(
+      project,
+      'PBXFileSystemSynchronizedRootGroup',
+      'watch/Core/Sources',
+    );
+    expect(more).toEqual([]);
+    const id = /^\t\t(\w{24})/.exec(folder ?? '')?.[1] ?? 'none';
+    const [watch] = blocks(project, 'PBXNativeTarget', 'name = FourteenWatch;');
+    expect(watch?.split('fileSystemSynchronizedGroups')[1]).toContain(id);
+    const [targets] = blocks(project, 'PBXGroup', 'name = expo:targets;');
+    expect(targets).toContain(id);
+  });
+
+  it('leaves everything in Core out of the watch app’s first folder', () => {
     const [left] = blocks(
       project,
       'PBXFileSystemSynchronizedBuildFileExceptionSet',
       '/* FourteenWatch */',
     );
-    expect(left).toContain('Core/Package.swift,');
-    expect(left).toContain('Core/Tests/FourteenCoreTests/AppNameTests.swift,');
+    for (const file of withWatchApp.coreFiles(PROJECT_ROOT)) expect(left).toContain(`${file},`);
     expect(left).toContain('Info.plist,');
-    expect(left).not.toContain('Core/Sources');
+    expect(left).not.toContain('Screens/');
   });
 
   // privacy_manifest_utils.rb adds the iPhone's to an app target whose resources name none; both at
@@ -158,11 +173,15 @@ describe('React Native’s pod install', () => {
 });
 
 describe('with-watch-app', () => {
-  it('names the manifest and every test, and no source', () => {
-    const files = withWatchApp.notTheApp(PROJECT_ROOT);
-    expect(files).toContain('Core/Package.swift');
-    expect(files.filter((file) => file.startsWith('Core/Tests/')).length).toBeGreaterThan(0);
-    expect(files.filter((file) => file.includes('Sources'))).toEqual([]);
+  it('names the manifest, every source and every test of Core', () => {
+    const files = withWatchApp.coreFiles(PROJECT_ROOT);
+    expect(files).toEqual(
+      expect.arrayContaining([
+        'Core/Package.swift',
+        'Core/Sources/FourteenCore/AppName.swift',
+        'Core/Tests/FourteenCoreTests/AppNameTests.swift',
+      ]),
+    );
   });
 
   it('stops the build when there is no watch target', () => {
