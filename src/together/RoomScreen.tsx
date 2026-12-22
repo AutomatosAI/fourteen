@@ -23,6 +23,7 @@ import {
   ErrorState,
   Header,
   LoadingState,
+  OutOfDateNote,
   Screen,
   Text,
   useAnnounce,
@@ -159,12 +160,13 @@ function Shown({ room, groupId, offset, stale, on, refetch }: ShownProps) {
           words={statusWords(room, phase, begin.kind)}
         />
         {stale ? (
-          <Text level={4} tone="muted" accessibilityLiveRegion="polite">
-            {begin.kind === 'running' ? ROOM_COPY.noSignal : ROOM_COPY.lastRead}
-          </Text>
+          <OutOfDateNote
+            words={begin.kind === 'running' ? ROOM_COPY.noSignal : ROOM_COPY.lastRead}
+          />
         ) : null}
+        {/* the line above has already said the room may be out of date */}
         {phase === 'over' || phase === 'ended_mine' ? (
-          <RoomFinish room={room} stale={stale} />
+          <RoomFinish room={room} stale={false} />
         ) : null}
         <People marks={marks} stale={stale} />
         {canLeave(room) ? <LeaveRoom {...foot} /> : null}

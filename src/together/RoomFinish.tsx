@@ -4,7 +4,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useTokens } from '../styles/theme';
-import { Card, Text } from '../ui';
+import { Card, OutOfDateNote, Text } from '../ui';
 import { finishersOf, stillGoing } from './finishers';
 import type { Room } from './schemas';
 import { FINISHED_COPY, ROOM_COPY } from './strings';
@@ -42,11 +42,7 @@ export function RoomFinish({ room, stale }: Readonly<{ room: Room; stale: boolea
             {`${FINISHED_COPY.stillGoing}: ${going}`}
           </Text>
         )}
-        {stale ? (
-          <Text level={NOTE_LEVEL} tone="muted">
-            {ROOM_COPY.lastRead}
-          </Text>
-        ) : null}
+        {stale ? <OutOfDateNote words={ROOM_COPY.lastRead} /> : null}
       </View>
     </Card>
   );
