@@ -16,9 +16,6 @@ name: Store scan
 on:
   pull_request:
   workflow_dispatch:
-  # TEMPORARY, while this is being built: taken out before the pull request.
-  push:
-    branches: [chore/store-scan]
 
 permissions:
   contents: read
