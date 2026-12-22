@@ -108,10 +108,11 @@ describe('the facts in words', () => {
 
   it('build each context with no digit but in names', () => {
     const table = weekTableOf(groupOf(at('2027-01-12', '20:00'), people), everyone);
-    const room = roomContextOf('gentle', table, [], () => 'Ann');
-    const roundUp = roundUpContextOf('merciless', table ?? { people: [], bars: { sessions: { onCourse: false }, dryDays: { onCourse: false } } });
+    const room = roomContextOf('gentle', table, [], () => 'Ann', table);
+    const nobody = { people: [], bars: { sessions: { onCourse: false }, dryDays: { onCourse: false } } };
+    const roundUp = roundUpContextOf('merciless', table ?? nobody, [], table);
     for (const text of [room, roundUp]) expect(text).not.toMatch(/\d/);
-    expect(room).toContain('Nothing has happened in the group yet.');
+    expect(room).toContain('None to pass on.');
     expect(roundUp).toContain('Banter level: merciless.');
   });
 });

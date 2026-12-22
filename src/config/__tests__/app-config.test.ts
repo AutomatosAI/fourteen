@@ -201,6 +201,31 @@ describe('app.json plugins: every native module wired in the first build (US-002
       },
     });
   });
+
+  // R8 (docs/native-modules.md, "R8"): the release build is minified and its unused resources are
+  // left out. The two go together: Gradle shrinks resources only in a build that is minified.
+  it('shrinks the Android release build with R8, code and resources', () => {
+    expect(options('expo-build-properties')).toMatchObject({
+      android: { enableMinifyInReleaseBuilds: true, enableShrinkResourcesInReleaseBuilds: true },
+    });
+  });
+
+  // The one rule R8 needs from us. expo-notifications keeps the notifications it has scheduled with
+  // Java serialization (Base64Serialization, SharedPreferencesNotificationsStore), which finds a
+  // class and its private members by name: renamed or removed, a question scheduled before an update
+  // is not read after it. The package has the rule in its own proguard-rules.pro, but its
+  // build.gradle does not export it (no consumerProguardFiles), so it never reaches the app.
+  it('keeps the one package whose own R8 rule never reaches the app: expo-notifications', () => {
+    const rule = '-keep class expo.modules.notifications.** { *; }';
+    expect(options('expo-build-properties')).toMatchObject({
+      android: { extraProguardRules: rule },
+    });
+    const android = 'node_modules/expo-notifications/android';
+    const own = readFileSync(`${android}/proguard-rules.pro`, 'utf8');
+    expect(own).toContain('-keep class expo.modules.notifications.** {*;}');
+    // the day the package exports it, ours has no reason left: take it out
+    expect(readFileSync(`${android}/build.gradle`, 'utf8')).not.toContain('consumerProguardFiles');
+  });
 });
 
 const FONTS_DIR = 'assets/fonts';
@@ -282,6 +307,7 @@ type Introspected = {
             }[];
           };
         };
+        gradleProperties: { type: string; key?: string; value?: string }[];
       };
     };
   };
@@ -339,6 +365,15 @@ describe('the evaluated native config (expo config --type introspect)', () => {
 
   it('the Android application sets allowBackup false', () => {
     expect(android.manifest.manifest.application[0].$['android:allowBackup']).toBe('false');
+  });
+
+  // What the prebuilt app/build.gradle reads for the release build.
+  it('gradle.properties turns R8 and resource shrinking on for release builds', () => {
+    const value = (key: string) =>
+      android.gradleProperties.find((entry) => entry.type === 'property' && entry.key === key)
+        ?.value;
+    expect(value('android.enableMinifyInReleaseBuilds')).toBe('true');
+    expect(value('android.enableShrinkResourcesInReleaseBuilds')).toBe('true');
   });
 
   it('Info.plist ends with no background mode', () => {

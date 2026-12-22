@@ -156,7 +156,7 @@ Android manifest). Photos read back from the server are drawn from memory and ne
 One fingerprint change: the home-screen widgets (US-308), the store's age signal (US-309) and
 Clerk's module out on iOS (US-311, above). `.github/workflows/native-compile.yml` (US-310) compiles
 both phones from this tree, unsigned and by hand (Run workflow, or the label `native-compile` put on
-a pull request), before a paid build is spent on it.
+a pull request), and scans the APK, before a paid build is spent on it.
 
 - **`expo-age-range` 0.2.1**, exact, not the 0.2.21 that `~0.2.1` resolves to: 0.2.1's changelog
   carries "[ios] fix compilation on sdk-54 projects", and 0.2.21 changed that Swift again. On iOS
@@ -210,22 +210,22 @@ make no call of their own and hold no sign-in.
 
 `app.json` `plugins`, in order:
 
-| Plugin                               | Options                                                                                                                                                                 | Why                                                                                                                                                                                                          |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `expo-router`                        | none                                                                                                                                                                    | the screens                                                                                                                                                                                                  |
-| `expo-secure-store`                  | none                                                                                                                                                                    | sign-in storage                                                                                                                                                                                              |
-| `expo-system-ui`                     | none                                                                                                                                                                    | carries `userInterfaceStyle: automatic` to Android                                                                                                                                                           |
-| `expo-splash-screen`                 | image, `imageWidth` 220, `backgroundColor` and `dark.backgroundColor` `#0a0a0b`                                                                                         | the splash (assets/brand/SOURCES.md)                                                                                                                                                                         |
-| `expo-font`                          | the 16 embedded font files                                                                                                                                              | the type (assets/fonts/SOURCES.md)                                                                                                                                                                           |
-| `expo-build-properties`              | iOS `deploymentTarget: '17.0'`; Android `compileSdkVersion: 36`, `targetSdkVersion: 36`, `buildToolsVersion: '36.0.0'`, `minSdkVersion: 26`, `packagingOptions.exclude` | CLAUDE.md, Traps; [Minimum OS versions](#minimum-os-versions)                                                                                                                                                |
-| `@kingstinct/react-native-healthkit` | `background: false`                                                                                                                                                     | the HealthKit entitlement, no background delivery; the usage strings stay `app.json`'s                                                                                                                       |
-| `./plugins/with-health-privacy`      | none                                                                                                                                                                    | moves the rationale filter and the usage alias onto `HealthPrivacyActivity`, which opens `fourteen://health-privacy`; listed before `react-native-health-connect` because a plugin listed earlier runs later |
-| `react-native-health-connect`        | none                                                                                                                                                                    | the permissions rationale filter and the usage alias                                                                                                                                                         |
-| `expo-notifications`                 | `icon: ./assets/brand/notification-icon.png`, `color: #FF5F1F`                                                                                                          | the daily question; adds `aps-environment`; Android's small icon, a white silhouette of the mark (assets/brand/SOURCES.md)                                                                                   |
-| `expo-image-picker`                  | `cameraPermission` and `microphonePermission`: `app.json`'s own camera words and microphone notice                                                                      | the camera (US-209); see [Photos](#photos-us-209)                                                                                                                                                            |
-| `@bacons/apple-targets`              | none (each `targets/*/expo-target.config.js` is the target's own)                                                                                                       | the iPhone's widget extension, `targets/widget` (US-308); see [PRD-003's native batch](#prd-003s-native-batch)                                                                                               |
-| `react-native-android-widget`        | `widgets`: `FourteenWeek` and `FourteenPint`, their names and descriptions from `src/widgets/strings.ts`, sizes, and a 30-minute update for the week                    | the Android widgets (US-308)                                                                                                                                                                                 |
-| `./plugins/with-gradle-memory`       | none                                                                                                                                                                    | [Gradle memory](#gradle-memory)                                                                                                                                                                              |
+| Plugin                               | Options                                                                                                                                                                                                                                                                          | Why                                                                                                                                                                                                          |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `expo-router`                        | none                                                                                                                                                                                                                                                                             | the screens                                                                                                                                                                                                  |
+| `expo-secure-store`                  | none                                                                                                                                                                                                                                                                             | sign-in storage                                                                                                                                                                                              |
+| `expo-system-ui`                     | none                                                                                                                                                                                                                                                                             | carries `userInterfaceStyle: automatic` to Android                                                                                                                                                           |
+| `expo-splash-screen`                 | image, `imageWidth` 220, `backgroundColor` and `dark.backgroundColor` `#0a0a0b`                                                                                                                                                                                                  | the splash (assets/brand/SOURCES.md)                                                                                                                                                                         |
+| `expo-font`                          | the 16 embedded font files                                                                                                                                                                                                                                                       | the type (assets/fonts/SOURCES.md)                                                                                                                                                                           |
+| `expo-build-properties`              | iOS `deploymentTarget: '17.0'`; Android `compileSdkVersion: 36`, `targetSdkVersion: 36`, `buildToolsVersion: '36.0.0'`, `minSdkVersion: 26`, `packagingOptions.exclude`, `enableMinifyInReleaseBuilds: true`, `enableShrinkResourcesInReleaseBuilds: true`, `extraProguardRules` | CLAUDE.md, Traps; [Minimum OS versions](#minimum-os-versions); [R8](#r8)                                                                                                                                     |
+| `@kingstinct/react-native-healthkit` | `background: false`                                                                                                                                                                                                                                                              | the HealthKit entitlement, no background delivery; the usage strings stay `app.json`'s                                                                                                                       |
+| `./plugins/with-health-privacy`      | none                                                                                                                                                                                                                                                                             | moves the rationale filter and the usage alias onto `HealthPrivacyActivity`, which opens `fourteen://health-privacy`; listed before `react-native-health-connect` because a plugin listed earlier runs later |
+| `react-native-health-connect`        | none                                                                                                                                                                                                                                                                             | the permissions rationale filter and the usage alias                                                                                                                                                         |
+| `expo-notifications`                 | `icon: ./assets/brand/notification-icon.png`, `color: #FF5F1F`                                                                                                                                                                                                                   | the daily question; adds `aps-environment`; Android's small icon, a white silhouette of the mark (assets/brand/SOURCES.md)                                                                                   |
+| `expo-image-picker`                  | `cameraPermission` and `microphonePermission`: `app.json`'s own camera words and microphone notice                                                                                                                                                                               | the camera (US-209); see [Photos](#photos-us-209)                                                                                                                                                            |
+| `@bacons/apple-targets`              | none (each `targets/*/expo-target.config.js` is the target's own)                                                                                                                                                                                                                | the iPhone's widget extension, `targets/widget` (US-308); see [PRD-003's native batch](#prd-003s-native-batch)                                                                                               |
+| `react-native-android-widget`        | `widgets`: `FourteenWeek` and `FourteenPint`, their names and descriptions from `src/widgets/strings.ts`, sizes, and a 30-minute update for the week                                                                                                                             | the Android widgets (US-308)                                                                                                                                                                                 |
+| `./plugins/with-gradle-memory`       | none                                                                                                                                                                                                                                                                             | [Gradle memory](#gradle-memory)                                                                                                                                                                              |
 
 `app.config.js` then adds what comes from the build's environment (`plugins/build-environment.js`,
 tested in `plugins/__tests__/build-environment.test.ts`); `app.json` stays the source:
@@ -311,8 +311,11 @@ turns, group posts and the pint button's press, sent through Fourteen's server t
 `DeviceID` (the phone's push address, kept with the person; the random install id the update check
 sends Expo, `EAS-Client-ID`, is the same type and goes without the account) and `PhotosorVideos`
 (the photos the person chooses to add to the group, a check-in or Chef, US-209: redrawn without
-metadata, kept privately at most 90 days), each linked to the
-person, not used for tracking, for app functionality only. Weight in kilos is never
+metadata, kept privately at most 90 days), `OtherFinancialInfo` (the money kept, as one figure, that
+a person adds to their group's goal, PRD-004 US-410) and `ProductInteraction` (the weekly marks: what
+was used that week, PRD-004 US-416, US-417), each linked to the person and not used for tracking. Each is
+for app functionality only, but for three: `ProductInteraction` is for analytics, and `Fitness` and
+`Health` are for both, because the marks count check-ins and dry answers. Weight in kilos is never
 collected: it stays on the phone. Under Health and Fitness, two things more since PRD-003, each only
 after the person turns it on: the weight percent shared with a group, and the week's averages sent
 with a private message to a coach. No crash data (no crash reporting). A feature that collects more adds its type here and
@@ -322,7 +325,9 @@ in `app.json` in its own PR, and costs a build.
 holds no file of them. They must say what this manifest says. US-209 adds one answer: **Photos or
 Videos**, collected, linked to the person, not used for tracking, for App Functionality. US-210
 adds none. PRD-003 adds none either: the weight percent and the week's averages (sessions and
-minutes, sleep, resting heart rate, steps) are Health and Fitness, both declared already.
+minutes, sleep, resting heart rate, steps) are Health and Fitness, both declared already. PRD-004 adds two:
+**Other Financial Info** (App Functionality) and **Product Interaction** (Analytics), and the purpose
+Analytics on Health and Fitness (`docs/release/app-store-privacy.md`).
 
 **Accessed API types** are the union of every `PrivacyInfo.xcprivacy` under `node_modules`
 (13 Dec 2026), de-duplicated by category with every reason kept:
@@ -375,23 +380,23 @@ reason shows up in CI.
 `tools:node="remove"`, which also strips the permission from a library's manifest at merge time.
 `docs/release/android-permissions.json` holds the same lists as data, with a reason for each.
 
-| Declared                                     | Why                                                                                                                 |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `INTERNET`                                   | the server and Clerk                                                                                                |
-| `ACCESS_NETWORK_STATE`                       | connectivity checks in `expo-updates` and React Native                                                              |
-| `health.READ_EXERCISE`                       | Health Connect: finished workouts, to check in (US-106)                                                             |
-| `health.READ_WEIGHT`                         | Health Connect: weight, only with weight on (US-109); the kilos stay on the phone                                   |
-| `health.READ_STEPS`                          | Health Connect: steps today and this week, shown to the person (US-210); the average to a coach if allowed (US-305) |
-| `health.READ_DISTANCE`                       | Health Connect: how far a session went, shown to the person only (US-210)                                           |
-| `health.READ_SLEEP`                          | Health Connect: hours asleep, shown to the person (US-210); the average to a coach if allowed (US-305)              |
-| `health.READ_RESTING_HEART_RATE`             | Health Connect: resting heart rate, shown to the person (US-210); the average to a coach if allowed (US-305)        |
-| `POST_NOTIFICATIONS`                         | the daily question (US-108); `expo-notifications` declares it too                                                   |
-| `RECEIVE_BOOT_COMPLETED`                     | keeps the daily question through a restart; `expo-notifications` declares it too                                    |
-| `CAMERA`                                     | Take a photo, when the person chooses it (US-209); `expo-image-picker` declares it too                              |
-| `WAKE_LOCK`                                  | wakes the phone to receive a push (US-116); `firebase-messaging`                                                    |
-| `com.google.android.c2dm.permission.RECEIVE` | receives the group's pushes (US-116); `firebase-messaging`                                                          |
+| Declared                                     | Why                                                                                       |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `INTERNET`                                   | the server and Clerk                                                                      |
+| `ACCESS_NETWORK_STATE`                       | connectivity checks in `expo-updates` and React Native                                    |
+| `health.READ_EXERCISE`                       | Health Connect: finished workouts, to check in (US-106); never told to a coach            |
+| `health.READ_WEIGHT`                         | Health Connect: weight, only with weight on (US-109); the kilos stay on the phone         |
+| `health.READ_STEPS`                          | Health Connect: steps today and this week, shown to the person (US-210), never to a coach |
+| `health.READ_DISTANCE`                       | Health Connect: how far a session went, shown to the person only (US-210)                 |
+| `health.READ_SLEEP`                          | Health Connect: hours asleep, shown to the person (US-210), never to a coach              |
+| `health.READ_RESTING_HEART_RATE`             | Health Connect: resting heart rate, shown to the person (US-210), never to a coach        |
+| `POST_NOTIFICATIONS`                         | the daily question (US-108); `expo-notifications` declares it too                         |
+| `RECEIVE_BOOT_COMPLETED`                     | keeps the daily question through a restart; `expo-notifications` declares it too          |
+| `CAMERA`                                     | Take a photo, when the person chooses it (US-209); `expo-image-picker` declares it too    |
+| `WAKE_LOCK`                                  | wakes the phone to receive a push (US-116); `firebase-messaging`                          |
+| `com.google.android.c2dm.permission.RECEIVE` | receives the group's pushes (US-116); `firebase-messaging`                                |
 
-Health Connect's write permissions are not declared, and the app never asks for them. US-210's four (steps, distance, sleep, resting heart rate) are asked for one at a time, each after the app's own words on Me (`src/health-more`); what they read is shown only to the person. Distance never leaves the phone; steps, sleep and resting heart rate leave it only as the week's averages, with a private message to a coach, once the person has turned on "Let coaches see my week" (`src/coach-week`). Health Connect lets an app read only the 30 days before the person granted it access, so on Android "Since you stopped" shows nothing when access was granted more than 30 days after the two weeks before the season.
+Health Connect's write permissions are not declared, and the app never asks for them. US-210's four (steps, distance, sleep, resting heart rate) are asked for one at a time, each after the app's own words on Me (`src/health-more`); what they read is shown only to the person. A single day or session never leaves the phone: with Steps or Distance on for a group, one total a week does (`src/activity-share`). Sleep and resting heart rate never leave it, and nothing read from Health Connect goes to a coach (`src/coach-week/week.ts` `weekOffered`). Health Connect lets an app read only the 30 days before the person granted it access, so on Android "Since you stopped" shows nothing when access was granted more than 30 days after the two weeks before the season.
 
 Blocked: `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`,
 `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`,
@@ -417,6 +422,41 @@ SDK manager installs that platform as `android-37.0`, and React Native 0.81.5's 
 (8.11) looks for `android-37` (the first Android build, 15 December 2026, stopped there).
 `minSdkVersion` is 26 (Android 8.0), which Health Connect's client library needs (React Native
 0.81.5's default is 24).
+
+## R8
+
+The Android release build is minified by R8 and its unused resources are left out
+(`enableMinifyInReleaseBuilds` and `enableShrinkResourcesInReleaseBuilds`, which
+`expo-build-properties` writes to `gradle.properties` and the prebuilt `app/build.gradle` reads).
+Debug and development builds are not shrunk.
+
+R8 removes and renames what it cannot see used. What a library reaches by name, from JavaScript,
+C++ or its own reflection, needs a keep rule, and a library's rules reach the app only when its
+`build.gradle` exports them (`consumerProguardFiles`) or its AAR holds a `proguard.txt`. Read in the
+installed versions:
+
+- **Export their own rules:** `react-native`, `expo`, `expo-modules-core` (every module, record,
+  shared object and `@DoNotStrip` member of every Expo module), `expo-updates`,
+  `react-native-reanimated`, `react-native-worklets`, `react-native-svg` and
+  `react-native-health-connect` (its record classes, which it makes by reflection). The Gradle
+  libraries that need rules carry them: Health Connect's client, WorkManager, Room, Glide, MMKV,
+  ShortcutBadger and `credentials-play-services-auth`.
+- **Need none:** `react-native-nitro-modules` and `react-native-mmkv` (what C++ calls is annotated,
+  and React Native's rules keep the annotations), `react-native-gesture-handler`,
+  `react-native-screens`, `react-native-safe-area-context`, `react-native-view-shot`,
+  `react-native-android-widget` (its providers are in the manifest, which keeps their names),
+  `expo-age-range`, `@clerk/expo-passkeys`, `expo-secure-store`, `expo-image-manipulator` and
+  `expo-image-picker` (its one use of reflection styles the crop screen, which the app never opens).
+- **One rule of ours, `extraProguardRules`:** `-keep class expo.modules.notifications.** { *; }`.
+  `expo-notifications` keeps what it has scheduled with Java serialization, which finds classes and
+  private members by name, and has this rule in its `proguard-rules.pro`; its `build.gradle` does not
+  export it, so it never reaches the app. `src/config/__tests__/app-config.test.ts` fails the day it
+  does, and ours can go.
+
+A new native module is read the same way before it is added. A class R8 cannot find stops the build:
+`.github/workflows/native-compile.yml` shows it before a paid build does, and the same job then
+scans the APK it made (`scripts/release/scan-apk.mjs`). What R8 breaks at run time shows only on a
+phone (`docs/release/android.md`, Device checks).
 
 ## Passkeys
 

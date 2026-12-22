@@ -59,7 +59,9 @@ iOS build number is.
    upload key for Play later. Never download it into the repository.
 2. **The EAS environment.** `preview` already holds the four `EXPO_PUBLIC_*` values TestFlight
    uses: nothing to add for an APK with no push.
-3. **Build.** `npx eas-cli workflow:run .eas/workflows/android-apk.yml`. The first run builds (no
+3. **Build.** First the label `native-compile` on the pull request (or Actions, Native compile): it
+   compiles the release build with R8 and scans the APK, at no cost. Then
+   `npx eas-cli workflow:run .eas/workflows/android-apk.yml`. The first run builds (no
    Android build has this fingerprint yet).
 4. **Scan.** Download the APK from the build's page on expo.dev and run
    `node scripts/release/scan-apk.mjs <app.apk>` from a checkout of the same commit. It must say
@@ -98,10 +100,17 @@ iOS build number is.
 
 ## (c) Google Play internal testing
 
-1. **The developer account.** Play Console, as an organisation if Automatos AI has its D-U-N-S
-   number (recommended). A personal account made after November 2023 must run a closed test with
-   at least 12 testers for 14 days in a row before Google lets it apply for production (check the
-   current numbers on screen): plan (d) around it.
+1. **The developer account: an organisation.** Google asks for one when an app is a health app, and
+   counts fitness apps among those ([Play Console
+   requirements](https://support.google.com/googleplay/android-developer/answer/10788890), 1.2, and
+   [health app categories](https://support.google.com/googleplay/android-developer/answer/13996367),
+   both read on 22 December 2026). It needs a D-U-N-S number, which a business gets free from Dun &
+   Bradstreet and which can take up to 30 days: start there. A personal account can be turned into
+   an organisation, and not back ([how](https://support.google.com/googleplay/android-developer/answer/16260648)):
+   that needs the number and the organisation's website, then 72 hours before a new app is
+   submitted. The closed test that a personal account made after November 2023 must run first (at
+   least 12 testers for 14 days in a row) is not asked of an organisation: (d) is then a choice
+   (check both on screen).
 2. **Create the app.** "Create app": name as [store-listing.md](store-listing.md) decides, default
    language English (United Kingdom), App, Free; accept the declarations. The developer name shown
    must be "Automatos AI", as the server's `/delete-account` page says.
@@ -152,10 +161,12 @@ iOS build number is.
 4. **Build and submit.** `npx eas-cli workflow:run .eas/workflows/play-production.yml`. It
    uploads the AAB to the production track as a **draft**: nobody gets it yet. Scan the AAB from
    the build's page (`scan-apk.mjs`, PASS).
-5. **Release.** Play Console, "Production", the draft release: add the release notes, "Next",
+5. **Countries.** "Production", "Countries / regions" (check the name on screen): every country except
+   mainland China ([store-listing.md](store-listing.md), Countries). Testing tracks have their own list.
+6. **Release.** Play Console, "Production", the draft release: add the release notes, "Next",
    "Save", then "Send changes for review" on "Publishing overview" (check the names on screen). A
    staged rollout percentage can be set before rolling out.
-6. **Updates after release.** `play-production.yml` again: with no native change it publishes an
+7. **Updates after release.** `play-production.yml` again: with no native change it publishes an
    Android update on channel `production`. An iPhone production update belongs to an App Store
    workflow, which this repository does not have yet.
 
@@ -224,6 +235,15 @@ three buttons where marked, in light and in dark, unless it says otherwise.
   square.
 - The themed icon (Android 13 and later, "Themed icons" on) shows the crown; the launcher's mask
   never cuts the crown. The splash shows the crown on near black.
+
+**After the first build shrunk by R8** (`docs/native-modules.md`, R8: what it breaks shows only here)
+
+- The app opens, signs in and draws every tab; the drawings, charts and moving parts show.
+- The daily question set before this build was installed still arrives after it, and one set on it
+  arrives too.
+- A workout from Health Connect is found; weight and steps read.
+- Both home-screen widgets add, draw and refresh.
+- A photo is chosen and sent; a file shared from the app opens.
 
 **Push (after b)**
 

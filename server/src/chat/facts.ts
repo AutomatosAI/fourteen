@@ -7,6 +7,12 @@
 // - For the Sunday round-up: the week's table as the round_up line keeps it, the week ahead
 //   (ahead-facts.ts) and the banter level.
 //
+// Nothing read from Health Connect is in them, nor anything worked out from it (docs/api.md, "What a
+// mentioned coach is given"). The week's table comes twice, as the group sees it and `without` what
+// Health Connect gave, and a line of the week goes in only when both say it: each is true of the
+// board the group sees, and none needs what Health Connect gave. Nothing says that a line was kept
+// back. Every group is told the same: the facts may not hold everything.
+//
 // Nothing here reads a person's memories, a private turn, a person's own targets or a number.
 
 import type { Banter } from './banter.js';
@@ -132,27 +138,32 @@ export function eventWords(line: EventLine, displayNameOf: (memberId: string | n
 
 const bullets = (lines: readonly string[]): string[] => lines.map((line) => `- ${line}`);
 
-/** The context for a turn a member starts in the group. `lines` are oldest first. */
+/** What every context opens with: how to read it, the banter level, and that it may not hold everything. */
+const opening = (banter: Banter): string[] => [ROOM_CONTEXT_HEADING, BANTER_WORDS[banter], FACT_WORDS.notAll];
+
+/** The week's lines that both tables say, under their heading. */
+function weekPart(table: FactTable | null, without: FactTable | null): string[] {
+  const also = new Set(tableWords(without));
+  const lines = tableWords(table).filter((line) => also.has(line));
+  return lines.length === 0 ? [] : [FACT_WORDS.weekHeading, ...bullets(lines)];
+}
+
+/** The context for a turn a member starts in the group. `lines` are oldest first; `without` is the
+ * week's table worked out without what Health Connect gave, `table` itself when it gave none of it. */
 export function roomContextOf(
   banter: Banter,
   table: FactTable | null,
   lines: readonly EventLine[],
   nameOf: (memberId: string | null) => string,
+  without: FactTable | null,
 ): string {
-  const events = lines.map((line) => eventWords(line, nameOf));
-  return [
-    ROOM_CONTEXT_HEADING,
-    BANTER_WORDS[banter],
-    FACT_WORDS.weekHeading,
-    ...bullets(tableWords(table)),
-    FACT_WORDS.eventsHeading,
-    ...(events.length === 0 ? [FACT_WORDS.noEvents] : bullets(events)),
-  ].join('\n');
+  const events = lines.length === 0 ? [FACT_WORDS.noEvents] : bullets(lines.map((line) => eventWords(line, nameOf)));
+  return [...opening(banter), ...weekPart(table, without), FACT_WORDS.eventsHeading, ...events].join('\n');
 }
 
 /** The context for the Sunday round-up. `ahead` are the week ahead's facts, already in words; none is
- * said of a week with nothing in it. */
-export function roundUpContextOf(banter: Banter, table: FactTable, ahead: readonly string[] = []): string {
+ * said of a week with nothing in it. `without` is as for a turn a member starts. */
+export function roundUpContextOf(banter: Banter, table: FactTable, ahead: readonly string[], without: FactTable | null): string {
   const next = ahead.length === 0 ? [] : [FACT_WORDS.aheadHeading, ...bullets(ahead)];
-  return [ROOM_CONTEXT_HEADING, BANTER_WORDS[banter], FACT_WORDS.weekHeading, ...bullets(tableWords(table)), ...next].join('\n');
+  return [...opening(banter), ...weekPart(table, without), ...next].join('\n');
 }

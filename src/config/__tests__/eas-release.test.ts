@@ -117,7 +117,8 @@ describe('.eas/workflows', () => {
     // server.yml checks Fourteen's own server (server/) and pushes nothing; key-scan.yml reads the
     // repository for secret keys; native-compile.yml compiles the app unsigned and keeps nothing
     // (native-compile.test.ts); catalogue.yml builds the catalogue's image (catalogue/) and pushes
-    // nothing
+    // nothing; store-scan.yml reads the app against the stores' rules and keeps nothing
+    // (store-scan.test.ts)
     const dir = path.join(PROJECT_ROOT, '.github/workflows');
     expect(readdirSync(dir).sort()).toEqual([
       'catalogue.yml',
@@ -126,6 +127,7 @@ describe('.eas/workflows', () => {
       'malware-scan.yml',
       'native-compile.yml',
       'server.yml',
+      'store-scan.yml',
     ]);
     // no GitHub workflow builds, updates or submits: no eas-cli, no Expo action
     const delivery = /expo\/expo-github-action|eas-cli|\beas\s+(build|update|submit|workflow)/i;
@@ -147,12 +149,17 @@ describe('eas.json: the profiles the workflows name', () => {
     expect(easJson.build.production).not.toHaveProperty('distribution');
   });
 
-  it('the testflight submit profile names the team and the App Store Connect app', () => {
-    expect(easJson.submit.testflight.ios).toEqual({
-      appleTeamId: APP_IDENTITY.eas.appleTeamId,
-      ascAppId: APP_IDENTITY.eas.ascAppId,
-    });
-  });
+  // Both name it: without ascAppId, eas-cli looks for the app itself, and asks to make one when it
+  // finds none (docs/release/README.md, "First release").
+  it.each(['testflight', 'production'] as const)(
+    'the %s submit profile names the team and the App Store Connect app',
+    (profile) => {
+      expect(easJson.submit[profile].ios).toEqual({
+        appleTeamId: APP_IDENTITY.eas.appleTeamId,
+        ascAppId: APP_IDENTITY.eas.ascAppId,
+      });
+    },
+  );
 });
 
 describe('.eas/workflows/testflight.yml (started by hand only)', () => {

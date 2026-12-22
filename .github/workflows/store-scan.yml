@@ -1,0 +1,64 @@
+name: Store scan
+
+# Reads the app against the App Store's and Google Play's rules on every pull request, before a
+# build is paid for and long before a reviewer sees it (docs/release/store-scan.md). It makes the
+# two native projects a build would make (expo prebuild), copies what ships, and runs an outside
+# scanner over the copy (scripts/store-scan/). It fails on a critical or high finding nobody has
+# answered, on a scan that did not see both phones, and on an accepted finding that no longer fits.
+#
+# The scanner is mjmirza/app-store-compliance at one commit, fetched here and never copied into this
+# repository. It reads and prints: its hook is not installed and it sends nothing. This job holds no
+# secret, keeps nothing and ships nothing. Moving the scanner to a newer commit is a change like any
+# other: it can bring new findings, so it goes in a pull request of its own.
+#
+# Linux makes the iOS project too (only pods and Xcode need a Mac), so no Mac is used.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-scan-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Obvious placeholders, as in ci.yml: a real build's values come from its build profile.
+env:
+  EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ci-placeholder-not-a-key
+  EXPO_PUBLIC_SERVER_URL: https://server.invalid
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  scan:
+    name: App Store and Google Play rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # No npm cache: it would be saved when the job ends, after somebody else's code has run here,
+      # and the other workflows read it.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Prebuild (both phones, on this runner only)
+        run: npx expo prebuild --platform all --no-install
+
+      - name: Fetch the scanner at its commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: mjmirza/app-store-compliance
+          ref: ad37ccff08d6aeb3d0eb7eeb8ab4e8145412eade
+          path: .scanner
+          persist-credentials: false
+
+      - name: Scan
+        run: node scripts/store-scan/scan.mjs --scanner .scanner --work "$RUNNER_TEMP/store-scan"

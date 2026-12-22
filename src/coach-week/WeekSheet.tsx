@@ -1,10 +1,10 @@
 // The week, before and while it goes to the coaches (US-305): what Auto, Trainer, Physio and Sleep
-// would get today, each figure by name (or that this phone does not read it), that it is averages
-// only and never weight, that it is used for one reply and not kept while what a coach says back
-// is kept and may mention a figure, and the switch. The same sheet opens from Settings and from a
-// thread's "Sees your week". Turning it on without the health wording ("2027-03") first shows only
-// the lines the person has not agreed to (HealthConsentStep); agreeing turns on this switch alone,
-// Not now changes nothing.
+// would get today, each figure by name (or that this phone does not read it), who runs them and on
+// whose models, that it is averages only and never weight, that it is used for one reply and not
+// kept while what a coach says back is kept and may mention a figure, and the switch. The same sheet
+// opens from Settings and from a thread's "Sees your week". Turning it on without the health wording
+// ("2027-03") first shows only the lines the person has not agreed to (HealthConsentStep); agreeing
+// turns on this switch alone, Not now changes nothing.
 
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -16,7 +16,7 @@ import { useTokens } from '../styles/theme';
 import { Button, Card, Sheet, SwitchRow, Text } from '../ui';
 import { COACH_WEEK_COPY } from './strings';
 import { setCoachWeek, useCoachWeekOn, useWeekFigures } from './use-coach-week';
-import { weekLines } from './words';
+import { runByLine, weekLines } from './words';
 
 const LINE_LEVEL = 4;
 
@@ -62,6 +62,7 @@ function About({
         {COACH_WEEK_COPY.title}
       </Text>
       <Text level={LINE_LEVEL}>{COACH_WEEK_COPY.lead}</Text>
+      <Text level={LINE_LEVEL}>{runByLine()}</Text>
       <Figures open={open} />
       <Text level={LINE_LEVEL} tone="muted">
         {COACH_WEEK_COPY.never}

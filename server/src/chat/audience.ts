@@ -9,6 +9,9 @@
 //   EVERY_DAY_LINES) never for a member in a block with another current member: a coach answers in
 //   the room, so everyone reads what it was given. The round-up's week ahead has the same rule
 //   (chat/ahead-facts.ts).
+// - Nothing that rests on what was read from Health Connect (docs/api.md, "What a mentioned coach is
+//   given"): a line marked with it is left out, and a check-in that took a typed one's place is the
+//   typed one. The week's lines are held against the table without it in facts.ts.
 // - The week's table (and a crown's holders) only those on the score board: sharing both check-ins
 //   and dry days.
 
@@ -40,8 +43,23 @@ export async function audienceOf(deps: Pick<AppDeps, 'chat'>, state: GroupState)
   };
 }
 
+/** Whether a line says something that rests on what was read from Health Connect. A round_up line's
+ * mark is for its own ask (round-up.ts): as a line it says only that there was one (facts.ts). */
+const restsOnHealthConnect = (line: EventLine): boolean =>
+  line.type !== 'round_up' && 'healthConnect' in line.data && line.data.healthConnect === true;
+
+/** The line without what Health Connect gave: itself, the typed check-in under it, or null. */
+function withoutHealthConnect(line: EventLine): EventLine | null {
+  if (!restsOnHealthConnect(line)) return line;
+  if (line.type !== 'check_in' || line.data.typed === undefined) return null;
+  // the minutes are the read session's; no minutes ever go to a coach (facts.ts), and none do here
+  return { ...line, data: { type: line.data.typed, minutes: 0, source: 'manual' } };
+}
+
 /** One line as Automatos may see it: unchanged, a crown cut to the holders it may name, or null. */
-function lineFor(line: EventLine, audience: Audience): EventLine | null {
+function lineFor(held: EventLine, audience: Audience): EventLine | null {
+  const line = withoutHealthConnect(held);
+  if (line === null) return null;
   if (line.type === 'round_up' || line.type === 'season') return line;
   // a photo is the server's own line: no coach sees it (PRD-002 US-209)
   if (line.type === 'photo') return null;

@@ -166,11 +166,17 @@ const CALLS: readonly ((client: ApiClient) => Promise<unknown>)[] = [
   (client) =>
     checkInByHand(client, { startedAt: '2027-01-17T07:30:00.000Z', minutes: 45, type: 'run' }),
   (client) =>
-    checkInFromHealth(client, {
-      startedAt: '2027-01-17T07:30:00.000Z',
-      minutes: 600,
-      type: 'strength',
-    }),
+    checkInFromHealth(
+      client,
+      { startedAt: '2027-01-17T07:30:00.000Z', minutes: 600, type: 'strength' },
+      'apple',
+    ),
+  (client) =>
+    checkInFromHealth(
+      client,
+      { startedAt: '2027-01-17T07:30:00.000Z', minutes: 600, type: 'strength' },
+      'health-connect',
+    ),
   (client) => takeBackCheckIn(client, '2027-01-17'),
   (client) => changeGroup(client, { banter: 'merciless' }),
   (client) => sendTurn(client, 'trainer', 'What should I do on Saturday?'),

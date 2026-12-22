@@ -144,13 +144,16 @@ type CheckInLine = Extract<EventLine, Readonly<{ type: 'check_in' }>>;
 
 const checkInView = (line: CheckInLine, roster: Roster): Readonly<Record<string, unknown>> => ({
   member: roster.member(line.memberId),
-  ...line.data,
+  type: line.data.type,
+  minutes: line.data.minutes,
+  source: line.data.source,
   photo: line.data.photo ?? null,
 });
 
 /** A line of PRD-004: with its member when it is a member's. */
 function aheadView(line: Extract<EventLine, Readonly<{ type: AheadType }>>, roster: Roster): Readonly<Record<string, unknown>> {
   if (line.type === 'week_planned' || line.type === 'big_night') return { member: roster.member(line.memberId), ...line.data };
+  if (line.type === 'league_crown') return { week: line.data.week, teams: line.data.teams };
   return { ...line.data };
 }
 

@@ -14,6 +14,13 @@
 //   challenge_set   { kind }: the week's challenge (no member)
 //   challenge_done  { kind }: a member, or the whole group (no member), did it
 //   season     { startsOn, endsOn }: a season the owner added has begun (no member)
+//
+// `healthConnect` on a check_in, crown, challenge_done or league_crown line says it rests on what was
+// read from Health Connect, so no coach is given it (chat/audience.ts); on a round_up line it says the
+// table was worked out with some, so its words are held against the week without any whenever the ask
+// is sent (chat/round-up.ts). A check_in's `typed` is the type of the typed one it took the place of,
+// which a coach is given. Neither is in what an app reads (chat/items.ts).
+//
 //   PRD-004's lines (the week, big nights, leagues, the goal) are in ahead-data.ts.
 
 import { z } from 'zod';
@@ -21,7 +28,7 @@ import { z } from 'zod';
 import { CHALLENGE_KINDS } from '../challenges/kinds.js';
 import { CHECK_IN_SOURCES, CHECK_IN_TYPES } from '../scoring/index.js';
 import type { WeekTable } from '../scoring/week-table.js';
-import { AHEAD_SCHEMAS, AHEAD_TYPES, type AheadData } from './ahead-data.js';
+import { AHEAD_SCHEMAS, AHEAD_TYPES, HEALTH_CONNECT, type AheadData } from './ahead-data.js';
 
 export const EVENT_TYPES = [
   'check_in',
@@ -56,6 +63,8 @@ export const CheckInData = z.strictObject({
   minutes: COUNT,
   source: z.enum(CHECK_IN_SOURCES),
   photo: PhotoRefData.optional(),
+  healthConnect: HEALTH_CONNECT,
+  typed: z.enum(CHECK_IN_TYPES).optional(),
 });
 export type CheckInData = z.infer<typeof CheckInData>;
 
@@ -64,7 +73,7 @@ export const EmptyData = z.strictObject({});
 export const PhotoData = z.strictObject({ photo: PhotoRefData, caption: z.string().min(1).max(2000).nullable() });
 export type PhotoData = z.infer<typeof PhotoData>;
 
-export const CrownData = z.strictObject({ week: COUNT, holders: z.array(MEMBER_ID).max(100) });
+export const CrownData = z.strictObject({ week: COUNT, holders: z.array(MEMBER_ID).max(100), healthConnect: HEALTH_CONNECT });
 export type CrownData = z.infer<typeof CrownData>;
 
 const Bar = z.strictObject({ done: COUNT, target: COUNT, onCourse: z.boolean() });
@@ -85,6 +94,7 @@ export const RoundUpData = z.strictObject({
   week: z.strictObject({ number: COUNT, monday: z.string(), startsOn: z.string(), endsOn: z.string() }),
   people: z.array(TableRowData).max(100),
   bars: z.strictObject({ sessions: Bar, dryDays: Bar }),
+  healthConnect: HEALTH_CONNECT,
 });
 export type RoundUpData = z.infer<typeof RoundUpData>;
 
@@ -110,6 +120,8 @@ export type PlanData = z.infer<typeof PlanData>;
 
 export const ChallengeData = z.strictObject({ kind: z.enum(CHALLENGE_KINDS) });
 export type ChallengeData = z.infer<typeof ChallengeData>;
+export const ChallengeDoneData = ChallengeData.extend({ healthConnect: HEALTH_CONNECT });
+export type ChallengeDoneData = z.infer<typeof ChallengeDoneData>;
 
 export type EventData =
   | Readonly<{ type: 'check_in'; data: CheckInData }>
@@ -121,7 +133,7 @@ export type EventData =
   | Readonly<{ type: 'book'; data: BookData }>
   | Readonly<{ type: 'plan'; data: PlanData }>
   | Readonly<{ type: 'challenge_set'; data: ChallengeData }>
-  | Readonly<{ type: 'challenge_done'; data: ChallengeData }>
+  | Readonly<{ type: 'challenge_done'; data: ChallengeDoneData }>
   | Readonly<{ type: 'season'; data: SeasonData }>
   | Readonly<{ type: 'photo'; data: PhotoData }>
   | AheadData;
@@ -145,7 +157,7 @@ const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
   book: BookData,
   plan: PlanData,
   challenge_set: ChallengeData,
-  challenge_done: ChallengeData,
+  challenge_done: ChallengeDoneData,
   season: SeasonData,
   photo: PhotoData,
   ...AHEAD_SCHEMAS,
@@ -161,11 +173,13 @@ export function eventDataOf(type: string, data: unknown): EventData | null {
   return parsed.success ? ({ type, data: parsed.data } as EventData) : null;
 }
 
-/** A week's table as a round_up line keeps it: by memberId, no names. */
-export function roundUpDataOf(table: WeekTable): RoundUpData {
+/** A week's table as a round_up line keeps it: by memberId, no names, and marked when Health Connect
+ * gave any of what it was worked out from. */
+export function roundUpDataOf(table: WeekTable, healthConnect: boolean): RoundUpData {
   return {
     week: table.week,
     people: table.people.map(({ displayName: _name, ...row }) => row),
     bars: table.bars,
+    ...(healthConnect ? { healthConnect: true as const } : {}),
   };
 }

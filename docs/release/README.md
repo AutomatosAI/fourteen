@@ -16,6 +16,9 @@ Android has its own runbook, [android.md](android.md): Firebase, Play Console, t
 hand-started workflows and the device checks. Before the first upload of every native Android
 build, run `node scripts/release/scan-apk.mjs <app.apk|app.aab>`: it must say PASS.
 
+Every pull request is read against both stores' written rules before any of this:
+[store-scan.md](store-scan.md).
+
 ## Store record
 
 What each store form is answered with, and the files that make each answer true:
@@ -29,7 +32,9 @@ What each store form is answered with, and the files that make each answer true:
   AI-generated content answer and Apple's age rating.
 - [health-declaration.md](health-declaration.md): Play's health apps declaration and the Health
   Connect permissions.
-- [store-listing.md](store-listing.md): names, descriptions, categories and the graphics to make.
+- [store-listing.md](store-listing.md): names, descriptions, categories, countries and the graphics to make.
+- [testflight-external.md](testflight-external.md): external TestFlight testers: the group, the beta
+  description, what to test, the review and the order of the steps.
 - [delete-requests.md](delete-requests.md): carrying out a delete request sent by email, the one
   way `/delete-account` offers without the app.
 
@@ -120,6 +125,9 @@ moves the fingerprint) and run `first-release.mjs`, which finds the group and co
 Never give eas an Apple ID password through a variable or a script: scripted sign-ins lock the
 Apple ID.
 
+**External testers** are another group, with Apple's review before the first build:
+[testflight-external.md](testflight-external.md).
+
 ## Signing and capabilities
 
 - **A capability Apple's API cannot set.** On every build that signs in to Apple, eas-cli makes the
@@ -160,8 +168,8 @@ EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build -p ios --profile testflight
   from `extra.eas.build.experimental.ios.appExtensions`, which `@bacons/apple-targets` writes).
   Before paying for the build, run `.github/workflows/native-compile.yml` by hand: put the label
   `native-compile` on the pull request, or Actions, Native compile, Run workflow, the branch (GitHub
-  offers that button once the file is on `main`). It compiles both phones unsigned, so a signing
-  failure is then the only kind left. `@bacons/apple-targets` warns that `ios.appleTeamId` is not set; EAS
+  offers that button once the file is on `main`). It compiles both phones unsigned and scans the
+  APK, so a signing failure is then the only kind left. `@bacons/apple-targets` warns that `ios.appleTeamId` is not set; EAS
   sets the team when it signs, so the warning is expected.
 
 - **The push key is attached on expo.dev.** In eas-cli 27.10.0, `eas credentials`, Push

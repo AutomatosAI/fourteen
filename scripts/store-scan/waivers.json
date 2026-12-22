@@ -1,0 +1,128 @@
+{
+  "waivers": [
+    {
+      "finding_id": "APPLE-2.1-STAGING-BACKEND",
+      "severity": "critical",
+      "file": "src/lib/host-text.ts",
+      "text": "LOOPBACK_NAME = 'localhost'",
+      "reason": "The name the app refuses, not an address it calls: a server at localhost is the phone itself. The one server a release build may call is EXPO_PUBLIC_SERVER_URL, https only (scripts/check-release-env.js).",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "BOTH-PLACEHOLDER",
+      "severity": "high",
+      "file": "src/auth/strings.ts",
+      "text": "you@example.com",
+      "reason": "The hint inside the empty email field, on an address reserved for examples (RFC 2606). It is not unfinished copy.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "APPLE-5.1.1-NO-ACCOUNT-DELETION",
+      "severity": "critical",
+      "proof": [
+        {
+          "file": "src/erase/routes.ts",
+          "text": "path: '/v1/me'"
+        },
+        {
+          "file": "src/erase/strings.ts",
+          "text": "title: 'Delete all my data'"
+        },
+        {
+          "file": "app/(app)/(tabs)/me/settings/delete-all.tsx",
+          "text": "DeleteAllScreen"
+        }
+      ],
+      "reason": "It is in the app: Settings, Delete all my data deletes the account and everything kept about the person. The scanner looks for the words \"delete account\".",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "BOTH-UNSAFE-DEEPLINK",
+      "severity": "high",
+      "proof": [
+        {
+          "file": "src/navigation/outside-links.ts",
+          "text": "APP_SCHEMES: readonly string[] = Object.freeze(['fourteen', 'com.automatos.fourteen'])"
+        },
+        {
+          "file": "plugins/build-environment.js",
+          "text": "autoVerify: true"
+        },
+        {
+          "file": "plugins/build-environment.js",
+          "text": "applinks:${host}"
+        },
+        {
+          "file": "server/src/routes/app-links.ts",
+          "text": "/.well-known/assetlinks.json"
+        },
+        {
+          "file": "server/src/routes/app-links.ts",
+          "text": "/.well-known/apple-app-site-association"
+        }
+      ],
+      "reason": "The app has two schemes of its own (fourteen, and its bundle id on the iPhone), and another app could claim them. They open three things: an invite, the pint sheet and the page about health data; every other link opens a page that says it goes nowhere. (Expo's development client adds a third, exp+fourteen: in a build people get it opens the app's first page and nothing else.) No sign-in comes back through any of them, so the most another app could catch is an invite code. The https links are verified: the build claims the server's host, and the server answers with both stores' association files, which are not in the app and so not in the scan. On the iPhone that claim waits for Associated Domains on the App ID (docs/release/android.md). A new scheme changes the list in the proof, and this finding is back.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "GOOGLE-ORG-REGISTRATION-REQUIRED",
+      "severity": "high",
+      "proof": [
+        {
+          "file": "docs/release/android.md",
+          "text": "**The developer account: an organisation.**"
+        }
+      ],
+      "reason": "True, and about the Play Console account, not the code: Google wants an organisation account for a health app. It is the first step of the Play runbook.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "ANDROID-R8-OPTIMIZATION-MISSING",
+      "severity": "high",
+      "proof": [
+        {
+          "file": "app.json",
+          "text": "\"enableMinifyInReleaseBuilds\": true"
+        },
+        {
+          "file": "app.json",
+          "text": "\"enableShrinkResourcesInReleaseBuilds\": true"
+        }
+      ],
+      "reason": "R8 is on. Expo writes it as a Gradle property (enableMinifyInReleaseBuilds), and the scanner looks for the word true beside minifyEnabled.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "ANDROID-RUNTIME-PERMISSIONS",
+      "severity": "high",
+      "file": "src/reminders/native.ts",
+      "text": "Notifications.requestPermissionsAsync",
+      "reason": "The notification permission. It is read before it is asked for and again after, the app says why first, and a refusal is an answer it shows. The scanner looks for a function named explainPermission. This is the one call in the app that it reads as asking for a permission.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "RN-OTA-UNDECLARED",
+      "severity": "high",
+      "proof": [
+        {
+          "file": "docs/release/review-access.md",
+          "text": "Updates: JavaScript updates come over the air through Expo. They never change what the app is for."
+        },
+        {
+          "file": "docs/release/review-access.md",
+          "text": "App updates: JavaScript updates come over the air through Expo; they fix and improve what is here and never change what the app is for."
+        }
+      ],
+      "reason": "True, and declared: the app takes JavaScript updates through expo-updates, and the notes each store's reviewer reads say so, and that an update never changes what the app is for. The scanner reads only what ships, where those notes are not.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
+    }
+  ]
+}

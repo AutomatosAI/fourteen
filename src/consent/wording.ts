@@ -2,8 +2,9 @@
 // AI companies when the list has any (and reading correctly when it has none), and the wording as
 // one text, which the version guard hashes (__tests__/wording.test.ts). Each version is "2027-01"
 // with the lines later versions added (addedFor), so a person who agreed to an older one is shown
-// only what is new to them (addedSince). Pure.
+// only what is new to them (addedSince). Android's words differ in one line (forStore). Pure.
 
+import type { HealthSource } from '../health/types';
 import { listInWords } from '../lib/words';
 import {
   ACTIVITY_LINES,
@@ -12,6 +13,7 @@ import {
   BEFORE_PHOTOS_VERSION,
   CONSENT_COPY,
   CONSENT_VERSION,
+  HEALTH_CONNECT_LINE,
   HEALTH_LINES,
   MORE_LINES,
   MORE_VERSION,
@@ -20,6 +22,7 @@ import {
   PHOTOS_VERSION,
   STAYS_BEFORE_HEALTH,
   STAYS_SINCE_HEALTH,
+  WEEK_AVERAGES_LINE,
   type AddedLines,
   type ConsentSection,
 } from './strings';
@@ -59,6 +62,19 @@ export function addedFor(version: string): AddedLines | null {
   return ADDED_BY_VERSION[version] ?? null;
 }
 
+/**
+ * A version's lines as this phone shows them: on Android the week's averages are not offered, so
+ * that one line says instead that nothing read from Health Connect goes to a coach. An iPhone's are
+ * the lines as they are.
+ */
+export function forStore(added: AddedLines, store: HealthSource): AddedLines {
+  if (store === 'apple') return added;
+  const coachesRead = added.coachesRead.map((line) =>
+    line === WEEK_AVERAGES_LINE ? HEALTH_CONNECT_LINE : line,
+  );
+  return Object.freeze({ ...added, coachesRead: Object.freeze(coachesRead) });
+}
+
 const notIn = (lines: readonly string[], had: readonly string[]) =>
   Object.freeze(lines.filter((line) => !had.includes(line)));
 
@@ -79,13 +95,16 @@ export function addedSince(agreed: string | null, to: string = CONSENT_VERSION):
   });
 }
 
+/** " on models from A and B", or nothing while the list is empty. */
+export const onModelsFrom = (companies: readonly string[]): string =>
+  companies.length === 0 ? '' : ` on models from ${listInWords(companies)}`;
+
 /**
  * "Auto, Trainer and Chef are AI, run by Automatos AI." then, with companies, "…, on models from A
  * and B." Then what they read.
  */
 export function coachesLine(companies: readonly string[]): string {
-  const models = companies.length === 0 ? '' : ` on models from ${listInWords(companies)}`;
-  return `${CONSENT_COPY.coachesRunBy}${models}. ${CONSENT_COPY.coachesRead}`;
+  return `${CONSENT_COPY.coachesRunBy}${onModelsFrom(companies)}. ${CONSENT_COPY.coachesRead}`;
 }
 
 /** What stays on the phone, in the words of the version that added `added`. */

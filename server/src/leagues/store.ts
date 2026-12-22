@@ -10,7 +10,7 @@ import { createLeague, deleteUnplayed, joinLeague, leaveLeague, removeTeam } fro
 import { countsNow, setCount, type CountAsk } from './counts.js';
 import { giveCrown, leaguesDue, weeksGiven, type CrownAsk, type Crowned } from './crowns.js';
 import type { Asker } from './locks.js';
-import { heldBy, leagueById, tableOf, teamsOf, zonesOf, type Held, type League, type Team } from './read.js';
+import { heldBy, leagueById, tablesOf, teamsOf, zonesOf, type Held, type League, type Tables, type Team } from './read.js';
 import type { NewLeague } from './schemas.js';
 import { mondaysOf, weekFinal, type LeagueTable } from './score.js';
 
@@ -20,6 +20,8 @@ export interface LeagueStore {
   byId(leagueId: string): Promise<Readonly<{ league: League; teams: readonly Team[] }> | null>;
   /** Its table at `now`, worked out from the days. */
   tableOf(league: League, teams: readonly Team[], now: Date): Promise<LeagueTable>;
+  /** Its table, and the one a coach may be told of: without what was read from Health Connect. */
+  tablesOf(league: League, teams: readonly Team[], now: Date): Promise<Tables>;
   /** The changes (changes.ts). Each throws a LeagueRefusal. */
   create(asker: Asker, league: NewLeague): Promise<void>;
   join(asker: Asker, code: InviteCode | null): Promise<void>;
@@ -65,7 +67,8 @@ export function createLeagueStore(db: Db, days: DayStore): LeagueStore {
       const league = await leagueById(db, leagueId);
       return league === null ? null : { league, teams: await teamsOf(db, leagueId) };
     },
-    tableOf: (league: League, teams: readonly Team[], now: Date) => tableOf(db, days, league, teams, now),
+    tableOf: async (league: League, teams: readonly Team[], now: Date) => (await tablesOf(db, days, league, teams, now)).table,
+    tablesOf: (league: League, teams: readonly Team[], now: Date) => tablesOf(db, days, league, teams, now),
     create: (asker: Asker, league: NewLeague) => createLeague(db, asker, league),
     join: (asker: Asker, code: InviteCode | null) => joinLeague(db, asker, code),
     leave: (asker: Asker) => leaveLeague(db, asker),

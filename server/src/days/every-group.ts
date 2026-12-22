@@ -14,7 +14,7 @@ import { CURRENT_MEMBER, inEveryGroup, type GroupTarget } from '../groups/curren
 import type { Db, Queryable } from '../people/db.js';
 import { checkInPhotoOf } from '../photos/rows.js';
 import type { Answer, CheckIn, Targets } from '../scoring/index.js';
-import { CHECK_IN_COLUMNS, CheckInRow, checkInOf, UPSERT_CHECK_IN, UpsertedRow, type CheckInOutcome } from './check-in-rows.js';
+import { CHECK_IN_COLUMNS, checkInParams, CheckInRow, checkInOf, UPSERT_CHECK_IN, UpsertedRow, type CheckInOutcome } from './check-in-rows.js';
 
 /** A group that takes the write, and its day on its own clock. */
 export type DayTarget = GroupTarget & Readonly<{ date: string }>;
@@ -26,8 +26,7 @@ export type Session = Omit<CheckIn, 'date'>;
 
 /** The check-in row in one group: inserted, replaced (health over manual) or kept as it was. */
 async function sessionIn(tx: Queryable, target: DayTarget, session: Session, at: Date): Promise<Omit<CheckInWritten, 'lineId'>> {
-  const params = [target.memberId, target.date, session.startedAt, session.minutes, session.type, session.source, at];
-  const [written] = (await tx.query(UPSERT_CHECK_IN, params)).rows;
+  const [written] = (await tx.query(UPSERT_CHECK_IN, checkInParams(target.memberId, { ...session, date: target.date }, at))).rows;
   if (written !== undefined) {
     const parsed = UpsertedRow.parse(written);
     return { outcome: parsed.inserted ? 'created' : 'replaced', checkIn: checkInOf(parsed) };
@@ -40,7 +39,15 @@ async function sessionIn(tx: Queryable, target: DayTarget, session: Session, at:
 async function checkInIn(tx: Queryable, target: DayTarget, session: Session, at: Date): Promise<CheckInWritten> {
   const { outcome, checkIn } = await sessionIn(tx, target, session, at);
   const photo = await checkInPhotoOf(tx, target.memberId, target.date);
-  const line = { type: checkIn.type, minutes: checkIn.minutes, source: checkIn.source, ...(photo === null ? {} : { photo }) };
+  const line = {
+    type: checkIn.type,
+    minutes: checkIn.minutes,
+    source: checkIn.source,
+    ...(photo === null ? {} : { photo }),
+    // for the coaches' words alone (chat/audience.ts): the app's view of the line has neither (chat/items.ts)
+    ...(checkIn.origin === undefined ? {} : { healthConnect: true as const }),
+    ...(checkIn.typed === undefined ? {} : { typed: checkIn.typed.type }),
+  };
   const lineId = await checkInLineIn(tx, target.groupId, target.memberId, target.date, line, at);
   return { outcome, checkIn, lineId };
 }

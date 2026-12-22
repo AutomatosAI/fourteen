@@ -3,7 +3,8 @@
 // POST /v1/coaches/{coach}/turns   { text, photoId?, week? } → the stream of the coach's reply.
 //
 // week: the last seven days from the phone (chat/week.ts), for Auto, Trainer, Physio and Sleep only
-// (Chef: 400), with the wording that names it (403 health_consent_required, consent/health.ts). Its
+// (Chef: 400), with the wording that names it (403 health_consent_required, consent/health.ts), and
+// never from an Android phone, whose figures are Health Connect's (403 week_not_taken). Its
 // one sentence goes as the turn's app context, for that reply only; no figure is logged or kept.
 //
 // photoId: a food photo for Chef, the person's own upload, sent with this one turn
@@ -22,6 +23,7 @@
 import type { Request, Response } from 'express';
 
 import type { AppDeps } from '../deps.js';
+import { fromAndroid } from '../http/android.js';
 import { bodyOf } from '../http/body.js';
 import { personOf } from '../http/consent-gate.js';
 import { invalidRequest } from '../http/failure.js';
@@ -30,7 +32,7 @@ import { knownCoachOf, type Coach } from '../chat/coaches.js';
 import { openPrivateTurn, streamPrivateTurn, type TurnAsk } from '../chat/private-turn.js';
 import { turnBody } from '../chat/schemas.js';
 import { WEEK_COACHES, weekSchema, weekSentenceOf, type Week } from '../chat/week.js';
-import { refuseWithoutHealthConsent } from '../consent/health.js';
+import { refuseWithoutHealthConsent, weekNotTaken } from '../consent/health.js';
 import type { Picture } from '../automatos/index.js';
 import { pictureFailureOf, pictureFor } from '../photos/coach-picture.js';
 import { markForChef, photoForChef } from '../photos/for-chef.js';
@@ -45,11 +47,15 @@ type Deps = Pick<AppDeps, 'automatos' | 'chat' | 'coaches' | 'log' | 'now' | 'tu
 
 const TurnBody = z.strictObject({ ...turnBody.shape, photoId: z.uuid().optional(), week: weekSchema.optional() });
 
+/** The week a turn carries, if any, and whether an Android phone sent it. */
+type SentWeek = Readonly<{ week: Week | undefined; android: boolean }>;
+
 /** The week's sentence for the turn's app context, or undefined with no week. Not for Chef (400);
- * 403 health_consent_required without the wording that names it. No figure is logged or kept. */
-async function weekContextOf(deps: Deps, coach: Coach, person: Person, week: Week | undefined): Promise<string | undefined> {
+ * 403 week_not_taken from an Android phone: nothing from Health Connect goes to a coach; 403 health_consent_required without the wording that names it. No figure is logged or kept. */
+async function weekContextOf(deps: Deps, coach: Coach, person: Person, { week, android }: SentWeek): Promise<string | undefined> {
   if (week === undefined) return undefined;
   if (!WEEK_COACHES.has(coach)) throw invalidRequest();
+  if (android) throw weekNotTaken();
   await refuseWithoutHealthConsent(deps, person.id);
   return weekSentenceOf(week);
 }
@@ -86,7 +92,7 @@ export function postCoachTurn(deps: Deps) {
     const coach = coachOf(deps, req);
     const { text, photoId, week } = bodyOf(TurnBody, req);
     const person = personOf(res);
-    const appContext = await weekContextOf(deps, coach, person, week);
+    const appContext = await weekContextOf(deps, coach, person, { week, android: fromAndroid(req) });
     const photo = await photoOf(deps, coach, person, photoId);
     const at = deps.now();
     const token = await leaseOrRefuse(deps, person.id, 'turn', at);

@@ -75,6 +75,12 @@ describe('the fixed words', () => {
     expect(FACT_WORDS.metMany('Bob and Sam')).toBe('Bob and Sam have met their session targets this week.');
     expect(FACT_WORDS.sessionsBar(true)).toBe("The group's training total is on course.");
     expect(FACT_WORDS.dryBar(false)).toBe("The group's dry days total is behind.");
+    expect(FACT_WORDS.notAll).toBe(
+      "These facts may not hold all of the group's training: people train without logging it, or keep it to " +
+        'themselves. Say who leads, who holds the crown or who has met a target only when a line here says so, and ' +
+        'never state as a fact that somebody did not train.',
+    );
+    expect(FACT_WORDS.noEvents).toBe('None to pass on.');
     expect(FACT_WORDS.aheadHeading).toBe('The week ahead:');
     expect(FACT_WORDS.inTogether('Bob and Tom', 'Wednesday')).toBe('Bob and Tom are in on Wednesday.');
     expect(EVENT_WORDS.checkIn('Tom', 'run', false)).toBe('Tom checked in: a run.');
