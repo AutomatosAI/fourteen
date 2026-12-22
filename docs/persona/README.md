@@ -15,8 +15,9 @@ private test prompts before their ids are set.
 **What reaches an agent.** The server sends app context with three kinds of turn. A post in the group
 that mentions a coach, and the Sunday round-up: the group's banter level, the week so far and the group's
 last events, all in fixed words with no figure of any kind (`server/src/chat/words.ts` holds every word; a
-test holds each). A private turn to Auto, Trainer, Physio or Sleep, only while the person has "Let coaches
-see my week" on (PRD-003 US-305): one line in fixed words with their last seven days' averages (sessions,
+test holds each). Nothing read from Health Connect is in it, and when something was left out one fixed line
+says so (`server/src/chat/facts.ts`). A private turn to Auto, Trainer, Physio or Sleep, from an iPhone only, and only while the person
+has "Let coaches see my week" on (PRD-003 US-305): one line in fixed words with their last seven days' averages (sessions,
 hours asleep, resting heart rate, steps), for that reply only. Nothing else about the group or the person
 reaches a private turn; Chef's private turns and the pint button's turn carry no app context. Otherwise the
 coach has the person's words and its memories of them. The personas say the same; change both together.
