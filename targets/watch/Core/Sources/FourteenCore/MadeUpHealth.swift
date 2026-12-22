@@ -68,9 +68,15 @@
   /** Time stands still until it is moved. */
   @MainActor
   final class MadeUpClock: WatchClock {
-    private struct Called: Error {}
+    private struct CalledOff: Error {}
+    private struct Wait {
+      let id: UUID
+      let until: Moment
+      let wake: CheckedContinuation<Void, any Error>
+    }
+
     private var time: Moment
-    private var waits: [(id: UUID, until: Moment, wake: CheckedContinuation<Void, Error>)] = []
+    private var waits: [Wait] = []
 
     init(at start: Moment) { time = start }
 
@@ -79,19 +85,23 @@
     func wait(until moment: Moment) async throws {
       let id = UUID()
       try await withTaskCancellationHandler {
-        try await withCheckedThrowingContinuation { wake in
-          if Task.isCancelled { return wake.resume(throwing: Called()) }
-          if time >= moment { return wake.resume() }
-          waits.append((id, moment, wake))
-        }
+        try await self.sleep(id, until: moment)
       } onCancel: {
         Task { @MainActor in self.callOff(id) }
       }
     }
 
+    private func sleep(_ id: UUID, until moment: Moment) async throws {
+      try Task.checkCancellation()
+      if time >= moment { return }
+      try await withCheckedThrowingContinuation { (wake: CheckedContinuation<Void, any Error>) in
+        self.waits.append(Wait(id: id, until: moment, wake: wake))
+      }
+    }
+
     private func callOff(_ id: UUID) {
       guard let index = waits.firstIndex(where: { $0.id == id }) else { return }
-      waits.remove(at: index).wake.resume(throwing: Called())
+      waits.remove(at: index).wake.resume(throwing: CalledOff())
     }
 
     /** Moves the time on, stopping at each wait that falls due on the way. */
