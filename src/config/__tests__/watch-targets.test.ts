@@ -90,12 +90,31 @@ describe('the watch app’s Info.plist', () => {
     expect(writes).toBe(expo.ios.infoPlist.NSHealthUpdateUsageDescription);
   });
 
-  // The cloud builder writes the real number over it; with-watch-app keeps Xcode from writing its own.
-  it('holds a build number to be replaced, and no version: prebuild sets app.json’s', () => {
-    for (const folder of ['widget', 'watch', 'watch-widgets']) {
-      expect(strings(after(plist(folder), 'CFBundleVersion'))).toEqual(['1']);
-      expect(plist(folder)).not.toContain('CFBundleShortVersionString');
-    }
+  // Nothing is generated beside them (with-watch-app), so a key left out is a key the bundle lacks.
+  it.each(['widget', 'watch', 'watch-widgets'])(
+    'targets/%s holds every key a bundle needs',
+    (folder) => {
+      const value = (key: string) => strings(after(plist(folder), key));
+      expect(value('CFBundleDisplayName')).toEqual([APP_NAME]);
+      expect(value('CFBundleIdentifier')).toEqual(['$(PRODUCT_BUNDLE_IDENTIFIER)']);
+      expect(value('CFBundleExecutable')).toEqual(['$(EXECUTABLE_NAME)']);
+      expect(value('CFBundleName')).toEqual(['$(PRODUCT_NAME)']);
+      expect(value('CFBundlePackageType')).toEqual(['$(PRODUCT_BUNDLE_PACKAGE_TYPE)']);
+      expect(value('CFBundleInfoDictionaryVersion')).toEqual(['6.0']);
+      // app.json's version, which prebuild sets; the number is the cloud builder's to replace
+      expect(value('CFBundleShortVersionString')).toEqual(['$(MARKETING_VERSION)']);
+      expect(value('CFBundleVersion')).toEqual(['1']);
+    },
+  );
+
+  // Xcode writes this into the watch app it generates a plist for: without it some iPads refuse to
+  // install an app that holds a watch app.
+  it('lets an iPad install the app it is inside', () => {
+    expect(strings(after(xml, 'MinimumOSVersion~ipad'))).toEqual(['9.0']);
+  });
+
+  it('names the iPhone app it goes with', () => {
+    expect(strings(after(xml, 'WKCompanionAppBundleIdentifier'))).toEqual([APP_IDENTITY.bundleId]);
   });
 });
 

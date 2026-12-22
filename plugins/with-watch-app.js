@@ -15,11 +15,12 @@
 //    synchronised folder. The watch app then has two, and Xcode stops: "Multiple commands produce".
 //    So the watch's own is named in its resources, and left out of what the folder brings.
 //
-// 3. Every target takes its build number from its own Info.plist. The cloud builder writes the number
-//    there (docs/native-modules.md, Apple Watch), but the library also sets CURRENT_PROJECT_VERSION to 1,
-//    and a set one wins over the file: the iPhone app would carry the real number and the watch app 1,
-//    which Apple refuses (90379). Without the setting the file's number stands. It is taken off all
-//    three targets, the iPhone's widget too.
+// 3. Every target's Info.plist is the whole of it. The cloud builder writes the build number there
+//    (docs/native-modules.md, Apple Watch), but the library has Xcode generate one too
+//    (GENERATE_INFOPLIST_FILE), and what is generated wins over the file: the iPhone app would carry the
+//    real number and the watch app 1, which Apple refuses (90379). Taking CURRENT_PROJECT_VERSION away
+//    leaves no number at all. So generating is off for all three targets, the iPhone's widget too, as it
+//    is for the iPhone app, and each Info.plist holds every key.
 //
 // Order: listed BEFORE @bacons/apple-targets in app.json. A mod registered earlier runs later, and
 // this one needs the target the library makes. With no watch target it stops the build: a silent miss
@@ -111,12 +112,11 @@ function nameThePrivacyFile(project) {
   target.getResourcesBuildPhase().ensureFile({ fileRef: reference });
 }
 
-/** Takes the build number the library sets off every target of targets/, so its Info.plist's stands. */
-function numberFromThePlist(project) {
+/** Has every target of targets/ take its Info.plist as written, its build number with it. */
+function plistAsWritten(project) {
   project.rootObject.props.targets
     .filter((target) => target.props.fileSystemSynchronizedGroups?.length > 0)
-    .flatMap((target) => target.props.buildConfigurationList.props.buildConfigurations)
-    .forEach((configuration) => delete configuration.props.buildSettings.CURRENT_PROJECT_VERSION);
+    .forEach((target) => target.setBuildSetting('GENERATE_INFOPLIST_FILE', 'NO'));
 }
 
 const withWatchApp = (config) =>
@@ -125,7 +125,7 @@ const withWatchApp = (config) =>
     leaveOut(project, [...coreFiles(next.modRequest.projectRoot), PRIVACY_FILE]);
     compileCore(project);
     nameThePrivacyFile(project);
-    numberFromThePlist(project);
+    plistAsWritten(project);
     return next;
   });
 

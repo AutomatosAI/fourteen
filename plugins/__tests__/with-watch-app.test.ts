@@ -147,14 +147,14 @@ describe('the Xcode project', () => {
     expect(left).toContain('PrivacyInfo.xcprivacy,');
   });
 
-  // Xcode takes CURRENT_PROJECT_VERSION over the Info.plist's number wherever it is set, and the cloud
-  // builder writes only the Info.plist: the watch app would stay at 1, which Apple refuses.
-  it('gives all three targets the app’s version, and leaves the build number to their Info.plist', () => {
+  // What Xcode generates wins over the Info.plist, and the cloud builder writes the build number only
+  // there: with generating on, the watch app would stay at 1, which Apple refuses.
+  it('gives all three targets the app’s version, and takes their Info.plist as written', () => {
     const settings = blocks(project, 'XCBuildConfiguration', 'com.automatos.fourteen');
     expect(settings).toHaveLength(6);
     for (const block of settings) {
       expect(block).toContain(`MARKETING_VERSION = ${expo.version};`);
-      expect(block).not.toContain('CURRENT_PROJECT_VERSION');
+      expect(block).toContain('GENERATE_INFOPLIST_FILE = NO;');
     }
   });
 });
