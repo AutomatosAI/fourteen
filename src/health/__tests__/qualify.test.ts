@@ -72,6 +72,14 @@ describe('which workouts count', () => {
     expect(ids(input({ workouts: [gym], daysWithSession: new Set(['2027-01-17']) }))).toEqual([]);
   });
 
+  it('a workout with the watch counts the minutes the watch said, pauses left out (PRD-009)', () => {
+    const paused = { ...workout('w', { day: 17, hour: 9 }, 25), minutes: 17 };
+    expect(minutesOf(paused)).toBe(17);
+    expect(ids(input({ workouts: [paused] }))).toEqual([]);
+    const enough = { ...workout('w', { day: 17, hour: 9 }, 30), minutes: 22 };
+    expect(sessionsToSend(input({ workouts: [enough] }))[0]?.minutes).toBe(22);
+  });
+
   it('one a day: the longest, oldest day first', () => {
     const workouts = [
       workout('short', { day: 17, hour: 7 }, 25),
@@ -99,11 +107,31 @@ describe('the helpers', () => {
     expect(localDateOf(gym.startedAt)).toBe('2027-01-17');
   });
 
-  it('reads the dates with a session from the week', () => {
-    const days = [
-      { date: '2027-01-11', session: true },
-      { date: '2027-01-12', session: false },
-    ];
-    expect([...daysWithSessionOf(days)]).toEqual(['2027-01-11']);
+  const week = [
+    { date: '2027-01-11', session: true, source: 'health' as const },
+    { date: '2027-01-12', session: true, source: 'manual' as const },
+    { date: '2027-01-13', session: false, source: null },
+    { date: '2027-01-14', session: true, source: null },
+  ];
+
+  it('from Apple Health, only a session from Health stops the sending (PRD-009 US-908)', () => {
+    expect([...daysWithSessionOf(week, 'apple')]).toEqual(['2027-01-11', '2027-01-14']);
+  });
+
+  it('an older server names no source: any session stops it, as before', () => {
+    const older = week.map(({ date, session }) => ({ date, session }));
+    expect([...daysWithSessionOf(older, 'apple')]).toEqual([
+      '2027-01-11',
+      '2027-01-12',
+      '2027-01-14',
+    ]);
+  });
+
+  it('Health Connect is as it was: a day typed by hand stops it too', () => {
+    expect([...daysWithSessionOf(week, 'health-connect')]).toEqual([
+      '2027-01-11',
+      '2027-01-12',
+      '2027-01-14',
+    ]);
   });
 });

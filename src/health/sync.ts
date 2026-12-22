@@ -3,7 +3,8 @@
 // phone remembers every workout it has sent, and every one the person said was not a workout, in
 // the encrypted store, so none is sent twice. One read from Health Connect says so (src/today/api.ts):
 // the server keeps it from the coaches. What the server answers:
-// - 201, the check-in kept: counted, and the screen shows it (the last one counted this run).
+// - 201, the check-in kept: counted, and the screen shows it (the last one counted this run). So is a
+//   200 with this check-in: it took the place of one typed by hand.
 // - 200 with another check-in: the day already had one; remembered as sent, not an error.
 // - 409 session_not_finished: not remembered; it goes again once it has ended.
 // - Any other refusal (day_closed, not_in_season, a bad request): remembered, never sent again.

@@ -1,6 +1,6 @@
 // Apple Health on an iPhone (US-105), through @kingstinct/react-native-healthkit: read only. It asks
-// to read workouts, and body mass only when the person switched weight on; it never asks to write
-// (the plugin's update notice is there because the library references writing). HealthKit never
+// to read workouts, and body mass only when the person switched weight on; it never asks to write: the
+// one thing written, a workout done with the watch, is the watch app's own to ask for (targets/watch). HealthKit never
 // says whether reading was allowed: a refusal reads as no workouts. Its Android twin is
 // native.android.ts; both answer as HealthPort (types.ts), and __tests__/ports.test.ts holds both to
 // it over a fake of each library. Records become the app's shapes in records.ts.
