@@ -1,12 +1,12 @@
 # PRD-004: The week ahead
 
-| Field    | Value                                                                                                                                                                                                                                                                                                        |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Status   | Written on Gerard's picks: four main features and four that ride along. Built on `feat/week-ahead` (17 Dec 2026), but for the pictures of the moves (US-414), whose list is empty until section 16's first line is settled. The privacy manifest (section 10) followed on its own, for the next native build |
-| Extends  | [PRD-001](PRD-001-FOURTEEN.md), [PRD-002](PRD-002-EVERY-DAY.md) and [PRD-003](PRD-003-THE-FULL-APP.md). Their decisions and rules stand. Where this page changes one, section 9 says so                                                                                                                      |
-| Contract | Each story's routes are below. The build moves them into [docs/api.md](../api.md), which is the page the app and the server are held to                                                                                                                                                                      |
-| Delivery | One branch, one pull request, one merge. The server deploys on the merge; the app's part reaches phones **over the air**. The one native change (section 10) is two lines of the privacy manifest, which ride the next build. No new native module                                                           |
-| Needs    | No change in Automatos (section 8). Two persona changes. Section 17 lists what Gerard still has to choose                                                                                                                                                                                                    |
+| Field    | Value                                                                                                                                                                                                                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Status   | Written on Gerard's picks: four main features and four that ride along. Built on `feat/week-ahead` (17 Dec 2026), but for the pictures of the moves (US-414), whose list is empty until section 16's first line is settled. The privacy manifest (section 10) followed on its own and is in `app.json` |
+| Extends  | [PRD-001](PRD-001-FOURTEEN.md), [PRD-002](PRD-002-EVERY-DAY.md) and [PRD-003](PRD-003-THE-FULL-APP.md). Their decisions and rules stand. Where this page changes one, section 9 says so                                                                                                                |
+| Contract | Each story's routes are below. The build moves them into [docs/api.md](../api.md), which is the page the app and the server are held to                                                                                                                                                                |
+| Delivery | One branch, one pull request, one merge. The server deploys on the merge; the app's part reaches phones **over the air**. The one native change (section 10) is two lines of the privacy manifest, merged on their own after it. No new native module                                                  |
+| Needs    | No change in Automatos (section 8). Two persona changes. Section 17 lists what Gerard still has to choose                                                                                                                                                                                              |
 
 ## 1. What this adds
 
@@ -499,7 +499,7 @@ Every migration is additive: new tables and new columns with defaults, nothing r
 5. Part D: the fridge button. US-416 is Gerard's list, not code.
 6. Part E: the marks and the totals, then `npm run usage`.
 7. The store forms and the privacy manifest, then one review of the whole, the fixes and the merge.
-8. The server deploys on the merge; the over-the-air update follows on Gerard's word. The manifest rides the next build.
+8. The server deploys on the merge; the over-the-air update follows on Gerard's word. The manifest followed on its own.
 
 **Testing on the phone.** A week planned on Sunday and its plan lines arriving the day before; a big night told and kept private; a dinners draft with leftovers; reminders moving with the plan; the wrapped card with each sharing switch off in turn, shared to WhatsApp; a league between two groups on two phones on two clocks; a goal with one and with two people adding; a programme stepped up twice; "training now" between two phones; a move with a picture and its credit; and with `COACH_PHOTOS` on, the fridge button. Then `npm run usage` after a week is final.
 
