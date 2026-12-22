@@ -17,8 +17,9 @@ Four destinations, each a workflow started by hand. Nothing builds or ships on a
 
 Each one fingerprints the tree; when a build with that Android fingerprint exists it publishes an
 over-the-air update instead of building (no build quota), otherwise it builds and, for Play,
-submits. The version code is counted by EAS (`appVersionSource: remote`, `autoIncrement`), as the
-iOS build number is.
+uploads a **draft**: nobody gets it until a person rolls it out in Play Console, after the scan. The
+version code is counted by EAS (`appVersionSource: remote`, `autoIncrement`), as the iOS build
+number is.
 
 (b) Push is not a destination: it is the steps that give Android builds a push token.
 
@@ -148,15 +149,17 @@ iOS build number is.
    `ANDROID_CERT_SHA256`, after the upload key's from (a5), comma-separated; redeploy the server.
    Play Console's "Deep links" page then shows `https://<server>/j/` verified.
 9. **From then on:** `npx eas-cli workflow:run .eas/workflows/play-internal.yml`. A native change
-   builds an AAB and submits it to the internal track, released at once to the testers; anything
-   else is an update on channel `testflight`.
+   builds an AAB and uploads it to the internal track as a draft. Scan it from the build's page
+   (`scan-apk.mjs`, PASS), then "Internal testing", the draft release, "Save and publish" (check the
+   names on screen). Anything else is an update on channel `testflight`.
 
 ## (d) Production
 
 1. **Closed testing first when Google asks for it** (step c1):
    `npx eas-cli workflow:run .eas/workflows/play-closed.yml`, or promote the internal release to
-   "Closed testing" in Play Console, which spends no build. Then "Apply for production" on the
-   dashboard (check the name on screen).
+   "Closed testing" in Play Console, which spends no build. The workflow uploads a draft: scan it
+   (PASS) before it is rolled out. Then "Apply for production" on the dashboard (check the name on
+   screen).
 2. **The production environment.** `production` holds the four `EXPO_PUBLIC_*` values with a
    `pk_live_` key (the release check refuses a test key) and `GOOGLE_SERVICES_JSON`.
 3. **Every App content item is complete and the health declaration approved** (step c3).
@@ -293,8 +296,9 @@ three buttons where marked, in light and in dark, unless it says otherwise.
    keeps its first name because the TestFlight builds already installed listen on it; a new name
    would cut them off until their next native build. The other choice, a channel per destination,
    costs one update run per destination per change.
-2. **Production on Play is uploaded as a draft.** The owner sends it for review and rolls it out in
-   Play Console; the workflow never releases to the public on its own.
+2. **Every Play upload is a draft**, as in Automatos Go. A person rolls it out in Play Console, after
+   the scan; no workflow releases anything on its own. Until the app has been published once, Google
+   takes nothing but drafts from EAS.
 3. **Play production updates are Android only.** No App Store production workflow exists yet.
 4. **No native ripple.** The shared primitives draw the same pressed colour on both platforms.
 5. **Clerk's native module is left out of the Android app** (`docs/native-modules.md`, Clerk on

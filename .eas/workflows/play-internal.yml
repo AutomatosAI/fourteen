@@ -8,9 +8,10 @@
 #   found     →        publish_update: an over-the-air update on the testers' channel
 #                      "testflight", both platforms (as android-apk.yml)
 #   not found →        build_android: an app bundle (AAB, profile play-internal)
-#                      → submit_play_internal: upload it to the internal track (eas.json
-#                      submit.play-internal). The Google service account key is the one held
-#                      on expo.dev: none in this repository.
+#                      → submit_play_internal: upload it to the internal track as a draft
+#                      (eas.json submit.play-internal), which nobody gets until a person rolls
+#                      it out. The Google service account key is the one held on expo.dev: none
+#                      in this repository.
 #
 # The first upload of the app is by hand in Play Console (docs/release/android.md): Google
 # takes API uploads only after it.
@@ -98,7 +99,7 @@ jobs:
       profile: play-internal
 
   submit_play_internal:
-    name: Send the build to Play internal testing
+    name: Send the build to Play internal testing (a draft)
     needs: [build_android]
     type: submit
     params:
