@@ -104,7 +104,7 @@ One person opens a workout and taps **Train together**. The group is told. Whoev
 - `POST /v1/reports` takes `{ "target": { "type": "together", "id" } }`.
 - Refusals: `403 shared_consent_required` (section 9), `404 no_group`, `404 not_found` for a room in another group or past its end.
 
-**Data.** `together_rooms` (group, who opened it, the workout as it was, state, times) and `together_people` (room, membership, state, step). A room not started closes after 15 minutes. One started is over when everyone has finished or stopped, or after 3 hours. Both rows go a day after that. Leaving the group, being removed or deleting everything takes the person out at once; a room whose opener goes carries on for the rest.
+**Data.** `together_rooms` (group, who opened it, the workout as it was, state, times) and `together_people` (room, membership, state, step). A room not started closes after 15 minutes. One started is over when everyone has finished or stopped and the ten minutes for joining late have passed, or after 3 hours. Both rows go a day after that. Leaving the group, being removed or deleting everything takes the person out at once; a room whose opener goes carries on for the rest.
 
 - [ ] Two servers and twelve phones: one start moment, and nobody told twice
 - [ ] A person outside the group, removed from it, or blocked either way learns nothing from any of these routes
@@ -124,7 +124,7 @@ A family group, or a shared flat, plans the week's dinners once and shops from o
 - Every recipe opens, saves and can be reported as any in the group's book. "Check labels if anyone has an allergy" is on the week and on every recipe.
 - **With no signal** (a supermarket): ticks are kept and sent later. The latest tick for a thing wins.
 
-**Contract**
+**Contract.** Every route here under `/v1/groups/current` takes `?group={id}`, as `docs/api.md` says; for sharing, that is what names the group.
 
 - `PUT /v1/groups/current/dinners/{week}` `{ "replace": false }` shares the person's own kept week: the server reads it, and no dinners are in the body. `200`; `404 not_found` with none kept; `409 already_shared` with who shared it; `403 not_yours` for a replace that is not theirs to make.
 - `GET /v1/groups/current/dinners/{week}` → `{ "by", "content", "list": [{ "id", "aisle", "item", "amount", "ticked": { "member", "at" } | null, "addedBy": member | null }] }`.
@@ -211,7 +211,7 @@ Three pages, turned with the Crown, and nothing deeper than one tap below them.
 - **Three pages while it runs.** In the middle, the move, its count and the time left as an arc round the edge. To one side, Pause, Skip and Finish. To the other, how the others are doing in a room (US-903), or what is next.
 - **You feel it.** A tap on the wrist at each change of step, a different one for a rest ending, and three light ones for the last three seconds. The whole workout can be followed without looking.
 - **Heart rate** is shown while the workout runs, if the person allows it, with no zones, no judgement and no advice. It is not sent anywhere, the iPhone's app included.
-- **The workout is saved to Apple Health.** That is how it becomes a check-in: the iPhone already reads workouts from there, and the server already lets a recorded one take a typed one's place. So a session with the watch no longer reads "self-reported". Under a minute, it is thrown away. Under 20 minutes it is saved and does not count for the week, and the watch says so.
+- **The workout is saved to Apple Health.** That is how it becomes a check-in: the iPhone already reads workouts from there, and the server already lets a recorded one take a typed one's place. The iPhone does not send one today for a day that already has a session (`src/health/qualify.ts`), so that changes: `GET /v1/today`'s week says each session's `source`, and only a `health` one stops the sending. So a session with the watch no longer reads "self-reported". Under a minute, it is thrown away. Under 20 minutes it is saved and does not count for the week, and the watch says so.
 - **It takes over from another app.** Apple Watch runs one workout at a time. If one is running in another app, the watch says that starting this ends it, and waits for a yes.
 - **The voice** is the iPhone's while the player is on its screen. On the watch alone it speaks only when the person turns it on and wears headphones, so the watch taps and stays quiet at first.
 - **Double Tap** is Done, on watches that have it. In reps, that is hands-free.
@@ -223,7 +223,7 @@ Three pages, turned with the Crown, and nothing deeper than one tap below them.
 - **Out of reach:** the other device keeps showing the count and says so. **Carry on here** takes ownership; the first device gives way when they meet again.
 
 - [ ] The Swift player gives the same answer as the TypeScript one for every step of a shared file of cases, written by the TypeScript tests and read by both
-- [ ] The iPhone turned off mid-workout: the watch finishes it, saves it, and one check-in appears when the iPhone is back
+- [ ] The iPhone turned off mid-workout: the watch finishes it, saves it, and one check-in appears when the iPhone is back. With reading Apple Health turned off in Fourteen's Settings, the iPhone offers the check-in by hand instead, with the minutes filled in, and it reads "self-reported"
 - [ ] An hour's workout on the smallest and oldest watch supported, with its battery use written down
 
 ### US-909: The link between them
@@ -236,11 +236,11 @@ Three pages, turned with the Crown, and nothing deeper than one tap below them.
 | Watch to iPhone | Done, Skip, Pause, Resume, Finish                                                          | A message                                 | Refused, and it says so       |
 | Watch to iPhone | A dry answer, a finished workout                                                           | User info (queued, in order)              | Waits                         |
 | Watch to iPhone | The pint button                                                                            | A message with an answer                  | Refused, and it says so       |
-| iPhone to watch | Clear everything                                                                           | Application context, and user info        | Done before anything is shown |
+| iPhone to watch | Clear everything                                                                           | Application context                       | Done before anything is shown |
 
 - Every message is one typed shape with a version, checked on both sides. One that does not fit is dropped and logged by its kind.
-- **A test lists every field that may cross**, and fails on a new one, as the widgets' note has. Never: kilos, drinks, money, messages, memories, sleep, a dry answer already given on another day, another member's anything beyond the table.
-- **Signing out, leaving the last group and Delete all my data clear the watch.** A watch that has not heard from the iPhone for 14 days clears itself.
+- **A test lists every field that may cross**, and fails on a new one, as the widgets' note has. Never: kilos, drinks, money, messages, memories, sleep, a dry answer already given on another day, another member's anything beyond the table and, in a room, what the room shows: initial, state, step and how many steps.
+- **Signing out, leaving the last group and Delete all my data clear the watch**, answers not yet sent included. A session that ended by itself, or 14 days with no word from the iPhone, hides and removes the figures but keeps answers not yet sent for the same person (watch standard, W7.6).
 - The library is `react-native-watch-connectivity` 3.0.1 (MIT). If the first package finds that it cannot receive with the app closed, a small module of our own takes its place behind the same port.
 
 ### US-910: On the watch face
@@ -317,7 +317,7 @@ Each package is one agent, one branch and its own folders. A package changes a f
 | **W1**  | The watch's logic: the player in Swift, the shared cases                    | `targets/watch/Core/`, `src/watch/cases/`                                                     | N0                         |
 | **W2**  | The link, both ends                                                         | `src/watch/`, `targets/watch/Link/`                                                           | N0                         |
 | **W3**  | The watch's screens                                                         | `targets/watch/Screens/`, `targets/watch/Look/`                                               | W0 picked, W1              |
-| **W4**  | The workout session and Health                                              | `targets/watch/Workout/`                                                                      | W1                         |
+| **W4**  | The workout session and Health                                              | `targets/watch/Workout/`, `src/health/`                                                       | W1                         |
 | **W5**  | The watch face                                                              | `targets/watch-widgets/`                                                                      | W0 picked, N0              |
 | **I2**  | Integrator of Release 2: merges, review, one pull request, one build        | Shared files                                                                                  | N0                         |
 | **S1**  | The website                                                                 | `server/site/`                                                                                | Release 1 merged           |
