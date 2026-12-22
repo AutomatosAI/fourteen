@@ -49,14 +49,18 @@ describe('Native compile (US-310)', () => {
     );
     const ios = runs.find((run) => run.includes('xcodebuild')) ?? '';
     expect(ios).toContain('CODE_SIGNING_ALLOWED=NO');
-    expect(ios).toContain('-sdk iphonesimulator');
+    // PRD-009 changed this: `-sdk iphonesimulator` gave the watch app inside the iPhone app the
+    // iPhone's SDK, so the destination alone names the simulator now.
+    expect(ios).toContain("-destination 'generic/platform=iOS Simulator'");
+    expect(ios).not.toContain('-sdk');
     expect(runs.some((run) => run.includes(':app:assembleRelease'))).toBe(true);
   });
 
   it('compiles both phones from a clean install, each job with a time limit', () => {
-    expect(Object.keys(workflow.jobs).sort()).toEqual(['android', 'ios']);
-    for (const job of Object.values(workflow.jobs)) {
+    expect(Object.keys(workflow.jobs).sort()).toEqual(['android', 'ios', 'watch-core']);
+    for (const [name, job] of Object.entries(workflow.jobs)) {
       expect(job['timeout-minutes']).toBeGreaterThan(0);
+      if (name === 'watch-core') continue; // Swift only: it installs nothing
       expect(job.steps.some((step) => step.run === 'npm ci --ignore-scripts')).toBe(true);
     }
     expect(runs).toContain('npx expo prebuild --platform ios --no-install');
@@ -66,6 +70,34 @@ describe('Native compile (US-310)', () => {
   it('uses Xcode 26 (DeclaredAgeRange is only in the iOS 26 SDK)', () => {
     expect(workflow.jobs.ios?.['runs-on']).toBe('macos-15');
     expect(runs).toContain('sudo xcode-select -s /Applications/Xcode_26.0.1.app');
+  });
+
+  // No SwiftUI, WatchKit or HealthKit exists on Linux, so logic that reaches for one fails here.
+  it('tests the watch’s own logic on Linux', () => {
+    const job = workflow.jobs['watch-core'];
+    expect(job?.['runs-on']).toBe('ubuntu-24.04');
+    expect(job?.steps.map((step) => step.run).filter(Boolean)).toEqual([
+      'swift test --package-path targets/watch/Core',
+    ]);
+  });
+
+  // The number goes in as the cloud builder writes it, and every bundle must come out with it.
+  it('numbers every target, then checks the watch app inside the iPhone app and scans both', () => {
+    const ios = (workflow.jobs.ios?.steps ?? []).map((step) => step.run ?? '');
+    const compile = ios.findIndex((run) => run.includes('xcodebuild -workspace'));
+    for (const folder of [
+      'ios/Fourteen',
+      'targets/widget',
+      'targets/watch',
+      'targets/watch-widgets',
+    ]) {
+      expect(ios[compile - 1]).toContain(folder);
+    }
+    expect(ios[compile - 1]).toContain('CFBundleVersion -string 4242');
+    expect(ios[compile + 1]).toMatch(/check-watch-app\.mjs .*Fourteen\.app --build 4242$/);
+    expect(ios[compile + 2]).toContain('scan-ipa.mjs "$app"\n');
+    expect(ios[compile + 2]).toContain('scan-ipa.mjs "$app/Watch/FourteenWatch.app"');
+    expect(ios).toHaveLength(compile + 3);
   });
 
   it('holds the Android job to Java 17 on a named runner (Gradle 8 does not run on Java 25)', () => {

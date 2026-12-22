@@ -1,0 +1,58 @@
+// .github/workflows/watch-pictures.yml (PRD-009): pictures of the watch app in a simulator, looked at
+// before a build is paid for. Held here: it starts only by hand, reads the repository and nothing
+// more, holds no secret, signs nothing, and keeps the pictures and nothing else. Its actions' pins
+// are workflow-pins.test.ts's.
+
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+
+import { PROJECT_ROOT } from './app-json';
+
+type Step = { uses?: string; run?: string; with?: Record<string, unknown> };
+type Job = { if?: string; 'runs-on': string; 'timeout-minutes'?: number; steps: Step[] };
+type Workflow = { on: unknown; permissions: unknown; jobs: Record<string, Job> };
+
+const read = (file: string) => readFileSync(path.join(PROJECT_ROOT, file), 'utf8');
+const text = read('.github/workflows/watch-pictures.yml');
+const workflow = parse(text) as Workflow;
+const job = workflow.jobs.pictures;
+
+describe('Watch pictures', () => {
+  it('starts only by hand (the button, or its label), never from a fork, and reads only', () => {
+    expect(workflow.on).toEqual({ workflow_dispatch: null, pull_request: { types: ['labeled'] } });
+    expect(Object.keys(workflow.jobs)).toEqual(['pictures']);
+    expect(job?.if).toBe(
+      "github.event_name == 'workflow_dispatch' || (github.event.label.name == 'watch-pictures' && github.event.pull_request.head.repo.full_name == github.repository)",
+    );
+    expect(workflow.permissions).toEqual({ contents: 'read' });
+    expect(job?.['timeout-minutes']).toBeGreaterThan(0);
+  });
+
+  it('holds no secret and signs nothing', () => {
+    expect(text).not.toMatch(/secrets\.|GITHUB_TOKEN|EXPO_TOKEN|continue-on-error|\|\| true/);
+    const compile = job?.steps.find((step) => step.run?.includes('xcodebuild'))?.run ?? '';
+    expect(compile).toContain('-target FourteenWatch');
+    expect(compile).toContain('CODE_SIGNING_ALLOWED=NO');
+  });
+
+  it('keeps the pictures for a week, and nothing else', () => {
+    const kept = (job?.steps ?? []).filter((step) => step.uses?.includes('upload-artifact'));
+    expect(kept.map((step) => step.with)).toEqual([
+      {
+        name: 'watch-pictures',
+        path: '${{ runner.temp }}/watch-pictures',
+        'if-no-files-found': 'error',
+        'retention-days': 7,
+      },
+    ]);
+  });
+
+  it('takes the smallest watch and the largest', () => {
+    const script = read('scripts/watch-pictures.sh');
+    expect(script).toContain('Apple Watch SE 3 (40mm)');
+    expect(script).toContain('Apple Watch Ultra 3 (49mm)');
+  });
+});

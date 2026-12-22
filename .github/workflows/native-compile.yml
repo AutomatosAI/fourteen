@@ -1,7 +1,8 @@
 name: Native compile
 
 # Compiles the whole app natively before a paid cloud build is spent on it (PRD-003 US-310): every
-# native module, config plugin and the iPhone's widget extension, on GitHub's own runners. It signs
+# native module, config plugin, the iPhone's widget extension, the Apple Watch app and its face, on
+# GitHub's own runners. The watch's own logic (targets/watch/Core) is tested here too. It signs
 # nothing, uploads nothing, holds no secret and ships nothing: no delivery tool, no artifact.
 #
 # It starts only by hand, in one of two ways: Actions > Native compile > Run workflow, or the label
@@ -11,7 +12,9 @@ name: Native compile
 # a fork: a stranger's code is not run here.
 #
 # The iOS job uses Xcode 26.0.1, the nearest GitHub has to the cloud builder's SDK 54 image (Xcode
-# 26.0): expo-age-range imports DeclaredAgeRange, which only the iOS 26 SDK has. The Android job is
+# 26.0): expo-age-range imports DeclaredAgeRange, which only the iOS 26 SDK has. It names a destination
+# and no `-sdk`: that flag gives every target one SDK, and the watch app inside the iPhone app needs
+# its own. What it made is then checked (scripts/check-watch-app.mjs). The Android job is
 # held to Ubuntu 24.04 and its Java 17, as the cloud builder's: Gradle 8 does not run on the Java 25
 # that ubuntu-latest now starts with. ios/ and android/ are made on the runner and thrown away.
 #
@@ -64,12 +67,50 @@ jobs:
         working-directory: ios
         run: pod install
 
+      # The cloud builder writes the build number into each target's Info.plist just before it
+      # compiles (docs/native-modules.md, Apple Watch). The same here, with a number nothing else
+      # uses, shows that all four bundles then carry it: Apple refuses a watch app whose numbers are
+      # not the iPhone app's (90379, 90473).
+      - name: Number the build as the cloud builder does
+        run: |
+          for plist in ios/Fourteen targets/widget targets/watch targets/watch-widgets; do
+            plutil -replace CFBundleVersion -string 4242 "$plist/Info.plist"
+          done
+
       - name: Compile for the simulator, signing off
         working-directory: ios
         run: >-
           xcodebuild -workspace Fourteen.xcworkspace -scheme Fourteen -configuration Release
-          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+      - name: Check the watch app inside the iPhone app
+        run: >-
+          node scripts/check-watch-app.mjs
+          ios/build/Build/Products/Release-iphonesimulator/Fourteen.app --build 4242
+
+      # The iPhone app's own usage keys, and the watch app's: each is read by itself.
+      - name: Scan both for a usage key that is missing
+        run: |
+          app=ios/build/Build/Products/Release-iphonesimulator/Fourteen.app
+          node scripts/release/scan-ipa.mjs "$app"
+          node scripts/release/scan-ipa.mjs "$app/Watch/FourteenWatch.app"
+
+  # On Linux, on purpose: there is no SwiftUI, WatchKit or HealthKit there, so logic that reaches for
+  # one does not compile.
+  watch-core:
+    name: Watch logic (swift test)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'native-compile' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Test the watch's logic
+        run: swift test --package-path targets/watch/Core
 
   android:
     name: Android compile (release, debug key)

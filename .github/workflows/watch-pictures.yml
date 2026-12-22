@@ -1,0 +1,72 @@
+name: Watch pictures
+
+# Opens the Apple Watch app in a simulator at the smallest and the largest size and keeps a picture of
+# each, so its screens are looked at before a build is paid for (docs/native-modules.md, Apple Watch).
+# It builds the watch app and its face only: no pods, no iPhone app. It signs nothing, holds no secret
+# and ships nothing. The pictures stay on the run's page for a week.
+#
+# It starts only by hand: Actions > Watch pictures > Run workflow, or the label `watch-pictures` put on
+# a pull request (take it off and put it on again for another run). A push never starts it, and nor
+# does a label on a pull request from a fork.
+#
+# Xcode 26.2, not native-compile.yml's 26.0.1: a picture needs a watchOS simulator, and the runner has
+# none for 26.0.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+env:
+  EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ci-placeholder-not-a-key
+  EXPO_PUBLIC_SERVER_URL: https://server.invalid
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  pictures:
+    name: Apple Watch, smallest and largest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'watch-pictures' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Select Xcode 26.2
+        run: sudo xcode-select -s /Applications/Xcode_26.2.app
+
+      - name: Prebuild (iOS)
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Compile the watch app and its face for the simulator
+        run: >-
+          xcodebuild -project ios/Fourteen.xcodeproj -target FourteenWatch -configuration Release
+          -sdk watchsimulator SYMROOT="$RUNNER_TEMP/watch-build"
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+      - name: Take the pictures
+        run: >-
+          bash scripts/watch-pictures.sh
+          "$RUNNER_TEMP/watch-build/Release-watchsimulator/FourteenWatch.app"
+          "$RUNNER_TEMP/watch-pictures"
+
+      - name: Keep the pictures
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: watch-pictures
+          path: ${{ runner.temp }}/watch-pictures
+          if-no-files-found: error
+          retention-days: 7
