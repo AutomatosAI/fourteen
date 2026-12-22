@@ -209,12 +209,16 @@ fitness,friends,group,dry,sober,workout,training,challenge,streak,leaderboard,co
 - **Countries:** every country and region except mainland China, which asks for separate
   declarations and approvals of its own (App Store Connect, "Pricing and Availability"; check the
   name on screen). Google Play's are the same (above).
-- **iPad:** none: `ios.supportsTablet` is false (`app.json`), so only iPhone screenshots.
+- **iPad and Apple Watch:** the app runs on both since PRD-009, so App Store Connect asks for iPad and
+  Apple Watch screenshots too (below). Owed: they are taken once those screens are built.
 
 ### Screenshots (App Store)
 
 The 6.9-inch iPhone set: portrait 1320 x 2868 or 1290 x 2796 (check on screen), one to ten images.
 App Store Connect scales them down for smaller iPhones.
+
+The 13-inch iPad set: 2064 x 2752 or 2048 x 2732, either way up, one to ten images. The Apple Watch
+set: one size of watch, the same one throughout. Check both sizes on screen.
 
 ## Which screens to capture (both stores)
 

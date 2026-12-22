@@ -10,7 +10,9 @@ Connect already has" below, then `first-release.mjs`.
 
 Before the first submit of every native build, download its IPA and run
 `node scripts/release/scan-ipa.mjs <ipa>`: it must say PASS (ITMS-90683; the symbols it looks for are
-`scripts/release/usage-symbols.json`, the keys `docs/native-modules.md`, "Symbols and usage keys").
+`scripts/release/usage-symbols.json`, the keys `docs/native-modules.md`, "Symbols and usage keys"). It
+reads the iPhone app only, so run it once more on the watch app inside: unzip the IPA, then
+`node scripts/release/scan-ipa.mjs <folder>/Payload/Fourteen.app/Watch/FourteenWatch.app`.
 
 Android has its own runbook, [android.md](android.md): Firebase, Play Console, the keys, the four
 hand-started workflows and the device checks. Before the first upload of every native Android
@@ -171,6 +173,32 @@ EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build -p ios --profile testflight
   offers that button once the file is on `main`). It compiles both phones unsigned and scans the
   APK, so a signing failure is then the only kind left. `@bacons/apple-targets` warns that `ios.appleTeamId` is not set; EAS
   sets the team when it signs, so the warning is expected.
+
+- **PRD-009's identifiers, for the Apple Watch: set before the first build that carries them** (not done
+  yet). Without them the build stops at signing. All of it is by hand, on
+  [developer.apple.com/account](https://developer.apple.com/account), Certificates, Identifiers &
+  Profiles, Identifiers. The two App IDs of the iPhone app and its widget are not touched, and the iPad
+  needs nothing. Click names as Apple had them last; if one reads differently, stop and look. In this
+  order, because an App ID can only be given a group that exists:
+  1. **The watch's App Group.** The blue plus beside Identifiers, App Groups, Continue. Description
+     `Fourteen Watch`, identifier `group.com.automatos.fourteen.watch`. Continue, Register.
+  2. **The watch app's App ID.** The plus, App IDs, Continue, App, Continue. Description
+     `Fourteen Watch app`. Bundle ID: Explicit, `com.automatos.fourteen.watchkitapp`. Under Capabilities
+     tick **App Groups** and **HealthKit**, and nothing else (leave HealthKit's own extras off).
+     Continue, Register. Then open it in the list, press Configure (or Edit) beside App Groups, tick
+     `group.com.automatos.fourteen.watch` only, Continue, Save.
+  3. **The watch face's App ID.** The same, with description `Fourteen Watch face`, Bundle ID
+     `com.automatos.fourteen.watchkitapp.widgets`, and **App Groups** only. Register, open it, and give it
+     the same group.
+  4. **The profiles**, in a terminal, from a clean checkout of the branch the build is made from, after
+     `npm ci --ignore-scripts`: `credentials:configure-build` as in the block above, with
+     `EXPO_NO_CAPABILITY_SYNC=1`. It asks about each target in turn; two are new, `FourteenWatch` and
+     `FourteenWatchWidgets`. Use the distribution certificate already there, and let it make a profile for
+     each. It signs in with the App Store Connect key kept on EAS or named by the `EXPO_ASC_*`
+     variables; if it asks for an Apple ID, answer no and stop.
+
+  Before paying for the build, `native-compile.yml` must have passed on the same commit. A build that
+  then stops at signing names the identifier and what it lacks: fix that one above and run step 4 again.
 
 - **The push key is attached on expo.dev.** In eas-cli 27.10.0, `eas credentials`, Push
   Notifications, "Set up" and "Use an existing push key" both answer "Only user authentication is

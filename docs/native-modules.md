@@ -3,9 +3,10 @@
 Every native module Fourteen's first build carries, why it is there, and what each one makes the
 binary need from Apple and Google. Fourteen was copied from Automatos Go
 (https://github.com/AutomatosAI/automatos-go) at the commit TEMPLATE.md names, and kept only the
-modules its kept features use: voice, camera, the pickers, video, the template's push module, local
+modules its kept features use: the template's voice chat, camera, the pickers, video, the template's push module, local
 authentication, crash reporting and the other styles' modules were removed with those features
-(TEMPLATE.md). Fourteen's own pushes use `expo-notifications`, below.
+(TEMPLATE.md). Fourteen's own pushes use `expo-notifications`, and the voice in its player
+`expo-speech`, both below.
 
 A native change (a native dependency, a config plugin, `app.json`) moves the fingerprint and costs a
 native build, so modules are added in batches, each with its row here.
@@ -32,7 +33,7 @@ native build, so modules are added in batches, each with its row here.
 | The `development` profile                       | `expo-dev-client`                                                                                       | 6.0.21 (`~6.0.21`)                | applied by prebuild without an entry                                                                                                                | none                                                                                                                                                                                                                                            |
 | Updates                                         | `expo-updates`                                                                                          | 29.0.20 (`~29.0.20`)              | applied by prebuild without an entry; the update URL is `updates.url`                                                                               | none                                                                                                                                                                                                                                            |
 | App identity, links, status bar                 | `expo-constants`, `expo-linking`, `expo-status-bar`                                                     | 18.0.14, 8.0.12, 3.0.9            | none                                                                                                                                                | none                                                                                                                                                                                                                                            |
-| Workouts and weight on iPhone (US-105, US-109)  | `@kingstinct/react-native-healthkit` (with `@react-native-healthkit/core`)                              | 16.2.0 (exact)                    | `@kingstinct/react-native-healthkit` (`background: false`)                                                                                          | `HKHealthStore` → `NSHealthShareUsageDescription` (used), `NSHealthUpdateUsageDescription` (notice)                                                                                                                                             |
+| Workouts and weight on iPhone (US-105, US-109)  | `@kingstinct/react-native-healthkit` (with `@react-native-healthkit/core`)                              | 16.2.0 (exact)                    | `@kingstinct/react-native-healthkit` (`background: false`)                                                                                          | `HKHealthStore` → `NSHealthShareUsageDescription` (used), `NSHealthUpdateUsageDescription` (used, by the watch app)                                                                                                                             |
 | Workouts and weight on Android (US-106, US-109) | `react-native-health-connect`                                                                           | 5.2.0 (exact)                     | `react-native-health-connect`                                                                                                                       | none (Android only)                                                                                                                                                                                                                             |
 | The daily dry question (US-108)                 | `expo-notifications` (brings `expo-application`, `badgin`)                                              | 0.32.17 (`~0.32.17`)              | `expo-notifications`                                                                                                                                | none (UserNotifications needs no key)                                                                                                                                                                                                           |
 | Copy code                                       | `expo-clipboard`                                                                                        | 8.0.8 (`~8.0.8`)                  | none                                                                                                                                                | none                                                                                                                                                                                                                                            |
@@ -42,6 +43,9 @@ native build, so modules are added in batches, each with its row here.
 | The store's age signal (PRD-003 US-309)         | `expo-age-range`                                                                                        | 0.2.1 (exact)                     | none; `app.json` carries the `com.apple.developer.declared-age-range` entitlement                                                                   | DeclaredAgeRange (iOS 26 SDK; asked only on iOS 26 and later): no usage key, the entitlement                                                                                                                                                    |
 | Home-screen widgets on iPhone (PRD-003 US-308)  | `@bacons/apple-targets`                                                                                 | 4.0.7 (exact)                     | `@bacons/apple-targets` (links `targets/widget`, a WidgetKit extension)                                                                             | WidgetKit (the `ExtensionStorage` module and the extension): no usage key; the App Group entitlement                                                                                                                                            |
 | Home-screen widgets on Android (PRD-003 US-308) | `react-native-android-widget`                                                                           | 0.26.1 (exact)                    | `react-native-android-widget` (the two widgets)                                                                                                     | none (Android only)                                                                                                                                                                                                                             |
+| A voice in the player (PRD-009)                 | `expo-speech`                                                                                           | 14.0.8 (`~14.0.8`)                | none                                                                                                                                                | none (AVFAudio's `AVSpeechSynthesizer` needs no key)                                                                                                                                                                                            |
+| The link to the Apple Watch (PRD-009)           | `react-native-watch-connectivity`                                                                       | 3.0.1 (exact)                     | none                                                                                                                                                | none (WatchConnectivity needs no key)                                                                                                                                                                                                           |
+| The Apple Watch app and its face (PRD-009)      | `@bacons/apple-targets`, as above                                                                       | 4.0.7 (exact)                     | `@bacons/apple-targets` (`targets/watch`, `targets/watch-widgets`) and `./plugins/with-watch-core`                                                  | HealthKit, in the watch app: its own two sentences in `targets/watch/Info.plist`                                                                                                                                                                |
 
 ## Clerk's native module
 
@@ -200,6 +204,80 @@ anything of another member beyond the count and the crown holder's name. Sign ou
 session, delete all and leaving a group take it away and redraw ("Open Fourteen"). The widgets
 make no call of their own and hold no sign-in.
 
+## PRD-009's native batch
+
+One fingerprint change, made before the features that use it: a voice in the player, the link to the
+watch, the Apple Watch app and its face (the next section), and the iPad. Every screen in it is empty.
+
+- **`expo-speech` 14.0.8** (the SDK 54 version): the phone's own voice says the words
+  (`AVSpeechSynthesizer` on iOS, the system's text to speech on Android). It speaks and never listens,
+  so there is no microphone, no usage key and no permission. Its Android manifest adds one `<queries>`
+  entry, to find the speech engine. No config plugin.
+- **`react-native-watch-connectivity` 3.0.1**, exact: Apple's WatchConnectivity for the iPhone's
+  side. iOS only: its Android half is an empty module. No config plugin, no usage key, no
+  privacy manifest. What it does with the app closed, and how big a message may be, is under
+  [Apple Watch](#apple-watch).
+- **iPad:** `ios.supportsTablet` is `true`. `orientation` stays `portrait`, which holds the iPhone
+  upright; Expo then gives the iPad all four ways up (`UISupportedInterfaceOrientations~ipad`), which
+  Apple asks of an app that shares the screen. `UIRequiresFullScreen` stays false. An iPad now installs
+  the iPad app, no longer the iPhone's in a frame, and Apple does not let an app that has supported the
+  iPad stop.
+- **Health sentences:** `NSHealthUpdateUsageDescription` is no longer a notice: the watch app saves the
+  workouts done with it. The phone still asks only to read. `NSHealthShareUsageDescription` says "this
+  device" where it said "this phone", because an iPad reads Apple Health too.
+
+## Apple Watch
+
+Two targets beside the iPhone's widget extension, linked by `@bacons/apple-targets` at prebuild:
+
+| Folder                  | What it is                                   | Id                                           | Entitlements                                              |
+| ----------------------- | -------------------------------------------- | -------------------------------------------- | --------------------------------------------------------- |
+| `targets/watch`         | the watch app (SwiftUI), inside the iPhone's | `com.automatos.fourteen.watchkitapp`         | HealthKit; App Group `group.com.automatos.fourteen.watch` |
+| `targets/watch-widgets` | the face and Smart Stack, inside the watch's | `com.automatos.fourteen.watchkitapp.widgets` | the same App Group                                        |
+
+- **The App Group is the watch's own.** An App Group never crosses between two devices, so nothing in
+  it reaches the iPhone. What crosses goes through WatchConnectivity.
+- **Lowest version:** watchOS 10, which goes with iOS 17.
+- **Background modes**, the watch app's only: `workout-processing` (`WKBackgroundModes`) keeps a workout
+  running with the wrist down, and `audio` (`UIBackgroundModes`: a watch has no other key for it) lets
+  its voice and taps through then. The iPhone app has none.
+- **The order of the targets matters.** `app.json` gives the plugin
+  `match: "{widget,watch-widgets,watch}"`. The last folder is made first, and the face goes inside the
+  watch app only when the watch app is already there; otherwise it lands in the iPhone app. A new folder
+  under `targets/` is added to that list, before `watch` (`watch-targets.test.ts`).
+- **`targets/watch/Core`** is a Swift package: the watch's logic with no screen, sensor or link in it,
+  tested by `swift test` on Linux (`native-compile.yml`, job `watch-core`). Its sources are compiled into
+  the watch app itself, so the app never writes `import FourteenCore`. `./plugins/with-watch-core` keeps
+  its `Package.swift` and `Tests/` out of the app.
+- **Versions.** Apple refuses a watch app whose version or build number is not the iPhone app's.
+  Prebuild writes `app.json`'s version on every target, and the cloud builder writes the build number
+  into each target's Info.plist. `native-compile.yml` does the same with a made-up number, and
+  `scripts/check-watch-app.mjs` reads it back from all four bundles, with their ids and where they sit.
+- **Usage keys and privacy manifests.** The watch app is its own bundle: its Health sentences are in
+  `targets/watch/Info.plist` and each target has its own `PrivacyInfo.xcprivacy` (no tracking, nothing
+  collected, `UserDefaults` 1C8F.1 for the App Group). `scan-ipa.mjs` reads one app at a time, so it is
+  run on the watch app too ([release/README.md](release/README.md)).
+- **Pictures.** `.github/workflows/watch-pictures.yml` opens the watch app in a simulator at 40 mm and
+  49 mm and keeps the pictures for a week. By hand only: Run workflow, or the label `watch-pictures`.
+
+**The link with the iPhone app closed.** Read in `react-native-watch-connectivity` 3.0.1's
+`ios/WatchConnectivity.mm` and Apple's WCSession pages, not yet seen on a device:
+
+- A live message (`sendMessage`) from the watch wakes the iPhone app in the background. One from the
+  iPhone does not wake the watch app.
+- What is queued (`transferUserInfo`, `transferFile`, the application context) waits and arrives the next
+  time the app runs.
+- The library opens the session when its module is made, and holds what arrives until JavaScript listens
+  (up to 1,000 events). The module is made when it is first imported, so the import belongs at the app's
+  entry, not on a screen.
+- That hold is in memory only. If iOS ends the app before JavaScript has kept an item, it is gone, so
+  anything that must not be lost carries an id and is sent again until the other side says it has it.
+- A received file is kept under its own name: two with one name overwrite.
+
+**How big.** Apple gives no figure, only the error `payloadTooLarge`. Developers have measured 65,536
+bytes for a message and for `transferUserInfo`, and 262,144 for the application context. Stay far below, check the
+size before sending, and send anything large as a file.
+
 ## What is not installed
 
 - `react-native-webview`: never, not even transitively.
@@ -223,7 +301,8 @@ make no call of their own and hold no sign-in.
 | `react-native-health-connect`        | none                                                                                                                                                                                                                                                                             | the permissions rationale filter and the usage alias                                                                                                                                                         |
 | `expo-notifications`                 | `icon: ./assets/brand/notification-icon.png`, `color: #FF5F1F`                                                                                                                                                                                                                   | the daily question; adds `aps-environment`; Android's small icon, a white silhouette of the mark (assets/brand/SOURCES.md)                                                                                   |
 | `expo-image-picker`                  | `cameraPermission` and `microphonePermission`: `app.json`'s own camera words and microphone notice                                                                                                                                                                               | the camera (US-209); see [Photos](#photos-us-209)                                                                                                                                                            |
-| `@bacons/apple-targets`              | none (each `targets/*/expo-target.config.js` is the target's own)                                                                                                                                                                                                                | the iPhone's widget extension, `targets/widget` (US-308); see [PRD-003's native batch](#prd-003s-native-batch)                                                                                               |
+| `./plugins/with-watch-core`          | none                                                                                                                                                                                                                                                                             | keeps the watch's Core package manifest and tests out of the watch app; listed before `@bacons/apple-targets` because a plugin listed earlier runs later; see [Apple Watch](#apple-watch)                    |
+| `@bacons/apple-targets`              | `match: "{widget,watch-widgets,watch}"`, the order they are made in, last first (each `targets/*/expo-target.config.js` is the target's own)                                                                                                                                     | the iPhone's widget extension, `targets/widget` (US-308), and the watch app and its face; see [PRD-003's native batch](#prd-003s-native-batch)                                                               |
 | `react-native-android-widget`        | `widgets`: `FourteenWeek` and `FourteenPint`, their names and descriptions from `src/widgets/strings.ts`, sizes, and a 30-minute update for the week                                                                                                                             | the Android widgets (US-308)                                                                                                                                                                                 |
 | `./plugins/with-gradle-memory`       | none                                                                                                                                                                                                                                                                             | [Gradle memory](#gradle-memory)                                                                                                                                                                              |
 
@@ -251,7 +330,8 @@ App Store processing bounces a binary that references a privacy framework withou
 `NS…UsageDescription` (ITMS-90683), even when the app never asks. So every key a bundled module
 references is in `ios.infoPlist`. Fourteen asks for two permissions, to read Apple Health
 (`NSHealthShareUsageDescription`: what is read and why) and the camera when the person chooses to
-take a photo (`NSCameraUsageDescription`, US-209); every other key is a notice: "Fourteen does not
+take a photo (`NSCameraUsageDescription`, US-209). Its watch app also saves the workouts done with it
+(`NSHealthUpdateUsageDescription`, PRD-009). Every other key is a notice: "Fourteen does not
 …; a bundled library references it, so Apple requires this notice; the app never asks for access." `docs/release/ios-usage-keys.json` holds the same keys as data, and
 `scripts/release/usage-symbols.json` the classes the IPA scan looks for.
 
@@ -264,7 +344,7 @@ take a photo (`NSCameraUsageDescription`, US-209); every other key is a notice: 
 | LocalAuthentication: `LAContext`        | `expo-secure-store`                                                                | `NSFaceIDUsageDescription`          | does not: notice                                                                                                                                                                                                                |
 | CoreMotion: `CMMotionManager`           | `react-native-reanimated` (only `useAnimatedSensor`, never called)                 | `NSMotionUsageDescription`          | does not: notice                                                                                                                                                                                                                |
 | HealthKit: `HKHealthStore`              | `@kingstinct/react-native-healthkit` (`@react-native-healthkit/core`)              | `NSHealthShareUsageDescription`     | reads workouts, and weight when it is on; steps, a session's distance, sleep and resting heart rate, each when allowed, shown to the person only (US-210), their week's averages to a coach only if the person lets it (US-305) |
-| HealthKit: `HKHealthStore` (writing)    | the same                                                                           | `NSHealthUpdateUsageDescription`    | does not write: notice                                                                                                                                                                                                          |
+| HealthKit: `HKHealthStore` (writing)    | the same                                                                           | `NSHealthUpdateUsageDescription`    | the watch app saves the workouts done with it (PRD-009); the phone does not write                                                                                                                                               |
 
 Checked and referenced by no bundled module, so there is no key (a notice would be untrue);
 `app-config.test.ts` asserts each is absent:
@@ -291,6 +371,10 @@ which takes an entitlement and no usage string, and the widget extension and `Ex
 reference WidgetKit (and the extension links ActivityKit and AppIntents, the plugin's defaults for
 a widget), none of which has one. Checked 16 Dec 2026 with the same `grep` over their iOS sources
 and `targets/widget`.
+
+PRD-009's batch adds none: `expo-speech` references `AVSpeechSynthesizer` and
+`react-native-watch-connectivity` `WCSession`, and neither has a usage string. Checked 22 Dec 2026 with
+the same `grep` over their iOS sources.
 
 Not checkable here, because `pod install` fetches them as binaries: MMKVCore and hermes-engine.
 Google Sign-In is no longer installed (`@clerk/expo`'s module is not linked on iOS). Before the
@@ -357,7 +441,8 @@ shares with its widget extension (`src/widgets/shelf.ts`, through `@bacons/apple
 `ExtensionStorage`, which ships no privacy manifest). It is listed with its file and reason in
 `src/release/__tests__/settings/app-config.ts` (`OWN_ACCESSED_API_REASONS`). The widget extension
 is its own bundle with its own manifest, `targets/widget/PrivacyInfo.xcprivacy`: no tracking,
-nothing collected, `UserDefaults` 1C8F.1 (it reads the same App Group).
+nothing collected, `UserDefaults` 1C8F.1 (it reads the same App Group). The watch app and its face have
+one each that says the same (`targets/watch`, `targets/watch-widgets`).
 
 `app-privacy.test.ts` re-reads every `PrivacyInfo.xcprivacy` under `node_modules` and fails when the
 declared reasons are not exactly this union and the app's own, so a dependency bump that adds a
@@ -415,7 +500,7 @@ needs no `READ_MEDIA_*` or storage permission.
 iOS `deploymentTarget` is `17.0`, the app's and its widget extension's (SwiftUI's
 `containerBackground` for widgets is iOS 17; it was first raised for `@clerk/expo`'s
 `ClerkExpo.podspec`, which is no longer linked); passkeys need iOS 16 at
-run time. Android `compileSdkVersion` is 36, `buildToolsVersion` 36.0.0 and `targetSdkVersion` 36:
+run time. The watch app and its face need watchOS 10. Android `compileSdkVersion` is 36, `buildToolsVersion` 36.0.0 and `targetSdkVersion` 36:
 React Native 0.81.5's own levels, and the most any Android library here asks for (Health Connect's
 client and Clerk's `navigation3` ask 36). The template compiles against 37; an EAS worker cannot: its
 SDK manager installs that platform as `android-37.0`, and React Native 0.81.5's Android Gradle plugin
@@ -445,7 +530,8 @@ installed versions:
   and React Native's rules keep the annotations), `react-native-gesture-handler`,
   `react-native-screens`, `react-native-safe-area-context`, `react-native-view-shot`,
   `react-native-android-widget` (its providers are in the manifest, which keeps their names),
-  `expo-age-range`, `@clerk/expo-passkeys`, `expo-secure-store`, `expo-image-manipulator` and
+  `expo-age-range`, `react-native-watch-connectivity` (an empty module on Android), `expo-speech` (an
+  Expo module, which `expo-modules-core`'s rules keep), `@clerk/expo-passkeys`, `expo-secure-store`, `expo-image-manipulator` and
   `expo-image-picker` (its one use of reflection styles the crop screen, which the app never opens).
 - **One rule of ours, `extraProguardRules`:** `-keep class expo.modules.notifications.** { *; }`.
   `expo-notifications` keeps what it has scheduled with Java serialization, which finds classes and
