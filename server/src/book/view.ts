@@ -12,6 +12,7 @@ import type { GroupAsk } from '../routes/which-group.js';
 import { REPORT_WORDS_MAX } from '../safety/reports-store.js';
 import { textsOf, type Content } from './content.js';
 import type { RecipePicture, WorkoutPicture } from './picture-schemas.js';
+import { pictureIn, type PictureFinder } from './pictures-of.js';
 import type { BookItem, Writer } from './store.js';
 
 export type BookItemView = Readonly<{
@@ -21,7 +22,7 @@ export type BookItemView = Readonly<{
   shared: boolean;
   addedBy: MemberRef | null;
   createdAt: string;
-  /** Its picture (docs/api.md, "The book"): null until it is built (PRD-009). */
+  /** Its picture (docs/api.md, "The book"), or null. */
   picture: RecipePicture | WorkoutPicture | null;
   /** The person's own items: the groups each is shared in. */
   sharedIn?: readonly string[];
@@ -32,12 +33,12 @@ export type GroupBook = Readonly<{ reader: Reader; items: readonly BookItem[] }>
 export type BookDeps = Pick<AppDeps, 'chat' | 'coaches' | 'groups' | 'now' | 'safety'>;
 
 /** One of the person's own items: as any item, with the groups it is shared in. */
-export function mineViewOf(item: BookItem, roster: Roster | null): BookItemView {
-  return { ...itemViewOf(item, roster), sharedIn: item.sharedIn };
+export function mineViewOf(item: BookItem, roster: Roster | null, pictures: PictureFinder): BookItemView {
+  return { ...itemViewOf(item, roster, pictures), sharedIn: item.sharedIn };
 }
 
 /** An item as the app reads it; `addedBy` is named from the group's roster, when there is one. */
-export function itemViewOf(item: BookItem, roster: Roster | null): BookItemView {
+export function itemViewOf(item: BookItem, roster: Roster | null, pictures: PictureFinder): BookItemView {
   const shared = item.sharedMemberId !== null;
   return {
     id: item.id,
@@ -46,7 +47,7 @@ export function itemViewOf(item: BookItem, roster: Roster | null): BookItemView 
     shared,
     addedBy: shared && roster !== null ? roster.member(item.sharedMemberId) : null,
     createdAt: item.createdAt.toISOString(),
-    picture: null,
+    picture: pictureIn(pictures, item.content),
   };
 }
 

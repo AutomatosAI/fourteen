@@ -1,6 +1,6 @@
 // PRD-009's contract, held to the examples the app's tests read too (server/contract/*.json): every
 // answer in them is one the server's schemas allow, every good body is taken and every bad one is
-// refused, and each route not built yet answers 503 not_ready behind the consent gate.
+// refused, and no route it names is left saying it is not built.
 
 import { readFileSync } from 'node:fs';
 
@@ -92,21 +92,28 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-/** The routes the contract names that nothing answers yet: each leaves this list as it is built. */
-const NOT_BUILT = readManifest().filter(({ path }) => path.startsWith('/v1/book/library/pictures'));
+/** Every route these three parts add: rooms, a group's dinners and the recipe pictures. */
+const ADDED = readManifest().filter(({ path }) =>
+  ['/v1/together', '/v1/groups/current/dinners', '/v1/book/library/pictures'].some((start) => path.startsWith(start)),
+);
 
-describe('what is not built yet', () => {
-  it('answers 503 not_ready on every route', async () => {
+describe('every route the contract names is built', () => {
+  it('none answers 503 not_ready, and neither does a report of a room or of a group’s dinners', async () => {
     const h = await harness(db);
     const { sam } = await seasonGroup(h);
-    expect(NOT_BUILT).toHaveLength(1);
-    for (const { method, path } of NOT_BUILT) {
+    expect(ADDED).toHaveLength(14);
+    for (const { method, path } of ADDED) {
       const answer = await h.request({ method, url: filled(path, 'x'), headers: sam.headers });
-      expect([path, answer.statusCode, errorOf(answer).code]).toEqual([path, 503, 'not_ready']);
+      expect([path, answer.statusCode < 500], answer.body).toEqual([path, true]);
+    }
+    const id = '5b0f2c1e-0000-4000-8000-000000000010';
+    for (const type of ['together', 'dinners']) {
+      expect(errorOf(await report(h, sam, { target: { type, id }, reason: 'offensive' })).code).toBe('item_not_found');
+      expect(errorOf(await report(h, sam, { target: { type, id: 'x' }, reason: 'offensive' })).code).toBe('invalid_request');
     }
   });
 
-  it('says so with null in Today', async () => {
+  it('Today says null while there is no room and no dinner', async () => {
     const h = await harness(db);
     const { sam } = await seasonGroup(h);
     expect((await h.request({ method: 'GET', url: '/v1/today', headers: sam.headers })).json()).toMatchObject({ together: null, dinnerTonight: null });

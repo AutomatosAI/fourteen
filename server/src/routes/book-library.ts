@@ -12,11 +12,12 @@ import type { Request, Response } from 'express';
 
 import { libraryId } from '../book/library-store.js';
 import { foodIdsOf, libraryItemViewOf, libraryViewOf } from '../book/library-view.js';
+import { pictureFinder, type PictureDeps } from '../book/pictures-of.js';
 import type { FoodValues } from '../catalogue/client.js';
 import type { AppDeps } from '../deps.js';
 import { libraryItemNotFound } from '../http/failure.js';
 
-type Deps = Pick<AppDeps, 'chat' | 'catalogue'>;
+type Deps = PictureDeps & Pick<AppDeps, 'catalogue'>;
 
 /** A food's values count however long ago they were read: a job reads them again
  * (catalogue/library-foods.ts). */
@@ -27,7 +28,8 @@ export function getBookLibrary(deps: Deps) {
   return async (_req: Request, res: Response): Promise<void> => {
     const items = await deps.chat.bookLibrary.all();
     const values = deps.catalogue.client === null ? NO_VALUES : await deps.catalogue.store.kept(foodIdsOf(items), ANY_TIME);
-    res.status(200).json(libraryViewOf(items, values));
+    const pictures = await pictureFinder(deps, items.map((item) => item.content), items);
+    res.status(200).json(libraryViewOf(items, values, pictures));
   };
 }
 
@@ -36,6 +38,7 @@ export function getBookLibraryItem(deps: Deps) {
     const id = libraryId.safeParse(req.params.id);
     const item = id.success ? await deps.chat.bookLibrary.one(id.data) : null;
     if (item === null) throw libraryItemNotFound();
-    res.status(200).json({ item: libraryItemViewOf(item) });
+    const pictures = await pictureFinder(deps, [item.content], [item]);
+    res.status(200).json({ item: libraryItemViewOf(item, pictures) });
   };
 }

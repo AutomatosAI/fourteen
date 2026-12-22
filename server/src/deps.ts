@@ -7,6 +7,7 @@ import type { Catalogue } from './catalogue/client.js';
 import type { FoodStore } from './catalogue/store.js';
 import type { LibraryCopy } from './library/client.js';
 import type { LibraryStore } from './library/store.js';
+import type { RecipePictures } from './book/pictures.js';
 import type { ChatStores } from './chat/stores.js';
 import type { Clerk } from './clerk/index.js';
 import type { ConsentStore } from './consent/store.js';
@@ -68,6 +69,8 @@ export type AppDeps = Readonly<{
   usage: Readonly<{ marks: MarksStore; totals: TotalsStore }>;
   /** Pictures of the moves: the list read by eye, the copy kept, and wger, where they come from (moves/). */
   moves: Readonly<{ list: readonly ListedMove[]; store: MoveStore; wger: Wger }>;
+  /** The library's recipe pictures, read from the image once at the start (book/pictures.ts). */
+  recipePictures: RecipePictures;
   /** The food catalogue (PRD-005 US-506): the foods' values kept, and the copy they are read from,
    * null while CATALOGUE_URL is not set (catalogue/). */
   catalogue: Readonly<{ store: FoodStore; client: Catalogue | null }>;
