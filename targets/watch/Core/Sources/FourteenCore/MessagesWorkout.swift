@@ -80,16 +80,16 @@ struct Player: Codable, Equatable {
   let type: CheckInType
   let workout: Workout
   let startedAt: Moment
-  let touchedAt: Moment
+  var touchedAt: Moment
   /** The step now; past the last once finished. */
-  let index: Int
+  var index: Int
   /** When the step's clock began; nil for a move in reps. */
   @Nullable var clock: Moment?
   @Nullable var pausedAt: Moment?
-  let pausedMs: Moment
+  var pausedMs: Moment
   @Nullable var finishedAt: Moment?
   /** The moves skipped, by their step. */
-  let skipped: [Int]
+  var skipped: [Int]
   @Nullable var programme: ProgrammeSession?
 
   var fits: Bool {

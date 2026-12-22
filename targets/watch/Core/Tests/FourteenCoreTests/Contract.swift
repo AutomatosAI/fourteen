@@ -137,11 +137,11 @@ enum Contract {
   }
 
   /** targets/watch/Core/Tests/FourteenCoreTests/Contract.swift is six folders down from the top. */
-  private static func file<Shape: Decodable>(_ name: String) throws -> Shape {
+  static func file<Shape: Decodable>(_ name: String, in folder: String = "contract") throws -> Shape {
     let top = (0..<6).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
       url.deletingLastPathComponent()
     }
-    let url = top.appendingPathComponent("src/watch/contract").appendingPathComponent(name)
+    let url = top.appendingPathComponent("src/watch/\(folder)").appendingPathComponent(name)
     return try JSONDecoder().decode(Shape.self, from: Data(contentsOf: url))
   }
 }
