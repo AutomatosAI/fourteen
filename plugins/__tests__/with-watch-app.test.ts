@@ -147,12 +147,14 @@ describe('the Xcode project', () => {
     expect(left).toContain('PrivacyInfo.xcprivacy,');
   });
 
-  it('gives all three targets the app’s version and its build number', () => {
+  // Xcode takes CURRENT_PROJECT_VERSION over the Info.plist's number wherever it is set, and the cloud
+  // builder writes only the Info.plist: the watch app would stay at 1, which Apple refuses.
+  it('gives all three targets the app’s version, and leaves the build number to their Info.plist', () => {
     const settings = blocks(project, 'XCBuildConfiguration', 'com.automatos.fourteen');
     expect(settings).toHaveLength(6);
     for (const block of settings) {
       expect(block).toContain(`MARKETING_VERSION = ${expo.version};`);
-      expect(block).toContain('CURRENT_PROJECT_VERSION = 1;');
+      expect(block).not.toContain('CURRENT_PROJECT_VERSION');
     }
   });
 });

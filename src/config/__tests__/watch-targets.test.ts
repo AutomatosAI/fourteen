@@ -90,9 +90,10 @@ describe('the watch app’s Info.plist', () => {
     expect(writes).toBe(expo.ios.infoPlist.NSHealthUpdateUsageDescription);
   });
 
-  it('writes no version: the build sets it, the same as the iPhone app’s', () => {
-    for (const folder of ['watch', 'watch-widgets']) {
-      expect(plist(folder)).not.toContain('CFBundleVersion');
+  // The cloud builder writes the real number over it; with-watch-app keeps Xcode from writing its own.
+  it('holds a build number to be replaced, and no version: prebuild sets app.json’s', () => {
+    for (const folder of ['widget', 'watch', 'watch-widgets']) {
+      expect(strings(after(plist(folder), 'CFBundleVersion'))).toEqual(['1']);
       expect(plist(folder)).not.toContain('CFBundleShortVersionString');
     }
   });
