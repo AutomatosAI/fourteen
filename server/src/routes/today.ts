@@ -28,7 +28,7 @@ import { personOf } from '../http/consent-gate.js';
 import { invalidRequest, noGroup } from '../http/failure.js';
 import { seasonBefore } from '../groups/current-season.js';
 import { sharingOf } from '../groups/sharing.js';
-import type { DinnerTonight } from '../dinners/shared-schemas.js';
+import { dinnerTonightOf } from '../dinners/group-today.js';
 import type { GroupState, Season } from '../groups/store.js';
 import type { Person } from '../people/store.js';
 import { activityBoardOf } from '../activity/board.js';
@@ -111,9 +111,9 @@ export async function todayAnswerOf(deps: TodayDeps, person: Person, ask: GroupA
     plans: own.plans,
     trainingNow: await trainingNowOf(deps, state, viewer, input.now),
     bigNight: await bigNightOf(deps, person, today),
-    // PRD-009: neither is built yet, so both say there is none
+    // PRD-009: training together is not built yet, so it says there is none
     together: null satisfies TogetherToday | null,
-    dinnerTonight: null satisfies DinnerTonight | null,
+    dinnerTonight: await dinnerTonightOf(deps, state, viewer, today),
   };
 }
 
