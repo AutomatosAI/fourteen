@@ -123,6 +123,23 @@
       "reason": "The notification permission is read before it is asked for and again after, and a refusal is an answer the app shows. The scanner looks for a function named explainPermission.",
       "reviewed_by": "Automatos AI, confirmed by merging the pull request",
       "checked_on": "2026-12-22"
+    },
+    {
+      "finding_id": "RN-OTA-UNDECLARED",
+      "severity": "high",
+      "proof": [
+        {
+          "file": "docs/release/review-access.md",
+          "text": "Updates: JavaScript updates come over the air through Expo. They never change what the app is for."
+        },
+        {
+          "file": "docs/release/review-access.md",
+          "text": "App updates: JavaScript updates come over the air through Expo; they fix and improve what is here and never change what the app is for."
+        }
+      ],
+      "reason": "True, and declared: the app takes JavaScript updates through expo-updates, and the notes each store's reviewer reads say so, and that an update never changes what the app is for. The scanner reads only what ships, where those notes are not.",
+      "reviewed_by": "Automatos AI, confirmed by merging the pull request",
+      "checked_on": "2026-12-22"
     }
   ]
 }
