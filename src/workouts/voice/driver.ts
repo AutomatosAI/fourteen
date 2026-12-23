@@ -14,8 +14,12 @@ export type How = Readonly<{ as: SpeakAs; writer: Writer }>;
 
 export type VoiceDriver = Readonly<{
   observe: (seen: Seen, how: How) => void;
-  /** Off the screen or in the background: quiet now, and the step is said again on return. */
+  /**
+   * Off the screen or in the background: quiet now, and nothing more until back(), so a tick
+   * already on its way says nothing. The step is said again then.
+   */
   away: () => void;
+  back: () => void;
   /** The voice is off, silenced or its player gone: quiet now, and afresh when it is back. */
   off: () => void;
 }>;
@@ -26,6 +30,7 @@ export function createVoiceDriver(
   told: Set<number>,
 ): VoiceDriver {
   let last: Seen | null = null;
+  let gone = false;
 
   function lineOf(cue: Cue, workout: number, writer: Writer): Line {
     const { kind, text, due } = cue;
@@ -36,6 +41,7 @@ export function createVoiceDriver(
 
   return Object.freeze({
     observe: (seen: Seen, { as, writer }: How) => {
+      if (gone) return;
       const { cut, lines } = cuesFor(last, seen);
       last = seen;
       if (cut) speaker.stop();
@@ -46,8 +52,12 @@ export function createVoiceDriver(
       );
     },
     away: () => {
+      gone = true;
       speaker.stop();
       if (last !== null) last = { ...last, away: true };
+    },
+    back: () => {
+      gone = false;
     },
     off: () => {
       speaker.stop();

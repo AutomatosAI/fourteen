@@ -56,6 +56,10 @@ describe('stopping in the middle of a word', () => {
     log.length = 0;
     driver.away();
     expect(log).toEqual(['stop']);
+    // a tick already on its way as the app goes: nothing is said from off the screen
+    driver.observe(seen(started(), START + 200), byNobody);
+    expect(log).toEqual(['stop']);
+    driver.back();
     driver.observe(seen(started(), START + 300_000), byNobody);
     expect(log).toEqual(['stop', 'stop', 'say Squats. 12.']);
   });

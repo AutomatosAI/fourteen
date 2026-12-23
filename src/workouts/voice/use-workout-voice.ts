@@ -47,6 +47,13 @@ function useDriver(): VoiceDriver {
   return driver;
 }
 
+/** In front or not, the driver told the moment it changes. */
+function useFront(driver: VoiceDriver): boolean {
+  const gone = useCallback(() => driver.away(), [driver]);
+  const back = useCallback(() => driver.back(), [driver]);
+  return useInFront(gone, back);
+}
+
 const finishedIn = (room: PlayerRoom | null): readonly Finished[] | null =>
   room === null
     ? null
@@ -93,7 +100,7 @@ export function useWorkoutVoice(player: Player | null, room: PlayerRoom | null):
   const { voice, rate } = useVoiceSetting();
   const wanted = on && !watch && player !== null;
   const driver = useDriver();
-  const front = useInFront(useCallback(() => driver.away(), [driver]));
+  const front = useFront(driver);
   const as = useSpeakAs(wanted, voice, rate);
   const writer = useWriter(player, room);
   useWatching({

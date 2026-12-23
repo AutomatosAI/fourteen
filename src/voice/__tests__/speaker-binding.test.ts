@@ -19,6 +19,8 @@ vi.mock('react-native', () => ({ Platform: native.platform }));
 const { speaker } = await import('../speaker');
 
 const SRC = path.join(__dirname, '..', '..');
+/** Reading every source file outgrows vitest's 5 s on a busy machine, as the release audits do. */
+const WHOLE_TREE_MS = 30_000;
 
 function sources(folder: string): readonly string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
@@ -45,7 +47,7 @@ describe('the phone’s voice', () => {
     expect(native.speech.stop).toHaveBeenCalledTimes(1);
   });
 
-  it('is imported by one file, and nothing listens', () => {
+  it('is imported by one file, and nothing listens', { timeout: WHOLE_TREE_MS }, () => {
     const importing = sources(SRC).filter((file) =>
       /from 'expo-speech'/.test(readFileSync(file, 'utf8')),
     );

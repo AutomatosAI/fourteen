@@ -25,7 +25,8 @@ describe('the voice on the screens', () => {
     expect(front).toContain('if (state !== ACTIVE) gone();');
     const hook = src('workouts/voice/use-workout-voice.ts');
     expect(hook).toContain('useEffect(() => () => driver.off(), [driver]);');
-    expect(hook).toContain('useInFront(useCallback(() => driver.away(), [driver]))');
+    expect(hook).toContain('const gone = useCallback(() => driver.away(), [driver]);');
+    expect(hook).toContain('return useInFront(gone, back);');
   });
 
   it('is off with a screen reader on and while the watch speaks', () => {
