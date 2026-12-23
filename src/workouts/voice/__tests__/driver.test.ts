@@ -1,0 +1,116 @@
+// The voice between the player and the speaker (PRD-009 US-905): what stops it mid-word, and the
+// once-only line about a workout an AI wrote.
+
+import { describe, expect, it } from 'vitest';
+
+import type { Line, SpeakAs } from '../../../voice/speaker-core';
+import type { Seen } from '../cues';
+import { createVoiceDriver } from '../driver';
+import { act, PLANK_AT, planking, REST_AT, resting, START, started } from './fixtures';
+import type { Player } from '../../player';
+
+const AS: SpeakAs = { language: 'en-GB', rate: 1 };
+const NOTICE = 'Trainer, an AI, wrote this workout. This is your phone’s voice.';
+
+function setUp(told: Set<number> = new Set()) {
+  const said: Line[] = [];
+  const log: string[] = [];
+  const driver = createVoiceDriver(
+    {
+      say: (lines) => {
+        said.push(...lines);
+        log.push(...lines.map((line) => `say ${line.text}`));
+      },
+      stop: () => log.push('stop'),
+    },
+    told,
+  );
+  return { driver, said, log, told };
+}
+
+const seen = (player: Player, at: number): Seen => ({ player, at, finished: null });
+const byNobody = { as: AS, writer: null } as const;
+const byTrainer = { as: AS, writer: 'trainer' } as const;
+
+describe('stopping in the middle of a word', () => {
+  it('stops on a pause, a skip and a finish before anything else is said', () => {
+    const { driver, log } = setUp();
+    driver.observe(seen(planking(), PLANK_AT), byNobody);
+    log.length = 0;
+    const paused = act(planking(), { type: 'pause', now: PLANK_AT + 1_000 });
+    driver.observe(seen(paused, PLANK_AT + 1_000), byNobody);
+    expect(log).toEqual(['stop']);
+    log.length = 0;
+    const skipped = act(planking(), { type: 'skip', now: PLANK_AT + 2_000, step: 2 });
+    driver.observe(seen(skipped, PLANK_AT + 2_000), byNobody);
+    expect(log).toEqual(['stop', 'say March on the spot. 20 seconds.']);
+    log.length = 0;
+    const finished = act(skipped, { type: 'finish', now: PLANK_AT + 3_000 });
+    driver.observe(seen(finished, PLANK_AT + 3_000), byNobody);
+    expect(log).toEqual(['stop']);
+  });
+
+  it('stops when the person goes away, and says the step now when they are back', () => {
+    const { driver, log } = setUp();
+    driver.observe(seen(started(), START), byNobody);
+    log.length = 0;
+    driver.away();
+    expect(log).toEqual(['stop']);
+    // a tick already on its way as the app goes: nothing is said from off the screen
+    driver.observe(seen(started(), START + 200), byNobody);
+    expect(log).toEqual(['stop']);
+    driver.back();
+    driver.observe(seen(started(), START + 300_000), byNobody);
+    expect(log).toEqual(['stop', 'stop', 'say Squats. 12.']);
+  });
+
+  it('stops when the voice is turned off, and begins afresh when it is on again', () => {
+    const { driver, log } = setUp();
+    driver.observe(seen(resting(), REST_AT), byNobody);
+    driver.off();
+    log.length = 0;
+    driver.observe(seen(resting(), REST_AT + 10_000), byNobody);
+    expect(log).toEqual(['stop', 'say Rest. 20 seconds left. Next, Plank.']);
+  });
+});
+
+describe('a workout an AI wrote', () => {
+  it('says so with the first words, and only until it has been heard once', () => {
+    const { driver, said } = setUp();
+    driver.observe(seen(started(), START), byTrainer);
+    expect(said.map((line) => line.text)).toEqual([`${NOTICE} Squats. 12.`]);
+    said[0]?.said?.();
+    driver.observe(seen(resting(), REST_AT), byTrainer);
+    expect(said.at(-1)?.text).toBe('Rest. 30 seconds. Next, Plank.');
+  });
+
+  it('says it again with the next step when it was cut off', () => {
+    const { driver, said } = setUp();
+    driver.observe(seen(started(), START), byTrainer);
+    driver.observe(seen(resting(), REST_AT), byTrainer);
+    expect(said.at(-1)?.text).toBe(`${NOTICE} Rest. 30 seconds. Next, Plank.`);
+  });
+
+  it('is not said again when the player is left and come back to', () => {
+    const told = new Set<number>();
+    const first = setUp(told);
+    first.driver.observe(seen(started(), START), byTrainer);
+    first.said[0]?.said?.();
+    const second = setUp(told);
+    second.driver.observe(seen(started(), START + 5_000), byTrainer);
+    expect(second.said.map((line) => line.text)).toEqual(['Squats. 12.']);
+  });
+
+  it('is said once more for another workout', () => {
+    const { driver, said } = setUp(new Set([START]));
+    const other = { ...started(), startedAt: START + 1 };
+    driver.observe(seen(other, START + 1), byTrainer);
+    expect(said[0]?.text).toBe(`${NOTICE} Squats. 12.`);
+  });
+
+  it('says nothing of an AI for one that came with the app', () => {
+    const { driver, said } = setUp();
+    driver.observe(seen(started(), START), byNobody);
+    expect(said.map((line) => line.text)).toEqual(['Squats. 12.']);
+  });
+});

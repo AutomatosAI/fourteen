@@ -22,6 +22,7 @@ import { WatchClearedLine } from '../watch/WatchWords';
 import { DeleteAllRow, PrivacySection } from './DataRows';
 import { ReminderSection } from '../reminders/ReminderSection';
 import { Header, Screen, Section } from '../ui';
+import { VoiceSection } from '../voice/settings/VoiceSection';
 import { AppearanceSection } from './AppearanceSection';
 import { SETTINGS_COPY } from './strings';
 
@@ -33,6 +34,7 @@ export function SettingsScreen() {
       <View style={{ gap: spacing.space6, padding: spacing.space4 }}>
         <AppearanceSection />
         <ReminderSection />
+        <VoiceSection />
         <HealthSection />
         <FiguresSection />
         <PrivacySection />
