@@ -231,7 +231,7 @@ describe('leaving one of several groups', () => {
 });
 
 describe('a block', () => {
-  it('takes the member’s items, plans and cheers off what the phone holds', async () => {
+  it('takes the member’s items and plans off what the phone holds', async () => {
     const queryClient = seeded();
     await dropMemberData(queryClient, BOB.memberId);
     const book = queryClient.getQueryData<typeof BOOK>(queryKeys.book());
@@ -243,6 +243,11 @@ describe('a block', () => {
     expect(today?.trainingNow).toEqual([ANA]);
     expect(today?.together).toBeNull();
     expect(today?.dinnerTonight).toBeNull();
+  });
+
+  it('takes the member’s cheers off the chat’s lines', async () => {
+    const queryClient = seeded();
+    await dropMemberData(queryClient, BOB.memberId);
     const chat = queryClient.getQueryData<typeof CHAT>(queryKeys.chat());
     const line = chat?.items[0];
     expect(line?.kind === 'event' ? line.cheers : null).toEqual({

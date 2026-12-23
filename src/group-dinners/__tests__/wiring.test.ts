@@ -26,6 +26,14 @@ describe('a server without a group’s dinners', () => {
   });
 });
 
+describe('the way to the group’s dinners', () => {
+  it('is on Today, in the Group place and on the chat’s line', () => {
+    expect(read(`${SRC}/today/TodayScreen.tsx`)).toMatch(/<WeekAheadCard [^>]*>\s*<TonightCard /);
+    expect(read(`${SRC}/chat/ChatScreen.tsx`)).toMatch(/<ChatHead [^>]*>\s*<PlaceCard \/>/);
+    expect(read(`${SRC}/chat/ChatRow.tsx`)).toContain('<DinnersLine week={row.dinnersWeek}');
+  });
+});
+
 describe('the group’s list', () => {
   it('listens to the chat’s stream and opens none of its own', () => {
     expect(code('use-live-week.ts')).toContain("from '../chat/use-live'");

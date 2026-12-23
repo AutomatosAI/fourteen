@@ -32,6 +32,20 @@ const input = (overrides: Partial<ChatViewInput>): ChatViewInput => ({
 });
 
 describe('the chat as rows', () => {
+  it('gives a week’s dinners’ line the week it opens, and no other line one', () => {
+    const rows = chatRows(
+      input({
+        items: items(
+          event('1', 1, 'dinners_shared', { member: SAM, week: '2027-01-18' }),
+          checkIn('2', 2),
+        ),
+      }),
+    ).filter((row) => row.kind === 'event');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ dinnersWeek: '2027-01-18', cheer: null });
+    expect(rows[1]).not.toHaveProperty('dinnersWeek');
+  });
+
   it('draws each item by its kind under one day line', () => {
     const rows = chatRows(
       input({

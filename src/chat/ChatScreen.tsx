@@ -28,6 +28,7 @@ import { GroupStates } from '../group/GroupStates';
 import { Initials } from '../group/Initials';
 import type { Group } from '../group/schemas';
 import { GroupGoal } from '../goal/GoalBar';
+import { PlaceCard } from '../group-dinners/PlaceCard';
 import { GroupSwitcher } from '../group/GroupSwitcher';
 import { useGroup } from '../group/use-group';
 import { useChatSeen, useMyGroups } from '../group/use-on-screen';
@@ -169,6 +170,7 @@ function GroupChat({ group, groupRead, tap }: GroupChatProps) {
   return (
     <>
       <ChatHead group={group} />
+      <PlaceCard />
       <ChatTimeline
         chat={chat}
         groupRead={groupRead}

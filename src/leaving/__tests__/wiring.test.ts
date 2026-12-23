@@ -218,5 +218,6 @@ describe('what the league and the goal keep for a group left (PRD-004 US-408, US
     const steps = readFileSync(path.resolve(__dirname, '../group-steps.ts'), 'utf8');
     expect(steps).toContain('forgetLeagueAsk(groupId)');
     expect(steps).toContain('forgetGoalSent(groupId)');
+    expect(steps).toContain('forgetGroupTicks(groupId)');
   });
 });
