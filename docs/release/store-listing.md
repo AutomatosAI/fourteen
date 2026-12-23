@@ -35,7 +35,7 @@ Get fit with your mates: dry days and sessions, scored weekly. Win the crown.
 
 ### Full description
 
-Limit 4,000 (this text: 3,592 characters). The Android text names Health Connect; the App Store's
+Limit 4,000 (this text: 3,765 characters). The Android text names Health Connect; the App Store's
 names Apple Health. Physio and Sleep show in the app only once the server has their agents set
 (PRD-003 US-304): until then, say "THREE AI COACHES" and drop their two lines, in both stores.
 
@@ -59,6 +59,8 @@ YOUR GROUP
 - Add a photo to the chat or to a check-in: take one, or pick one from your phone.
 - Cheer a friend's session.
 - A weekly challenge for the group, and leagues where groups play each other as teams.
+- Train together: start one workout at the same moment, and see which move each of you is on.
+- Share a week of dinners with the group, with one shopping list you all tick.
 - The week's board and the season's, the crown, and most improved.
 - Choose what the group sees: switch your check-ins or dry days off and they stay yours.
 - Step back when you need to: off the boards, still in the chat. Nobody is told.
@@ -134,7 +136,7 @@ Run a season of training and dry days with your friends. Scored every week, top 
 
 ### Description
 
-Limit 4,000 (this text: 3,703 characters). The same as Play's, with Apple Health for Health Connect
+Limit 4,000 (this text: 3,876 characters). The same as Play's, with Apple Health for Health Connect
 and the line on the week's averages, which only the iPhone offers, and the same rule for Physio and Sleep:
 
 ```text
@@ -157,6 +159,8 @@ YOUR GROUP
 - Add a photo to the chat or to a check-in: take one, or pick one from your phone.
 - Cheer a friend's session.
 - A weekly challenge for the group, and leagues where groups play each other as teams.
+- Train together: start one workout at the same moment, and see which move each of you is on.
+- Share a week of dinners with the group, with one shopping list you all tick.
 - The week's board and the season's, the crown, and most improved.
 - Choose what the group sees: switch your check-ins or dry days off and they stay yours.
 - Step back when you need to: off the boards, still in the chat. Nobody is told.

@@ -31,7 +31,10 @@ step up; "Training now"; pictures of how to do a move; a picture of your week to
 between groups; and a group's goal, a tally of money kept that the app never holds or moves. The
 libraries (PRD-005 to PRD-007): every move in Fourteen's own copy of wger, with how to do it; and
 recipes and workouts Chef and Trainer wrote once for everyone, to scroll without asking a coach, each
-recipe with its calories and protein a portion. Real trainers are a later phase.
+recipe with its calories and protein a portion. Together (PRD-009, its first release): train together,
+one workout started at the same moment with each person's place in it on every phone; a week of dinners
+shared with a group, with one shopping list everyone ticks; and pictures on recipes and workouts. Real
+trainers are a later phase.
 
 ## Where things are
 
@@ -44,8 +47,8 @@ recipe with its calories and protein a portion. Real trainers are a later phase.
 - `docs/prd/PRD-005-THE-CATALOGUE.md`, `docs/prd/PRD-006-THE-MOVES-LIBRARY.md` and
   `docs/prd/PRD-007-THE-RECIPES-AND-WORKOUTS-LIBRARY.md`: the foods and moves of wger, and the two libraries.
 - `docs/prd/PRD-008-DEPTH.md`: how the app is drawn: keys, wells and lamps.
-- `docs/prd/PRD-009-ON-YOUR-WRIST-AND-TOGETHER.md`: written, not built: pictures, train together, a group's
-  dinners, a voice in the player, iPad and Apple Watch.
+- `docs/prd/PRD-009-ON-YOUR-WRIST-AND-TOGETHER.md`: pictures, train together and a group's dinners, built; a
+  voice in the player, iPad and Apple Watch, written and not built.
 - `docs/design/`: the design's tokens and vectors, and how its step names map onto the app's.
 - `docs/persona/`: the personas of the five agents (Auto, Trainer, Chef, Physio, Sleep), as they are
   given to Automatos.
