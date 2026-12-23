@@ -84,8 +84,22 @@ extension WatchHolder {
     link.state?.showing(at: now, in: link.zone, isInReach: link.isNear) ?? .openIPhone
   }
 
+  /** The look picked on the iPhone; one this watch does not know is drawn as the default. */
+  var look: String { link.state?.note?.look ?? "" }
+
+  /** The moment a drawing is of. The system may draw ahead of time, so the later of the two. */
+  func moment(of date: Date) -> Moment { max(Moment(date: date), now) }
+
   /** The workout that has just ended, until it is no news. */
   func finishing(at now: Moment) -> Finishing? { link.state?.finishing(at: now, in: link.zone) }
+
+  /** What may come up by itself. */
+  func toSay(at now: Moment) -> ToSay {
+    let going = link.state?.going(at: now, in: link.zone)
+    return ToSay(
+      gaveWay: gaveWay, ended: finishing(at: now), run: going?.run, isAskDue: session.isAskDue,
+      trouble: session.trouble)
+  }
 
   /** The heart rate, whether the finish is being saved, what is wrong and whether to ask: the session
       says each, and the heart rate is read as it is drawn and never handed on. */

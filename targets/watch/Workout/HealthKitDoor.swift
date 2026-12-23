@@ -210,9 +210,3 @@ extension HealthKitDoor: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate 
 
   nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
 }
-
-extension Moment {
-  init(date: Date) { self = Moment((date.timeIntervalSince1970 * 1_000).rounded()) }
-
-  fileprivate var date: Date { Date(timeIntervalSince1970: Double(self) / 1_000) }
-}

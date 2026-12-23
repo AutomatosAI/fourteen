@@ -50,6 +50,18 @@ describe('Watch pictures', () => {
     ]);
   });
 
+  it('takes one of every screen the made-up watch can show', () => {
+    const swift = read('targets/watch/Screens/Pictures.swift');
+    const made = /enum Picture: String \{([\s\S]*?)@MainActor/.exec(swift)?.[1] ?? '';
+    const names = [...made.matchAll(/case ([^\n]+)/g)].flatMap((row) => (row[1] ?? '').split(', '));
+    const list = /pictures=\(([\s\S]*?)\n\)/.exec(read('scripts/watch-pictures.sh'))?.[1] ?? '';
+    const taken = [...list.matchAll(/'([^']+)'|([\w-]+)/g)].map((one) => one[1] ?? one[2] ?? '');
+    expect(names.length).toBeGreaterThan(30);
+    expect(taken.filter((one) => !one.includes(' ')).sort()).toEqual([...names].sort());
+    expect(taken.filter((one) => !names.includes(one.split(' ')[0] ?? ''))).toEqual([]);
+    expect(text).toContain('SWIFT_ACTIVE_COMPILATION_CONDITIONS="PICTURES FACES"');
+  });
+
   it('takes the smallest watch and the largest', () => {
     const script = read('scripts/watch-pictures.sh');
     expect(script).toContain('Apple Watch SE 3 (40mm)');

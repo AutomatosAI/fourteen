@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Opens the watch app in a simulator at each size below and keeps a picture of it. On a GitHub Mac
-# only (.github/workflows/watch-pictures.yml), never here.
+# Opens each of the watch app's screens in a simulator at each size below, with a made-up week and a
+# made-up workout, and keeps a picture of it. On a GitHub Mac only (.github/workflows/watch-pictures.yml),
+# never here. The app has to be compiled with PICTURES and FACES (targets/watch/Screens/Pictures.swift).
 #
 #   bash scripts/watch-pictures.sh <FourteenWatch.app> <folder for the pictures>
 set -euo pipefail
@@ -10,8 +11,21 @@ out="${2:?the folder for the pictures}"
 bundle_id='com.automatos.fourteen.watchkitapp'
 # The smallest and the largest an app for watchOS 10 meets (watch standard W2.6), as simctl names them.
 sizes=('40mm|Apple Watch SE 3 (40mm)' '49mm|Apple Watch Ultra 3 (49mm)')
-# Long enough for a new simulator to draw the app's first screen.
-settle_seconds=15
+# Each is a Picture of Pictures.swift, then how it is looked at: DOWN is with the wrist down, LARGE is
+# with the words at the largest, LOOK=<name> is in another look.
+pictures=(
+  today answered noweek dry lit slip pint away workouts noworkouts group open
+  over health reps hundred timed halfhour rest next last long longtimed worst
+  controls paused finish others awayreps awaytimed ended short thrown faces
+  'today DOWN=1' 'group DOWN=1' 'workouts DOWN=1' 'dry DOWN=1' 'reps DOWN=1' 'timed DOWN=1' 'rest DOWN=1'
+  'faces DOWN=1'
+  'today LARGE=1' 'dry LARGE=1' 'pint LARGE=1' 'workouts LARGE=1' 'group LARGE=1' 'reps LARGE=1'
+  'timed LARGE=1' 'rest LARGE=1' 'controls LARGE=1' 'finish LARGE=1' 'health LARGE=1' 'worst LARGE=1'
+  'today LOOK=racing-green' 'reps LOOK=racing-green' 'reps LOOK=late-licence' 'workouts LOOK=classic'
+)
+# Long enough for a new simulator to draw its first app, and for each picture after that one.
+first_seconds=20
+settle_seconds=4
 
 mkdir -p "$out"
 for size in "${sizes[@]}"; do
@@ -21,8 +35,14 @@ for size in "${sizes[@]}"; do
   xcrun simctl bootstatus "$device" -b
   xcrun simctl install "$device" "$app"
   xcrun simctl launch "$device" "$bundle_id"
-  sleep "$settle_seconds"
-  xcrun simctl io "$device" screenshot "$out/home-$name.png"
+  sleep "$first_seconds"
+  for picture in "${pictures[@]}"; do
+    read -r screen how <<< "$picture"
+    env "SIMCTL_CHILD_PICTURE=$screen" ${how:+"SIMCTL_CHILD_$how"} \
+      xcrun simctl launch --terminate-running-process "$device" "$bundle_id"
+    sleep "$settle_seconds"
+    xcrun simctl io "$device" screenshot "$out/$screen${how:+-${how//=/-}}-$name.png"
+  done
   xcrun simctl shutdown "$device"
   xcrun simctl delete "$device"
 done

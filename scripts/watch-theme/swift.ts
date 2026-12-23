@@ -169,7 +169,7 @@ export function paintSwift(): string {
   );
 }
 
-const { full, quiet, unlitLine, downFull, downQuiet } = WATCH_INK;
+const { ground, full, quiet, unlitLine, downFull, downQuiet, downLine } = WATCH_INK;
 
 /** Every name starts with Face, so that these files can stand beside the app's own for a picture. */
 export function faceSwift(): string {
@@ -187,7 +187,7 @@ export function faceSwift(): string {
       '',
     ],
     wordsEnum('FaceWords', FACE_WORDS),
-    ['', ...inkEnum('FaceInk', { full, quiet, unlitLine, downFull, downQuiet })],
+    ['', ...inkEnum('FaceInk', { ground, full, quiet, unlitLine, downFull, downQuiet, downLine })],
     ['', ...paintStruct('FacePaint')],
     ['', ...dotsEnum('FaceDotGlyph')],
   );

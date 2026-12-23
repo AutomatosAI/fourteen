@@ -1,7 +1,7 @@
 // Apple Health made up, for the tests, the previews and the pictures of the screens (PRD-009 US-908):
 // what it is asked to do is kept in order, and a test says what comes of it. Not in a build that ships.
 
-#if DEBUG
+#if DEBUG || PICTURES
   import Foundation
 
   @MainActor

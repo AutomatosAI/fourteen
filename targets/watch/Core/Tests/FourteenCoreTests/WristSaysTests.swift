@@ -118,3 +118,28 @@ final class ScoreTests: XCTestCase {
     XCTAssertEqual(score(handled), [10, 10], "what the iPhone says, and nothing beside it")
   }
 }
+
+final class ComesUpTests: XCTestCase {
+  private let run = MadeUp.run
+
+  func testOneAtATimeAndEachOnce() {
+    let over = Finishing(run: MadeUp.otherRun, end: .short(minutes: 14))
+    let all = ToSay(gaveWay: true, ended: over, run: run, isAskDue: true, trouble: .failed)
+    XCTAssertEqual(Seen().next(of: all), .gaveWay)
+    var said = all
+    said.gaveWay = false
+    var seen = Seen()
+    for wanted in [ComesUp.ended(over), .askHealth(run: run), .trouble(.failed, run: run)] {
+      XCTAssertEqual(seen.next(of: said), wanted)
+      seen = seen.having(wanted)
+    }
+    XCTAssertNil(seen.next(of: said))
+    said.run = MadeUp.otherRun
+    XCTAssertEqual(seen.next(of: said), .askHealth(run: MadeUp.otherRun), "another workout")
+  }
+
+  func testNothingOfAWorkoutThatIsGone() {
+    XCTAssertNil(Seen().next(of: ToSay(isAskDue: true, trouble: .anotherApp)))
+    XCTAssertNil(Seen().next(of: ToSay()))
+  }
+}

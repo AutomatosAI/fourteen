@@ -54,7 +54,7 @@ describe('Watch', () => {
     const compile = read('.github/workflows/native-compile.yml');
     expect(XCODE.exec(runs('types'))?.[1]).toBe(XCODE.exec(compile)?.[1]);
     expect(jobs.types?.env?.TARGET).toBe('arm64-apple-watchos10.0-simulator');
-    expect(runs('types').match(/swiftc -typecheck -parse-as-library/g)).toHaveLength(2);
+    expect(runs('types').match(/swiftc -typecheck -parse-as-library/g)).toHaveLength(3);
   });
 
   // A folder of Swift under targets/ that neither job reads would be checked by nothing.

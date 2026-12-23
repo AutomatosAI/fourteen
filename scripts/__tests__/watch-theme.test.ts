@@ -49,7 +49,7 @@ describe('the watch’s generated Swift', () => {
 });
 
 describe('the watch’s own Swift', () => {
-  const swift = ['targets/watch', 'targets/watch-widgets'].flatMap((folder) =>
+  const all = ['targets/watch', 'targets/watch-widgets'].flatMap((folder) =>
     readdirSync(path.join(ROOT, folder), { recursive: true, encoding: 'utf8' })
       .map((file) => `${folder}/${file.split(path.sep).join('/')}`)
       .filter((file) => file.endsWith('.swift') && !file.includes('/Core/Tests/'))
@@ -59,6 +59,9 @@ describe('the watch’s own Swift', () => {
     read(file)
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '');
+  // what the pictures alone are compiled with says nothing to anybody
+  const isForPictures = (file: string) => code(file).trimStart().startsWith('#if PICTURES');
+  const swift = all.filter((file) => !isForPictures(file));
   const drawn = swift.filter((file) => /\/(Look|Screens)\/|watch-widgets\//.test(file));
 
   it('has the screens and the face to look at', () => {
@@ -74,8 +77,22 @@ describe('the watch’s own Swift', () => {
   });
 
   it('says every word it has', () => {
-    const all = swift.map(code).join('\n');
-    const unsaid = Object.keys(WATCH_WORDS).filter((word) => !all.includes(`Words.${word}`));
+    const said = swift.map(code).join('\n');
+    const unsaid = Object.keys(WATCH_WORDS).filter((word) => !said.includes(`Words.${word}`));
     expect(unsaid).toEqual([]);
+  });
+
+  it('has one file for the pictures, no line of which is in a build that ships', () => {
+    const pictures = all.filter(isForPictures);
+    expect(pictures).toEqual(['targets/watch/Screens/Pictures.swift']);
+    // each line of it is inside an #if that asks for PICTURES
+    const outside = code(pictures[0] ?? '')
+      .split(/^#if PICTURES\b[^\n]*$[\s\S]*?^#endif$/m)
+      .join('');
+    expect(outside.trim()).toBe('');
+    // and nothing that a build is made from turns it on
+    const setUp = ['app.json', 'app.config.js', 'eas.json', 'plugins/with-watch-app.js'];
+    const targets = ['targets/watch/expo-target.config.js', 'targets/watch-widgets/expo-target.config.js'];
+    expect([...setUp, ...targets].filter((file) => read(file).includes('PICTURES'))).toEqual([]);
   });
 });

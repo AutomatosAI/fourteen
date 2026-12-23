@@ -28,11 +28,13 @@ enum FaceWords {
 }
 
 enum FaceInk {
+  static let ground = Color(.sRGB, red: 0.0000, green: 0.0000, blue: 0.0000, opacity: 1)
   static let full = Color(.sRGB, red: 1.0000, green: 1.0000, blue: 1.0000, opacity: 1)
   static let quiet = Color(.sRGB, red: 0.6588, green: 0.6588, blue: 0.6824, opacity: 1)
   static let unlitLine = Color(.sRGB, red: 0.4667, green: 0.4667, blue: 0.4941, opacity: 1)
   static let downFull = Color(.sRGB, red: 0.6392, green: 0.6392, blue: 0.6627, opacity: 1)
   static let downQuiet = Color(.sRGB, red: 0.5020, green: 0.5020, blue: 0.5294, opacity: 1)
+  static let downLine = Color(.sRGB, red: 0.3843, green: 0.3843, blue: 0.4118, opacity: 1)
 }
 
 struct FacePaint: Equatable {

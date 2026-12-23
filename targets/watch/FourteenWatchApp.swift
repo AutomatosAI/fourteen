@@ -14,7 +14,11 @@ struct FourteenWatchApp: App {
 
   var body: some Scene {
     WindowGroup {
-      HomeScreen().environment(watch)
+      #if PICTURES
+        PictureScreen()
+      #else
+        RootScreen().environment(watch)
+      #endif
     }
     .onChange(of: phase) { if phase == .active { watch.front() } }
     .takesWhatIsWaiting(for: watch.link)

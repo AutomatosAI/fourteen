@@ -1,9 +1,10 @@
 name: Watch pictures
 
-# Opens the Apple Watch app in a simulator at the smallest and the largest size and keeps a picture of
-# each, so its screens are looked at before a build is paid for (docs/native-modules.md, Apple Watch).
-# It builds the watch app and its face only: no pods, no iPhone app. It signs nothing, holds no secret
-# and ships nothing. The pictures stay on the run's page for a week.
+# Opens each of the Apple Watch app's screens in a simulator at the smallest and the largest size and
+# keeps a picture of it, so they are looked at before a build is paid for (docs/native-modules.md, Apple
+# Watch). It builds the watch app and its face only: no pods, no iPhone app. What is on the screens is
+# made up (targets/watch/Screens/Pictures.swift), and only this build has it. It signs nothing, holds no
+# secret and ships nothing. The pictures stay on the run's page for a week.
 #
 # It starts only by hand: Actions > Watch pictures > Run workflow, or the label `watch-pictures` put on
 # a pull request (take it off and put it on again for another run). A push never starts it, and nor
@@ -51,10 +52,18 @@ jobs:
       - name: Prebuild (iOS)
         run: npx expo prebuild --platform ios --no-install
 
+      # The face's drawings can be opened on their own only from inside an app, so this build's has them.
+      - name: Put the face's drawings in the app
+        run: |
+          mkdir targets/watch/Face
+          cp targets/watch-widgets/{FaceNote,FaceLamps,WeekFace,StartFace}.swift targets/watch/Face/
+          cp targets/watch-widgets/Generated.swift targets/watch/Face/FaceGenerated.swift
+
       - name: Compile the watch app and its face for the simulator
         run: >-
           xcodebuild -project ios/Fourteen.xcodeproj -target FourteenWatch -configuration Release
           -sdk watchsimulator SYMROOT="$RUNNER_TEMP/watch-build"
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS="PICTURES FACES"
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 
       - name: Take the pictures
