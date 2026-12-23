@@ -2,18 +2,21 @@
 // registration: it draws nothing. What a watch is to have is made only while there is one
 // (use-watch-link.ts).
 
+import { useRoomForWatch } from '../together/use-room-for-watch';
 import {
   useWatch,
   useWatchNote,
   useWatchPerson,
   useWatchPint,
   useWatchPlayer,
+  useWatchRoom,
   useWatchShelf,
 } from './use-watch-link';
 
 function ForTheWatch() {
   useWatchNote();
   useWatchShelf();
+  useWatchRoom(useRoomForWatch());
   return null;
 }
 

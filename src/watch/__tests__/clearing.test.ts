@@ -83,7 +83,7 @@ describe('signing out, leaving the last group and deleting everything', () => {
 
 describe('a session that ended by itself', () => {
   it('a clear with the mark; the mark, the facts handled and the print are kept', async () => {
-    kit.watch.says.facts(kit.text('dry', { day: '2027-01-17', answer: 'dry' }));
+    kit.watch.says.facts(kit.text('dry', { day: '2027-06-17', answer: 'dry' }));
     await kit.watch.settle();
     const before = kit.kept.link.get();
     leave('ended');

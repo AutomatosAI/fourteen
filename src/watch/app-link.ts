@@ -7,8 +7,10 @@ import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from 'expo-crypt
 
 import { queryKeys } from '../api/query-keys';
 import { appQueryClient } from '../app-state/query-root';
+import { startOnWatch } from '../health/watch-start';
 import { noteStarted } from '../programmes/steps/use-steps';
 import { appStorage, isStoragePersistent } from '../storage/mmkv';
+import { readLink } from '../together/use-link';
 import { keepResults } from '../workouts/keep-results';
 import { readPlayer, writePlayer } from '../workouts/kept';
 import type { Player } from '../workouts/player';
@@ -51,6 +53,8 @@ export function appWatchLink(): WatchLink {
     uuid: randomUUID,
     digest: (text: string) => digestStringAsync(CryptoDigestAlgorithm.SHA256, text),
     player: phonePlayer,
+    startWatch: startOnWatch,
+    inRoom: (player: Player) => readLink()?.startedAt === player.startedAt,
     files: watchFiles,
     keepAfterEnded: KEEP_AFTER_ENDED,
     onDry: () => void appQueryClient.invalidateQueries({ queryKey: queryKeys.today() }),

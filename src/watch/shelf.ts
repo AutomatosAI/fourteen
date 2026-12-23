@@ -55,22 +55,36 @@ export function bookThings(book: Book | undefined, library: BookLibrary | undefi
 /** The books the phone has read, to tell whose words a workout was. */
 export type Sources = Readonly<{ book?: Book; library?: BookLibrary }>;
 
+/** `isDraft`: when it has no id in a book, that is because it is a draft of Trainer's, never saved. */
+type DoneSources = Sources & Readonly<{ isDraft: boolean }>;
+
 /** Whose words a workout done here was: undefined when the phone cannot tell. */
-function writerOf(player: Player, { book, library }: Sources): By | undefined {
-  // a programme's session, and a draft that was never saved, are Trainer's
-  if (player.programme !== null || player.itemId === null) return 'trainer';
+function writerOf(player: Player, { book, library, isDraft }: DoneSources): By | undefined {
+  // every programme is Trainer's
+  if (player.programme !== null) return 'trainer';
+  // one with no id may be a room's too, and that is anybody's
+  if (player.itemId === null) return isDraft ? 'trainer' : undefined;
   const mine = book?.mine.find((item) => item.id === player.itemId);
   if (mine !== undefined) return mine.by;
   return library?.workouts.find((row) => row.id === player.itemId)?.by;
 }
 
 /** A workout done here, to offer again; null when it may not cross. */
-export function doneThing(player: Player, sources: Sources): Thing | null {
+export function doneThing(player: Player, sources: DoneSources): Thing | null {
   const writer = writerOf(player, sources);
   if (writer === undefined) return null;
   const { itemId, type, workout } = player;
   // done again it is that workout and no longer the programme's session: that one has been counted
   return { itemId, type, writer, programme: null, workout };
+}
+
+/** The watch did a draft it had been given as one: nothing else says so once the workout is over. */
+export function isDraftHeld(shelf: ShelfEntry, player: Player): boolean {
+  const words = JSON.stringify(player.workout);
+  return shelf.rows.some((row) => {
+    const { itemId, writer, workout } = JSON.parse(row.text) as Thing;
+    return itemId === null && writer === 'trainer' && JSON.stringify(workout) === words;
+  });
 }
 
 type Wanted = Readonly<{ as: Place; text: string }>;

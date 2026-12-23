@@ -21,9 +21,9 @@ import { syncWorkouts } from '../sync';
 import type { HealthSource, Workout } from '../types';
 import { fakePort, workout } from './fake-port';
 
-const DAY = '2027-01-17';
-const START = new Date(2027, 0, 17, 18, 5);
-const NOW = new Date(2027, 0, 17, 20, 0).getTime();
+const DAY = '2027-06-17';
+const START = new Date(2027, 5, 17, 18, 5);
+const NOW = new Date(2027, 5, 17, 20, 0).getTime();
 const MINUTE = 60_000;
 
 /** One check-in a day: the first, or one from Health in the place of one typed by hand. */

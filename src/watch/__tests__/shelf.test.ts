@@ -8,11 +8,10 @@ import { BookSchema, type Book } from '../../book/schemas';
 import { sessionsAhead } from '../../programmes/next-session';
 import { PROGRAMME } from '../../programmes/__tests__/fixtures';
 import { NO_STEPS } from '../../programmes/steps/record';
-import { today } from '../../today/__tests__/fixtures';
 import { NO_SHELF } from '../kept';
 import { answeredOf, figuresOf, withoutAnswered } from '../note';
 import { bookThings, doneThing, nextThing, shelved, textOf } from '../shelf';
-import { EVENING, GROUP, started, thing } from './kit';
+import { EVENING, GROUP, started, thing, today } from './kit';
 
 let ids = 0;
 const uuid = () => `shelf-id-000000-${(ids += 1)}`;
@@ -22,7 +21,7 @@ const item = (id: string, content: unknown, by: string | null = null) => ({
   by,
   shared: false,
   addedBy: null,
-  createdAt: '2027-01-10T10:00:00.000Z',
+  createdAt: '2027-06-10T10:00:00.000Z',
 });
 const book = (mine: unknown[], group: unknown[] = []): Book => BookSchema.parse({ mine, group });
 
@@ -59,16 +58,24 @@ describe('which workouts may cross', () => {
 
   it('the last one done only when it can be said whose words it is', () => {
     const player = started(EVENING, { itemId: 'theirs' });
-    expect(doneThing(player, { book: book([], [item('theirs', WORKOUT)]) })).toBeNull();
-    expect(doneThing(player, {})).toBeNull();
-    expect(doneThing(player, { book: book([item('theirs', WORKOUT)]) })?.writer).toBeNull();
-    expect(doneThing(started(EVENING, { itemId: null }), {})?.writer).toBe('trainer');
+    const isDraft = true;
+    expect(doneThing(player, { isDraft, book: book([], [item('theirs', WORKOUT)]) })).toBeNull();
+    expect(doneThing(player, { isDraft })).toBeNull();
+    expect(
+      doneThing(player, { isDraft, book: book([item('theirs', WORKOUT)]) })?.writer,
+    ).toBeNull();
+  });
+
+  it('with no id in a book, as Trainer’s only when it is a draft of theirs, and never a room’s', () => {
+    const player = started(EVENING, { itemId: null });
+    expect(doneThing(player, { isDraft: true })?.writer).toBe('trainer');
+    expect(doneThing(player, { isDraft: false })).toBeNull();
   });
 });
 
 describe('the shelf', () => {
   const next = () => {
-    const item = { id: 'p-1', content: PROGRAMME, createdAt: '2027-01-10T10:00:00.000Z' };
+    const item = { id: 'p-1', content: PROGRAMME, createdAt: '2027-06-10T10:00:00.000Z' };
     const [first] = sessionsAhead(item as never, NO_STEPS, 1);
     if (first === undefined) throw new Error('no session');
     return nextThing(first);
@@ -116,13 +123,13 @@ describe('the note’s figures', () => {
 
   it('are the person’s own week, a count, and the table by initials', () => {
     expect(figures()).toEqual({
-      day: '2027-01-17',
+      day: '2027-06-17',
       look: 'classic',
       group: GROUP,
       week: { score: 10, outOf: 14 },
       sessions: { done: 3, target: 3 },
       trainedToday: 3,
-      askDry: '2027-01-17',
+      askDry: '2027-06-17',
       voice: true,
       table: [
         { place: 1, initial: 'B', score: 13, you: false, crown: true },
@@ -142,24 +149,24 @@ describe('the note’s figures', () => {
 
   it('ask nothing when it is answered, not being done, or the season is not running', () => {
     const day = {
-      date: '2027-01-17',
+      date: '2027-06-17',
       answer: 'dry',
-      answeredAt: '2027-01-17T18:00:00.000Z',
+      answeredAt: '2027-06-17T18:00:00.000Z',
     } as const;
     expect(figures({ dry: { today: day } }).askDry).toBeNull();
     expect(figures({ dry: { doing: false } }).askDry).toBeNull();
     expect(figures({ season: { state: 'ended' } }).askDry).toBeNull();
     const waiting = [
-      { date: '2027-01-17', answer: 'drink', givenAt: '2027-01-17T18:00:00.000Z' },
+      { date: '2027-06-17', answer: 'drink', givenAt: '2027-06-17T18:00:00.000Z' },
     ] as const;
     expect(withoutAnswered(figures(), waiting).askDry).toBeNull();
-    expect(withoutAnswered(figures(), []).askDry).toBe('2027-01-17');
+    expect(withoutAnswered(figures(), []).askDry).toBe('2027-06-17');
   });
 
   it('have no table before the boards are read, and keep only when a day was answered', () => {
     expect(figures({}, false).table).toEqual([]);
     expect(answeredOf(today())).toEqual([
-      { day: '2027-01-16', at: Date.parse('2027-01-16T21:34:00.000Z') },
+      { day: '2027-06-16', at: Date.parse('2027-06-16T21:34:00.000Z') },
     ]);
   });
 });

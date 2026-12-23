@@ -19,6 +19,7 @@ import { logger } from '../lib/logger';
 import { liveNow } from '../session/generation';
 import { liftsAt } from './limit';
 import { readRoomLive, readThrottle } from './live';
+import { useStreamNoted } from './streams';
 
 type Stream = Readonly<{
   id: string;
@@ -105,5 +106,7 @@ export function useRoomLive(
     const timer = setTimeout(() => dispatch({ type: 'waited' }), wait);
     return () => clearTimeout(timer);
   }, [status, failures, opens]);
-  return isLiveUp(state);
+  const isUp = isLiveUp(state);
+  useStreamNoted(isUp ? id : null);
+  return isUp;
 }

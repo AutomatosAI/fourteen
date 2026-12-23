@@ -8,7 +8,7 @@ import { WorkoutSchema } from '../../book/content';
 import { playerReducer, startPlayer, type Player, type PlayerAction } from '../../workouts/player';
 import { moveCount } from '../../workouts/steps';
 import { newLink, type RoomLink } from '../link';
-import { isEnd, progressOf, toTell } from '../progress';
+import { isEnd, progressOf, roomsPlayer, toTell } from '../progress';
 import type { Progress } from '../schemas';
 import { createProgressSender } from '../sender';
 
@@ -53,6 +53,18 @@ describe('what a room is told', () => {
     expect(toTell(null, start())).toBeNull();
     expect(toTell({ ...link, startedAt: null }, start())).toBeNull();
     expect(toTell({ ...link, closed: true }, start())).toBeNull();
+  });
+
+  it('is told from the watch, when the room’s workout is there, until it is on neither', () => {
+    const last = { ...link, last: { state: 'going' as const, step: 1 } };
+    const onWatch = skip(start());
+    const another = startPlayer({ itemId: null, type: 'run', workout, now: T + 5 });
+    expect(toTell(last, roomsPlayer(last, null, onWatch))).toEqual({ state: 'going', step: 2 });
+    expect(toTell(last, roomsPlayer(last, another, onWatch))).toEqual({ state: 'going', step: 2 });
+    expect(roomsPlayer(last, onWatch, another)).toBe(onWatch);
+    expect(toTell(last, roomsPlayer(last, null, another))).toEqual({ state: 'stopped', step: 1 });
+    expect(toTell(last, roomsPlayer(last, null, null))).toEqual({ state: 'stopped', step: 1 });
+    expect(roomsPlayer(null, null, onWatch)).toBeNull();
   });
 
   it('is stopped where it was once the player is put away or replaced', () => {

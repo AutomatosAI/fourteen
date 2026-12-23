@@ -133,7 +133,7 @@ describe('what is logged', () => {
     });
     const good = kit.text(
       'dry',
-      { day: '2027-01-17', answer: 'drink' },
+      { day: '2027-06-17', answer: 'drink' },
       { mark: 'a-mark-nobody-may-see' },
     );
     watch.says.context([

@@ -96,6 +96,23 @@ describe('sending when the server answers', () => {
     expect(outcomes).toEqual([{ date: '2027-01-16', result: 'sent' }]);
   });
 
+  it('never sends one over a later answer the server has, given on the other device', async () => {
+    const answeredAt = '2027-01-17T19:05:00.000Z';
+    const onRecord = today({ dry: { today: { date: '2027-01-17', answer: 'dry', answeredAt } } });
+    const store = memoryStore();
+    keepWaiting(store, answer('2027-01-17', 'drink'));
+    const sent: Waiting[] = [];
+    const send = async (entry: Waiting) => void sent.push(entry);
+    expect(await sendWaiting(store, onRecord, send)).toEqual([
+      { date: '2027-01-17', result: 'sent' },
+    ]);
+    expect([sent, readWaiting(store)]).toEqual([[], []]);
+    const later = { ...answer('2027-01-17', 'drink'), givenAt: '2027-01-17T19:06:00.000Z' };
+    keepWaiting(store, later);
+    await sendWaiting(store, onRecord, send);
+    expect(sent).toEqual([later]);
+  });
+
   it('drops an answer the server answers 409 day_closed, and says so', async () => {
     const store = memoryStore();
     keepWaiting(store, answer('2027-01-17'));

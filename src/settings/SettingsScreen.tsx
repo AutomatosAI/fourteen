@@ -18,6 +18,7 @@ import { FiguresSection } from '../recipe-figures/FiguresSection';
 import { routes } from '../navigation/routes';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
+import { WatchClearedLine } from '../watch/WatchWords';
 import { DeleteAllRow, PrivacySection } from './DataRows';
 import { ReminderSection } from '../reminders/ReminderSection';
 import { Header, Screen, Section } from '../ui';
@@ -37,6 +38,7 @@ export function SettingsScreen() {
         <PrivacySection />
         <Section title={SETTINGS_COPY.account}>
           <SignOutButton />
+          <WatchClearedLine />
         </Section>
         <AboutSection />
         <DeleteAllRow />

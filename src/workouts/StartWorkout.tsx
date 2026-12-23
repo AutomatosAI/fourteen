@@ -2,7 +2,8 @@
 // workout under way it starts this one and opens the player. With one under way, running, paused or
 // finished and not yet checked in, it asks first (startAsk): start this one and put that one away,
 // or carry on with that one. Nothing is put away without the person saying so. Under it, Train
-// together (src/together), where the workout is one the server holds.
+// together (src/together), where the workout is one the server holds; and, for somebody whose watch has
+// Fourteen on it, that the watch runs one workout at a time (src/watch).
 
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -13,6 +14,7 @@ import { TrainTogether } from '../together/TrainTogether';
 import { useTokens } from '../styles/theme';
 import { useTellTrainingNow } from '../training-now/use-tell';
 import { Button, Sheet, Text } from '../ui';
+import { OneWorkoutLine } from '../watch/WatchWords';
 import { startAsk, type StartInput } from './player';
 import { START_COPY } from './strings';
 import { startWorkout, usePlayer } from './use-player';
@@ -58,6 +60,7 @@ export function StartWorkout({
         onPress={ask === null ? go : () => setAsking(true)}
         fullWidth
       />
+      {togetherLine === false ? null : <OneWorkoutLine />}
       <TrainTogether input={input} line={togetherLine} />
       <Sheet visible={asking && ask !== null} onClose={() => setAsking(false)}>
         <View style={{ gap: spacing.space4, padding: spacing.space4 }}>

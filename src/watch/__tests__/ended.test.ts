@@ -9,7 +9,7 @@ import { KEEP_AFTER_ENDED } from '../keep-after-ended';
 import { LINK_STORAGE_KEY } from '../kept';
 import { TOM, watchKit, type Kit } from './kit';
 
-const DRY = { day: '2027-01-17', answer: 'dry' } as const;
+const DRY = { day: '2027-06-17', answer: 'dry' } as const;
 
 async function endedKit(keepAfterEnded: boolean): Promise<Kit> {
   const kit = watchKit({ keepAfterEnded });

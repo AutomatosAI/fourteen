@@ -12,7 +12,7 @@ import type { Player } from '../workouts/player';
 import { createAsks, type Asks, type Press } from './asks';
 import { createDesk, type Desk, type LinkDeps } from './desk';
 import { takeFacts } from './facts';
-import { forgetWork, type NoteEntry } from './kept';
+import { forgetWork, type NoteEntry, type Runs } from './kept';
 import { entryFor } from './marks';
 import { makeMessage, type Body, type Message, type MessageOf, type Read } from './messages';
 import { admit } from './messages-rules';
@@ -20,10 +20,12 @@ import type { Asked, Reply } from './port';
 import type { RoomInput } from './room';
 import { carriedOn, nextShown, watchs, withHeard, withoutWatchs, withPlayer } from './runs';
 import { createSender, type Sender } from './send';
-import { doneThing, shelved, textOf, type Sources, type Thing } from './shelf';
+import { doneThing, isDraftHeld, shelved, textOf, type Sources, type Thing } from './shelf';
 
 /** How a session was left: by the person, with everything; or it ended by itself. */
 export type HowLeft = 'left' | 'ended';
+
+export type OnWatch = Readonly<{ run: string; player: Player }>;
 
 /** What the iPhone's screens may know of the watch. */
 export type WatchView = Readonly<{
@@ -31,8 +33,10 @@ export type WatchView = Readonly<{
   ready: boolean;
   /** It can be asked something now. */
   near: boolean;
-  /** The workout the watch has, to show here; null when it has none. */
-  workout: Readonly<{ run: string; player: Player }> | null;
+  /** The workout the watch has under way, to show here; null when it has none. */
+  workout: OnWatch | null;
+  /** The same, and once it is finished too until the watch says it is gone: how far its room is told. */
+  latest: OnWatch | null;
   /** The iPhone had a workout under way and the watch's took its place. */
   gaveWay: boolean;
 }>;
@@ -77,6 +81,7 @@ const NOTHING: WatchView = Object.freeze({
   ready: false,
   near: false,
   workout: null,
+  latest: null,
   gaveWay: false,
 });
 
@@ -94,9 +99,9 @@ type Core = Readonly<{
 /** The watch's workout as the screens are to have it, whenever what is kept of it changes. */
 function show({ desk, view }: Core): void {
   const state = watchs(desk.kept.runs.get(), desk.deps.now());
-  const running = state !== null && state.player.finishedAt === null ? state : null;
-  const workout = running === null ? null : { run: running.run, player: running.player };
-  view.update((was) => ({ ...was, workout, gaveWay: was.gaveWay && workout !== null }));
+  const latest = state === null ? null : { run: state.run, player: state.player };
+  const workout = latest?.player.finishedAt === null ? latest : null;
+  view.update((was) => ({ ...was, workout, latest, gaveWay: was.gaveWay && workout !== null }));
 }
 
 async function look({ desk, view }: Core): Promise<void> {
@@ -114,9 +119,9 @@ function keepGiven({ desk, given }: Core): void {
 }
 
 /** The workout just done is the one offered again, if it may cross. */
-function rememberDone(core: Core, player: Player): void {
+function rememberDone(core: Core, player: Player, isDraft: boolean): void {
   const { shelf } = core.desk.kept;
-  const thing = doneThing(player, core.given.get().shelf?.sources ?? {});
+  const thing = doneThing(player, { ...core.given.get().shelf?.sources, isDraft });
   const last = thing === null ? null : textOf(thing);
   if (last === null) return;
   shelf.set({ ...shelf.get(), last });
@@ -139,30 +144,43 @@ function finished(core: Core, { body: { player } }: MessageOf<'finished'>): void
     id !== undefined &&
     kept.shelf.get().rows.some((row) => (JSON.parse(row.text) as Thing).programme?.id === id);
   deps.player.keepResults(player, followed);
-  rememberDone(core, player);
+  rememberDone(core, player, isDraftHeld(kept.shelf.get(), player));
   showFinish(core);
   show(core);
 }
 
-function playerIs(core: Core, player: Player | null): void {
+/**
+ * Opens the watch app for a workout begun here a moment ago, waited for by nobody: carrying the
+ * watch's on, or anything done in a workout, is not one.
+ */
+function openWatch({ deps }: Desk, { now }: Runs): void {
+  if (now?.owner !== 'phone' || now.state.turn !== 1 || now.state.rev !== 0) return;
+  void deps.startWatch(now.state.player.type, deps.port.ready);
+}
+
+/** `byPerson`: the app says so as it happens, and not what was found when they signed in. */
+function playerIs(core: Core, player: Player | null, byPerson = false): void {
   const { desk, sender } = core;
   if (desk.person() === null) return;
   const before = desk.kept.runs.get();
   const { runs, say } = withPlayer(before, player, desk.deps.uuid);
   if (runs !== before) desk.kept.runs.set(runs);
-  const ended = say === 'state' && player !== null && player.finishedAt !== null;
-  if (ended) rememberDone(core, player);
   if (player === null) showFinish(core);
-  if (say !== 'nothing') show(core);
-  if (say === 'state') sender.sayState();
+  if (say === 'nothing') return;
+  if (player?.finishedAt) rememberDone(core, player, !desk.deps.inRoom(player));
+  show(core);
   if (say === 'context') void sender.flush();
+  else sender.sayState();
+  // after its state has gone
+  if (byPerson) openWatch(desk, runs);
 }
 
 function heardState(core: Core, message: MessageOf<'state'>): void {
   const { desk, sender, view } = core;
   const mark = desk.person()?.mark ?? null;
   if (mark === null || admit(message, { mark, seen: [] }) !== 'take') return;
-  const { runs, came, gaveWay } = withHeard(desk.kept.runs.get(), message.body);
+  const before = desk.kept.runs.get();
+  const { runs, came, gaveWay } = withHeard(before, message.body);
   if (came === 'back') {
     sender.sayState();
     return;
@@ -172,7 +190,9 @@ function heardState(core: Core, message: MessageOf<'state'>): void {
   show(core);
   if (gaveWay !== null) {
     desk.deps.player.putAway(gaveWay);
-    view.update((was) => ({ ...was, gaveWay: true }));
+    // the same workout carried on from the watch took no other's place
+    const isOther = before.now?.state.run !== message.body.run;
+    view.update((was) => ({ ...was, gaveWay: isOther }));
   }
   void sender.flush();
 }
@@ -248,7 +268,7 @@ function nobodyIs(core: Core, how: HowLeft): void {
   forgetWork(desk.kept);
   desk.deps.files.dropAll();
   given.update(() => NOTHING_GIVEN);
-  view.update((was) => ({ ...was, workout: null, gaveWay: false }));
+  view.update((was) => ({ ...was, workout: null, latest: null, gaveWay: false }));
 }
 
 function give(core: Core, next: Partial<Given>): void {
@@ -323,6 +343,9 @@ export function createWatchLink(deps: LinkDeps): WatchLink {
     },
   });
   const { kept } = desk;
+  // the watch's workout as it was last known, before a screen may ask: a room told that there is none is
+  // told for good that the person stopped
+  if (deps.port.works() && desk.person() !== null) show(core);
   return Object.freeze({
     start: () => start(core, asks),
     person: (personId: string) => personIs(core, personId),
@@ -333,7 +356,7 @@ export function createWatchLink(deps: LinkDeps): WatchLink {
     leave: (how: HowLeft) => nobodyIs(core, how),
     note: (note: NoteEntry) => give(core, { note }),
     shelve: (shelf: ShelfInput) => give(core, { shelf }),
-    player: (player: Player | null) => void playerIs(core, player),
+    player: (player: Player | null) => playerIs(core, player, true),
     room: sender.room,
     setPress: asks.setPress,
     front: () => {

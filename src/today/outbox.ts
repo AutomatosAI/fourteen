@@ -2,7 +2,7 @@
 // answer the server could not be reached for is kept on the phone, in the encrypted store, one a
 // day (a later answer for the same day replaces it), and sent when Today next loads from the
 // server: once, and never for a day the server says is closed. A day the latest Today shows as
-// closed is dropped without sending; a 409 day_closed drops it too; either way the person is told.
+// closed is dropped without sending, and so is an answer older than the one on record; a 409 day_closed drops it too; either way the person is told.
 // Only a failure to reach the server (or a server error) keeps it for the next try. Sending is
 // single-flight: a second send while one runs joins it, so an answer is never sent twice at once.
 // Leaving the session empties the store, the outbox with it (src/session/leave.ts), and work that
@@ -97,6 +97,13 @@ function outcomeOf(error: unknown): Outcome['result'] {
 
 export type Send = (entry: Waiting) => Promise<unknown>;
 
+/** The day has a later answer on record: one given before it, on the watch or here, is not sent over it. */
+function isOverridden({ dry }: Today, { date, givenAt }: Waiting): boolean {
+  const day = [dry.today, dry.yesterday].find((each) => each?.date === date);
+  const at = day?.answeredAt ?? null;
+  return at !== null && Date.parse(at) > Date.parse(givenAt);
+}
+
 /** Sends one; null when the person left while it was going (nothing dropped, nothing told). */
 async function sendOne(
   store: OutboxStore,
@@ -108,6 +115,11 @@ async function sendOne(
   if (!stillOpen(today, entry.date)) {
     drop(store, entry.date);
     return { date: entry.date, result: 'closed' };
+  }
+  if (isOverridden(today, entry)) {
+    // the day is answered, and by the later of the two: there is nothing to tell the person
+    drop(store, entry.date);
+    return { date: entry.date, result: 'sent' };
   }
   try {
     await send(entry);

@@ -12,6 +12,7 @@ import { routes } from '../navigation/routes';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
 import { Button, Card, Header, Screen, Text, TextField } from '../ui';
+import { WatchClearedLine } from '../watch/WatchWords';
 import { isConfirmed } from './confirm';
 import { appEraseStore } from './erase-store';
 import { ERASE_COPY } from './strings';
@@ -60,6 +61,7 @@ export function DeleteAllScreen() {
         <Text level={LINE_LEVEL} tone="muted">
           {ERASE_COPY.phone}
         </Text>
+        <WatchClearedLine />
         <TextField
           label={ERASE_COPY.confirmLabel}
           helper={ERASE_COPY.confirmHelper}

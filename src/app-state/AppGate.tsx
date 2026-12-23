@@ -12,7 +12,8 @@
 // (src/erase/EraseGate.tsx). A 404 no_group from any route (the person was removed) reads the
 // person again (src/leaving/watch-no-group.ts). The phone's push token is registered here, once
 // per session's client, and a push that arrives while the group chat is on screen makes it read
-// again (src/push/use-push.ts).
+// again (src/push/use-push.ts). Beside it the link to the person's Apple Watch, told here too when
+// nobody is signed in (src/watch).
 // Signed out, the phone forgets the session's cached data (session-cache.ts). The template went on
 // to discovery, the workspace bootstrap, the live events and the consent step here (TEMPLATE.md).
 
@@ -30,6 +31,8 @@ import { watchErasing } from '../erase/watch-client';
 import { watchNoGroup } from '../leaving/watch-no-group';
 import { logger } from '../lib/logger';
 import { usePushArrivals, usePushRegistration } from '../push/use-push';
+import { useWatchSignedOut } from '../watch/use-watch-link';
+import { WatchLink } from '../watch/WatchLink';
 import { routes } from '../navigation/routes';
 import { accessView } from './gate';
 import { GateLoading } from './GateStates';
@@ -75,6 +78,7 @@ function SignedIn({ server, sessionId, children }: SignedInProps) {
   return (
     <AppSessionProvider server={server} client={client}>
       <PushRegistration />
+      <WatchLink sessionId={sessionId} />
       <EraseGate sessionId={sessionId}>{children}</EraseGate>
     </AppSessionProvider>
   );
@@ -120,6 +124,7 @@ export function AppGate({ children }: { readonly children: ReactNode }) {
     sessionId: auth.sessionId,
   });
   useForgetWhenSignedOut(access.kind === 'signed_out');
+  useWatchSignedOut(access.kind === 'signed_out');
 
   if (access.kind === 'loading') return <GateLoading />;
   if (access.kind === 'signed_out') return <Redirect href={routes.welcome} />;

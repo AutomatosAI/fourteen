@@ -12,6 +12,8 @@ export const WATCH_COPY = Object.freeze({
   carryOn: 'Carry on here',
   carryOnNote: 'Your watch is out of reach. You can carry on from here.',
   gaveWay: 'You started a later workout on your watch. That one carries on.',
+  /** In the player, from when the watch says so until the finish itself has come. */
+  finished: 'Finished on your watch',
   savedByWatch: 'Your watch saved this to Apple Health. It is checked in from there.',
 });
 

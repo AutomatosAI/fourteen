@@ -146,6 +146,17 @@ describe('both have one', () => {
     expect(contextKinds()).toEqual(['note']);
   });
 
+  it('one carried on from the watch took no other’s place, and nobody is told that it did', async () => {
+    start();
+    await kit.watch.settle();
+    const run = kit.watch.context().flatMap((each) => (each.kind === 'state' ? [each.body] : []));
+    const taken = { run: run[0]?.run ?? '', turn: 2, rev: 0, player: started(EVENING) };
+    kit.watch.says.message(kit.asMessage(kit.text('state', taken)), false);
+    await kit.watch.settle();
+    expect(mine()).toBeNull();
+    expect(kit.link.view.get()).toMatchObject({ gaveWay: false, workout: { run: taken.run } });
+  });
+
   it('a finish waiting for its check-in is never taken away by the watch’s', async () => {
     start(EVENING - 30 * MINUTE);
     act({ type: 'finish', now: EVENING - 5 * MINUTE });

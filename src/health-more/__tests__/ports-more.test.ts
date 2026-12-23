@@ -2,7 +2,7 @@
 // apple.ts and android.ts), each over a fake of its library: each kind asked for on its own and
 // only to read, and the stores' records in the app's shapes.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { localDateOf } from '../../lib/local-day';
 import { logger } from '../../lib/logger';
@@ -46,6 +46,11 @@ async function ports() {
   const android = (await import('../../health/native.android')).healthPort;
   return { apple, android };
 }
+
+// the first import is the slow part, and no test's to pay for
+beforeAll(async () => {
+  await ports();
+}, 60_000);
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -3,7 +3,7 @@
 // the other tests use: read only, weight asked for only when it is on, records in the app's shapes,
 // a prompt that cannot show answered false, and a phone without the store told which.
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { logger } from '../../lib/logger';
 import type { HealthPort } from '../types';
@@ -66,6 +66,11 @@ async function ports(): Promise<Readonly<Record<string, HealthPort>>> {
   const android = (await import('../native.android')).healthPort;
   return { apple, android, fake: fakePort() };
 }
+
+// the first import is the slow part, and no test's to pay for
+beforeAll(async () => {
+  await ports();
+}, 60_000);
 
 beforeEach(() => {
   vi.clearAllMocks();

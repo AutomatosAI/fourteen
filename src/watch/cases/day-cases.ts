@@ -35,34 +35,34 @@ type Kept = readonly [name: string, played: () => Played, now: () => number];
 const KEPT: readonly Kept[] = [
   [
     'running, three hours on',
-    () => running(local([1, 17, 7])),
-    () => local([1, 17, 7]) + AWAY_MOST_MS,
+    () => running(local([5, 17, 7])),
+    () => local([5, 17, 7]) + AWAY_MOST_MS,
   ],
   [
     'running, a moment past three hours',
-    () => running(local([1, 17, 7])),
-    () => local([1, 17, 7]) + AWAY_MOST_MS + 1,
+    () => running(local([5, 17, 7])),
+    () => local([5, 17, 7]) + AWAY_MOST_MS + 1,
   ],
   [
     'in a rest, three hours after it began',
-    () => inARest(local([1, 17, 7])),
-    () => local([1, 17, 7]) + MIN + AWAY_MOST_MS,
+    () => inARest(local([5, 17, 7])),
+    () => local([5, 17, 7]) + MIN + AWAY_MOST_MS,
   ],
   [
     'timed, carried on by its clock long after the last touch',
     () => {
-      const from = begin('longestTimed', local([1, 17, 7]));
-      return after(from, { type: 'tick', now: local([1, 17, 7]) + 5 * HOUR });
+      const from = begin('longestTimed', local([5, 17, 7]));
+      return after(from, { type: 'tick', now: local([5, 17, 7]) + 5 * HOUR });
     },
-    () => local([1, 17, 7]) + 5 * HOUR + S,
+    () => local([5, 17, 7]) + 5 * HOUR + S,
   ],
-  ['running past midnight', () => running(local([1, 17, 23, 50])), () => local([1, 18, 0, 20])],
-  ['paused, late the same day', () => paused(local([1, 17, 7])), () => local([1, 17, 23, 59])],
-  ['paused, the next day', () => paused(local([1, 17, 7])), () => local([1, 18, 0, 1])],
-  ['paused just after midnight', () => paused(local([1, 17, 23, 55])), () => local([1, 18, 9])],
-  ['finished, late the next day', () => finished(local([1, 17, 7])), () => local([1, 18, 23, 59])],
-  ['finished, two days on', () => finished(local([1, 17, 7])), () => local([1, 19, 0, 1])],
-  ['finished, over the end of a month', () => finished(local([1, 31, 7])), () => local([2, 1, 12])],
+  ['running past midnight', () => running(local([5, 17, 23, 50])), () => local([5, 18, 0, 20])],
+  ['paused, late the same day', () => paused(local([5, 17, 7])), () => local([5, 17, 23, 59])],
+  ['paused, the next day', () => paused(local([5, 17, 7])), () => local([5, 18, 0, 1])],
+  ['paused just after midnight', () => paused(local([5, 17, 23, 55])), () => local([5, 18, 9])],
+  ['finished, late the next day', () => finished(local([5, 17, 7])), () => local([5, 18, 23, 59])],
+  ['finished, two days on', () => finished(local([5, 17, 7])), () => local([5, 19, 0, 1])],
+  ['finished, over the end of a month', () => finished(local([5, 31, 7])), () => local([6, 1, 12])],
   [
     'finished, over the end of a year',
     () => finished(local([12, 31, 7])),
@@ -99,10 +99,10 @@ export function staleCases() {
 /** The day a moment is on, by the device's own clock: when a note is an old day's. */
 export function dayCases() {
   const moments = [
-    Date.UTC(2027, 1, 1, 0, 0),
-    Date.UTC(2027, 1, 1, 10, 59),
-    Date.UTC(2027, 1, 1, 11, 0),
-    Date.UTC(2027, 1, 1, 23, 59, 59, 999),
+    Date.UTC(2027, 5, 1, 0, 0),
+    Date.UTC(2027, 5, 1, 10, 59),
+    Date.UTC(2027, 5, 1, 11, 0),
+    Date.UTC(2027, 5, 1, 23, 59, 59, 999),
     Date.UTC(2027, 2, 28, 0, 59),
     Date.UTC(2027, 5, 30, 23, 0),
     Date.UTC(2028, 1, 29, 12, 0),

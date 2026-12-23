@@ -7,6 +7,7 @@
 
 import type { KeptStore } from '../lib/kept';
 import { liveNow, type Live } from '../session/generation';
+import type { CheckInType } from '../today/schemas';
 import type { Player, PlayerAction } from '../workouts/player';
 import { linkKept, type LinkEntry, type LinkKept } from './kept';
 import type { MarkPorts } from './marks';
@@ -40,6 +41,10 @@ export type LinkDeps = MarkPorts &
     persistent: () => boolean;
     now: () => number;
     player: PlayerPort;
+    /** A workout begun on the iPhone opens the watch app (src/health/watch-start). It never throws. */
+    startWatch: (type: CheckInType, hasWatch: () => Promise<boolean>) => Promise<boolean>;
+    /** Whether that workout is the room's (src/together): then nobody here knows whose words it is. */
+    inRoom: (player: Player) => boolean;
     files: FilesPort;
     /** Whether anything of the person stays once their session has ended by itself (keep-after-ended.ts). */
     keepAfterEnded: boolean;

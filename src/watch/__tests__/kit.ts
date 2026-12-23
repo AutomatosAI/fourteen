@@ -6,7 +6,8 @@ import { createHash } from 'node:crypto';
 import { memoryStorage } from '../../storage/encrypted-storage';
 import { boards } from '../../boards/__tests__/fixtures';
 import { WORKOUT } from '../../book/__tests__/fixtures';
-import { today } from '../../today/__tests__/fixtures';
+import { today as fixture } from '../../today/__tests__/fixtures';
+import { TodaySchema } from '../../today/schemas';
 import { clearPlayer, readPlayer, writePlayer } from '../../workouts/kept';
 import { playerReducer, startPlayer, type Player } from '../../workouts/player';
 import type { LinkDeps } from '../desk';
@@ -18,12 +19,20 @@ import { createPort } from '../port';
 import type { Thing } from '../shelf';
 import { fakeWire } from './fake-wire';
 
-/** Sunday 17 January 2027, a little after seven in the evening. */
-export const EVENING = new Date(2027, 0, 17, 19, 5).getTime();
+/** Thursday 17 June 2027, a little after seven in the evening. */
+export const EVENING = new Date(2027, 5, 17, 19, 5).getTime();
 export const MINUTE = 60_000;
 export const GROUP = Object.freeze({ id: 'g-lads', name: 'The lads' });
 export const TOM = 'user_tom';
 export const BOB = 'user_bob';
+
+/** Today as its own tests have it, in the month these tests are in. */
+export function today(overrides: Parameters<typeof fixture>[0] = {}) {
+  const moved = JSON.stringify(fixture(overrides))
+    .replaceAll('2027-01-31', '2027-06-30')
+    .replaceAll('2027-01-', '2027-06-');
+  return TodaySchema.parse(JSON.parse(moved));
+}
 
 export const thing = (title: string, more: Partial<Thing> = {}): Thing => ({
   itemId: `item-${title}`,
@@ -34,7 +43,7 @@ export const thing = (title: string, more: Partial<Thing> = {}): Thing => ({
   ...more,
 });
 
-export const noteInput = (overrides: Parameters<typeof today>[0] = {}, at = EVENING) => {
+export const noteInput = (overrides: Parameters<typeof fixture>[0] = {}, at = EVENING) => {
   const read = today(overrides);
   return {
     figures: figuresOf({
@@ -68,6 +77,8 @@ export function watchKit(options: KitOptions = {}) {
   const store = options.store ?? memoryStorage();
   const clock = { now: EVENING };
   const phone = { persistent: true, dry: 0, results: [] as [Player, boolean][] };
+  /** The kinds the watch was opened for, and the workout of the room, by when it began. */
+  const opened = { types: [] as string[], roomAt: null as number | null };
   const files = new Map<string, string>();
   let ids = 0;
   const uuid = () => {
@@ -93,6 +104,11 @@ export function watchKit(options: KitOptions = {}) {
       },
       keepResults: (player, followed) => void phone.results.push([player, followed]),
     },
+    startWatch: async (type, hasWatch) => {
+      if (await hasWatch()) opened.types.push(type);
+      return true;
+    },
+    inRoom: (player) => player.startedAt === opened.roomAt,
     files: {
       write: (id, text) => {
         files.set(id, text);
@@ -125,6 +141,7 @@ export function watchKit(options: KitOptions = {}) {
     store,
     clock,
     phone,
+    startedFor: opened,
     files,
     link,
     kept,

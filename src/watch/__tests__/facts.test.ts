@@ -20,7 +20,7 @@ import {
 } from './kit';
 
 let kit: Kit;
-const DAY = '2027-01-17';
+const DAY = '2027-06-17';
 const ID = 'fact-0000-0000-0001';
 
 const handled = () => {
