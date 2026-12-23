@@ -29,7 +29,11 @@ describe('a server without a group’s dinners', () => {
 describe('the way to the group’s dinners', () => {
   it('is on Today, in the Group place and on the chat’s line', () => {
     expect(read(`${SRC}/today/TodayScreen.tsx`)).toMatch(/<WeekAheadCard [^>]*>\s*<TonightCard /);
-    expect(read(`${SRC}/chat/ChatScreen.tsx`)).toMatch(/<ChatHead [^>]*>\s*<PlaceCard \/>/);
+    const chat = read(`${SRC}/chat/ChatScreen.tsx`);
+    expect(chat).toMatch(/<ChatHead [^>]*>\s*\{large \? null : <PlaceCard \/>\}/);
+    // and at a large text size in what scrolls, so the messages keep their room
+    expect(chat).toContain('head={large ? <PlaceCard inChat /> : null}');
+    expect(read(`${SRC}/chat/ChatTimeline.tsx`)).toMatch(/<ScrollView[^]*?>\s*\{head\}/);
     expect(read(`${SRC}/chat/ChatRow.tsx`)).toContain('<DinnersLine week={row.dinnersWeek}');
   });
 });
@@ -42,6 +46,12 @@ describe('the group’s list', () => {
 
   it('is drawn from the list, never from the dinners’ shopping', () => {
     expect(all.filter((source) => /content\.shopping\b/.test(source))).toEqual([]);
+  });
+});
+
+describe('taking the dinners back', () => {
+  it('says so from the promise, for the view that asked is gone by then', () => {
+    expect(code('SharedWeek.tsx')).toMatch(/\.mutateAsync\(\)\s*\.then\(\(\) => toast\.show/);
   });
 });
 

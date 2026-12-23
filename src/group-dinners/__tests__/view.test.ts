@@ -16,6 +16,7 @@ import {
   readEvery,
   rowLabel,
   withItem,
+  withWaitingTicks,
 } from '../view';
 
 const read = GroupDinnersSchema.parse(examples.answer);
@@ -84,6 +85,30 @@ describe('the group’s list', () => {
     expect(cardOf({ ...read, by: { ...by, you: true } })).toBe('Shared by you · 3 of 6 ticked');
     expect(cardOf({ kind: 'none' })).toBeNull();
     expect(cardOf({ kind: 'held', id: 'd-1' })).toBeNull();
+  });
+
+  it('counts the ticks that wait on this phone, as the list draws them', () => {
+    const open = list.find((each) => each.ticked === null) as ListItem;
+    const done = list.find((each) => each.ticked !== null) as ListItem;
+    const tick = (item: ListItem, ticked: boolean) =>
+      [
+        item.id,
+        {
+          owner: 'o',
+          groupId: 'g',
+          week: '2027-02-01',
+          itemId: item.id,
+          ticked,
+          at: '2027-02-28T10:00:00.000Z',
+        },
+      ] as const;
+    const card = (...ticks: readonly ReturnType<typeof tick>[]) =>
+      cardOf(withWaitingTicks(read, new Map(ticks)) ?? read);
+    expect(card(tick(open, true))).toBe('Shared by Sam · 4 of 6 ticked');
+    expect(card(tick(done, false))).toBe('Shared by Sam · 2 of 6 ticked');
+    expect(card()).toBe('Shared by Sam · 3 of 6 ticked');
+    expect(withWaitingTicks(undefined, new Map())).toBeUndefined();
+    expect(withWaitingTicks({ kind: 'none' }, new Map())).toEqual({ kind: 'none' });
   });
 
   it('takes one row above the chat: this week’s, or next week’s when this week has none', () => {

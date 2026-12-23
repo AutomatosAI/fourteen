@@ -39,12 +39,14 @@ function useYou(): MemberRef | null {
 type RowProps = Readonly<{
   item: ListItem;
   waiting: boolean;
+  /** It has waited past a send: said on the row, so nobody thinks the others see it. */
+  unsent: boolean;
   onToggle: () => void;
   /** null when the person may not take it off. */
   onTakeOff: (() => void) | null;
 }>;
 
-function Row({ item, waiting, onToggle, onTakeOff }: RowProps) {
+function Row({ item, waiting, unsent, onToggle, onTakeOff }: RowProps) {
   const { spacing } = useTokens();
   const { fontScale } = useWindowDimensions();
   const member = item.ticked?.member ?? null;
@@ -57,6 +59,7 @@ function Row({ item, waiting, onToggle, onTakeOff }: RowProps) {
           item={{ words: itemWords(item) }}
           ticked={item.ticked !== null}
           label={rowLabel(item, waiting)}
+          note={waiting && unsent ? GROUP_LIST_COPY.waitingWord : null}
           onPress={onToggle}
           trailing={member === null ? null : <Initials names={[member.displayName]} />}
         />
@@ -77,11 +80,12 @@ type AislesProps = Readonly<{
   week: string;
   list: readonly ListItem[];
   ticks: ListTicks;
+  unsent: boolean;
   standing: Standing;
   first: (run: () => void) => void;
 }>;
 
-function Aisles({ week, list, ticks, standing, first }: AislesProps) {
+function Aisles({ week, list, ticks, unsent, standing, first }: AislesProps) {
   const toast = useToast();
   const takeOff = useTakeOff(week);
   const remove = (item: ListItem) =>
@@ -96,6 +100,7 @@ function Aisles({ week, list, ticks, standing, first }: AislesProps) {
           key={item.id}
           item={item}
           waiting={ticks.waiting.has(item.id)}
+          unsent={unsent}
           onToggle={() => first(() => ticks.toggle(item))}
           onTakeOff={mayTakeOff(item, standing) ? () => remove(item) : null}
         />
@@ -150,6 +155,7 @@ export function GroupList({ week, items, shared, freshAt, stale }: GroupListProp
         week={week}
         list={list}
         ticks={ticks}
+        unsent={unsent}
         standing={{ shared, owner: onScreen?.role === 'owner' }}
         first={more.first}
       />

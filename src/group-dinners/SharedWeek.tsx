@@ -34,12 +34,13 @@ function TakeBack({ week }: { readonly week: string }) {
   const toast = useToast();
   const takeBack = useTakeBack(week);
   const [asking, setAsking] = useState(false);
+  // the promise, not the mutation's callbacks: the week with no dinners takes this view away
   const confirm = () =>
-    takeBack.mutate(undefined, {
-      onSuccess: () => toast.show(GROUP_WEEK_COPY.takenBack),
-      onError: (error) => toast.show(userMessage(error)),
-      onSettled: () => setAsking(false),
-    });
+    void takeBack
+      .mutateAsync()
+      .then(() => toast.show(GROUP_WEEK_COPY.takenBack))
+      .catch((error: unknown) => toast.show(userMessage(error)))
+      .finally(() => setAsking(false));
   return (
     <>
       <Button

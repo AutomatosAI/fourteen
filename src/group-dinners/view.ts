@@ -6,6 +6,7 @@ import { LIVE_POLL_MS, POLL_MS } from '../chat/poll';
 import { AISLES, itemWords, type Aisle } from '../dinners/content';
 import type { Weeks } from '../dinners/week';
 import type { MemberRef } from '../group/member-ref';
+import { overlaid, type WaitingTick } from './outbox';
 import type { GroupDinners, ListItem } from './schemas';
 import { GROUP_LIST_COPY, GROUP_DINNERS_CARD_COPY } from './strings';
 
@@ -65,6 +66,15 @@ export function withItem(dinners: GroupDinners, item: ListItem): GroupDinners {
 export function withoutItem(dinners: GroupDinners, itemId: string): GroupDinners {
   if (dinners.kind !== 'shared') return dinners;
   return { ...dinners, list: dinners.list.filter((each) => each.id !== itemId) };
+}
+
+/** The dinners with the ticks that wait on this phone laid over their list, as the list is drawn. */
+export function withWaitingTicks(
+  dinners: GroupDinners | undefined,
+  waiting: ReadonlyMap<string, WaitingTick>,
+): GroupDinners | undefined {
+  if (dinners?.kind !== 'shared') return dinners;
+  return { ...dinners, list: [...overlaid(dinners.list, waiting, null)] };
 }
 
 /** The Group place's line, or null with nothing to show. */

@@ -17,7 +17,7 @@
 import { useRouter } from 'expo-router';
 import Settings from 'lucide-react-native/icons/settings';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ChatFrame } from '../coaches/ChatFrame';
 import { Composer } from '../coaches/Composer';
@@ -39,6 +39,7 @@ import { useTokens } from '../styles/theme';
 import { showChat } from '../push/on-screen';
 import { useMuted } from '../push/use-notifications';
 import { Chip, Header, Text, useAnnounce } from '../ui';
+import { isLargeText } from '../ui/large-text';
 import { NO_SHEET, type ActionSheet } from './actions';
 import { ChatAsk } from './ChatAsk';
 import { ChatTimeline, type GroupRead } from './ChatTimeline';
@@ -159,6 +160,7 @@ function GroupChat({ group, groupRead, tap }: GroupChatProps) {
   const box = useBox(chat, group, photo);
   const [sheet, setSheet] = useState<ActionSheet>(NO_SHEET);
   const focus = useTapFocus(tap, chat.readNow);
+  const large = isLargeText(useWindowDimensions().fontScale);
   useShownToPushes(group.id, chat);
   useChatSeen(group.id, chat.onScreen);
   useLineRefresh(group.id, chat.timeline.items);
@@ -170,8 +172,10 @@ function GroupChat({ group, groupRead, tap }: GroupChatProps) {
   return (
     <>
       <ChatHead group={group} />
-      <PlaceCard />
+      {large ? null : <PlaceCard />}
       <ChatTimeline
+        // a fixed row over the chat would leave no room for the messages at a large text size
+        head={large ? <PlaceCard inChat /> : null}
         chat={chat}
         groupRead={groupRead}
         focus={focus.focus}

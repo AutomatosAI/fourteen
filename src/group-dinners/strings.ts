@@ -24,7 +24,7 @@ export const SHARE_COPY = Object.freeze({
   sharedWith: (group: string) =>
     `${group} has these dinners as you shared them. A change here isn’t theirs until you share again.`,
   done: (group: string) => `Shared with ${group}.`,
-  open: (group: string) => `Open ${group}’s dinners`,
+  open: (group: string) => `Open the dinners in ${group}`,
   replaceTitle: 'Take their place?',
   replaceBody: (by: string | null, group: string) =>
     `${by ?? 'Someone'} has already shared this week’s dinners with ${group}. Yours would take their place. What people added to the list stays.`,
@@ -70,6 +70,8 @@ export const GROUP_LIST_COPY = Object.freeze({
   ticked: (words: string) => `${words}, ticked`,
   tickedBy: (words: string, name: string) => `${words}, ticked by ${name}`,
   waiting: (label: string) => `${label}, waiting to send`,
+  /** Under a thing whose tick the others cannot see yet. */
+  waitingWord: 'Waiting to send',
   waitingNote: 'Ticks are kept on this phone and sent when you’re back online.',
   add: 'Add a thing',
   item: 'What to get',

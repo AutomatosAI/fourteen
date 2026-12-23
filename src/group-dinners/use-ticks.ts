@@ -74,6 +74,15 @@ export type ListTicks = TickSending &
     toggle: (item: ListItem) => void;
   }>;
 
+/** The person's ticks that wait for a week of the group's, by the thing's id. */
+export function useWaitingTicks(
+  groupId: string,
+): (week: string) => ReadonlyMap<string, WaitingTick> {
+  const owner = useAuthSession().ownerId;
+  const kept = useKept(box);
+  return (week) => waitingFor(kept, owner, groupId, week);
+}
+
 export function useListTicks(groupId: string, week: string, freshAt: number): ListTicks {
   const owner = useAuthSession().ownerId;
   const kept = useKept(box);
