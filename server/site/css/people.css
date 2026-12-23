@@ -1,9 +1,14 @@
-/* Beside the group chat, the pint button, the coaches and what stays yours. */
+/* Beside the group chat, what else a group gets, the pint button, the coaches and what stays yours. */
 .points{display:grid;gap:20px;margin-top:28px;max-width:48ch}.points li{display:flex;gap:14px;color:var(--quiet)}.points b{display:block;color:var(--ink);font-size:18px}
 .points svg{flex:none;width:24px;height:24px;margin-top:3px}.points .watch,.points .bot{fill:none;stroke:var(--ses);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.points .bot{stroke:var(--quiet)}
 
+.gets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px;margin-top:36px}
+.gets li{display:grid;gap:10px;align-content:start;padding:22px;border:1px solid var(--line);border-radius:26px;background:var(--card);overflow-wrap:break-word}
+.gets h3{font-size:24px}
+.gets p{color:var(--quiet);text-wrap:pretty}
+
 .msgs{display:flex;flex-direction:column;gap:12px;padding:16px 12px 22px}
-.ev{display:flex;align-items:center;gap:10px;padding-inline:7px;font-size:15px;font-weight:600}.ev time{margin-left:auto;font:600 12px var(--mono);color:var(--quiet)}
+.ev{display:flex;align-items:center;gap:10px;padding-inline:7px;font-size:15px;font-weight:600}.ev time{flex:none;margin-left:auto;font:600 12px var(--mono);color:var(--quiet)}
 .say{display:flex;gap:8px;align-items:flex-end;max-width:90%}
 .say b{display:block;font-size:13px;color:var(--quiet);margin:0 0 3px 12px}
 .say p{padding:9px 14px;border-radius:18px 18px 18px 5px;background:var(--card);font-size:15.5px;line-height:1.4}
