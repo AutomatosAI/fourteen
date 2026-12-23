@@ -8,6 +8,9 @@ import { appCopy } from '../../release/__tests__/support/copy-text';
 const platform = vi.hoisted(() => ({ OS: 'ios', isPad: false }));
 vi.mock('react-native', () => ({ Platform: platform }));
 
+// read once, as the store's audit does: it parses every source file
+const copy = appCopy();
+
 describe('one function gives the word', () => {
   it('says phone wherever there is no iPad to ask about', async () => {
     const { deviceWord } = await import('../device');
@@ -29,7 +32,7 @@ describe('no sentence types it (T8)', () => {
   const logs = /^\[[a-z-]+\]/;
 
   it('finds no copy that types the word for the device in hand', () => {
-    const found = appCopy()
+    const found = copy
       .filter(({ text }) => typed.test(text) && !logs.test(text))
       .map(({ file, text }) => `${file}: ${text}`);
     expect(found).toEqual([]);

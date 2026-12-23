@@ -3,7 +3,8 @@
 //
 //   narrow="stack" (the default): for a thing beside its context (Today beside the group). Below
 //   wide it is one scroll, the first then the second. The frame does the scrolling: hand it plain
-//   content, never a list or a ScrollView of your own.
+//   content, never a list or a ScrollView of your own. `head` stands above both: it scrolls away
+//   with them when stacked, and stays put above the two when wide.
 //
 //   narrow="first" | "second": for a list beside what it opens. Below wide only the one named is
 //   shown. Each child brings its own scrolling (a FlatList stays as it is). The pane not shown
@@ -42,6 +43,10 @@ export type TwoColumnsProps = Readonly<{
   first: ReactNode;
   second: ReactNode;
   narrow?: 'stack' | NarrowPane;
+  /** What stands above both columns ("stack" only), such as a place's title. */
+  head?: ReactNode;
+  /** The space between the two when one is under the other ("stack" only). */
+  gap?: number;
   /**
    * When the frame does the scrolling ("stack"): the content style of the one scroll, or of each
    * column's when wide.
@@ -63,7 +68,7 @@ function useColumns() {
   };
 }
 
-function Stacked({ first, second, contentStyle }: TwoColumnsProps) {
+function Stacked({ first, second, head, gap, contentStyle }: TwoColumnsProps) {
   const { size, wide, firstWidth, line } = useColumns();
   const scroll = useCarriedScroll(wide);
   const column = columnStyle(size, 'reading');
@@ -76,28 +81,33 @@ function Stacked({ first, second, contentStyle }: TwoColumnsProps) {
       scrollEnabled={!wide}
       scrollsToTop={!wide}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={wide ? styles.row : [styles.grow, contentStyle]}
+      contentContainerStyle={wide ? styles.fill : [styles.grow, contentStyle]}
     >
-      <ScrollView
-        {...scroll.first}
-        {...inner}
-        scrollsToTop={wide}
-        style={wide ? [styles.still, { width: firstWidth }] : styles.still}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={column} onLayout={scroll.onFirstLayout}>
-          {first}
-        </View>
-      </ScrollView>
-      <ScrollView
-        {...scroll.second}
-        {...inner}
-        scrollsToTop={false}
-        style={wide ? [styles.fill, line] : styles.still}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={column}>{second}</View>
-      </ScrollView>
+      <View style={wide ? null : column} onLayout={scroll.onHeadLayout}>
+        {head}
+      </View>
+      <View style={wide ? styles.row : { gap }}>
+        <ScrollView
+          {...scroll.first}
+          {...inner}
+          scrollsToTop={wide}
+          style={wide ? [styles.still, { width: firstWidth }] : styles.still}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={column} onLayout={scroll.onFirstLayout}>
+            {first}
+          </View>
+        </ScrollView>
+        <ScrollView
+          {...scroll.second}
+          {...inner}
+          scrollsToTop={false}
+          style={wide ? [styles.fill, second === null ? null : line] : styles.still}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={column}>{second}</View>
+        </ScrollView>
+      </View>
     </ScrollView>
   );
 }
