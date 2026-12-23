@@ -182,11 +182,16 @@ extension SessionKeeper {
 
   /** What the system kept, for the workout it was recording; for any other it is dropped, by the plan. */
   private func session(_ found: RecoveredSession) -> OpenSession {
-    let start = state.wanted?.player.startedAt
-    let isOurs = found.recordingFrom.map { from in start.map { abs(from - $0) < 1_000 } ?? false } ?? false
-    return OpenSession(
-      run: isOurs ? state.wanted?.run : "", recording: found.recordingFrom == nil ? .notYet : .on,
-      isPaused: found.isPaused)
+    OpenSession(
+      run: isOfWanted(found) ? state.wanted?.run : "",
+      recording: found.recordingFrom == nil ? .notYet : .on, isPaused: found.isPaused)
+  }
+
+  private func isOfWanted(_ found: RecoveredSession) -> Bool {
+    guard let from = found.recordingFrom, let start = state.wanted?.player.startedAt else {
+      return false
+    }
+    return abs(from - start) < 1_000
   }
 
   /** A session with no workout keeps the watch awake for nothing: it is not kept for ever. */
