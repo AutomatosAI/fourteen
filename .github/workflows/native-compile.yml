@@ -72,6 +72,11 @@ jobs:
       - name: Fetch a watch simulator, if Xcode has none for the watch's icon
         run: bash scripts/watch-simulator.sh
 
+      # GitHub's macOS 26 has this Xcode and no iPhone simulator of its age, and Xcode compiles for none
+      # it does not have.
+      - name: Fetch an iPhone simulator, if Xcode has none
+        run: xcrun simctl list runtimes | grep 'iOS 26.0' || xcodebuild -downloadPlatform iOS
+
       # The cloud builder writes the build number into each target's Info.plist just before it
       # compiles (docs/native-modules.md, Apple Watch). The same here, with a number nothing else
       # uses, shows that all four bundles then carry it: Apple refuses a watch app whose numbers are
