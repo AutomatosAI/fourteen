@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { isApiError, isEraseInProgress } from '../api/errors';
 import type { MemberRef } from '../group/member-ref';
 import { currentGeneration, type Live } from '../session/generation';
+import { liftsAt } from '../together/limit';
 import type { ListItem } from './schemas';
 
 export const TICKS_OUTBOX_KEY = 'fourteen.group-dinners.ticks-waiting';
@@ -203,13 +204,32 @@ async function sendAll(ports: TickPorts): Promise<Run> {
   return { ended: 'done' };
 }
 
-/** A send asked for while one runs joins it, within a session. */
+/** The ports, telling when the server's limit lets the next one through. */
+function telling(ports: TickPorts, limited: (until: number) => void): TickPorts {
+  const send = (entry: WaitingTick) =>
+    ports.send(entry).catch((error: unknown) => {
+      const until = liftsAt(error, Date.now());
+      if (until !== null) limited(until);
+      throw error;
+    });
+  return { ...ports, send };
+}
+
+/**
+ * A send asked for while one runs joins it, within a session. After a 429 nothing goes until the
+ * limit lifts: the list is read every few seconds, and each read asks for a send.
+ */
 export function createTickSender() {
+  let held: Readonly<{ generation: number; until: number }> | null = null;
   let running: Readonly<{ generation: number; run: Promise<Run> }> | null = null;
   return (ports: TickPorts): Promise<Run> => {
     const generation = currentGeneration();
     if (running !== null && running.generation === generation) return running.run;
-    const run = sendAll(ports).finally(() => {
+    if (held?.generation === generation && Date.now() < held.until) {
+      return Promise.resolve({ ended: 'kept' });
+    }
+    const limited = (until: number) => (held = { generation, until });
+    const run = sendAll(telling(ports, limited)).finally(() => {
       if (running?.run === run) running = null;
     });
     running = { generation, run };

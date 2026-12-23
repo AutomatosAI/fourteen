@@ -133,6 +133,24 @@ describe('a tick waiting on the phone', () => {
     expect(box.get()).toHaveLength(2);
   });
 
+  it('waits for the limit to lift before it is sent again', async () => {
+    vi.useFakeTimers({ now: Date.parse('2027-02-02T10:00:00.000Z') });
+    const box = boxOver();
+    box.set([tick()]);
+    const limit = new ApiError('limit', { status: 429, retryAt: Date.now() + 20_000 });
+    const to = ports(box, async () => item());
+    to.send.mockRejectedValueOnce(limit);
+    const send = createTickSender();
+    expect(await send(to)).toEqual({ ended: 'kept' });
+    vi.advanceTimersByTime(19_000);
+    expect(await send(to)).toEqual({ ended: 'kept' });
+    expect(to.send).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1_000);
+    expect(await send(to)).toEqual({ ended: 'done' });
+    expect(box.get()).toEqual([]);
+    vi.useRealTimers();
+  });
+
   it('stays, and says so, when the wording is wanted', async () => {
     const box = boxOver();
     box.set([tick()]);
