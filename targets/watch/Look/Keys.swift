@@ -17,9 +17,13 @@ struct KeyStyle: ButtonStyle {
   let kind: Kind
   var corner: Double?
   var words = (small: 17.0, large: 20.0)
+  /** Two for a sentence, where words are larger; the key is taller then. */
+  var lines = 1
 
   func makeBody(configuration: Configuration) -> some View {
-    KeyFace(kind: kind, corner: corner, words: words, isPressed: configuration.isPressed) {
+    KeyFace(
+      kind: kind, corner: corner, words: words, lines: lines, isPressed: configuration.isPressed
+    ) {
       configuration.label
     }
   }
@@ -29,6 +33,7 @@ private struct KeyFace<Label: View>: View {
   let kind: KeyStyle.Kind
   let corner: Double?
   let words: (small: Double, large: Double)
+  let lines: Int
   let isPressed: Bool
   @ViewBuilder let label: () -> Label
   @Look private var look
@@ -37,7 +42,8 @@ private struct KeyFace<Label: View>: View {
     label()
       .font(look.font(words.small, words.large, .bold))
       .foregroundStyle(ink)
-      .lineLimit(1)
+      .lineLimit(lines)
+      .multilineTextAlignment(.center)
       .minimumScaleFactor(0.7)
       .padding(.horizontal, 6)
       .frame(maxWidth: .infinity, maxHeight: .infinity)

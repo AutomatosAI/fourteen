@@ -14,13 +14,15 @@ sizes=('40mm|Apple Watch SE 3 (40mm)' '49mm|Apple Watch Ultra 3 (49mm)')
 # Each is a Picture of Pictures.swift, then how it is looked at: DOWN is with the wrist down, LARGE is
 # with the words at the largest, LOOK=<name> is in another look.
 pictures=(
-  today answered noweek dry lit slip pint away workouts noworkouts group open
-  over health reps hundred timed halfhour rest next last long longtimed worst
-  controls paused finish others awayreps awaytimed ended short thrown faces
+  today keys answered noweek dry lit slip pint away workouts noworkouts group open
+  over health healthkey reps hundred timed halfhour rest restlong next last long
+  longtimed worst controls paused finish others awayreps awaytimed ended notsaved short
+  thrown faces
   'today DOWN=1' 'group DOWN=1' 'workouts DOWN=1' 'dry DOWN=1' 'reps DOWN=1' 'timed DOWN=1' 'rest DOWN=1'
   'faces DOWN=1'
   'today LARGE=1' 'dry LARGE=1' 'pint LARGE=1' 'workouts LARGE=1' 'group LARGE=1' 'reps LARGE=1'
   'timed LARGE=1' 'rest LARGE=1' 'controls LARGE=1' 'finish LARGE=1' 'health LARGE=1' 'worst LARGE=1'
+  'keys LARGE=1' 'healthkey LARGE=1' 'restlong LARGE=1' 'ended LARGE=1' 'notsaved LARGE=1'
   'today LOOK=racing-green' 'reps LOOK=racing-green' 'reps LOOK=late-licence' 'workouts LOOK=classic'
 )
 # Long enough for a new simulator to draw its first app, and for each picture after that one.

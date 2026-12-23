@@ -25,6 +25,7 @@
         .environment(watch)
         .environment(\.isLuminanceReduced, told["DOWN"] != nil)
         .dynamicTypeSize(told["LARGE"] == nil ? .large : .accessibility3)
+        .defaultScrollAnchor(picture.isAtFoot ? .bottom : nil)
     }
 
     @ViewBuilder
@@ -49,22 +50,26 @@
   }
 
   enum Picture: String {
-    case today, answered, noweek, dry, lit, slip, pint, away, workouts, noworkouts, group, open
-    case over, health, reps, hundred, timed, halfhour, rest, next, last, long, longtimed, worst
-    case controls, paused, finish, others, awayreps, awaytimed, ended, short, thrown, faces
+    case today, keys, answered, noweek, dry, lit, slip, pint, away, workouts, noworkouts, group, open
+    case over, health, healthkey, reps, hundred, timed, halfhour, rest, restlong, next, last, long
+    case longtimed, worst, controls, paused, finish, others, awayreps, awaytimed, ended, notsaved, short
+    case thrown, faces
+
+    /** What is under the first screen of it, scrolled to. */
+    var isAtFoot: Bool { self == .keys || self == .healthkey }
 
     @MainActor var front: Front {
       let front = Front()
       switch self {
       case .workouts, .noworkouts: front.page = .workout
       case .group: front.page = .group
-      case .dry: front.sheet = .dry
-      case .slip: front.sheet = .said(Words.slip)
-      case .pint: front.sheet = .pint
-      case .away: front.sheet = .said(Words.pintAway)
-      case .over: front.sheet = .start(MadeUpWatch.legs)
-      case .health: front.sheet = .up(.askHealth(run: MadeUpWatch.run))
-      case .finish: front.sheet = .finish
+      case .dry: front.show(.dry)
+      case .slip: front.show(.said(Words.slip))
+      case .pint: front.show(.pint)
+      case .away: front.show(.said(Words.pintAway))
+      case .over: front.show(.start(MadeUpWatch.legs))
+      case .health, .healthkey: front.show(.up(.askHealth(run: MadeUpWatch.run)))
+      case .finish: front.show(.finish)
       case .controls: front.step = .controls
       case .others, .next, .last: front.step = .beside
       default: break
@@ -90,7 +95,8 @@
       let made = MadeUpWeek(picture, look: look, now: now)
       let store = PictureShelf()
       store.text = try? made.wrist.text()
-      let health = MadeUpHealth(leave: picture == .health || picture == .over ? .notAsked : .given)
+      let health = MadeUpHealth(
+        leave: [.health, .healthkey, .over].contains(picture) ? .notAsked : .given)
       holder = WatchHolder(
         link: WatchLink(
           port: LinkPort(wire: wire, tools: tools), store: store, face: PictureShelf()),
@@ -203,34 +209,37 @@
     private static func moves(_ picture: Picture) -> [Move]? {
       let last = move("Press-ups", reps: 10)
       switch picture {
-      case .reps, .awayreps, .controls, .finish, .others, .over, .health: return [move("Squats", reps: 12), last]
+      case .reps, .awayreps, .controls, .finish, .others, .over, .health, .healthkey:
+        return [move("Squats", reps: 12), last]
       case .hundred: return [move("Skips", reps: 100), last]
       case .timed, .awaytimed, .paused: return [move("Plank", seconds: 45), last]
       case .halfhour: return [move("Easy run", seconds: 1_800), last]
       case .rest: return [move("Squats", reps: 12), last]
-      case .next: return [move("Squats", reps: 12), move(long, seconds: 45)]
+      case .next, .restlong: return [move("Squats", reps: 12), move(long, seconds: 45)]
       case .last: return [move("Squats", reps: 12)]
       case .long: return [move(long, reps: 12), last]
       case .longtimed: return [move(long, seconds: 45), last]
       case .worst: return [move(long, seconds: 1_800), last]
-      case .ended, .short, .thrown: return [move("Squats", reps: 12), last]
+      case .ended, .notsaved, .short, .thrown: return [move("Squats", reps: 12), last]
       default: return nil
       }
     }
 
     private static func underway(_ picture: Picture, at now: Moment) -> Underway? {
       guard let moves = moves(picture) else { return nil }
-      let isPlain = [.hundred, .halfhour, .rest, .long, .longtimed].contains(picture)
+      let isPlain = [.hundred, .halfhour, .rest, .restlong, .long, .longtimed].contains(picture)
       let made = workout("Legs and core", 32, writer: isPlain ? nil : .trainer, moves: moves)
-      let minutes: Moment = picture == .ended ? 32 : picture == .short ? 14 : 0
-      let isOver = [.ended, .short, .thrown].contains(picture)
+      let isWhole = picture == .ended || picture == .notsaved
+      let minutes: Moment = isWhole ? 32 : picture == .short ? 14 : 0
+      let isOver = isWhole || picture == .short || picture == .thrown
       var player = Player.starting(made, at: now - minutes * 60_000)
-      if picture == .rest { player = player.after(.done(step: 0), at: now) }
+      if picture == .rest || picture == .restlong { player = player.after(.done(step: 0), at: now) }
       if picture == .paused { player = player.after(.pause, at: now + 6_000) }
       if isOver { player = player.after(.finish, at: now) }
       let state = StateBody(run: MadeUpWatch.run, turn: 1, rev: 0, writer: made.writer, player: player)
       return Underway(
-        state: state, isMine: ![.awayreps, .awaytimed].contains(picture), at: now, isTold: false)
+        state: state, isMine: ![.awayreps, .awaytimed].contains(picture), at: now, isTold: false,
+        isSaved: isWhole ? picture == .ended : nil)
     }
   }
 #endif

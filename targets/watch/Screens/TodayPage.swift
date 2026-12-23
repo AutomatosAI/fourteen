@@ -17,7 +17,7 @@ struct TodayPage: View {
             TodayFigures(figures: figures)
               .frame(width: look.size.width, height: look.size.height - look.size.at(18, 24))
               .contentShape(Rectangle())
-              .onTapGesture { if figures.askDry != nil { front.sheet = .dry } }
+              .onTapGesture { if figures.askDry != nil { front.show(.dry) } }
             if !look.isDown { keys(figures) }
           }
           .padding(.bottom, look.size.at(20, 28))
@@ -35,12 +35,16 @@ struct TodayPage: View {
   private func keys(_ figures: WristPages.Figures) -> some View {
     Group {
       if figures.askDry != nil {
-        Button(Words.dryAsk) { front.sheet = .dry }.buttonStyle(KeyStyle(kind: .main))
+        Button(Words.dryAsk) { front.show(.dry) }.buttonStyle(KeyStyle(kind: .main))
       }
-      Button(Words.pintButton) { front.sheet = .pint }
-        .buttonStyle(KeyStyle(kind: .second, words: (15, 18)))
+      Button(Words.pintButton) { front.show(.pint) }
+        .buttonStyle(KeyStyle(kind: .second, words: (15, 18), lines: look.size.grown > 1 ? 2 : 1))
     }
-    .frame(width: look.size.width - look.size.at(16, 21), height: look.size.at(46, 54))
+    .frame(width: look.size.width - look.size.at(16, 21), height: keyHeight)
+  }
+
+  private var keyHeight: Double {
+    look.size.between(look.size.at(46, 54), look.size.at(62, 72))
   }
 }
 

@@ -8,7 +8,7 @@ struct EndedScreen: View {
   @Environment(WatchHolder.self) private var watch
 
   var body: some View {
-    switch FinishSays(over.end, saved: watch.session.isSaved(over.run)) {
+    switch FinishSays(over.end, saved: watch.isSaved(over.run)) {
     case .done(let took, let then):
       DoneScreen(done: took, then: then) { TickedLamp(across: $0) }
     case .fact(let said): FactScreen(said: said)
