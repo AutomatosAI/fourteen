@@ -696,7 +696,7 @@ When nothing has been posted in the room since `after`, the server answers from 
 | `goal_set`       | `{ "title": "Porto trip" }`                                                        | The owner names the season's goal, or gives it another name ([The group's goal](#the-groups-goal)). Never an amount                                                                                                       |
 | `goal_reached`   | `{ "title": "Porto trip" }`                                                        | The total first reaches the goal's figure. Never an amount                                                                                                                                                                |
 | `together`       | `{ "title": "Full body 20", "people": ["member"] }`                                | A room ends with two or more who finished ([Train together](#train-together)), once a room: who finished, in the order they did. Never who stopped, a minute or who opened it. It stays when one of them leaves the group |
-| `dinners_shared` | `{ "member", "week": "2027-02-01" }`                                               | A member shares a week's dinners ([A group's dinners](#a-groups-dinners)), `week` its Monday: one a group a week. Left as it is when they are replaced; taken back when they go                                           |
+| `dinners_shared` | `{ "member", "week": "2027-02-01" }`                                               | A member shares a week's dinners ([A group's dinners](#a-groups-dinners)), `week` its Monday: one a group a week, always the name of whoever's they are; taken back when they go                                          |
 | `season`         | `{ "startsOn": "2027-01-01", "endsOn": "2027-01-31" }`                             | A season the owner added begins (its first day on the group's clock), once a season; never for the season a group started with                                                                                            |
 
 No event line holds a weight, a place, a route or a heart rate. No event line, photo or caption is ever given to a coach, and neither is anything of a room or of a group's dinners. An app older than the `photo` type drops the line (it reads only the types it knows), and ignores `photo` on a check-in.
@@ -1023,6 +1023,8 @@ Keeping one is [`POST /v1/book`](#the-book) with its `content` and its `by`; rep
 
 The picture an `id` or a `small` names: `200` with `Content-Type: image/jpeg` (at most 150 KB for a large one, 15 KB for a small one), `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'` and `Cache-Control: private, max-age=31536000, immutable`. It may be kept, unlike [a photo](#get-v1photosid), because it is about no person and an `id` is the same bytes for good. Any signed-in person who has agreed to the wording may read it; no group is needed. `404 picture_not_found` for any other `{id}`, whatever its shape.
 
+It has a limit of its own, in place of the one on every route: 120 at once a person, one back every quarter of a second, then `429 limit_reached` with `Retry-After`. A list of the library's recipes asks for a small picture each, and that uses up nothing the person's other calls need.
+
 ### A workout's picture
 
 `{ "id", "width", "height", "move" }` or `null` (PRD-009 US-902): the picture of the first move of the main part that has one, by what [`POST /v1/moves/lookup`](#post-v1moveslookup) answers for the move's name, so a row needs no request of its own. `move` is that move's name as the workout has it. It is read with [`GET /v1/moves/pictures/{id}`](#get-v1movespicturesid). Its credit is where the move's is, a tap away.
@@ -1094,6 +1096,7 @@ The answer of the first two:
         "member": { "memberId": "…", "displayName": "Tom", "you": false },
         "at": "2027-02-01T17:20:11.000Z"
       },
+      "changedAt": "2027-02-01T17:20:11.000Z",
       "addedBy": null
     }
   ]
@@ -1103,7 +1106,8 @@ The answer of the first two:
 - `id` is what a [report](#report) names. `writer` is `"chef"` or `null`, as the person's own `by` was when they shared.
 - `content` is the dinners as they were shared, in [their own shape](#chefs-dinners).
 - `list` is the one list: `content.shopping`, a line each, and what people added. In the order of the aisles above, and in an aisle the dinners' own lines first, then what was added, earliest first. The app draws the list from here, never from `content.shopping`.
-- `ticked` is `null`, or who ticked it and when. `member` is `null` when that person has left, or when either of the two blocked the other: the tick stays, with no name.
+- `ticked` is `null`, or who ticked it and when. `member` is `null` when that person has left, or when either of the two blocked the other: the tick stays, with no name. A line ticked again keeps the first person's name with the later time, so `at` is not always when that person ticked it.
+- `changedAt` is when the line was last ticked or unticked, as the tick below gave it, and `null` while nobody has. It is there when `ticked` is `null` too: a phone stamps its own tick after it, or one whose clock is behind another's would have its tick ignored. An older app ignores it, and an app works with a server that does not send it.
 - `addedBy` is who added it, `null` for one of the dinners' own. What someone the reader blocked, or who blocked the reader, added is not in the list they read.
 - When the caller and the one who shared are apart by a block, the week reads as not there: `404 not_found`, from every route here but the `PUT` that shares.
 
@@ -1114,7 +1118,7 @@ The answer of the first two:
 - `week` is this week's or the next one's on the group's clock, else `400 invalid_request`. `404 not_found` when the caller keeps no dinners for it.
 - `409 already_shared` with `"replace": false` when the group has dinners for that week, the caller's own among them. The app reads them to say whose they are, and asks. When that read is `404 not_found`, the two are apart by a block: the app says only that the group has dinners for that week already.
 - `"replace": true` takes their place: for the one who shared them or the group's owner, else `403 not_yours`. With none there it only shares. `by` is then the caller. What people added stays, with its ticks. A line of the new list with the same aisle, `item` and `amount` as one before keeps its `id` and its tick; the other lines of the old list go.
-- Sharing puts a `dinners_shared` line on the timeline, once a week a group: a replace writes none. Nothing is pushed.
+- Sharing puts a `dinners_shared` line on the timeline, one a week a group. When another person's dinners take the place of the first one's, the first one's line is taken back (a poll lists it in `gone`) and one is written in the new sharer's name: the line and the week always agree on who shared, who may see it and with whom it goes. A replace by the same person writes none. Nothing is pushed.
 
 ### `GET /v1/groups/current/dinners/{week}`
 
@@ -1144,6 +1148,8 @@ The answer of the first two:
 `204`, also when it is not there. Something added is taken off by the one who added it, the one who shared the dinners or the owner; anyone else is `403 not_yours`. One of the dinners' own lines is never taken off: `403 not_yours` for everyone.
 
 **On other phones.** Every change here sends `changed` on [the chat's stream](#get-v1groupscurrentchatlive): the list on screen listens to it and reads the week again. With no stream it reads every 5 seconds while it is on screen.
+
+**Pictures.** The dinners carry none: the app draws a dinner's page, here and in the person's own week, with the plate it draws for [a recipe that has no picture](#a-recipes-picture).
 
 **Today.** `GET /v1/today` has tonight's in `dinnerTonight`.
 
@@ -1279,9 +1285,11 @@ Several people of one group do the same workout from the same moment, and see ho
 
 **When a room closes.** One nobody started closes after 15 minutes. A started one is over when everyone in it is `done` or `stopped` and ten minutes have passed since `startsAt`, or 3 hours after `startsAt`, whatever anyone says. A room with nobody left in it is over at once. The server deletes a room a day after it is over, and everyone's progress in it with it.
 
-**One at a time.** A person is in one room at a time, across all their groups: a room they are in that is not over, and that they have not finished, stopped or left.
+**One at a time.** A person is held to one room at a time, across all their groups: the one they are in that is not over, and that they have not finished, stopped or left. Someone who has finished or stopped may open or join another, and until they do, the one they were in is still [the room they are answered](#get-v1togethercurrent).
 
 **Refusals.** `403 shared_consent_required` to open or join without [the wording `2027-06`](#the-wording-2027-06); every other route here needs only what every route does. `{id}` is a UUID, else `400 invalid_request`. `404 not_found` for a room that is not there, is over, is another group's than one the caller is in, or was opened by someone the caller blocked or who blocked them: one answer for all of them, so nothing says which. A person already in a room stays in it whoever they block; they no longer see each other.
+
+**What the app makes of them.** `404 not_found` to its own `done`, `stopped` or leave is a room that is over: the last person's `done` can end it, and a send repeated after that finds none. It is never an error on screen. On `429 limit_reached` the app waits for `Retry-After` before the next read or write of the room, the stream's opening included, whatever the stream says meanwhile.
 
 ### `POST /v1/together`
 
@@ -1298,6 +1306,8 @@ It pushes `together` to the others ([What is pushed](#what-is-pushed)), each tim
 ### `GET /v1/together/current`
 
 `{ "together": <room> | null }`: the group's room for the caller. The one they are in, if it is not over and they have not left it; else the newest they could join; else one they were in that ended in the last hour, so the finish can show who did it; else `null`. A room that closed without being started is never answered. `404 no_group`.
+
+Someone who has finished (or stopped) still gets that room, so the finish can show who did it as the others come in, until it is over, they leave it, or they open or join another: then the other one. A newer room they could join is not answered meanwhile; `GET /v1/today` names it, and its `id` is all a join needs.
 
 ### `POST /v1/together/{id}/join`
 
@@ -1326,6 +1336,8 @@ While a room is on screen the app holds this open, and reads [`GET /v1/together/
 
 - `event: changed` with `data: {}`: something in the room changed (someone joined or left, the start, a move, a finish, its end). It never says what or who, and nothing is said of a change by someone the reader does not see. One is sent on opening. Several close together may be one.
 - `: keep` every 20 seconds.
+
+It opens for whoever may read the room, in it or not: someone in it, or someone who could join it now. One check decides this and what [`GET /v1/together/current`](#get-v1togethercurrent) may answer; anyone else is `404 not_found`, and someone who only watched is told no more once it is too late to join.
 
 The server ends the stream after 15 minutes, and at once when the room is over (after a last `changed`), when the person leaves the room, their membership ends or they begin delete all, or when they open a third (the oldest goes; two a person at most). It is a help, never the only way: the app reads at most once in 2 seconds however often it says `changed`, and every 5 seconds while it has no stream. With no signal the player carries on, as the workout is on the phone.
 
