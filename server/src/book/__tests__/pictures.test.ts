@@ -38,7 +38,7 @@ describe('a list that is right', () => {
     expect(lines).toEqual([]);
   });
 
-  it('may be empty, as the repository’s is until the pictures are made', () => {
+  it('may be empty, and then no recipe has a picture', () => {
     const { pictures, lines } = load(folderOf([]));
     expect([pictures.count, lines]).toEqual([0, []]);
     expect(RECIPE_PICTURES_DIR.endsWith('/server/assets/recipes/')).toBe(true);

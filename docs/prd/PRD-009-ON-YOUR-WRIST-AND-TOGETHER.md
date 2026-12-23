@@ -1,11 +1,11 @@
 # PRD-009: On your wrist, and together
 
-| Field     | Value                                                                                                                                                                                                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Status    | Written on the owner's pick of all five parts, with iPad added (22 Dec 2026). Release 1 is built, but for the recipes' pictures themselves; Release 2 is not. Section 13 has the choices the pick leaves open; the recommendation stands unless the owner says otherwise |
-| Extends   | PRD-001 to PRD-008. Their decisions and rules stand. Where this page changes one, section 11 says so                                                                                                                                                                     |
-| Standards | The app standard, and two pages added to it with this one: the watch standard and the iPad standard (Automatos Go, `docs/watch-standard.md` and `docs/ipad-standard.md`)                                                                                                 |
-| Delivery  | Two releases. **Release 1**, over the air: pictures, train together, a group's dinners. **Release 2**, one native build: the voice, iPad and Apple Watch. Section 12 says why                                                                                            |
+| Field     | Value                                                                                                                                                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status    | Written on the owner's pick of all five parts, with iPad added (22 Dec 2026). Release 1 is built, the recipes' pictures with it; Release 2 is not. Section 13 has the choices the pick leaves open; the recommendation stands unless the owner says otherwise |
+| Extends   | PRD-001 to PRD-008. Their decisions and rules stand. Where this page changes one, section 11 says so                                                                                                                                                          |
+| Standards | The app standard, and two pages added to it with this one: the watch standard and the iPad standard (Automatos Go, `docs/watch-standard.md` and `docs/ipad-standard.md`)                                                                                      |
+| Delivery  | Two releases. **Release 1**, over the air: pictures, train together, a group's dinners. **Release 2**, one native build: the voice, iPad and Apple Watch. Section 12 says why                                                                                 |
 
 ## 1. What this adds
 
