@@ -37,13 +37,13 @@ import { People } from './People';
 import { progressOf } from './progress';
 import { RoomFinish } from './RoomFinish';
 import { LeaveRoom, RoomFoot } from './RoomFoot';
-import { adopts, canLeave, marksOf, phaseOf, type Phase } from './room-view';
+import { adopts, canLeave, keysOf, marksOf, newerOf, phaseOf, type Phase } from './room-view';
 import { statusWords, writerWords } from './room-words';
 import type { Room } from './schemas';
-import { ROOM_COPY } from './strings';
+import { JOIN_LINE, ROOM_COPY } from './strings';
 import { useBegin } from './use-begin';
 import { readLink, writeLink } from './use-link';
-import { useOnView } from './use-on-view';
+import { useOnView, useWhileOnTop } from './use-on-view';
 import { useRoom } from './use-room';
 import { useRoomProgress } from './use-room-progress';
 
@@ -134,14 +134,30 @@ function useMarks(room: Room, running: boolean, stale: boolean) {
   return marks;
 }
 
+/** Before joining, what the others will see (PRD-009: joining is agreeing to it). */
+function BeforeJoining({ newer }: Readonly<{ newer: boolean }>) {
+  const { spacing } = useTokens();
+  return (
+    <View style={{ gap: spacing.space1 }}>
+      {newer ? <Text level={4}>{ROOM_COPY.newer}</Text> : null}
+      <Text level={4} tone="muted">
+        {JOIN_LINE}
+      </Text>
+    </View>
+  );
+}
+
 function Shown({ room, groupId, asked, offset, stale, on, refetch }: ShownProps) {
   const { spacing } = useTokens();
   // with no bar at the foot, the last of the page clears the phone's own bottom edge
   const { bottom } = useSafeAreaInsets();
-  const goBack = useGoBack(routes.home);
+  const goBack = useWhileOnTop(useGoBack(routes.home));
   const begin = useBegin(room, offset, on);
   const phase = phaseOf(room, offset, Date.now());
   const marks = useMarks(room, begin.kind === 'running', stale);
+  const [closed, setClosed] = useState<string | null>(null);
+  const newer = newerOf(room, phase, asked, closed);
+  const joins = newer !== null || keysOf(room, phase, begin.kind).join;
   const foot = { room, groupId, refetch, left: goBack };
   return (
     <>
@@ -160,6 +176,7 @@ function Shown({ room, groupId, asked, offset, stale, on, refetch }: ShownProps)
           offset={offset}
           words={statusWords(room, phase, begin.kind)}
         />
+        {joins ? <BeforeJoining newer={newer !== null} /> : null}
         {stale ? (
           <OutOfDateNote
             words={begin.kind === 'running' ? ROOM_COPY.noSignal : ROOM_COPY.lastRead}
@@ -169,11 +186,12 @@ function Shown({ room, groupId, asked, offset, stale, on, refetch }: ShownProps)
         {phase === 'over' || phase === 'ended_mine' ? (
           <RoomFinish room={room} stale={false} />
         ) : null}
-        <People marks={marks} stale={stale} />
+        {/* once it is over, who did it says it all */}
+        {phase === 'over' ? null : <People marks={marks} stale={stale} />}
         {canLeave(room) ? <LeaveRoom {...foot} /> : null}
         <TheWorkout room={room} />
       </ScrollView>
-      <RoomFoot {...foot} phase={phase} begin={begin} asked={asked} />
+      <RoomFoot {...foot} phase={phase} begin={begin} newer={newer} onClosed={setClosed} />
     </>
   );
 }

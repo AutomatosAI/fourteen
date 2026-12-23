@@ -12,6 +12,9 @@ export const JOIN_LINE = 'The others see which move you’re on and when you fin
 /** Under Start on a workout's page. */
 export const TOGETHER_START_COPY = Object.freeze({
   open: (group: string) => `Train together · ${group}`,
+  /** Where the key has no room for the name, which goes under it. */
+  openShort: 'Train together',
+  withGroup: (group: string) => `With ${group}`,
   openSaid: (group: string, workout: string) => `Train together with ${group}: ${workout}`,
   change: 'Change group',
   changeSaid: (group: string) => `Change group, now ${group}`,

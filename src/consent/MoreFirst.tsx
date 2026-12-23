@@ -59,27 +59,37 @@ export type MoreFirstSheetProps = Readonly<{
   words?: AddedLinesCopy;
 }>;
 
-export function MoreFirstSheet({ more, words }: MoreFirstSheetProps) {
+/**
+ * The lines on their own, for a sheet that shows something else after them: iOS does not open a
+ * second sheet while the first is still closing, so what follows must be drawn in the same one.
+ */
+export function MoreFirstLines({ more, words }: MoreFirstSheetProps) {
   const { spacing } = useTokens();
   const agreed = useMe().data?.consent.version ?? null;
   const { waiting, close } = more;
+  if (waiting === null) return null;
   const onAgreed = () => {
     close();
-    waiting?.run();
+    waiting.run();
   };
   return (
-    <Sheet visible={waiting !== null} onClose={close}>
-      <View style={{ gap: spacing.space3, padding: spacing.space4 }}>
-        {waiting === null ? null : (
-          <HealthConsentStep
-            agreed={agreed}
-            version={more.wording.version}
-            words={words}
-            onAgreed={onAgreed}
-            onClose={close}
-          />
-        )}
-      </View>
+    <View style={{ gap: spacing.space3, padding: spacing.space4 }}>
+      <HealthConsentStep
+        agreed={agreed}
+        version={more.wording.version}
+        words={words}
+        onAgreed={onAgreed}
+        onClose={close}
+      />
+    </View>
+  );
+}
+
+/** The lines in a sheet of their own, where nothing asked for opens another. */
+export function MoreFirstSheet({ more, words }: MoreFirstSheetProps) {
+  return (
+    <Sheet visible={more.waiting !== null} onClose={more.close}>
+      <MoreFirstLines more={more} words={words} />
     </Sheet>
   );
 }

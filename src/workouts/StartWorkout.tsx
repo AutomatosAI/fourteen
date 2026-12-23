@@ -23,9 +23,16 @@ type StartWorkoutProps = Readonly<{
   accessibilityLabel?: string;
   /** What to start: read when the person says so. */
   input: () => Omit<StartInput, 'now'>;
+  /** Whether Train together says what the others see: once on a page with several of them. */
+  togetherLine?: boolean;
 }>;
 
-export function StartWorkout({ label, accessibilityLabel, input }: StartWorkoutProps) {
+export function StartWorkout({
+  label,
+  accessibilityLabel,
+  input,
+  togetherLine,
+}: StartWorkoutProps) {
   const router = useRouter();
   const { spacing } = useTokens();
   const current = usePlayer();
@@ -51,7 +58,7 @@ export function StartWorkout({ label, accessibilityLabel, input }: StartWorkoutP
         onPress={ask === null ? go : () => setAsking(true)}
         fullWidth
       />
-      <TrainTogether input={input} />
+      <TrainTogether input={input} line={togetherLine} />
       <Sheet visible={asking && ask !== null} onClose={() => setAsking(false)}>
         <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
           <Text variant="title" level={3} accessibilityRole="header">

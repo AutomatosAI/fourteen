@@ -16,8 +16,40 @@ describe('training together on the screens', () => {
     expect(src('together/use-room-actions.ts')).toContain('isSharedRefusal(error)');
   });
 
+  it('asks it all in one sheet, never one over another', () => {
+    const ask = src('together/AskSheet.tsx');
+    expect(ask.match(/<Sheet\b/g)).toHaveLength(1);
+    expect(ask.indexOf('<MoreFirstLines')).toBeLessThan(ask.indexOf('<ReplaceQuestion'));
+    for (const file of ['together/TrainTogether.tsx', 'together/RoomFoot.tsx']) {
+      expect(src(file).match(/<AskSheet\b/g), file).toHaveLength(1);
+      expect(src(file), file).not.toMatch(/<(Sheet|MoreFirstSheet|ConfirmSheet)\b/);
+    }
+  });
+
+  it('says what the others see on the page, where it scrolls, and only keys in the bar', () => {
+    const page = src('together/RoomScreen.tsx');
+    expect(page).toMatch(/<ScrollView[\s\S]*<BeforeJoining [\s\S]*<\/ScrollView>/);
+    expect(page).toContain('{JOIN_LINE}');
+    const foot = src('together/RoomFoot.tsx');
+    expect(foot).toContain('accessibilityHint={JOIN_LINE}');
+    expect(foot).not.toMatch(/<Text\b/);
+  });
+
+  it('says it once on a programme’s page, whose every session has the button', () => {
+    expect(src('programmes/SessionCard.tsx')).toContain('togetherLine={next}');
+  });
+
+  it('closes only its own page once left, and names who did it once when it is over', () => {
+    const page = src('together/RoomScreen.tsx');
+    expect(page).toContain('const goBack = useWhileOnTop(useGoBack(routes.home));');
+    expect(page).toMatch(/left: goBack/);
+    expect(page).toContain("{phase === 'over' ? null : <People ");
+  });
+
   it('sits under Start, shows its line in the player and who did it at the end', () => {
-    expect(src('workouts/StartWorkout.tsx')).toContain('<TrainTogether input={input} />');
+    expect(src('workouts/StartWorkout.tsx')).toMatch(
+      /<TrainTogether input=\{input\} line=\{togetherLine\} \/>/,
+    );
     expect(src('workouts/PlayerScreen.tsx')).toContain('<RoomLine');
     expect(src('workouts/FinishView.tsx')).toContain('<RoomFinish');
   });
@@ -37,7 +69,8 @@ describe('training together on the screens', () => {
   it('is on Today right after "Carry on", and names its room to the page', () => {
     expect(src('today/TodayScreen.tsx')).toMatch(/<CarryOnCard \/>\s*<TogetherCard /);
     expect(src('together/TogetherCard.tsx')).toContain('roomPath(groupId, room.id)');
-    expect(src('together/RoomFoot.tsx')).toContain('newerOf(room, phase, asked)');
+    expect(src('together/RoomScreen.tsx')).toContain('newerOf(room, phase, asked, closed)');
+    expect(src('together/RoomScreen.tsx')).toContain('newer={newer} onClosed={setClosed}');
   });
 
   it('leaves the player’s reducer knowing nothing of rooms', () => {

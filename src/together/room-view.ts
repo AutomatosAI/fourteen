@@ -128,10 +128,17 @@ export function canLeave(room: Room): boolean {
 
 /**
  * The newer room Today named (`asked`), for someone at their own end of this one: the server answers
- * the one they finished until they join another (docs/api.md), so the page offers it.
+ * the one they finished until they join another (docs/api.md), so the page offers it, until a join of
+ * it is answered that it has closed (`gone`).
  */
-export const newerOf = (room: Room, phase: Phase, asked: string | null): string | null =>
-  phase === 'ended_mine' && asked !== room.id ? asked : null;
+export function newerOf(
+  room: Room,
+  phase: Phase,
+  asked: string | null,
+  gone: string | null = null,
+): string | null {
+  return phase === 'ended_mine' && asked !== room.id && asked !== gone ? asked : null;
+}
 
 /** The keys at the foot of the room's page: none for a workout that cannot be shown. */
 export function keysOf(room: Room, phase: Phase, begin: Begin['kind']) {
@@ -211,6 +218,10 @@ export function beginOf(input: BeginInput): Begin {
 /** The server's own code for a refusal. */
 export const roomRefusalCode = (error: unknown): string | undefined =>
   isApiError(error) ? error.code : undefined;
+
+/** A join answered that the room has closed to them: asking again would say the same. */
+export const closedToJoin = (error: unknown): boolean =>
+  ['not_found', 'too_late'].includes(roomRefusalCode(error) ?? '');
 
 /** A refusal in words. */
 export function roomRefusalWords(error: unknown): string {

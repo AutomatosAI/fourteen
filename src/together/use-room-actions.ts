@@ -11,7 +11,7 @@ import { liveNow } from '../session/generation';
 import { useToast } from '../ui';
 import { joinRoom, leaveRoom, startRoom } from './api';
 import { keptWhileLive } from './link';
-import { roomRefusalWords } from './room-view';
+import { closedToJoin, roomRefusalWords } from './room-view';
 import type { Room } from './schemas';
 import { useKeepRoom } from './use-keep-room';
 import { readLink } from './use-link';
@@ -22,7 +22,10 @@ type Ports = Readonly<{
   /** Shows the wording's lines, then runs it. */
   ask: (run: () => void) => void;
   refetch: () => void;
+  /** The person is out of the room: the page closes, if it is still the one on screen. */
   left: () => void;
+  /** A join found the room closed to them. */
+  closed?: (roomId: string) => void;
 }>;
 
 /** One call at a time, its refusal said. */
@@ -30,11 +33,16 @@ function useSend({ ask, refetch }: Pick<Ports, 'ask' | 'refetch'>) {
   const toast = useToast();
   const once = useOneAtATime();
   const action = useMutation({ mutationFn: (run: () => Promise<unknown>) => run() });
-  const send = (run: () => Promise<unknown>, again: () => void) =>
+  const send = (
+    run: () => Promise<unknown>,
+    again: () => void,
+    refused: (error: unknown) => void = () => undefined,
+  ) =>
     once((settled) =>
       action.mutate(run, {
         onError: (error) => {
           if (isSharedRefusal(error)) return ask(again);
+          refused(error);
           toast.show(roomRefusalWords(error));
           refetch();
         },
@@ -44,7 +52,7 @@ function useSend({ ask, refetch }: Pick<Ports, 'ask' | 'refetch'>) {
   return { send, busy: action.isPending };
 }
 
-export function useRoomActions({ groupId, room, ask, refetch, left }: Ports) {
+export function useRoomActions({ groupId, room, ask, refetch, left, closed }: Ports) {
   const { client, groupId: scoped } = useGroupClient(groupId);
   const keep = useKeepRoom(scoped);
   const { send, busy } = useSend({ ask, refetch });
@@ -57,6 +65,7 @@ export function useRoomActions({ groupId, room, ask, refetch, left }: Ports) {
           (joined) => keep.entered(joined, { replaces, mine: null }),
         ),
       () => join(replaces, roomId),
+      (error) => closedToJoin(error) && closed?.(roomId),
     );
   const startAll = (): void =>
     send(() => keptWhileLive(liveNow(), () => startRoom(client, room.id), refetch), startAll);

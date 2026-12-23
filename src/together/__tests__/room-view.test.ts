@@ -13,6 +13,7 @@ import {
   beginOf,
   canLeave,
   canStart,
+  closedToJoin,
   finishedWords,
   JOIN_LATE_MS,
   keysOf,
@@ -265,6 +266,20 @@ describe('the newer room Today named', () => {
     expect(newerOf(going, 'over', 'newer')).toBeNull();
     expect(newerOf(going, 'ended_mine', going.id)).toBeNull();
     expect(newerOf(going, 'ended_mine', null)).toBeNull();
+  });
+
+  it('is no longer once joining it was answered that it has closed', () => {
+    expect(newerOf(going, 'ended_mine', 'newer', 'newer')).toBeNull();
+    expect(newerOf(going, 'ended_mine', 'newer', 'another')).toBe('newer');
+  });
+
+  it.each([
+    ['not_found', true],
+    ['too_late', true],
+    ['rate_limited', false],
+  ])('a join answered %s closes it: %s', (code, closed) => {
+    expect(closedToJoin(new ApiError('conflict', { code }))).toBe(closed);
+    expect(closedToJoin(new Error('no signal'))).toBe(false);
   });
 
   it('is in the page’s address, and read back from it', () => {

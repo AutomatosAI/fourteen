@@ -1,8 +1,10 @@
 // The player's one line (PRD-009 US-903): each person's initial and how far they are, in the order
 // they joined, their circle filled once they finish. It scrolls sideways, so a big group or the
-// largest text takes no more height. A tap opens the room. Who finishes is told to VoiceOver.
+// largest text takes no more height, and its bar shows for a moment whenever there is more to see. A
+// tap opens the room. Who finishes is told to VoiceOver.
 
 import { useRouter } from 'expo-router';
+import { useCallback, useRef } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { useTokens } from '../styles/theme';
@@ -45,11 +47,15 @@ export function RoomLine({ marks, stale, groupId }: RoomLineProps) {
   const { spacing } = useTokens();
   const router = useRouter();
   const finished = finishedWords(marks);
+  const line = useRef<ScrollView>(null);
+  // drawn again when who is in it changes the width; nothing shows when all of it fits
+  const flash = useCallback(() => line.current?.flashScrollIndicators(), []);
   useAnnounce(finished, finished !== null, { changesOnly: true });
   return (
     <ScrollView
+      ref={line}
       horizontal
-      showsHorizontalScrollIndicator={false}
+      onContentSizeChange={flash}
       style={styles.line}
       contentContainerStyle={{ paddingHorizontal: spacing.space4, gap: spacing.space5 }}
     >
