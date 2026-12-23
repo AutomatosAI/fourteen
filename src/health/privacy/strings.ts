@@ -9,6 +9,7 @@
 // (server/src/legal/words.ts, "What stays on your phone").
 
 import { APP_NAME } from '../../brand/strings';
+import { deviceWord } from '../../layout/device';
 
 export const HEALTH_PRIVACY_COPY = Object.freeze({
   title: 'Your health data',
@@ -25,7 +26,7 @@ export const HEALTH_PRIVACY_COPY = Object.freeze({
       heading: 'Weight',
       lines: Object.freeze([
         'Read only if you switch weight on in your targets.',
-        'Your weight in kilos stays on this phone. It is never sent to us or shown to your group.',
+        `Your weight in kilos stays on this ${deviceWord()}. It is never sent to us or shown to your group.`,
         'If you choose Share as percent, only the change since the season began, as a percent, is sent to us, and your group sees it on the weight board.',
       ]),
     }),
@@ -33,7 +34,7 @@ export const HEALTH_PRIVACY_COPY = Object.freeze({
       heading: 'Steps, distance, sleep and resting heart rate',
       lines: Object.freeze([
         `${APP_NAME} asks for each one on its own, only when you choose to see it: your steps, how far a session went, your hours asleep and your resting heart rate.`,
-        'They are shown only to you, on this phone, and never sent to your group.',
+        `They are shown only to you, on this ${deviceWord()}, and never sent to your group.`,
       ]),
     }),
     Object.freeze({

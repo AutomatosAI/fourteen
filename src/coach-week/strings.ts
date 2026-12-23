@@ -3,6 +3,8 @@
 // thread's "Sees your week", and that what a coach says back is kept and may mention a figure. Plain
 // words: averages, never a verdict on a figure, never weight.
 
+import { deviceWord } from '../layout/device';
+
 export const COACH_WEEK_COPY = Object.freeze({
   title: 'Let coaches see my week',
   detailOff: 'Off. Nothing from Health goes to the coaches.',
@@ -16,15 +18,14 @@ export const COACH_WEEK_COPY = Object.freeze({
   sleep: (hours: string) => `Hours asleep: ${hours} a night, on average`,
   restingHeart: (beats: string) => `Resting heart rate: ${beats}, on average`,
   steps: (steps: string) => `Steps: ${steps} a day, on average`,
-  notRead: (what: string) => `${what}: not sent. This phone doesn’t read it for you.`,
+  notRead: (what: string) => `${what}: not sent. This ${deviceWord()} doesn’t read it for you.`,
   names: Object.freeze({
     sessions: 'Sessions',
     sleep: 'Hours asleep',
     restingHeart: 'Resting heart rate',
     steps: 'Steps',
   }),
-  nothing:
-    'Nothing yet: this phone reads none of these for you. Turn them on in Settings and on Me.',
+  nothing: `Nothing yet: this ${deviceWord()} reads none of these for you. Turn them on in Settings and on Me.`,
   reading: 'Reading…',
   never: 'Averages only: never a single reading, a time or a place, and never your weight.',
   kept: 'They’re used for that one reply and not kept. What a coach says back is kept, like every reply, and may mention a figure.',

@@ -97,6 +97,7 @@ function TargetForm({
         keyboardType="number-pad"
         maxLength={NUMBER_DIGITS}
         disabled={change.isPending}
+        onSubmitEditing={save}
       />
       <Note words={change.isError ? refusalWords(change.error) : undefined} />
       <Button label={GROUP_EDIT_COPY.save} onPress={save} busy={change.isPending} fullWidth />
@@ -138,6 +139,7 @@ function ForfeitForm({ season, target, onDone }: FormProps) {
         onChangeText={setTyped}
         maxLength={FORFEIT_MOST * 2}
         disabled={change.isPending}
+        onSubmitEditing={save}
       />
       <Note words={change.isError ? refusalWords(change.error) : undefined} />
       <Button

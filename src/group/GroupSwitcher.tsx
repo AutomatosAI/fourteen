@@ -7,6 +7,7 @@ import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { POINTER } from '../layout/pointer';
 import { useTokens } from '../styles/theme';
 import { Text } from '../ui';
 import { ICON_STROKE, MIN_TOUCH } from '../ui/paint';
@@ -33,7 +34,7 @@ export function GroupSwitcher() {
         accessibilityLabel={dot ? `${label}. ${GROUPS_COPY.news}` : label}
         accessibilityHint={GROUPS_COPY.switchHint}
         onPress={() => setOpen(true)}
-        style={[styles.row, { paddingHorizontal: spacing.space4, gap: spacing.space2 }]}
+        style={[POINTER, styles.row, { paddingHorizontal: spacing.space4, gap: spacing.space2 }]}
       >
         <Text variant="title" level={4} style={styles.name}>
           {onScreen.name}

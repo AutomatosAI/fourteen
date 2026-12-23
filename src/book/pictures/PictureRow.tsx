@@ -6,6 +6,7 @@
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { POINTER } from '../../layout/pointer';
 import { useTokens } from '../../styles/theme';
 import { ListRow, Text } from '../../ui';
 import { ICON_STROKE, joinLabel, MIN_TOUCH } from '../../ui/paint';
@@ -34,6 +35,7 @@ export function PictureRow({ title, summary, stand, onPress }: PictureRowProps) 
       accessibilityRole="button"
       accessibilityLabel={joinLabel(title, summary)}
       style={({ pressed }) => [
+        POINTER,
         styles.row,
         stacked ? styles.above : styles.beside,
         { gap: spacing.space3, paddingVertical: spacing.space3, borderRadius: radii.control },

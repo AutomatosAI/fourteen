@@ -112,7 +112,7 @@ export function GroupDinnersScreen({
   if (!offered) return <Redirect href={routes.group} />;
   if (week !== null && night !== null) return <GroupNight week={week} night={night} />;
   return (
-    <FlowScreen title={GROUP_WEEK_COPY.title} backFallback={routes.group}>
+    <FlowScreen title={GROUP_WEEK_COPY.title} backFallback={routes.group} width="reading">
       <PickWeek named={week} />
     </FlowScreen>
   );

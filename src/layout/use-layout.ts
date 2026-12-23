@@ -8,7 +8,7 @@ import { useTokens } from '../styles/theme';
 import type { TabBarChrome } from '../ui/tab-bar';
 import { tabLabelLevel } from '../ui/tab-pill';
 import { textRole } from '../ui/variants';
-import { readingWidth, sheetWidth } from './measures';
+import { columnWidth, readingWidth, sheetWidth } from './measures';
 import { railRoom } from './rail';
 import { useRailRoom } from './rail-context';
 import { widthClass, type WidthClass } from './width';
@@ -31,6 +31,12 @@ export function useRailWidth(labels: readonly string[], chrome: TabBarChrome): n
 export function useReadingWidth(): number {
   const { width } = useWindowDimensions();
   return readingWidth(width, widthClass(width), useRailRoom());
+}
+
+/** A form's column in points (measures.ts columnWidth). */
+export function useFormWidth(): number {
+  const { width } = useWindowDimensions();
+  return columnWidth(width, widthClass(width), useRailRoom(), 'form');
 }
 
 /** A sheet's width in points, for what a sheet's content must measure. */

@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 
+import { POINTER } from '../layout/pointer';
 import { useTokens } from '../styles/theme';
 import { Text } from './Text';
 import { ICON_STROKE, MIN_TOUCH, joinLabel } from './paint';
@@ -86,6 +87,7 @@ export function ListRow({
       accessibilityHint={accessibilityHint}
       accessibilityState={selected === undefined ? { disabled } : { disabled, selected }}
       style={({ pressed }) => [
+        POINTER,
         frame,
         { borderRadius: radii.control },
         pressed ? { backgroundColor: cardPaint(colours, true).backgroundColor } : null,

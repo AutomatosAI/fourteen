@@ -10,8 +10,9 @@ import type { CheckInType } from '../today/schemas';
 export type HealthSource = 'apple' | 'health-connect';
 
 /**
- * Whether the store can be read on this phone: available; Health Connect not installed, or in need
- * of an update; or no store at all (an iPad, an Android phone too old for Health Connect).
+ * Whether the store can be read on this device: available; Health Connect not installed, or in need
+ * of an update; or no store at all (an Android phone too old for Health Connect). An iPad has Apple
+ * Health from iPadOS 17, Fourteen's lowest, and is asked as an iPhone is.
  */
 export type HealthAvailability = 'available' | 'not-installed' | 'needs-update' | 'unsupported';
 

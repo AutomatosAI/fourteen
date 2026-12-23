@@ -4,6 +4,7 @@
 // a slip the words are fixed and say nothing about failing (6.3, R9).
 
 import { APP_NAME } from '../brand/strings';
+import { deviceWord } from '../layout/device';
 
 /** What Today, the boards and Me's month show before they have anything (rule 6.4). */
 export const DAY_STATE_COPY = Object.freeze({
@@ -145,9 +146,8 @@ export const OUT_OF_DATE_COPY = Object.freeze({
   minutesAgo: (count: number) => `${count} ${count === 1 ? 'minute' : 'minutes'} ago`,
   hoursAgo: (count: number) => `${count} ${count === 1 ? 'hour' : 'hours'} ago`,
   daysAgo: (count: number) => `${count} ${count === 1 ? 'day' : 'days'} ago`,
-  holds: 'Showing what this phone holds. Answers send when you’re back online.',
-  dayGone:
-    'Showing what this phone holds from an earlier day. The dry question comes back once Today is up to date.',
+  holds: `Showing what this ${deviceWord()} holds. Answers send when you’re back online.`,
+  dayGone: `Showing what this ${deviceWord()} holds from an earlier day. The dry question comes back once Today is up to date.`,
   tryAgain: 'Try again',
 });
 

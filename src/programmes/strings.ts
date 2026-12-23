@@ -2,6 +2,7 @@
 // or bodies (R9), and nothing promises a result.
 
 import type { AddedLinesCopy } from '../consent/strings';
+import { deviceWord } from '../layout/device';
 
 const counted = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
@@ -13,7 +14,7 @@ export const PROGRAMME_COPY = Object.freeze({
   ask: 'Ask Trainer for a programme',
   full: 'You have 5 programmes: the most there can be. Delete one to ask for another.',
   loading: 'Loading your programmes…',
-  outOfDate: 'Showing the programmes this phone holds. They update when you’re back online.',
+  outOfDate: `Showing the programmes this ${deviceWord()} holds. They update when you’re back online.`,
   couldNotRead: 'Your programmes didn’t load.',
   tryAgain: 'Try again',
   weeks: (count: number) => counted(count, 'week', 'weeks'),
@@ -50,7 +51,7 @@ export const PROGRAMME_COPY = Object.freeze({
   extraRound: (steps: string) => `An extra round from step ${steps}.`,
   stepRule:
     'Finish a session with no move skipped and it goes up a step, once a week at most. Otherwise it stays where it is.',
-  onThisPhone: 'Your steps are kept on this phone only. Nobody else sees them.',
+  onThisPhone: `Your steps are kept on this ${deviceWord()} only. Nobody else sees them.`,
   start: 'Start',
   startNamed: (title: string) => `Start ${title}`,
   showMoves: 'Show the moves',

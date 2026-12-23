@@ -3,6 +3,7 @@
 // person's own ("My week"), since they are the one sharing it.
 
 import { APP_NAME } from '../brand/strings';
+import { deviceWord } from '../layout/device';
 
 const count = (value: number, one: string, other: string) => (value === 1 ? one : other);
 
@@ -41,8 +42,7 @@ export const WRAPPED_COPY = Object.freeze({
   close: 'Close',
   loading: 'Loading your week…',
   failed: 'The picture wasn’t shared. Try again.',
-  noBoards:
-    'The boards aren’t on this phone yet, so dry days, the crown and your season line are left out.',
+  noBoards: `The boards aren’t on this ${deviceWord()} yet, so dry days, the crown and your season line are left out.`,
   nothingTitle: 'Nothing to put on it',
   nothingMessage:
     'The picture shows only what your group sees of you, and right now that’s nothing. You choose what they see.',

@@ -3,6 +3,7 @@
 // season's end names who owes the forfeit; the app handles no money (6.4).
 
 import { APP_NAME } from '../brand/strings';
+import { deviceWord } from '../layout/device';
 
 const count = (value: number, one: string, other: string) =>
   `${value} ${value === 1 ? one : other}`;
@@ -44,7 +45,7 @@ export const BOARDS_COPY = Object.freeze({
   notSharing: 'Not sharing',
   youNotSharing:
     'You’re not sharing this, so you’re not on this board. Change it in What the group sees.',
-  outOfDate: 'The boards as this phone last had them. They update when you’re back online.',
+  outOfDate: `The boards as this ${deviceWord()} last had them. They update when you’re back online.`,
   /** The weight board (US-303): only those who share a percent, the figure that counts. */
   weight: 'Weight',
   weightLine: 'Change since the season began',

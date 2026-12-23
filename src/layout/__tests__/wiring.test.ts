@@ -12,7 +12,8 @@ describe('the room decides, never the device (T1)', () => {
     const asks = /\bisPad\b|\bisTablet\b|userInterfaceIdiom|DeviceType\.TABLET|isLandscape/;
     // the text first: parsing every file for its code takes seconds on a busy machine
     const named = productFiles().filter((file) => asks.test(readRepoFile(file)));
-    expect(named.filter((file) => asks.test(codeOf(file)))).toEqual([]);
+    // one file asks, for the word a sentence says (T8), never for a layout
+    expect(named.filter((file) => asks.test(codeOf(file)))).toEqual(['src/layout/device.ios.ts']);
   });
 });
 

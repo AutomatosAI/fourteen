@@ -1,8 +1,10 @@
 // User-facing copy for what you lifted (PRD-002 US-204): on a move of a workout's main part.
 
+import { deviceWord } from '../layout/device';
+
 export const LIFTED_COPY = Object.freeze({
   field: 'Kilos used',
-  helper: 'Kept on this phone only. Nobody else sees it.',
+  helper: `Kept on this ${deviceWord()} only. Nobody else sees it.`,
   lastTime: (kilos: string) => `Last time: ${kilos}`,
   /** After every rep last time (PRD-004 US-412): a little more, offered and never filled in. */
   tryMore: (kilos: string, more: string) =>
