@@ -1,6 +1,6 @@
 # CLAUDE.md — Fourteen
 
-Fourteen: get fit with your mates. A phone app (iPhone and Android) for a small group's season of
+Fourteen: get fit with your mates. An app (iPhone, iPad and Android) for a small group's season of
 training and dry days, Powered by Automatos AI. Native Expo app, no WebView. Copied from Automatos
 Go (https://github.com/AutomatosAI/automatos-go) at the commit `TEMPLATE.md` names, which also
 lists what was kept, removed and changed, and where the app differs from the app standard.
@@ -35,8 +35,8 @@ goal, and the weekly marks (a count of what is used, with no person in it). PRD-
 (Fourteen's own copy of wger, the coaches reading it, calories per dish); PRD-006 the moves library;
 PRD-007 the recipes and workouts library (written once by Chef and Trainer, data on the server);
 PRD-008 depth: keys that stand up, wells that are sunk, lamps that light (drawing only). PRD-009's
-Release 1 is built: pictures on recipes and workouts, train together, and a group's dinners with one
-shopping list. Its Release 2 has a voice in the player, the iPad and the link to the Apple Watch; the
+Release 1 is built: pictures on workouts and a place for one on each recipe (none made yet), train
+together, and a group's dinners with one shopping list. Its Release 2 has a voice in the player, the iPad and the link to the Apple Watch; the
 watch's own screens and its face are not drawn yet.
 Anything past it (real trainers first) only on the owner's word.
 
@@ -78,7 +78,7 @@ talks to Automatos. Read `server/README.md` before working there.
 
 CI (`.github/workflows/ci.yml`): jobs `typecheck · lint · test` and `expo-doctor · iOS bundle`
 (names are read by branch protection: do not rename). `key-scan.yml` runs the key scan;
-`server.yml` is the server's; `native-compile.yml` compiles both phones natively, unsigned, by hand only
+`server.yml` is the server's; `native-compile.yml` compiles both phones natively, the iPhone's with the watch app in it, unsigned, by hand only
 (Run workflow, or the label `native-compile` put on a pull request), and scans the APK it made;
 `watch.yml` tests the watch's logic (`swift test`) and checks the types of all its Swift on every push
 that touches it;
@@ -180,7 +180,7 @@ src/health/           Apple Health and Health Connect behind one port (native.ts
 src/weight/           weight, private: kept in the encrypted store only, the percent worked out on the phone
 src/weight-share/     Share as percent (US-303): the percent alone is sent, with its own consent; never kilos, never a coach
 src/activity-share/   steps and distance shared with a group: one total a week, its own consent (2027-04); never scored, never a coach
-src/coach-week/       Let coaches see my week (US-305): the week's averages with a private turn, with its own consent; never weight; iPhone only (nothing from Health Connect reaches a coach)
+src/coach-week/       Let coaches see my week (US-305): the week's averages with a private turn, with its own consent; never weight; iPhone and iPad only (nothing from Health Connect reaches a coach)
 src/reminders/        the daily dry question and the planned days' reminders, local notifications (expo-notifications), in Settings
 src/push/             push: the token sent with permission, a tap opening the chat, mute and the settings
 src/sharing/          what the group sees: the sharing switches, the preview and the "Who sees this" lines
@@ -205,9 +205,11 @@ src/navigation/       every app route, outside link (in and out) and the invite 
 src/core/             vendored from Automatos at a pinned commit (check:core); never edited by hand
 src/config/           tests only: app.json, the icons and splash, eas.json, the workflows
 src/release/__tests__ the release audits; what differs by app lives in settings/ (rule 14.2)
-plugins/              config plugins: build-environment (app.config.js), with-health-privacy, with-gradle-memory
+plugins/              config plugins: build-environment (app.config.js), with-health-privacy, with-gradle-memory, with-watch-app
+                      (Core compiled into the watch app, its own privacy manifest, each Info.plist taken as written)
 targets/widget/       the iPhone's WidgetKit extension (Swift), linked by @bacons/apple-targets; Generated.swift is written by
                       scripts/generate-widget-theme.ts and held by a test
+targets/watch-widgets/ the watch face's extension (US-910), empty until it is drawn: it shows the app's name
 targets/watch/        the Apple Watch app (Swift): Core/ is its logic, a package of its own that `swift test` runs; Link/ is its end of
                       the link (WatchSession.swift alone holds WCSession; WatchHolder.swift is the one object the screens read);
                       Workout/ is its workout session (HealthKitDoor.swift alone holds HealthKit's store)

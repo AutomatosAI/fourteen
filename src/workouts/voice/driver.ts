@@ -2,6 +2,8 @@
 // speaker when a look says so, when the person goes away and when the voice is off, and puts the
 // once-only line about an AI before the first step's words of a workout a coach wrote. That line
 // counts as said once it has been heard to its end, so one cut off comes again with the next step.
+// Nobody is named unless one of the phone's own voices speaks: with none, the engine uses its default,
+// which on Android can be a voice that sends the words to its maker.
 // Pure over the speaker's port.
 
 import { COACH_NAME } from '../../coaches/strings';
@@ -45,9 +47,11 @@ export function createVoiceDriver(
       const { cut, lines } = cuesFor(last, seen);
       last = seen;
       if (cut) speaker.stop();
-      if (lines.length === 0) return;
+      const mayName = as.voice !== undefined;
+      const said = lines.filter(({ kind }) => mayName || kind !== 'room');
+      if (said.length === 0) return;
       speaker.say(
-        lines.map((cue) => lineOf(cue, seen.player.startedAt, writer)),
+        said.map((cue) => lineOf(cue, seen.player.startedAt, writer)),
         as,
       );
     },

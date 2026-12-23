@@ -74,6 +74,27 @@ describe('stopping in the middle of a word', () => {
   });
 });
 
+describe('the others in a room', () => {
+  const finished = [{ key: 'b', name: 'Bob' }];
+  const observed = (as: SpeakAs) => {
+    const { driver, said } = setUp();
+    driver.observe({ ...seen(started(), START), finished: [] }, { as, writer: null });
+    driver.observe({ ...seen(started(), START + 1_000), finished }, { as, writer: null });
+    return said.map((line) => line.text);
+  };
+
+  it('are named by one of the phone’s own voices', () => {
+    expect(observed({ ...AS, voice: 'en-gb-x-rjs-local' })).toEqual([
+      'Squats. 12.',
+      'Bob has finished.',
+    ]);
+  });
+
+  it('are never named to an engine left to choose its voice: it may send the words away', () => {
+    expect(observed(AS)).toEqual(['Squats. 12.']);
+  });
+});
+
 describe('a workout an AI wrote', () => {
   it('says so with the first words, and only until it has been heard once', () => {
     const { driver, said } = setUp();

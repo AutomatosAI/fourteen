@@ -116,6 +116,7 @@ export const PRIVACY: LegalPage = {
         'Your workouts as Apple Health or Health Connect holds them. Fourteen reads the kind, the length and the time to make a check-in, and sends only that.',
         'Your heart rate in a workout: it is shown on your watch and kept in Apple Health. We never receive it.',
         'A workout done with your watch is saved to Apple Health. We receive what a check-in is now: when, how long and what kind.',
+        'What Fourteen puts on your Apple Watch, if you use it there: your week, your group’s name and its table by initial and score, workouts to start, and how far the others are when you train together. Your iPhone hands it to your watch and we have no part in it. Signing out, leaving your last group or deleting your data clears it.',
         'What a home-screen widget shows, if you add one: your group, its week and your sessions, as the app last read them. Anyone who can see your home screen can see it.',
         "What your phone's app store says about your age, where it can say. Fourteen reads it once before you sign up, goes no further if it says you are under 18, and never sends it to us.",
       ],
