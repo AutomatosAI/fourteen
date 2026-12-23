@@ -53,6 +53,7 @@ export function listItemOf(line: SharedLine, roster: Roster, apart: Apart): List
     item: line.item,
     amount: line.amount,
     ticked: line.ticked && line.tickAt !== null ? { member: ticker, at: line.tickAt.toISOString() } : null,
+    changedAt: line.tickAt?.toISOString() ?? null,
     addedBy: line.addedBy === null ? null : roster.member(line.addedBy),
   };
 }

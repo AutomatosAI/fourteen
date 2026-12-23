@@ -38,6 +38,18 @@ describe('a tick', () => {
     expect(item(await tick(w.h, w.ann, w.id, false, AT_09)).ticked).toBeNull();
   });
 
+  it('says when a line last changed, unticked too, so a slow phone can tick it after that', async () => {
+    const w = await world();
+    const moments = async () => (await lineCalled(w.h, w.sam, 'red onions')).changedAt;
+    expect(await moments()).toBeNull();
+    expect(item(await tick(w.h, w.bob, w.id, true, AT_08)).changedAt).toBe(AT_08);
+    expect(item(await tick(w.h, w.ann, w.id, false, AT_09))).toMatchObject({ ticked: null, changedAt: AT_09 });
+    expect(await moments()).toBe(AT_09);
+    expect(item(await tick(w.h, w.bob, w.id, true, AT_08))).toMatchObject({ ticked: null, changedAt: AT_09 }); // too early
+    const after = new Date(Date.parse(AT_09) + 1).toISOString();
+    expect(item(await tick(w.h, w.bob, w.id, true, after))).toMatchObject({ ticked: { at: after }, changedAt: after });
+  });
+
   it('is one tick, under one name, when two people tick at the same moment', async () => {
     const w = await world();
     const both = await Promise.all([tick(w.h, w.bob, w.id, true, AT_08), tick(w.h, w.ann, w.id, true, AT_08)]);

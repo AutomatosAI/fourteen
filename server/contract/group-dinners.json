@@ -313,6 +313,7 @@
           },
           "at": "2027-02-01T17:20:11.000Z"
         },
+        "changedAt": "2027-02-01T17:20:11.000Z",
         "addedBy": null
       },
       {
@@ -324,6 +325,7 @@
           "member": null,
           "at": "2027-02-01T17:20:11.000Z"
         },
+        "changedAt": "2027-02-01T17:20:11.000Z",
         "addedBy": null
       },
       {
@@ -332,6 +334,7 @@
         "item": "Milk",
         "amount": "2 litres",
         "ticked": null,
+        "changedAt": null,
         "addedBy": {
           "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
           "displayName": "Ann",
@@ -344,6 +347,7 @@
         "item": "wraps",
         "amount": "8",
         "ticked": null,
+        "changedAt": "2027-02-01T17:21:40.000Z",
         "addedBy": null
       },
       {
@@ -352,6 +356,7 @@
         "item": "chickpeas",
         "amount": "2 tins",
         "ticked": null,
+        "changedAt": null,
         "addedBy": null
       },
       {
@@ -367,6 +372,7 @@
           },
           "at": "2027-02-01T17:20:11.000Z"
         },
+        "changedAt": "2027-02-01T17:20:11.000Z",
         "addedBy": {
           "memberId": "5b0f2c1e-0000-4000-8000-000000000003",
           "displayName": "Bob",
@@ -382,6 +388,7 @@
       "item": "Milk",
       "amount": "2 litres",
       "ticked": null,
+      "changedAt": null,
       "addedBy": {
         "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
         "displayName": "Ann",

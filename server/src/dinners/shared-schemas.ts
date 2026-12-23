@@ -39,6 +39,8 @@ export const listItem = z.strictObject({
   item: text(60),
   amount: text(30).nullable(),
   ticked: z.strictObject({ member: memberRef.nullable(), at: z.iso.datetime() }).nullable(),
+  // when it was last ticked or unticked, so a phone can stamp its own tick after it; null while never
+  changedAt: z.iso.datetime().nullable(),
   addedBy: memberRef.nullable(),
 });
 export type ListItem = z.output<typeof listItem>;
