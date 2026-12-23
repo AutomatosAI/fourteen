@@ -35,9 +35,9 @@ goal, and the weekly marks (a count of what is used, with no person in it). PRD-
 (Fourteen's own copy of wger, the coaches reading it, calories per dish); PRD-006 the moves library;
 PRD-007 the recipes and workouts library (written once by Chef and Trainer, data on the server);
 PRD-008 depth: keys that stand up, wells that are sunk, lamps that light (drawing only). PRD-009's
-Release 1 is built: pictures on workouts and a place for one on each recipe (none made yet), train
-together, and a group's dinners with one shopping list. Its Release 2 has a voice in the player, the iPad and the link to the Apple Watch; the
-watch's own screens and its face are not drawn yet.
+Release 1 is built: pictures on workouts and on each library recipe, train
+together, and a group's dinners with one shopping list. Its Release 2 has a voice in the player, the iPad, and the
+Apple Watch app with its face.
 Anything past it (real trainers first) only on the owner's word.
 
 ## The rule
@@ -74,6 +74,7 @@ talks to Automatos. Read `server/README.md` before working there.
 | `node scripts/check-no-keys.mjs`                | no Automatos key, Clerk secret key or webhook signing secret in the repository (CI: `key-scan.yml`)                                                                                |
 | `node scripts/generate-licences.mjs`            | rewrites `src/about/licences.json` after a dependency change                                                                                                                       |
 | `npx tsx scripts/generate-widget-theme.ts`      | rewrites `targets/widget/Generated.swift` after a change to the looks or the widgets' words (a test fails when it is stale)                                                        |
+| `npx tsx scripts/generate-watch-theme.ts`       | rewrites the watch's Generated.swift files and Core's Words.swift after a change to the looks or to `src/watch/look/` (a test fails when they are stale)                           |
 | `npx tsx src/watch/cases/write.ts`              | rewrites `src/watch/cases/player.json` after a change to the workout player (a test fails when it is stale); the watch's Swift tests then say whether its player has to change too |
 
 CI (`.github/workflows/ci.yml`): jobs `typecheck · lint · test` and `expo-doctor · iOS bundle`
@@ -209,9 +210,12 @@ plugins/              config plugins: build-environment (app.config.js), with-he
                       (Core compiled into the watch app, its own privacy manifest, each Info.plist taken as written)
 targets/widget/       the iPhone's WidgetKit extension (Swift), linked by @bacons/apple-targets; Generated.swift is written by
                       scripts/generate-widget-theme.ts and held by a test
-targets/watch-widgets/ the watch face's extension (US-910), empty until it is drawn: it shows the app's name
+targets/watch-widgets/ the watch face's extension (US-910): it reads the one note the watch app leaves (the day, the look, the
+                      week) and nothing else; Generated.swift is written, as the watch app's are
 targets/watch/        the Apple Watch app (Swift): Core/ is its logic, a package of its own that `swift test` runs; Link/ is its end of
                       the link (WatchSession.swift alone holds WCSession; WatchHolder.swift is the one object the screens read);
+                      Look/ is the five templates (watch standard), Screens/ each screen, on one of them; Screens/Pictures.swift
+                      is for the pictures alone;
                       Workout/ is its workout session (HealthKitDoor.swift alone holds HealthKit's store)
 index.ts              the entry (package.json "main"): expo-router's, then the widgets' task
 scripts/              release-env guard, key scan, sync-core, check-routes, licences, the Android icons; release/ (first release, state check, IPA and APK scans)

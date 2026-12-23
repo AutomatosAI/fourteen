@@ -1,5 +1,5 @@
 // The iPhone's words about the watch (PRD-009 US-909; docs/watch-link.md says when each is true). The
-// watch's own are in targets/watch.
+// watch's own are in look/strings.ts, which writes them into Swift.
 
 import type { Asked, Result } from './port';
 

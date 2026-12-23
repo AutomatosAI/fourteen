@@ -209,8 +209,7 @@ make no call of their own and hold no sign-in.
 
 One fingerprint change, made before the features that use it: a voice in the player, the link to the
 watch, the Apple Watch app and its face (the next section), and the iPad. Since then the voice, the iPad's
-screens and the watch's logic, link and workout session have been built. The watch app still has one plain
-screen and its face shows only the app's name.
+screens and all of the watch have been built.
 
 - **`expo-speech` 14.0.8** (the SDK 54 version): the phone's own voice says the words
   (`AVSpeechSynthesizer` on iOS, the system's text to speech on Android). It speaks and never listens,
@@ -262,8 +261,12 @@ Two targets beside the iPhone's widget extension, linked by `@bacons/apple-targe
   `Package.swift` in it, so `./plugins/with-watch-app` gives the app `Core/Sources` as a folder of its
   own; a new file there needs nothing more.
 - **It compiles.** `native-compile.yml` built the app, the widget, the watch app and its face on
-  22 December 2026, unsigned, with empty screens. It has not been run since the link and the workout session
-  went in (`watch.yml` tests and type-checks them), and no build has signed any of it.
+  22 December 2026, unsigned, with empty screens. It has not been run since the link, the workout session,
+  the screens and the face went in (`watch.yml` tests and type-checks them), and no build has signed any of it.
+- **Colours and words** are written into Swift by `npx tsx scripts/generate-watch-theme.ts` from
+  `src/styles/tokens/watch.ts` and `src/watch/look/`: `targets/watch/Look/Generated.swift`,
+  `Core/Sources/FourteenCore/Words.swift` and `targets/watch-widgets/Generated.swift`. No colour and no
+  sentence is typed into the watch's Swift (`scripts/__tests__/watch-theme.test.ts`).
 - **Versions.** Apple refuses a watch app whose version or build number is not the iPhone app's.
   Prebuild writes `app.json`'s version on every target, and the cloud builder writes the build number
   into each target's Info.plist. `@bacons/apple-targets` has Xcode generate a plist beside that file, and
@@ -283,8 +286,10 @@ Two targets beside the iPhone's widget extension, linked by `@bacons/apple-targe
   manifest to every app target whose resources name none, which stops the build with two of them, so
   `./plugins/with-watch-app` names the watch's own there. `scan-ipa.mjs` reads one app at a time, so it is
   run on the watch app too ([release/README.md](release/README.md)).
-- **Pictures.** `.github/workflows/watch-pictures.yml` opens the watch app in a simulator at 40 mm and
-  49 mm and keeps the pictures for a week. By hand only: Run workflow, or the label `watch-pictures`.
+- **Pictures.** `.github/workflows/watch-pictures.yml` opens every screen of the watch app in a simulator at
+  40 mm and 49 mm, with the wrist down and with the largest words too, and keeps the pictures for a week.
+  What they show is made up, in `targets/watch/Screens/Pictures.swift`, which only that build is compiled
+  with. By hand only: Run workflow, or the label `watch-pictures`.
 
 **The link with the iPhone app closed.** Read in `react-native-watch-connectivity` 3.0.1's
 `ios/WatchConnectivity.mm` and Apple's WCSession pages, not yet seen on a device:

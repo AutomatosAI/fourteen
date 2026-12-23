@@ -107,7 +107,7 @@ Then `admit(message, holding)` (`admission(_:)`) says what to do with one that w
 | `workouts[]`   | up to 11, each `id` once                | The workouts to keep, in the order to show them. `as`: `next` (the programme's next session) or `last` (the last one done), only ever the first; `book` for the rest                                                         |
 | `handled[]`    | up to 64 ids, newest last               | The facts the iPhone has handled: the watch forgets each                                                                                                                                                                     |
 
-- **The lamps are `week`:** `outOf` of them with `score` lit. They do not say which day each is for. A row of days would be the answers given on other days, and those never cross.
+- **The lamps are `week`:** `outOf` of them with `score` lit, and one more once the person has said Yes to "Dry today?" on the watch, until a note says that the iPhone has it. They do not say which day each is for. A row of days would be the answers given on other days, and those never cross.
 - **The initial** is one letter with its marks, made by `initialToSend(displayName)`; `?` for a name with none. A longer text is refused, so a short name cannot pass for one.
 - **A member who does not share** is not on the board, so is not in the table. Nobody is added to say so.
 - **It is sent** when any of it changes, when a fact is handled, and when the app comes to the front with the last one over twelve hours old. A context the same as the last is not delivered, and `at` makes it another.

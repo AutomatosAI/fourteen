@@ -74,9 +74,10 @@ Both phones need the Release 1 update first.
 25. Check Apple Health on the iPad. **Expect:** a workout is found and checks you in. The app's own words,
     the consent lines too, say "iPad".
 
-## 4. Apple Watch: not yet
+## 4. Apple Watch: on the new build
 
-These need the watch's own screens, which are not drawn, and then the face.
+Fourteen comes to the watch with the iPhone's app: if it is not there, open the Watch app on the iPhone,
+find Fourteen and press Install.
 
 26. Press Start on the iPhone with the watch asleep, then with its app closed. **Expect:** the watch
     app opens and shows the workout soon after. Say how long it took.
@@ -105,7 +106,18 @@ These need the watch's own screens, which are not drawn, and then the face.
 37. An hour's workout, on the smallest and oldest watch you can find. **Expect:** no crash. Write down
     the battery used.
 
-## 5. The website, once its own change is merged
+38. On Today turn the Crown past the figures, answer "Dry today?" with Yes, and look at the lamps.
+    Then lower your wrist on each page. **Expect:** one more lamp at once. With the wrist down: the
+    week still there, and no question, no group name and nothing about a drink.
+39. Put Your week on a face in a round, a corner, a one-line and a large place, and Start a workout
+    beside it. **Expect:** the same count as the app; after midnight, "Open Fourteen" until the iPhone
+    has been opened. Start a workout opens the list and starts nothing.
+40. Set the watch's words to the largest, then turn VoiceOver on, and go through a workout each way.
+    **Expect:** nothing cut off, and each step said in one or two sentences.
+41. On a watch that has it, double-tap your fingers in reps. **Expect:** Done.
+42. Change the look on the iPhone. **Expect:** the watch and its face follow it, always on black.
 
-38. Open it in Safari on your iPhone, also with large text. **Expect:** the shadows, lamps and top
+## 5. The website
+
+43. Open it in Safari on your iPhone, also with large text. **Expect:** the shadows, lamps and top
     bar look right and nothing overflows.

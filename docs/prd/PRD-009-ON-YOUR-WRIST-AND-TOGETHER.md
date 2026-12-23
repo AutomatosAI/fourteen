@@ -11,12 +11,12 @@
 
 | #   | Part                                           | Stories          | Release | Built, 23 December 2026                                                                                                  |
 | --- | ---------------------------------------------- | ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
-| A   | Pictures on recipes and workouts               | US-901, US-902   | 1       | Yes, but no recipe has a picture yet: each shows the drawn plate                                                         |
+| A   | Pictures on recipes and workouts               | US-901, US-902   | 1       | Yes, and each of the 46 recipes has its picture                                                                          |
 | B   | Train together                                 | US-903           | 1       | Yes                                                                                                                      |
 | C   | A group's dinners and one shared shopping list | US-904           | 1       | Yes                                                                                                                      |
 | D   | A voice in the workout player                  | US-905           | 2       | Yes, in the app                                                                                                          |
 | E   | iPad                                           | US-906           | 2       | Yes, the screens; the store's iPad screenshots are owed                                                                  |
-| F   | Apple Watch                                    | US-907 to US-910 | 2       | In part: the logic, the link and the workout session. The watch's screens (US-907, US-908) and its face (US-910) are not |
+| F   | Apple Watch                                    | US-907 to US-910 | 2       | Yes: the logic, the link, the workout session, the screens and the face                                                  |
 | G   | The website shows the app as it is now         | US-911           | After 1 | On a branch of its own, not merged                                                                                       |
 
 Nothing of D, E or F is in a build, and none has been tried on a device. Where what is built differs from
@@ -27,9 +27,15 @@ the pages below:
 - **US-906.** Return does a form's main button, and makes a new line in a message box, as the iPad
   standard says. Command-Return is not built (React Native 0.81 gives JavaScript no modifier keys), and
   whether Escape closes a sheet on an iPad is not known.
-- **US-908.** The watch does not speak. Its words for asking about Apple Health, and for another app's
-  workout, are written (`src/health/strings.ts`), and no watch screen shows them yet. The iPhone shows its
-  own sentence beside Start.
+- **US-907.** "Dry today?" and "Thinking about a drink?" are two keys, one turn of the Crown below the
+  week's figures; tapping the figures opens the first while it is unanswered. A Yes lights its lamp at once,
+  before the iPhone has it.
+- **US-908.** The watch does not speak. An app is not told that another app has a workout running, so the
+  watch cannot wait for a yes to end it: it says "Apple Watch runs one workout at a time" where it asks
+  about Apple Health, and says so after it has happened. Asked while the iPhone has the workout and is
+  away, any key carries it on here first. Finish is asked once more.
+- **With the wrist down** the group's name, the dry question and the pint button's page are not shown: the
+  week is, or the move and its count.
 
 ## 2. Rules that hold for all of it
 
@@ -278,7 +284,7 @@ Three pages, turned with the Crown, and nothing deeper than one tap below them.
 **On the devices**
 
 - `NSHealthUpdateUsageDescription` says "Fourteen saves the workouts you do with your Apple Watch." (until this release it said the app does not write to Apple Health). The watch has its own copy of both Health sentences.
-- The app asks in its own words before the system does (rule 7.3): saving workouts and reading heart rate, at the first workout on the watch, never before. Refused, the workout still runs, with no heart rate, and is not saved; the iPhone offers the check-in by hand. The watch's screen for this is not drawn yet.
+- The app asks in its own words before the system does (rule 7.3): saving workouts and reading heart rate, at the first workout on the watch, never before. Refused, the workout still runs, with no heart rate, and is not saved; the iPhone offers the check-in by hand.
 - `docs/native-modules.md`, `docs/release/` (store facts, both privacy forms, usage keys, listing, iPad and watch screenshots) and the privacy manifest change in the same pull request as the code they describe. The manifest's waiting entries for PRD-004 (branch `chore/next-native-privacy-manifest`) go in with this build: it is the next native one.
 
 **Signing, by the owner, in Apple's portal, before the build**
