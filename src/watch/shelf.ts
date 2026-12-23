@@ -1,0 +1,136 @@
+// The workouts the watch keeps ready (docs/watch-link.md, `workout`): the programme's next session, or
+// the last workout done, and up to ten from the person's own book. This is where it is decided which
+// workouts cross: the person's own and never one another member shared, each through the safety gate
+// (contentPasses, the one the app shows them through), and none whose writer is not known, because the
+// watch has to say "Written by AI" where the iPhone does. A workout is told from another by what it
+// holds: the same one keeps its id wherever it stands, and a changed one is a new one. Pure.
+
+import type { Workout } from '../book/content';
+import { checkInTypeOf } from '../book/item';
+import type { BookLibrary } from '../book/library/schemas';
+import type { Book, By } from '../book/schemas';
+import { contentPasses } from '../book/screen-content';
+import { startInputOf, type NextSession } from '../programmes/next-session';
+import type { Player } from '../workouts/player';
+import type { Row, ShelfEntry } from './kept';
+import { makeMessage, writeMessage, type Body } from './messages';
+import { WORKOUTS_MOST, WorkoutThingSchema } from './messages-bodies';
+
+export type Thing = Body<'workout'>;
+type Place = Row['as'];
+
+/** The workouts the watch last said it has, and when it said so. */
+export type HeldWorkouts = Readonly<{ ids: readonly string[]; at: number }>;
+
+/** One the watch did not keep is not sent again sooner than this, or it could go back and forth all day. */
+export const SENT_AGAIN_MS = 10 * 60 * 1000;
+
+const PROBE = '0000000000000000';
+const isKept = (thing: Thing) =>
+  writeMessage(makeMessage('workout', { id: PROBE, mark: PROBE, at: 0 }, thing), 'phone') !== null;
+
+/** The thing as its text, only the fields that cross; null for one that may not or does not fit. */
+export function textOf(thing: Thing): string | null {
+  const read = WorkoutThingSchema.safeParse(thing);
+  if (!read.success || !contentPasses(read.data.workout satisfies Workout)) return null;
+  return isKept(read.data) ? JSON.stringify(read.data) : null;
+}
+
+export function nextThing(next: NextSession): Thing {
+  const { itemId, type, workout, programme } = startInputOf(next);
+  // every programme is Trainer's (PRD-004 US-411)
+  return { itemId, type, writer: 'trainer', programme: programme ?? null, workout };
+}
+
+/** The person's own workouts, in the book's order. */
+export function bookThings(book: Book | undefined, library: BookLibrary | undefined) {
+  return (book?.mine ?? []).flatMap((item): readonly Thing[] => {
+    const { content } = item;
+    if (content.kind !== 'workout') return [];
+    const type = checkInTypeOf({ kind: 'mine', item }, library);
+    return [{ itemId: item.id, type, writer: item.by, programme: null, workout: content }];
+  });
+}
+
+/** The books the phone has read, to tell whose words a workout was. */
+export type Sources = Readonly<{ book?: Book; library?: BookLibrary }>;
+
+/** Whose words a workout done here was: undefined when the phone cannot tell. */
+function writerOf(player: Player, { book, library }: Sources): By | undefined {
+  // a programme's session, and a draft that was never saved, are Trainer's
+  if (player.programme !== null || player.itemId === null) return 'trainer';
+  const mine = book?.mine.find((item) => item.id === player.itemId);
+  if (mine !== undefined) return mine.by;
+  return library?.workouts.find((row) => row.id === player.itemId)?.by;
+}
+
+/** A workout done here, to offer again; null when it may not cross. */
+export function doneThing(player: Player, sources: Sources): Thing | null {
+  const writer = writerOf(player, sources);
+  if (writer === undefined) return null;
+  const { itemId, type, workout } = player;
+  // done again it is that workout and no longer the programme's session: that one has been counted
+  return { itemId, type, writer, programme: null, workout };
+}
+
+type Wanted = Readonly<{ as: Place; text: string }>;
+
+function wanted(
+  next: Thing | null,
+  last: string | null,
+  book: readonly Thing[],
+): readonly Wanted[] {
+  const session = next === null ? null : textOf(next);
+  const first: readonly Wanted[] =
+    session !== null
+      ? [{ as: 'next', text: session }]
+      : last !== null
+        ? [{ as: 'last', text: last }]
+        : [];
+  const rest = book.flatMap((thing): readonly Wanted[] => {
+    const text = textOf(thing);
+    return text === null ? [] : [{ as: 'book', text }];
+  });
+  const all = [...first, ...rest];
+  return all
+    .filter((row, at) => all.findIndex((each) => each.text === row.text) === at)
+    .slice(0, WORKOUTS_MOST);
+}
+
+/** The shelf as it is to be: a workout already on it keeps its id and when it was sent. */
+export function shelved(
+  before: ShelfEntry,
+  things: Readonly<{ next: Thing | null; book: readonly Thing[] }>,
+  uuid: () => string,
+): ShelfEntry {
+  const rows = wanted(things.next, before.last, things.book).map(({ as, text }): Row => {
+    const known = before.rows.find((row) => row.text === text);
+    return known === undefined ? { id: uuid(), as, text, sentAt: null } : { ...known, as };
+  });
+  return { ...before, rows };
+}
+
+/** The rows as the note names them. */
+export const shelfRows = (rows: readonly Row[]) => rows.map(({ id, as }) => ({ id, as }));
+
+/**
+ * The workouts to send: each one never sent; and each one sent that the watch does not have by a word
+ * of its own since, unless it is on its way or went a moment ago.
+ */
+export function toSend(
+  rows: readonly Row[],
+  held: HeldWorkouts | null,
+  going: readonly string[],
+  now: number,
+): readonly Row[] {
+  return rows.filter((row) => {
+    if (held?.ids.includes(row.id) === true || going.includes(row.id)) return false;
+    if (row.sentAt === null) return true;
+    return held !== null && held.at > row.sentAt && now - row.sentAt >= SENT_AGAIN_MS;
+  });
+}
+
+export const withSent = (shelf: ShelfEntry, id: string, sentAt: number | null): ShelfEntry => ({
+  ...shelf,
+  rows: shelf.rows.map((row) => (row.id === id ? { ...row, sentAt } : row)),
+});
