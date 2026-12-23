@@ -1,6 +1,7 @@
 // The workout under way as this watch has it, and whose it is (docs/watch-link.md, "Either way: the
 // workout under way"). One device owns it: only that one applies what is tapped and raises `rev`. The
-// other shows it. Carry on here raises `turn`. When two states meet, Claim.standing says which stands
+// other shows it. Carry on here raises `turn`. Whose words it is was said as it began, and nothing done
+// here changes that. When two states meet, Claim.standing says which stands
 // (MessagesRules.swift); two of the other device's own have not met, and the later is the one it has.
 // Nothing merges, so a state that does not stand changes nothing at all.
 
@@ -19,7 +20,8 @@ struct Underway: Codable, Equatable {
   var run: String { state.run }
 
   static func starting(_ made: WorkoutBody, run: String, at now: Moment) -> Underway {
-    let state = StateBody(run: run, turn: 1, rev: 0, player: .starting(made, at: now))
+    let state = StateBody(
+      run: run, turn: 1, rev: 0, writer: made.writer, player: .starting(made, at: now))
     return Underway(state: state, isMine: true, at: now, isTold: false)
   }
 
@@ -34,14 +36,16 @@ struct Underway: Codable, Equatable {
     // a clock that ran out is no change to send: both devices work it out. A finish is.
     let isChange = isMine && (action != .tick || next.finishedAt != nil)
     let changed = StateBody(
-      run: run, turn: state.turn, rev: state.rev + (isChange ? 1 : 0), player: next)
+      run: run, turn: state.turn, rev: state.rev + (isChange ? 1 : 0), writer: state.writer,
+      player: next)
     return Underway(state: changed, isMine: isMine, at: isChange ? now : at, isTold: isTold)
   }
 
   /** Carry on here: this watch has it from now on, as it was. nil when it has it already, or it is over. */
   func carriedOn(at now: Moment) -> Underway? {
     guard !isMine, player.after(.tick, at: now).finishedAt == nil else { return nil }
-    let ours = StateBody(run: run, turn: state.turn + 1, rev: 0, player: player)
+    let ours = StateBody(
+      run: run, turn: state.turn + 1, rev: 0, writer: state.writer, player: player)
     return Underway(state: ours, isMine: true, at: now, isTold: false)
   }
 

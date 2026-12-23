@@ -311,6 +311,7 @@
           "run": "5b0f2c1e-0000-4000-8000-000000000900",
           "turn": 1,
           "rev": 0,
+          "writer": "trainer",
           "player": {
             "itemId": "trainer-full-body-twenty",
             "type": "strength",
@@ -382,6 +383,7 @@
           "run": "5b0f2c1e-0000-4000-8000-000000000900",
           "turn": 2,
           "rev": 5,
+          "writer": "trainer",
           "player": {
             "itemId": "trainer-full-body-twenty",
             "type": "strength",
@@ -441,6 +443,51 @@
       }
     },
     {
+      "name": "a workout whose writer the iPhone has not read yet",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "state",
+        "id": "5b0f2c1e-0000-4000-8000-000000000204",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000901",
+          "turn": 1,
+          "rev": 0,
+          "writer": null,
+          "player": {
+            "itemId": null,
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Squats",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519500000,
+            "touchedAt": 1801519500000,
+            "index": 0,
+            "clock": 1801519500000,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": null,
+            "skipped": [],
+            "programme": null
+          }
+        }
+      }
+    },
+    {
       "name": "a workout that has finished",
       "from": "phone",
       "message": {
@@ -453,6 +500,7 @@
           "run": "5b0f2c1e-0000-4000-8000-000000000900",
           "turn": 1,
           "rev": 12,
+          "writer": "trainer",
           "player": {
             "itemId": "trainer-full-body-twenty",
             "type": "strength",

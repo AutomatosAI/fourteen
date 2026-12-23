@@ -16,7 +16,7 @@ const kinds = () => kit.watch.context().map((message) => message.kind);
 const note = () => kit.watch.context()[0] as Extract<Message, { kind: 'note' }>;
 const names = () => kit.watch.files.map((uri) => uri.split('/').pop());
 const shelve = async (...titles: readonly string[]) => {
-  kit.link.shelve({ next: null, book: titles.map((title) => thing(title)), sources: {} });
+  kit.link.shelve({ next: null, book: titles.map((title) => thing(title)), mine: undefined });
   await kit.watch.settle();
 };
 const held = async (ids: readonly string[], at = kit.clock.now) => {
@@ -160,7 +160,7 @@ describe('the workouts', () => {
     const ids = note().body.workouts;
     const again = watchKit({ store: kit.store });
     await again.opened();
-    again.link.shelve({ next: null, book: [thing('Legs')], sources: {} });
+    again.link.shelve({ next: null, book: [thing('Legs')], mine: undefined });
     await again.watch.settle();
     expect(again.watch.files).toEqual([]);
     expect(again.watch.context()).toMatchObject([{ body: { workouts: ids } }]);
@@ -193,14 +193,22 @@ describe('the workout under way and its room', () => {
   it('the room is there with no workout beside it while the watch has that', async () => {
     kit.link.room({ live: true, people: others });
     const run = 'run-on-the-watch-01';
-    const state = kit.text('state', { run, turn: 1, rev: 0, player: started(EVENING) });
+    const state = kit.text('state', {
+      run,
+      turn: 1,
+      rev: 0,
+      writer: null,
+      player: started(EVENING),
+    });
     kit.watch.says.message(kit.asMessage(state), false);
     kit.link.room({ live: false, people: others });
     await kit.watch.settle();
     expect(kinds()).toEqual(['note', 'room']);
     expect(kit.watch.context()[1]).toMatchObject({ body: { run, live: false } });
     const over = playerReducer(started(EVENING), { type: 'finish', now: EVENING + MINUTE });
-    kit.watch.says.context([kit.text('state', { run, turn: 1, rev: 1, player: over })]);
+    kit.watch.says.context([
+      kit.text('state', { run, turn: 1, rev: 1, writer: null, player: over }),
+    ]);
     await kit.watch.settle();
     expect(kinds()).toEqual(['note']);
   });
@@ -245,7 +253,7 @@ describe('a phone with no watch', () => {
     kit.link.start();
     await kit.link.person('user_tom');
     kit.link.note(noteInput());
-    kit.link.shelve({ next: null, book: [thing('Legs')], sources: {} });
+    kit.link.shelve({ next: null, book: [thing('Legs')], mine: undefined });
     kit.link.room({ live: true, people: [] });
     kit.link.front();
     kit.link.signedOut();

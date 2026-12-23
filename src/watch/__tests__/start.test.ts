@@ -20,7 +20,7 @@ const act = async (action: PlayerAction) => {
   if (kept !== null) await put(playerReducer(kept, action));
 };
 const fromWatch = async (player: Player, more: Partial<{ turn: number; rev: number }> = {}) => {
-  const text = kit.text('state', { run: RUN, turn: 1, rev: 0, player, ...more });
+  const text = kit.text('state', { run: RUN, turn: 1, rev: 0, writer: null, player, ...more });
   kit.watch.says.message(kit.asMessage(text), false);
   await kit.watch.settle();
 };
@@ -72,7 +72,7 @@ describe('a workout of a room', () => {
   const inRoom = { itemId: null } as const;
 
   // the book has been read, so what was done last is on the shelf when it may cross
-  beforeEach(() => kit.link.shelve({ next: null, book: [], sources: {} }));
+  beforeEach(() => kit.link.shelve({ next: null, book: [], mine: undefined }));
 
   it('done here, is not offered on the watch as Trainer’s; a draft is', async () => {
     const at = EVENING - 25 * MINUTE;

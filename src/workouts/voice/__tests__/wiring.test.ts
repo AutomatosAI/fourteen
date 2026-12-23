@@ -45,6 +45,20 @@ describe('the voice on the screens', () => {
     expect(src('workouts/player.ts')).not.toMatch(/voice|speak/i);
   });
 
+  it('asks one thing alone whose words a workout is, as the link to the watch does', () => {
+    const hook = src('workouts/voice/use-writer.ts');
+    // what the link has comes first: the watch's own workout is known only there
+    expect(hook).toContain('const said = wrote?.startedAt === player.startedAt ? wrote.by : null;');
+    expect(hook).toContain('if (said !== null) return coachOf(said);');
+    expect(hook).toContain('const by = writerOf(player, {');
+    const link = src('watch/app-link.ts');
+    expect(link).toContain('heldRoomBy(appQueryClient, readLink(), player)');
+    expect(link).toContain('heldBookBy(appQueryClient, itemId)');
+    expect(src('watch/link.ts')).toContain('writerOf(player, {');
+    expect(src('watch/shelf.ts')).toContain('writerOf(player, {');
+    expect(src('watch/shelf.ts')).not.toContain("? 'trainer'");
+  });
+
   it('stops a sample when Settings or the app is left', () => {
     const settings = src('voice/settings/use-voice-settings.ts');
     expect(settings).toContain('useFocusEffect(useCallback(() => () => sample.stop(), [sample]));');

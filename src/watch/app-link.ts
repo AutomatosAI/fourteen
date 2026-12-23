@@ -15,6 +15,7 @@ import { keepResults } from '../workouts/keep-results';
 import { readPlayer, writePlayer } from '../workouts/kept';
 import type { Player } from '../workouts/player';
 import { actOnWorkout, putAwayWorkout } from '../workouts/use-player';
+import { heldBookBy, heldRoomBy } from '../workouts/voice/held-writer';
 import type { PlayerPort } from './desk';
 import { watchFiles } from './files';
 import { KEEP_AFTER_ENDED } from './keep-after-ended';
@@ -54,7 +55,8 @@ export function appWatchLink(): WatchLink {
     digest: (text: string) => digestStringAsync(CryptoDigestAlgorithm.SHA256, text),
     player: phonePlayer,
     startWatch: startOnWatch,
-    inRoom: (player: Player) => readLink()?.startedAt === player.startedAt,
+    roomBy: (player: Player) => heldRoomBy(appQueryClient, readLink(), player),
+    bookBy: (itemId: string) => heldBookBy(appQueryClient, itemId),
     files: watchFiles,
     keepAfterEnded: KEEP_AFTER_ENDED,
     onDry: () => void appQueryClient.invalidateQueries({ queryKey: queryKeys.today() }),

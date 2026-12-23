@@ -6,9 +6,11 @@
 // was; a session that ended by itself sends it with the mark, and keeps the mark, the facts handled and
 // the print for when the same person is back. Pure over its ports: app-link.ts wires the phone's.
 
+import type { Book, By } from '../book/schemas';
 import { memoryStore, type MemoryStore } from '../lib/memory-store';
 import { liveNow } from '../session/generation';
 import type { Player } from '../workouts/player';
+import { isDraft, noteBegun, writerOf } from '../workouts/voice/writer';
 import { createAsks, type Asks, type Press } from './asks';
 import { createDesk, type Desk, type LinkDeps } from './desk';
 import { takeFacts } from './facts';
@@ -21,40 +23,26 @@ import type { RoomInput } from './room';
 import {
   begun,
   carriedOn,
+  isCarriedOn,
   nextShown,
-  watchs,
-  withDraft,
+  unnamed,
   withHeard,
   withoutWatchs,
   withPlayer,
+  withWriter,
 } from './runs';
 import { createSender, type Sender } from './send';
-import { doneThing, isDraftHeld, shelved, textOf, type Sources, type Thing } from './shelf';
+import { doneThing, isDraftHeld, shelved, textOf, type Thing } from './shelf';
+import { NOTHING, NOTHING_GOING, seenIn, type WatchView } from './view';
 
 /** How a session was left: by the person, with everything; or it ended by itself. */
 export type HowLeft = 'left' | 'ended';
 
-export type OnWatch = Readonly<{ run: string; player: Player }>;
-
-/** What the iPhone's screens may know of the watch. */
-export type WatchView = Readonly<{
-  /** A watch is paired and has Fourteen on it. */
-  ready: boolean;
-  /** It can be asked something now. */
-  near: boolean;
-  /** The workout the watch has under way, to show here; null when it has none. */
-  workout: OnWatch | null;
-  /** The same, and once it is finished too until the watch says it is gone: how far its room is told. */
-  latest: OnWatch | null;
-  /** The iPhone had a workout under way and the watch's took its place. */
-  gaveWay: boolean;
-}>;
-
 export type ShelfInput = Readonly<{
   next: Thing | null;
   book: readonly Thing[];
-  /** To tell whose words a workout was, once it is done. */
-  sources: Sources;
+  /** To tell whether a workout done is one of the person's own; undefined until it has been read. */
+  mine: Book | undefined;
 }>;
 
 export type WatchLink = Readonly<{
@@ -86,14 +74,6 @@ export type WatchLink = Readonly<{
   view: MemoryStore<WatchView>;
 }>;
 
-const NOTHING: WatchView = Object.freeze({
-  ready: false,
-  near: false,
-  workout: null,
-  latest: null,
-  gaveWay: false,
-});
-
 type Given = Readonly<{ note: NoteEntry | null; shelf: ShelfInput | null }>;
 const NOTHING_GIVEN: Given = Object.freeze({ note: null, shelf: null });
 
@@ -107,10 +87,8 @@ type Core = Readonly<{
 
 /** The watch's workout as the screens are to have it, whenever what is kept of it changes. */
 function show({ desk, view }: Core): void {
-  const state = watchs(desk.kept.runs.get(), desk.deps.now());
-  const latest = state === null ? null : { run: state.run, player: state.player };
-  const workout = latest?.player.finishedAt === null ? latest : null;
-  view.update((was) => ({ ...was, workout, latest, gaveWay: was.gaveWay && workout !== null }));
+  const seen = seenIn(desk.kept.runs.get(), desk.deps.now());
+  view.update((was) => ({ ...was, ...seen, gaveWay: was.gaveWay && seen.workout !== null }));
 }
 
 async function look({ desk, view }: Core): Promise<void> {
@@ -129,9 +107,10 @@ function keepGiven({ desk, given }: Core): void {
 
 /** The workout just done is the one offered again, if it may cross. */
 function rememberDone(core: Core, player: Player): void {
-  const { shelf, runs } = core.desk.kept;
-  const isDraft = runs.get().draftAt === player.startedAt || isDraftHeld(shelf.get(), player);
-  const thing = doneThing(player, { ...core.given.get().shelf?.sources, isDraft });
+  const { deps, kept } = core.desk;
+  const { shelf } = kept;
+  const draft = isDraft(deps.store(), player) || isDraftHeld(shelf.get(), player);
+  const thing = doneThing(player, { book: core.given.get().shelf?.mine, draft });
   const last = thing === null ? null : textOf(thing);
   if (last === null) return;
   shelf.set({ ...shelf.get(), last });
@@ -159,13 +138,30 @@ function finished(core: Core, { body: { player } }: MessageOf<'finished'>): void
   show(core);
 }
 
-/** A workout begun here: whether it is a draft is noted, and the watch app is opened, waited for by nobody. */
-function noteStart({ deps, kept }: Desk): void {
-  const runs = kept.runs.get();
-  const player = begun(runs);
-  if (player === null) return;
-  kept.runs.set(withDraft(runs, player, deps.inRoom(player)));
-  void deps.startWatch(player.type, deps.port.ready);
+/** Whose words the iPhone's workout is, as far as it can tell now. */
+const writerNow = ({ deps }: Desk, player: Player | null): By =>
+  player === null
+    ? null
+    : writerOf(player, {
+        room: deps.roomBy(player),
+        draft: isDraft(deps.store(), player),
+        bookBy: deps.bookBy,
+      });
+
+/** A workout begun here: the watch app is opened, and waited for by nobody. */
+function openWatch({ deps, kept }: Desk): void {
+  const player = begun(kept.runs.get());
+  if (player !== null) void deps.startWatch(player.type, deps.port.ready);
+}
+
+/** The app says that its player is another. What a workout begins as is noted with or without a watch,
+ * because the voice on this device says whose words it is as well. */
+function toldPlayer(core: Core, player: Player | null): void {
+  const { deps, kept } = core.desk;
+  if (player !== null && !isCarriedOn(kept.runs.get(), player)) {
+    noteBegun(deps.store(), player, deps.roomBy(player) !== undefined);
+  }
+  playerIs(core, player, true);
 }
 
 /** `byPerson`: the app says so as it happens, and not what was found when they signed in. */
@@ -173,15 +169,27 @@ function playerIs(core: Core, player: Player | null, byPerson = false): void {
   const { desk, sender } = core;
   if (desk.person() === null) return;
   const before = desk.kept.runs.get();
-  const { runs, say } = withPlayer(before, player, desk.deps.uuid);
+  const { runs, say } = withPlayer(before, player, writerNow(desk, player), desk.deps.uuid);
   if (runs !== before) desk.kept.runs.set(runs);
   if (player === null) showFinish(core);
   if (say === 'nothing') return;
-  if (byPerson) noteStart(desk);
+  if (byPerson) openWatch(desk);
   if (player?.finishedAt) rememberDone(core, player);
   show(core);
   if (say === 'context') void sender.flush();
   else sender.sayState();
+}
+
+/** Something was read that may say whose words the iPhone's workout is: then its state goes again. */
+function learnWriter(core: Core): void {
+  const { desk, sender } = core;
+  if (desk.person() === null) return;
+  const before = desk.kept.runs.get();
+  const { runs, say } = withWriter(before, writerNow(desk, unnamed(before)));
+  if (say === 'nothing') return;
+  desk.kept.runs.set(runs);
+  show(core);
+  sender.sayState();
 }
 
 function heardState(core: Core, message: MessageOf<'state'>): void {
@@ -277,7 +285,7 @@ function nobodyIs(core: Core, how: HowLeft): void {
   forgetWork(desk.kept);
   desk.deps.files.dropAll();
   given.update(() => NOTHING_GIVEN);
-  view.update((was) => ({ ...was, workout: null, latest: null, gaveWay: false }));
+  view.update((was) => ({ ...was, ...NOTHING_GOING }));
 }
 
 function give(core: Core, next: Partial<Given>): void {
@@ -364,9 +372,15 @@ export function createWatchLink(deps: LinkDeps): WatchLink {
     noGroup: () => nobodyIs(core, 'left'),
     leave: (how: HowLeft) => nobodyIs(core, how),
     note: (note: NoteEntry) => give(core, { note }),
-    shelve: (shelf: ShelfInput) => give(core, { shelf }),
-    player: (player: Player | null) => playerIs(core, player, true),
-    room: sender.room,
+    shelve: (shelf: ShelfInput) => {
+      give(core, { shelf });
+      learnWriter(core);
+    },
+    player: (player: Player | null) => toldPlayer(core, player),
+    room: (room: RoomInput | null) => {
+      learnWriter(core);
+      sender.room(room);
+    },
     setPress: asks.setPress,
     front: () => {
       void look(core);

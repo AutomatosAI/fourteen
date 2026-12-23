@@ -5,6 +5,7 @@
 // a leave begins (src/session/generation.ts) nothing is taken and nothing of theirs is sent, until the
 // clear has gone (link.ts). Pure over its ports.
 
+import type { By } from '../book/schemas';
 import type { KeptStore } from '../lib/kept';
 import { liveNow, type Live } from '../session/generation';
 import type { CheckInType } from '../today/schemas';
@@ -43,8 +44,11 @@ export type LinkDeps = MarkPorts &
     player: PlayerPort;
     /** A workout begun on the iPhone opens the watch app (src/health/watch-start). It never throws. */
     startWatch: (type: CheckInType, hasWatch: () => Promise<boolean>) => Promise<boolean>;
-    /** Whether that workout is the room's (src/together): then nobody here knows whose words it is. */
-    inRoom: (player: Player) => boolean;
+    /** Whose words the workout of the player's room is (src/together): null until that is known;
+     * undefined when no room began it. */
+    roomBy: (player: Player) => By | undefined;
+    /** Whose words an item of the book is, as the phone holds it. */
+    bookBy: (itemId: string) => By;
     files: FilesPort;
     /** Whether anything of the person stays once their session has ended by itself (keep-after-ended.ts). */
     keepAfterEnded: boolean;

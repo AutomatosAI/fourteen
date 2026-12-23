@@ -3,6 +3,7 @@
 
 import { createHash } from 'node:crypto';
 
+import type { By } from '../../book/schemas';
 import { memoryStorage } from '../../storage/encrypted-storage';
 import { boards } from '../../boards/__tests__/fixtures';
 import { WORKOUT } from '../../book/__tests__/fixtures';
@@ -77,8 +78,11 @@ export function watchKit(options: KitOptions = {}) {
   const store = options.store ?? memoryStorage();
   const clock = { now: EVENING };
   const phone = { persistent: true, dry: 0, results: [] as [Player, boolean][] };
-  /** The kinds the watch was opened for, and the workout of the room, by when it began. */
-  const opened = { types: [] as string[], roomAt: null as number | null };
+  /** The kinds the watch was opened for; the workout of the room, by when it began; and whose words that
+   * is, null until the room has been read. */
+  const opened = { types: [] as string[], roomAt: null as number | null, roomBy: null as By };
+  /** Whose words each item of the book is. */
+  const books = new Map<string, By>();
   const files = new Map<string, string>();
   let ids = 0;
   const uuid = () => {
@@ -108,7 +112,8 @@ export function watchKit(options: KitOptions = {}) {
       if (await hasWatch()) opened.types.push(type);
       return true;
     },
-    inRoom: (player) => player.startedAt === opened.roomAt,
+    roomBy: (player) => (player.startedAt === opened.roomAt ? opened.roomBy : undefined),
+    bookBy: (itemId) => books.get(itemId) ?? null,
     files: {
       write: (id, text) => {
         files.set(id, text);
@@ -142,6 +147,7 @@ export function watchKit(options: KitOptions = {}) {
     clock,
     phone,
     startedFor: opened,
+    books,
     files,
     link,
     kept,

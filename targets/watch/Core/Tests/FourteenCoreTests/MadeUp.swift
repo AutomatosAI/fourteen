@@ -65,9 +65,10 @@ enum MadeUp {
   }
 
   static func state(
-    _ player: Player, run: String = MadeUp.run, turn: Int = 1, rev: Int = 0
+    _ player: Player, run: String = MadeUp.run, turn: Int = 1, rev: Int = 0,
+    writer: WorkoutWriter? = .trainer
   ) -> LinkBody {
-    .state(StateBody(run: run, turn: turn, rev: rev, player: player))
+    .state(StateBody(run: run, turn: turn, rev: rev, writer: writer, player: player))
   }
 
   static func player(at start: Moment = MadeUp.now) -> Player { .starting(made, at: start) }

@@ -58,18 +58,16 @@ describe('which workouts may cross', () => {
 
   it('the last one done only when it can be said whose words it is', () => {
     const player = started(EVENING, { itemId: 'theirs' });
-    const isDraft = true;
-    expect(doneThing(player, { isDraft, book: book([], [item('theirs', WORKOUT)]) })).toBeNull();
-    expect(doneThing(player, { isDraft })).toBeNull();
-    expect(
-      doneThing(player, { isDraft, book: book([item('theirs', WORKOUT)]) })?.writer,
-    ).toBeNull();
+    const draft = true;
+    expect(doneThing(player, { draft, book: book([], [item('theirs', WORKOUT)]) })).toBeNull();
+    expect(doneThing(player, { draft })).toBeNull();
+    expect(doneThing(player, { draft, book: book([item('theirs', WORKOUT)]) })?.writer).toBeNull();
   });
 
   it('with no id in a book, as Trainer’s only when it is a draft of theirs, and never a room’s', () => {
     const player = started(EVENING, { itemId: null });
-    expect(doneThing(player, { isDraft: true })?.writer).toBe('trainer');
-    expect(doneThing(player, { isDraft: false })).toBeNull();
+    expect(doneThing(player, { draft: true })?.writer).toBe('trainer');
+    expect(doneThing(player, { draft: false })).toBeNull();
   });
 });
 

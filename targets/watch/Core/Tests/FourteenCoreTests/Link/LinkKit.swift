@@ -194,7 +194,7 @@ final class Bench {
 
   func state() -> StateBody {
     StateBody(
-      run: Bench.run, turn: 1, rev: 0,
+      run: Bench.run, turn: 1, rev: 0, writer: nil,
       player: Player(
         itemId: nil, type: .strength, workout: Bench.workout, startedAt: now, touchedAt: now,
         index: 0, clock: nil, pausedAt: nil, pausedMs: 0, finishedAt: nil, skipped: [],

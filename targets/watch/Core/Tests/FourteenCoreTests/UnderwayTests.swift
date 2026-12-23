@@ -87,6 +87,34 @@ final class UnderwayTests: XCTestCase {
     XCTAssertNil(over.carriedOn(at: now + 5_000))
   }
 
+  // Whose words it is, is said by the device it began on, and nothing done to the workout changes it.
+  func testTheWriterStaysFromTheStartToTheFinishWhicheverDeviceHasIt() throws {
+    let writers: [WorkoutWriter?] = [.trainer, .chef, .app, nil]
+    for writer in writers {
+      let made = WorkoutBody(
+        itemId: "x", type: .strength, writer: writer, programme: nil, workout: MadeUp.workout)
+      let start = Underway.starting(made, run: MadeUp.run, at: now)
+      let paused = start.after(.done(step: 0), at: now + 1_000).after(.pause, at: now + 2_000)
+      let theirs = Underway.following(paused.state, at: now)
+      let ours = try XCTUnwrap(theirs.carriedOn(at: now + 3_000))
+      let over = ours.after(.resume, at: now + 4_000).after(.finish, at: now + 5_000)
+      XCTAssertNotNil(over.player.finishedAt)
+      let said = [start, paused, theirs, ours, over, over.told()].map(\.state.writer)
+      XCTAssertEqual(said, Array(repeating: writer, count: 6))
+    }
+  }
+
+  // The iPhone may read who wrote a room's workout only after it began: the state comes again with it.
+  func testAWriterTheIPhoneReadLateIsTaken() throws {
+    let first = MadeUp.state(MadeUp.player(), writer: nil)
+    let following = try MadeUp.wrist().hearing(try MadeUp.text(first), at: now, in: zone).wrist
+    XCTAssertNil(following.underway?.state.writer)
+    let late = MadeUp.state(MadeUp.player(), rev: 1, writer: .chef)
+    let heard = following.hearing(try MadeUp.text(late), at: now, in: zone)
+    XCTAssertEqual(heard.wrist.underway?.state.writer, .chef)
+    XCTAssertEqual(heard.tasks, [], "the same workout, and not this watch's to send")
+  }
+
   func testAnOlderStateChangesNothing() {
     let start = begun()
     let later = Underway.following(start.after(.done(step: 0), at: now + 1_000).state, at: now + 1_000)

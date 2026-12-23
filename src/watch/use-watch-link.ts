@@ -31,7 +31,7 @@ import type { Today } from '../today/schemas';
 import type { Player } from '../workouts/player';
 import { usePlayer } from '../workouts/use-player';
 import { appWatchLink, whenDeleting } from './app-link';
-import type { WatchView } from './link';
+import type { WatchView } from './view';
 import { answeredOf, figuresOf } from './note';
 import type { RoomInput } from './room';
 import { bookThings, nextThing } from './shelf';
@@ -129,7 +129,7 @@ export function useWatchShelf(): void {
     appWatchLink().shelve({
       next: next === null ? null : nextThing(next),
       book: bookThings(book, library),
-      sources: { book, library },
+      mine: book,
     });
   }, [next, book, library]);
 }

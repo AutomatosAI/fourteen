@@ -1,7 +1,7 @@
 // A workout and the player's state as they cross, the same as src/book/content.ts and
 // src/workouts/player.ts have them (src/watch/messages-workout.ts names each field). These are the
-// types the watch's own player works on too: nothing beside them is kept in the state, `turn` and
-// `rev` included (those are StateBody's).
+// types the watch's own player works on too: nothing beside them is kept in the state, `turn`, `rev`
+// and `writer` included (those are StateBody's).
 
 import Foundation
 

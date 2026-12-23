@@ -210,7 +210,13 @@ describe('a workout the watch had', () => {
   });
 
   it('changes nothing when the iPhone had carried it on, and is handled all the same', async () => {
-    const run = kit.text('state', { run: RUN, turn: 1, rev: 0, player: started(EARLIER) });
+    const run = kit.text('state', {
+      run: RUN,
+      turn: 1,
+      rev: 0,
+      writer: null,
+      player: started(EARLIER),
+    });
     kit.watch.says.message(kit.asMessage(run), false);
     kit.watch.state.near = false;
     expect(await kit.link.carryOnHere()).toBe(true);
@@ -224,7 +230,7 @@ describe('a workout the watch had', () => {
 
   it('says it was the programme followed when that is the one the watch was given', async () => {
     const programme = { id: 'p-1', session: 0, weeks: 4 };
-    kit.link.shelve({ next: thing('Legs', { programme }), book: [], sources: {} });
+    kit.link.shelve({ next: thing('Legs', { programme }), book: [], mine: undefined });
     kit.watch.says.facts(fact(EARLIER, { player: { ...ended(EARLIER), programme } }));
     expect(kit.phone.results).toEqual([[{ ...ended(EARLIER), programme }, true]]);
   });

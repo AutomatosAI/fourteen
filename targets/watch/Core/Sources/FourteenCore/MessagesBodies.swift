@@ -91,16 +91,17 @@ struct ClearBody: LinkContent {
   var fits: Bool { true }
 }
 
+/** Whose words a workout is, for the "Written by AI" line: a coach's have it, and the app's own do not.
+    nil for a person's own, or one the iPhone cannot tell. */
+enum WorkoutWriter: String, Codable {
+  case trainer, chef, app
+}
+
 /** One workout to have ready, whole; its id is the message's. */
 struct WorkoutBody: LinkContent {
-  /** Whose words it is, for the "Written by AI" line; nil for a person's own. */
-  enum Writer: String, Codable {
-    case trainer, chef, app
-  }
-
   @Nullable var itemId: String?
   let type: CheckInType
-  @Nullable var writer: Writer?
+  @Nullable var writer: WorkoutWriter?
   @Nullable var programme: ProgrammeSession?
   let workout: Workout
 
@@ -114,6 +115,8 @@ struct StateBody: LinkContent {
   let run: String
   let turn: Int
   let rev: Int
+  /** Said by the device it began on, and the same from then on, whichever has it. */
+  @Nullable var writer: WorkoutWriter?
   let player: Player
 
   var fits: Bool {

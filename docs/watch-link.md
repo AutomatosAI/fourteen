@@ -128,18 +128,18 @@ It is the only text in the context, so it takes the place of any note. A clear i
 
 A file each. Its `id` is the one `note.workouts` names.
 
-| Field       | Limits                                                 | What it is                                                                                                                         |
-| ----------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `itemId`    | 1 to 200, or `null`                                    | The player's `itemId`                                                                                                              |
-| `type`      | a check-in type                                        | The player's `type`                                                                                                                |
-| `writer`    | `trainer`, `chef`, `app`, or `null`                    | Whose words it is, as a room has it (docs/api.md): a coach's carry "Written by AI" on the watch as they do on the iPhone           |
-| `programme` | `id`, `session` 0 to 999, `weeks` 1 to 99, or `null`   | The player's `programme`                                                                                                           |
-| `workout`   | the book's workout, its limits as docs/api.md has them | Whole, as this person would do it now, after the safety gate has let it through (`checkBeforeShow`). One it holds back is not sent |
+| Field       | Limits                                                 | What it is                                                                                                                                          |
+| ----------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `itemId`    | 1 to 200, or `null`                                    | The player's `itemId`                                                                                                                               |
+| `type`      | a check-in type                                        | The player's `type`                                                                                                                                 |
+| `writer`    | `trainer`, `chef`, `app`, or `null`                    | Whose words it is, as a room has it (docs/api.md): a coach's carry "Written by AI" on the watch as they do on the iPhone. `null` for a person's own |
+| `programme` | `id`, `session` 0 to 999, `weeks` 1 to 99, or `null`   | The player's `programme`                                                                                                                            |
+| `workout`   | the book's workout, its limits as docs/api.md has them | Whole, as this person would do it now, after the safety gate has let it through (`checkBeforeShow`). One it holds back is not sent                  |
 
 - **With `now`, these are what the player starts with** (`StartInput`): the watch needs nothing else to start.
 - **A workout that changes is a new one**, with a new id. One that only moves from `book` to `last` keeps its id and is not sent again.
 - **The iPhone sends** each one named in its note that the watch's last `held` does not have, unless it is still on its way. One the watch did not keep goes again ten minutes after the last time at the soonest (`SENT_AGAIN_MS`), so one that is refused each time does not go to and fro all day. The note goes first. A file with an id the note does not name is deleted when it is read.
-- **One whose words it is nobody can tell is not sent**, so none is labelled wrongly. A workout done last with no id in a book is Trainer's draft, noted as it begins; in a room it may be anybody's, and it is not offered on the watch again.
+- **One whose words it is nobody can tell is not sent**, so none is labelled wrongly. A workout done last with no id in a book is Trainer's draft, noted as it begins; in a room it may be anybody's, and it is not offered on the watch again. The iPhone has one way to tell (`src/workouts/voice/writer.ts`), for this, for a `state` and for its own voice.
 - **The watch lists only what it has.** A row of `note.workouts` with no file yet is not shown.
 
 ### `room`: how the others are doing
@@ -197,11 +197,20 @@ Only the iPhone knows the room, so it sends this whichever device has the workou
 | `run`    | an id          | This workout, from its start to its end, on both devices. Made by the device it was started on |
 | `turn`   | 1 to 1,000,000 | Goes up by one each time the other device takes it over; 1 at the start                        |
 | `rev`    | 0 to 1,000,000 | Goes up by one with each change; back to 0 when `turn` goes up                                 |
+| `writer` | as `workout`   | Whose words it is ([below](#whose-words-it-is)); `null` for nobody named, or not known         |
 | `player` | as below       | The player's state (`src/workouts/player.ts`), whole, the workout with it                      |
 
-`player`: `itemId`, `type`, `workout`, `startedAt`, `touchedAt`, `index`, `clock`, `pausedAt`, `pausedMs`, `finishedAt`, `skipped`, `programme`. Each means what it does there; `index` and each of `skipped` are 0 to 720. **`run`, `turn` and `rev` are beside the player and never in it**, so the reducer never sees them and the player the iPhone keeps is the one it always kept.
+`player`: `itemId`, `type`, `workout`, `startedAt`, `touchedAt`, `index`, `clock`, `pausedAt`, `pausedMs`, `finishedAt`, `skipped`, `programme`. Each means what it does there; `index` and each of `skipped` are 0 to 720. **`run`, `turn`, `rev` and `writer` are beside the player and never in it**, so the reducer never sees them and the player the iPhone keeps is the one it always kept.
 
-**Who owns it.** The one that sends it. Only the owner applies an action, and only the owner sends a `state`; the other shows it and sends an `act`. The owner sends on each change a person makes and at each finish, never for a clock that ran out: both work that out from the same moments (`tick`).
+#### Whose words it is
+
+With it, a device that only follows a workout says "Written by AI" as the other does: for `trainer` and `chef`, and never for `app` or `null`.
+
+- **The device it began on says it.** The watch has it from the workout it kept. The iPhone works it out: a programme's session is Trainer's; a library workout's id begins with who wrote it; a room names its workout's writer; an item is as the book says; and one with no id is Trainer's draft only when it was noted as one as it began, so a room's workout never passes for Trainer's, though the room is left halfway.
+- **`null` when that cannot be told yet.** A room read, or a book read, only after the start: the iPhone sends the state again with the writer in it, `rev` up by one. It does this while it has the workout, and once.
+- **It stays the same from then on:** through every change, when the other device carries the workout on, and in the finished state. The owner never changes a writer that is named, and the one that follows never changes it at all. A `finished` fact has none: what it was is in the state.
+
+**Who owns it.** The one that sends it. Only the owner applies an action, and only the owner sends a `state`; the other shows it and sends an `act`. The owner sends on each change a person makes, at each finish and when it learns the writer, never for a clock that ran out: both work that out from the same moments (`tick`).
 
 **Which of two stands** (`standing(held, got)`, `Claim.standing`):
 
@@ -215,7 +224,7 @@ Only the iPhone knows the room, so it sends this whichever device has the workou
 - **An owner that is sent one that does not stand** sends its own back, once for each it is sent.
 - **Two of one device's own have not met.** While a device shows the other's workout and is sent another of the other's, the later `startedAt` is the one to show, going or finished: it was begun there in place of the first.
 - **A finish the watch has not told yet**, because Apple Health is still saving it, is told as `saved: false` when another workout takes its place, so it is never lost. Its fact has the `run` for an `id`. Where Apple Health has the workout after all, the iPhone uses that one.
-- **Carry on here** is offered only when the other is out of reach. It makes the state's owner this device: `turn` up by one, `rev` 0, the player as it was; then it is sent, and is in this device's context.
+- **Carry on here** is offered only when the other is out of reach. It makes the state's owner this device: `turn` up by one, `rev` 0, the player and the writer as they were; then it is sent, and is in this device's context.
 - **The finish.** The last `state` has `finishedAt`. The owner sends it and leaves it in its context until another workout is started or the day is over, so a device that was away ends at the right moment. The iPhone, showing the watch's, keeps the last step on screen until the watch says it is over, and tells a room the same. The one that follows never offers a check-in from a `state`: the iPhone does that for its own workout and for a `finished` fact.
 - **Left alone too long** is worked out by each from the state (`isStale`); nothing is sent for it.
 

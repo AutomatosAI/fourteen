@@ -109,11 +109,13 @@ export const NoteSchema = z.object({
 
 export const ClearSchema = z.object({});
 
+/** Whose words a workout is, for the "Written by AI" line; null for a person's own, or not known. */
+const WriterSchema = z.enum(['trainer', 'chef', 'app']).nullable();
+
 export const WorkoutThingSchema = z.object({
   itemId: ItemIdSchema,
   type: CheckInTypeSchema,
-  /** Whose words it is, for the "Written by AI" line; null for a person's own. */
-  writer: z.enum(['trainer', 'chef', 'app']).nullable(),
+  writer: WriterSchema,
   programme: CrossingProgrammeSchema,
   workout: CrossingWorkoutSchema,
 });
@@ -125,6 +127,8 @@ export const StateSchema = z.object({
   run,
   turn,
   rev: whole(0, TURN_MOST),
+  /** Beside the player and never in it, as the three above: said by the device it began on. */
+  writer: WriterSchema,
   player: CrossingPlayerSchema,
 });
 

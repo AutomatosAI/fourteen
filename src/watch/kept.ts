@@ -78,8 +78,6 @@ export const RunsSchema = z.object({
     .max(FACTS_MOST),
   waiting: z.array(FinishSchema).max(FACTS_MOST),
   shown: z.object({ startedAt: MomentSchema, saved: z.boolean() }).nullable(),
-  /** When the last workout begun here that was a draft of Trainer's began, noted as it began. */
-  draftAt: MomentSchema.nullable(),
 });
 export type Runs = z.infer<typeof RunsSchema>;
 
@@ -88,7 +86,6 @@ export const NO_RUNS: Runs = Object.freeze({
   past: [],
   waiting: [],
   shown: null,
-  draftAt: null,
 });
 export const NO_SHELF: ShelfEntry = Object.freeze({ rows: [], last: null });
 
