@@ -43,6 +43,7 @@ export const noteInput = (overrides: Parameters<typeof today>[0] = {}, at = EVEN
       group: GROUP,
       look: 'night-match',
       readAt: at,
+      voice: false,
     }),
     answered: [...answeredOf(read)],
   };
@@ -56,7 +57,13 @@ export const started = (at: number, more: Partial<Player> = {}): Player => ({
 export const ended = (at: number, minutes = 25): Player =>
   playerReducer(started(at), { type: 'finish', now: at + minutes * MINUTE });
 
-export function watchKit(options: Readonly<{ store?: ReturnType<typeof memoryStorage> }> = {}) {
+type KitOptions = Readonly<{
+  store?: ReturnType<typeof memoryStorage>;
+  /** The switch of keep-after-ended.ts. */
+  keepAfterEnded?: boolean;
+}>;
+
+export function watchKit(options: KitOptions = {}) {
   const watch = fakeWire();
   const store = options.store ?? memoryStorage();
   const clock = { now: EVENING };
@@ -94,6 +101,7 @@ export function watchKit(options: Readonly<{ store?: ReturnType<typeof memorySto
       drop: (id) => void files.delete(id),
       dropAll: () => files.clear(),
     },
+    keepAfterEnded: options.keepAfterEnded ?? true,
     onDry: () => {
       phone.dry += 1;
     },

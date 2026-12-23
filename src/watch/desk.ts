@@ -41,6 +41,8 @@ export type LinkDeps = MarkPorts &
     now: () => number;
     player: PlayerPort;
     files: FilesPort;
+    /** Whether anything of the person stays once their session has ended by itself (keep-after-ended.ts). */
+    keepAfterEnded: boolean;
     /** An answer from the watch is in the outbox: Today is read again, which sends it. */
     onDry: () => void;
   }>;
@@ -68,9 +70,11 @@ export type Desk = Readonly<{
 
 const UNKNOWN: Who = Object.freeze({ kind: 'unknown' });
 
-function whoKept(entry: LinkEntry | null): Who {
+function whoKept(entry: LinkEntry | null, keepAfterEnded: boolean): Who {
   if (entry === null) return UNKNOWN;
-  return { kind: entry.ended ? 'nobody' : 'person', entry };
+  if (!entry.ended) return { kind: 'person', entry };
+  // one kept before the switch was turned off is nobody's now
+  return { kind: 'nobody', entry: keepAfterEnded ? entry : null };
 }
 
 export function createDesk(deps: LinkDeps): Desk {
@@ -78,7 +82,7 @@ export function createDesk(deps: LinkDeps): Desk {
   let known: Who | null = null;
   let live: Live = liveNow();
   const who = () => {
-    known ??= whoKept(kept.link.get());
+    known ??= whoKept(kept.link.get(), deps.keepAfterEnded);
     return known;
   };
   return Object.freeze({

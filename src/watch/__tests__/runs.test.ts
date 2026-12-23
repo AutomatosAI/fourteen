@@ -71,10 +71,15 @@ describe('the iPhone has it', () => {
     start();
     await kit.watch.settle();
     expect(contextKinds()).toEqual(['note', 'state']);
+    const before = kit.watch.context()[0];
+    kit.clock.now += 1_000;
     kit.store.removeItem('fourteen.workout');
     kit.playerNow();
     await kit.watch.settle();
     expect(contextKinds()).toEqual(['note']);
+    // the watch ends a workout only for a note made after it began, so this one is made anew
+    expect(kit.watch.context()[0]).toMatchObject({ at: kit.clock.now, body: before?.body });
+    expect(kit.watch.context()[0]?.id).not.toBe(before?.id);
   });
 
   it('is the same run after the app was closed', async () => {
@@ -159,6 +164,40 @@ describe('both have one', () => {
     expect(states()).toHaveLength(2);
     expect(states()[1]).toEqual(states()[0]);
     expect(mine()).toEqual(started(EVENING));
+    expect(kit.link.view.get().workout).toBeNull();
+  });
+
+  it('the watch’s, still going, takes the place of a later one that is finished here', async () => {
+    start(EVENING - 10 * MINUTE);
+    act({ type: 'finish', now: EVENING - 2 * MINUTE });
+    await fromWatch(started(EVENING - 20 * MINUTE));
+    expect(kit.link.view.get()).toMatchObject({ gaveWay: false, workout: { run: RUN } });
+    // and what was done here still waits for its check-in
+    expect(mine()?.finishedAt).toBe(EVENING - 2 * MINUTE);
+  });
+
+  it('one going here is not replaced by a later one the watch has finished', async () => {
+    start(EVENING - 20 * MINUTE);
+    await kit.watch.settle();
+    const over = playerReducer(started(EVENING - 10 * MINUTE), {
+      type: 'finish',
+      now: EVENING - 2 * MINUTE,
+    });
+    await fromWatch(over, { rev: 1 });
+    expect(mine()).toEqual(started(EVENING - 20 * MINUTE));
+    expect(states()).toHaveLength(2);
+  });
+
+  it('two of the watch’s own have not met: the one it began later is shown, though it is over', async () => {
+    await fromWatch(started(EVENING - 20 * MINUTE));
+    const over = playerReducer(started(EVENING - 10 * MINUTE), {
+      type: 'finish',
+      now: EVENING - 2 * MINUTE,
+    });
+    await fromWatch(over, { run: 'run-on-the-watch-02', rev: 1 });
+    expect(kit.kept.runs.get().now?.state.run).toBe('run-on-the-watch-02');
+    expect(kit.link.view.get().workout).toBeNull();
+    await fromWatch(started(EVENING - 20 * MINUTE), { rev: 3 });
     expect(kit.link.view.get().workout).toBeNull();
   });
 

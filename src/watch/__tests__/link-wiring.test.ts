@@ -71,6 +71,8 @@ describe('the edges', () => {
       'LinkState.swift',
       'LinkWire.swift',
       'LinkWords.swift',
+      'WatchHolder.swift',
+      'WristLink.swift',
     ]);
     linked.forEach((name) =>
       expect(read(`${tested}/${name}`)).toBe(read(`targets/watch/Link/${name}`)),

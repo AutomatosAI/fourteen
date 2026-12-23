@@ -15,6 +15,7 @@ import type { Player } from '../workouts/player';
 import { actOnWorkout, putAwayWorkout } from '../workouts/use-player';
 import type { PlayerPort } from './desk';
 import { watchFiles } from './files';
+import { KEEP_AFTER_ENDED } from './keep-after-ended';
 import { createWatchLink, type WatchLink } from './link';
 import { watchWire } from './native';
 import { whenLeaving } from './on-leave';
@@ -51,6 +52,7 @@ export function appWatchLink(): WatchLink {
     digest: (text: string) => digestStringAsync(CryptoDigestAlgorithm.SHA256, text),
     player: phonePlayer,
     files: watchFiles,
+    keepAfterEnded: KEEP_AFTER_ENDED,
     onDry: () => void appQueryClient.invalidateQueries({ queryKey: queryKeys.today() }),
   });
   whenLeaving({ leave: made.leave, deleting: () => isDeleting() });

@@ -1,10 +1,12 @@
 // What the iPhone leaves for the watch (docs/watch-link.md, How it is carried): the context, which is
 // the whole of how things are, and the workouts, a file each. This is where it is decided what is in a
 // context: `clear` alone while nobody is here, else the note, then the workout under way while it is
-// the iPhone's, then the room. Nothing is sent before Today has been read for the person, so what the
-// watch had stays. A context is sent when what it says has changed, and the same message is never made
-// twice, so its id and its moment change only with its words. A clear goes at once and waits for
-// nothing. Pure over the desk's ports.
+// the iPhone's, then the room, which is there whichever device has the workout. Nothing is sent before
+// Today has been read for the person, so what the watch had stays. A context is sent when what it says
+// has changed, and the same message is never made twice, so its id and its moment change only with its
+// words; but for the note once a workout has left the context, which is made anew: the watch takes the
+// workout away only for a note made after it began. A clear goes at once and waits for nothing. Pure
+// over the desk's ports.
 
 import { readWaiting } from '../today/outbox';
 import type { Desk } from './desk';
@@ -54,6 +56,10 @@ function maker(desk: Desk) {
       made = { ...made, [kind]: { words, message } };
       return message;
     },
+    /** The next of this kind is another message, though it says the same. */
+    anew: (kind: Kind) => {
+      made = { ...made, [kind]: undefined };
+    },
     forget: () => {
       made = {};
     },
@@ -88,15 +94,21 @@ function roomOf(desk: Desk, { make }: Maker, room: RoomInput | null): Message | 
     : null;
 }
 
-/** The whole of how things are; null while there is nothing to say. */
-function contextOf(desk: Desk, made: Maker, others: Message | null): readonly Message[] | null {
-  const who = desk.who();
-  if (who.kind === 'nobody') return [made.make('clear', who.entry?.mark ?? null, {})];
-  const note = noteOf(desk, made);
-  if (note === null) return null;
-  const state = stateOf(desk, made);
-  if (state === null) return [note];
-  return others === null ? [note, state] : [note, state, others];
+/** The whole of how things are, each time it is asked; null while there is nothing to say. */
+function contextMaker(
+  desk: Desk,
+  made: Maker,
+): (room: Message | null) => readonly Message[] | null {
+  let hadState = false;
+  return (room) => {
+    const who = desk.who();
+    if (who.kind === 'nobody') return [made.make('clear', who.entry?.mark ?? null, {})];
+    const state = stateOf(desk, made);
+    if (hadState && state === null) made.anew('note');
+    hadState = state !== null;
+    const note = noteOf(desk, made);
+    return note === null ? null : [note, state, room].filter((each) => each !== null);
+  };
 }
 
 /** Runs one at a time; asked for again while one runs, it runs once more. */
@@ -203,7 +215,8 @@ export function createSender(desk: Desk): Sender {
   const { port } = desk.deps;
   const made = maker(desk);
   const room = roomSayer(desk, made);
-  const context = contextPutter(desk, () => contextOf(desk, made, room.message()));
+  const contextOf = contextMaker(desk, made);
+  const context = contextPutter(desk, () => contextOf(room.message()));
   let held: HeldWorkouts | null = null;
 
   const flush = oneAtATime(async () => {

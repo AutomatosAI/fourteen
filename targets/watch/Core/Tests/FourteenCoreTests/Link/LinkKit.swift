@@ -180,7 +180,7 @@ final class Bench {
     .note(
       NoteBody(
         day: "2027-02-01", look: "night-match", group: NoteBody.Group(id: "g-1", name: "The lads"),
-        week: nil, sessions: nil, trainedToday: 0, askDry: nil, table: [],
+        week: nil, sessions: nil, trainedToday: 0, askDry: nil, voice: false, table: [],
         workouts: workouts.map { NoteBody.ShelfRow(id: $0, as: .book) }, handled: []))
   }
 

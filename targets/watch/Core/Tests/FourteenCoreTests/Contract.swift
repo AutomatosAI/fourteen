@@ -94,8 +94,11 @@ enum Contract {
       let turn: Int
       let rev: Int
       let startedAt: Moment
+      let over: Bool
 
-      var claim: Claim { Claim(run: run, turn: turn, rev: rev, startedAt: startedAt) }
+      var claim: Claim {
+        Claim(run: run, turn: turn, rev: rev, startedAt: startedAt, isOver: over)
+      }
     }
 
     struct Claims: Decodable {

@@ -93,6 +93,8 @@ export const NoteSchema = z.object({
   trainedToday: whole(0, GROUP_MOST),
   /** The day "Dry today?" asks about; null when there is nothing to ask. Never an answer. */
   askDry: DaySchema.nullable(),
+  /** Whether the voice is on in the iPhone's player. Only whether: never what it says. */
+  voice: z.boolean(),
   /** The members on the week's score board, in its order. */
   table: z.array(TableRow).max(GROUP_MOST),
   /** The workouts to keep, by their message's id, in order; the watch deletes any other. */

@@ -35,6 +35,7 @@ import type { WatchView } from './link';
 import { answeredOf, figuresOf } from './note';
 import type { RoomInput } from './room';
 import { bookThings, nextThing } from './shelf';
+import { useWatchVoice } from './voice';
 
 /** What the cache holds under a key, read without ever fetching it. */
 function useCached<T>(queryKey: readonly unknown[]) {
@@ -109,11 +110,12 @@ export function useWatchNote(): void {
   const { data: today, dataUpdatedAt: readAt } = useCached<Today>(queryKeys.today(key));
   const boards = useCached<Boards>(queryKeys.boards(key)).data;
   const [id, name] = [onScreen?.id, onScreen?.name];
+  const voice = useWatchVoice();
   useEffect(() => {
     if (today === undefined || readAt === 0 || id === undefined || name === undefined) return;
-    const figures = figuresOf({ today, boards, group: { id, name }, look, readAt });
+    const figures = figuresOf({ today, boards, group: { id, name }, look, readAt, voice });
     appWatchLink().note({ figures, answered: [...answeredOf(today)] });
-  }, [today, readAt, boards, id, name, look]);
+  }, [today, readAt, boards, id, name, look, voice]);
 }
 
 /** The workouts to keep ready: the next session or the last done, and the person's own book. */

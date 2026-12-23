@@ -10,7 +10,7 @@ import { isStale, type Player } from '../workouts/player';
 import type { Finish, Runs } from './kept';
 import type { Body } from './messages';
 import { StateSchema } from './messages-bodies';
-import { claimOf, FACTS_MOST, standing } from './messages-rules';
+import { claimOf, FACTS_MOST, newestOf, standing } from './messages-rules';
 
 type State = Body<'state'>;
 type Now = NonNullable<Runs['now']>;
@@ -108,7 +108,8 @@ export function withHeard(runs: Runs, state: State): HeardState {
     // the iPhone carried this one on and has put it away since
     return (pastOf(runs, state.run)?.turn ?? 0) > state.turn ? nothing : took(runs, state);
   }
-  const stands = standing(claimOf(now.state), claimOf(state));
+  const which = now.owner === 'watch' ? newestOf : standing;
+  const stands = which(claimOf(now.state), claimOf(state));
   if (stands === 'got') return took(runs, state);
   return stands === 'held' && now.owner === 'phone' ? { ...nothing, came: 'back' } : nothing;
 }

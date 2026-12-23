@@ -22,6 +22,8 @@ export type NoteInput = Readonly<{
   look: LookId;
   /** When the phone read this Today from the server. */
   readAt: number;
+  /** The voice is on in the player (voice.ts). */
+  voice: boolean;
 }>;
 
 /** The members on the week's score board, in its order. */
@@ -48,7 +50,8 @@ function askDryOf({ season, dry }: Today): string | null {
   return asks && dry.today?.answer === null ? dry.today.date : null;
 }
 
-export function figuresOf({ today, boards, group, look, readAt }: NoteInput): Figures {
+export function figuresOf(input: NoteInput): Figures {
+  const { today, boards, group, look, readAt, voice } = input;
   const week = today.week;
   return {
     day: localDateOf(new Date(readAt)),
@@ -58,6 +61,7 @@ export function figuresOf({ today, boards, group, look, readAt }: NoteInput): Fi
     sessions: week === null ? null : { done: week.sessions.done, target: week.sessions.target },
     trainedToday: trainedCount(today.group.trainedToday),
     askDry: askDryOf(today),
+    voice,
     table: tableOf(boards),
   };
 }

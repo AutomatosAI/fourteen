@@ -56,9 +56,9 @@ In WatchConnectivity's words: the context is `updateApplicationContext`, a messa
 
 **A message is one JSON text.** Every dictionary handed to WatchConnectivity is `{ "fourteen": ["<text>", …] }`, one to three texts, and nothing beside it (`pack` and `unpack`; in Swift `Link.pack` and `Link.unpack`). There are two reasons, both from the library and Apple's class: a dictionary there takes no `null`, and `react-native-watch-connectivity` writes an `id` of its own over ours in a message with a reply. A file holds one text and has no metadata; it is named `<id>.json`, so no two have one name.
 
-- **The iPhone's context** is `[note]`, `[note, state]`, `[note, state, room]` or `[clear]`. Read in that order: the note says who is signed in, and the rest is judged by it.
+- **The iPhone's context** is `[note]`, `[note, state]`, `[note, state, room]`, `[note, room]` or `[clear]`. Read in that order: the note says who is signed in, and the rest is judged by it. `[note, room]` is a room while the watch has the workout: the iPhone knows the room and has no `state` to say.
 - **The watch's context** is `[held]` or `[held, state]`.
-- **A context is the whole of how things are.** No `state` in it means that device has no workout under way.
+- **A context is the whole of how things are.** No `state` in it means that device has no workout under way. So the iPhone makes a new note, with a new `id` and `at`, whenever a `state` leaves its context, though the note says what the last one did: the watch ends a workout it was following only for a note made after that state, because a context can be on its way when a workout begins.
 - **A message or user info** holds one text. **A reply** holds the `answer`, and after an `act` the `state` as it now is: `[answer, state]`.
 - **The library always asks for a reply.** The watch gives an empty pack (`{ "fourteen": [] }`) at once to a `state` or a `room` that asks for one, or the iPhone reads a failure. The watch sends those two with no reply handler.
 
@@ -102,6 +102,7 @@ Then `admit(message, holding)` (`admission(_:)`) says what to do with one that w
 | `sessions`     | `done` and `target`, 0 to 99, or `null` | The person's own sessions this week                                                                                                                                                                                          |
 | `trainedToday` | 0 to 20                                 | How many in the group have trained today, the person too: the widgets' count (`trainedCount`). Never who                                                                                                                     |
 | `askDry`       | `YYYY-MM-DD` or `null`                  | The day "Dry today?" asks about: Today's `date`, while the person is doing dry days, the season is running and that day has no answer (one waiting in the iPhone's outbox is an answer). Else `null`, which does not say why |
+| `voice`        | `true` or `false`                       | Whether the person has the voice turned on in the iPhone's player (`src/watch/voice.ts`). Only carried for now: nothing on the watch speaks                                                                                  |
 | `table[]`      | up to 20                                | The members on the week's score board, in its order: `place` 1 to 20, `initial`, `score` 0 to 14, `you`, `crown` (`holdsCrown`)                                                                                              |
 | `workouts[]`   | up to 11, each `id` once                | The workouts to keep, in the order to show them. `as`: `next` (the programme's next session) or `last` (the last one done), only ever the first; `book` for the rest                                                         |
 | `handled[]`    | up to 64 ids, newest last               | The facts the iPhone has handled: the watch forgets each                                                                                                                                                                     |
@@ -137,7 +138,7 @@ A file each. Its `id` is the one `note.workouts` names.
 
 - **With `now`, these are what the player starts with** (`StartInput`): the watch needs nothing else to start.
 - **A workout that changes is a new one**, with a new id. One that only moves from `book` to `last` keeps its id and is not sent again.
-- **The iPhone sends** each one named in its note that the watch's last `held` does not have, unless it is still on its way. The note goes first. A file with an id the note does not name is deleted when it is read.
+- **The iPhone sends** each one named in its note that the watch's last `held` does not have, unless it is still on its way. One the watch did not keep goes again ten minutes after the last time at the soonest (`SENT_AGAIN_MS`), so one that is refused each time does not go to and fro all day. The note goes first. A file with an id the note does not name is deleted when it is read.
 - **The watch lists only what it has.** A row of `note.workouts` with no file yet is not shown.
 
 ### `room`: how the others are doing
@@ -148,7 +149,7 @@ A file each. Its `id` is the one `note.workouts` names.
 | `live`     | `true` or `false`                                                                                                | `false` while the iPhone has no signal: the marks go grey                                 |
 | `people[]` | up to 19: `initial`, `state` (`in`, `going`, `paused`, `done`, `stopped`), `step` 0 to `steps`, `steps` 1 to 360 | The others in the room, as the server gave them to this person. Never the person themself |
 
-Only the iPhone knows the room, so it sends this whichever device has the workout, and tells the server how far the person is from the `state` it has or is sent. It goes when anything in it changes, and leaves the context when the room is over or the workout is. Of two for one run the later `at` stands. Out of reach of the iPhone, the marks go grey too.
+Only the iPhone knows the room, so it sends this whichever device has the workout, and tells the server how far the person is from the `state` it has or is sent, its finish included. It goes when anything in it changes, and leaves the context when the room is over or the workout is. Of two for one run the later `at` stands. Out of reach of the iPhone, the marks go grey too.
 
 ## Watch to iPhone
 
@@ -203,13 +204,16 @@ Only the iPhone knows the room, so it sends this whichever device has the workou
 
 **Which of two stands** (`standing(held, got)`, `Claim.standing`):
 
-| The two are  | Stands                                                                                                                |
-| ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Of one `run` | The higher `turn`, then the higher `rev`                                                                              |
-| Of two runs  | The one with the later `startedAt`: each was started while the devices were apart. (The greater `run` for one moment) |
+| The two are                              | Stands                                                                                                                |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Of one `run`                             | The higher `turn`, then the higher `rev`                                                                              |
+| Of two runs, one of them finished        | The one still going, whichever began later: a workout that is over never ends one that is not                         |
+| Of two runs, both going or both finished | The one with the later `startedAt`: each was started while the devices were apart. (The greater `run` for one moment) |
 
 - **An owner that is sent one that stands over its own gives way:** it takes the other's state whole, stops being the owner, takes its own `state` out of its context, and says so on its screen. Nothing merges, so what was tapped on it since they parted is gone.
 - **An owner that is sent one that does not stand** sends its own back, once for each it is sent.
+- **Two of one device's own have not met.** While a device shows the other's workout and is sent another of the other's, the later `startedAt` is the one to show, going or finished: it was begun there in place of the first.
+- **A finish the watch has not told yet**, because Apple Health is still saving it, is told as `saved: false` when another workout takes its place, so it is never lost. Its fact has the `run` for an `id`. Where Apple Health has the workout after all, the iPhone uses that one.
 - **Carry on here** is offered only when the other is out of reach. It makes the state's owner this device: `turn` up by one, `rev` 0, the player as it was; then it is sent, and is in this device's context.
 - **The finish.** The last `state` has `finishedAt`. The owner sends it and leaves it in its context until another workout is started or the day is over, so a device that was away ends at the right moment. The one that follows never offers a check-in from a `state`: the iPhone does that for its own workout and for a `finished` fact.
 - **Left alone too long** is worked out by each from the state (`isStale`); nothing is sent for it.
@@ -258,6 +262,7 @@ The owner applies it at its own `now`, never at `at`, and replies `done` with th
 - **The watch reads the context it has been given before it draws**, at every start (`receivedApplicationContext`), and again each time it comes to the front.
 - **A clear needs no order against facts on their way.** A fact is handled only under the mark the iPhone has now.
 - **Files on their way** when a clear is sent are stopped by the iPhone (`outstandingFileTransfers`) where it can. One that arrives all the same has a mark that is not the current one, so it is deleted unread.
+- **What the iPhone keeps after a session that ended by itself** is behind one switch, `KEEP_AFTER_ENDED` in `src/watch/keep-after-ended.ts`. With it off nothing is kept, the `clear` has no mark as at a sign-out, and what the watch had not sent goes.
 - **A workout under way on the watch when a clear comes** ends there and then. Nothing of it is sent. Fourteen days is not counted while a workout runs.
 - **On a new install of the iPhone app**, nobody is signed in, and the first thing it sends is a `clear` with `null`.
 

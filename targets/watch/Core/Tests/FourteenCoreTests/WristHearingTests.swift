@@ -124,6 +124,12 @@ final class WristHearingTests: XCTestCase {
     let over = first.hearing(context: without, at: now + 2, in: zone).wrist
     XCTAssertNil(over.room, "a context without it: the room is over")
     XCTAssertNotNil(over.underway, "and the workout this watch has goes on")
+    let beside = [
+      try MadeUp.text(.note(MadeUp.note()), at: now + 3), try MadeUp.text(room(MadeUp.run, 3), at: now + 3),
+    ]
+    let both = over.hearing(context: beside, at: now + 3, in: zone).wrist
+    XCTAssertEqual(both.room?.body.people.first?.step, 3, "a room with no state: this watch has that")
+    XCTAssertEqual(both.underway, over.underway)
   }
 
   func testAContextWithNoStateEndsAWorkoutTheIPhoneHad() throws {

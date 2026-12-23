@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { writePlayer } from '../../workouts/kept';
+import { playerReducer } from '../../workouts/player';
 import { readMessage, type Message } from '../messages';
 import { SAID_AGAIN_MS } from '../send';
 import { SENT_AGAIN_MS } from '../shelf';
@@ -187,6 +188,21 @@ describe('the workout under way and its room', () => {
       people: [{ initial: 'É', state: 'paused', step: 8, steps: 8 }],
     });
     expect(JSON.stringify(room)).not.toMatch(/mile|Zola|Tom/);
+  });
+
+  it('the room is there with no workout beside it while the watch has that', async () => {
+    kit.link.room({ live: true, people: others });
+    const run = 'run-on-the-watch-01';
+    const state = kit.text('state', { run, turn: 1, rev: 0, player: started(EVENING) });
+    kit.watch.says.message(kit.asMessage(state), false);
+    kit.link.room({ live: false, people: others });
+    await kit.watch.settle();
+    expect(kinds()).toEqual(['note', 'room']);
+    expect(kit.watch.context()[1]).toMatchObject({ body: { run, live: false } });
+    const over = playerReducer(started(EVENING), { type: 'finish', now: EVENING + MINUTE });
+    kit.watch.says.context([kit.text('state', { run, turn: 1, rev: 1, player: over })]);
+    await kit.watch.settle();
+    expect(kinds()).toEqual(['note']);
   });
 
   it('the room is said as it changes, and leaves when it is over', async () => {

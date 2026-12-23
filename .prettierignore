@@ -7,3 +7,4 @@ src/core/web
 src/core/frozen
 server
 docs/design/fourteen-tokens.json
+src/watch/cases/player.json

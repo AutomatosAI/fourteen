@@ -1,7 +1,8 @@
 // The workout under way as this watch has it, and whose it is (docs/watch-link.md, "Either way: the
 // workout under way"). One device owns it: only that one applies what is tapped and raises `rev`. The
 // other shows it. Carry on here raises `turn`. When two states meet, Claim.standing says which stands
-// (MessagesRules.swift); nothing merges, so a state that does not stand changes nothing at all.
+// (MessagesRules.swift); two of the other device's own have not met, and the later is the one it has.
+// Nothing merges, so a state that does not stand changes nothing at all.
 
 import Foundation
 
@@ -52,6 +53,12 @@ struct Underway: Codable, Equatable {
     return LocalDay.number(of: finishedAt, in: zone) < LocalDay.number(of: now, in: zone)
   }
 
+  /** Its finish, for the iPhone to be told: this watch's own, kept, and not told before. */
+  func finish(saved: Bool) -> LinkBody? {
+    guard isMine, !isTold, player.end?.isKept == true else { return nil }
+    return .finished(FinishedBody(run: run, turn: state.turn, saved: saved, player: player))
+  }
+
   func told() -> Underway { Underway(state: state, isMine: isMine, at: at, isTold: true) }
 }
 
@@ -65,7 +72,8 @@ enum Meeting: Equatable {
 
   static func between(_ held: Underway?, _ got: StateBody, at: Moment) -> Meeting {
     guard let held else { return .taken(.following(got, at: at), gaveWay: false) }
-    switch Claim.standing(held: held.state.claim, got: got.claim) {
+    let which = held.isMine ? Claim.standing : Claim.newest
+    switch which(held.state.claim, got.claim) {
     case .got:
       let isGoing = held.isMine && held.player.finishedAt == nil
       return .taken(.following(got, at: at), gaveWay: isGoing)

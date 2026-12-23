@@ -242,7 +242,7 @@ function nobodyIs(core: Core, how: HowLeft): void {
   if (!desk.deps.port.works()) return;
   const who = desk.who();
   const entry = who.kind === 'unknown' ? null : who.entry;
-  desk.nobody(how === 'ended' ? entry : null);
+  desk.nobody(how === 'ended' && desk.deps.keepAfterEnded ? entry : null);
   sender.forget();
   sender.clear();
   forgetWork(desk.kept);

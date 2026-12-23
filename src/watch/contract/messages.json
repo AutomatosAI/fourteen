@@ -18,6 +18,7 @@
           "sessions": { "done": 3, "target": 4 },
           "trainedToday": 3,
           "askDry": "2027-02-01",
+          "voice": true,
           "table": [
             { "place": 1, "initial": "T", "score": 12, "you": false, "crown": true },
             { "place": 2, "initial": "G", "score": 10, "you": true, "crown": false },
@@ -53,6 +54,7 @@
           "sessions": null,
           "trainedToday": 0,
           "askDry": null,
+          "voice": false,
           "table": [],
           "workouts": [],
           "handled": []
@@ -76,6 +78,7 @@
           "sessions": { "done": 3, "target": 4 },
           "trainedToday": 3,
           "askDry": "2027-02-01",
+          "voice": false,
           "table": [
             { "place": 1, "initial": "T", "score": 12, "you": false, "crown": true },
             { "place": 2, "initial": "G", "score": 10, "you": true, "crown": false },

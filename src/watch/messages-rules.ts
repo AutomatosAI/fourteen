@@ -55,16 +55,27 @@ export function isLate(ask: Pick<Message, 'at'>, now: number): boolean {
 }
 
 /** What two states of a workout are told apart by. */
-export type Claim = Readonly<{ run: string; turn: number; rev: number; startedAt: number }>;
+export type Claim = Readonly<{
+  run: string;
+  turn: number;
+  rev: number;
+  startedAt: number;
+  /** It is finished. */
+  over: boolean;
+}>;
 
 export function claimOf(state: MessageOf<'state'>['body']): Claim {
   const { run, turn, rev, player } = state;
-  return { run, turn, rev, startedAt: player.startedAt };
+  return { run, turn, rev, startedAt: player.startedAt, over: player.finishedAt !== null };
 }
+
+const GOING = 1;
+const OVER = 0;
 
 /**
  * Which stands. Of one workout: the higher turn, then the higher rev. Of two workouts, each started
- * while the devices were apart: the one started later (the greater run when both began at one moment,
+ * while the devices were apart: one still going over one that is finished, whichever began later. With
+ * both going, or both finished, the one started later (the greater run when both began at one moment,
  * so the two devices agree).
  */
 export function standing(held: Claim, got: Claim): 'held' | 'got' | 'same' {
@@ -75,12 +86,20 @@ export function standing(held: Claim, got: Claim): 'held' | 'got' | 'same' {
           [got.turn, got.rev],
         ]
       : [
-          [held.startedAt, held.run],
-          [got.startedAt, got.run],
+          [held.over ? OVER : GOING, held.startedAt, held.run],
+          [got.over ? OVER : GOING, got.startedAt, got.run],
         ];
   const at = mine.findIndex((each, place) => each !== theirs[place]);
   const left = mine[at];
   const right = theirs[at];
   if (left === undefined || right === undefined) return 'same';
   return left > right ? 'held' : 'got';
+}
+
+/**
+ * The same for a state from the device whose workout is the one held here: its own two workouts have
+ * not met, and it began the later one in place of the other, going or finished.
+ */
+export function newestOf(held: Claim, got: Claim): 'held' | 'got' | 'same' {
+  return standing({ ...held, over: false }, { ...got, over: false });
 }

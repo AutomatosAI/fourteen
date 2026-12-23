@@ -126,6 +126,47 @@ final class UnderwayTests: XCTestCase {
     assertAgreed(begun(MadeUp.run), same, stands: same, "two begun at one moment")
   }
 
+  func testOneStillGoingStandsOverALaterOneThatIsFinished() {
+    let going = begun(MadeUp.otherRun).after(.done(step: 0), at: now + 1_000)
+    let over = begun(at: now + MadeUp.minute).after(.finish, at: now + 9 * MadeUp.minute)
+    assertAgreed(over, going, stands: going, "the earlier is still going")
+    let both = going.after(.finish, at: now + 20 * MadeUp.minute)
+    assertAgreed(over, both, stands: over, "both finished: the later start")
+  }
+
+  func testTwoOfTheIPhonesOwnHaveNotMet() {
+    let first = Underway.following(begun(MadeUp.otherRun).state, at: now)
+    let next = begun(at: now + MadeUp.minute).after(.finish, at: now + 2 * MadeUp.minute)
+    XCTAssertEqual(
+      Meeting.between(first, next.state, at: now),
+      .taken(.following(next.state, at: now), gaveWay: false), "it began the later one instead")
+    let after = Underway.following(next.state, at: now)
+    XCTAssertEqual(Meeting.between(after, first.state, at: now), .nothing, "said before that")
+  }
+
+  // Between a finish and Apple Health's answer another workout can take its place, here or from the iPhone.
+  func testAFinishNotYetToldIsNotLostWithItsPlace() throws {
+    let end = now + 25 * MadeUp.minute
+    let finished = try XCTUnwrap(try MadeUp.training().tapped(.finish, at: end, in: zone).heard).wrist
+    let theirs = MadeUp.state(MadeUp.player(), run: MadeUp.otherRun)
+    let met = finished.hearing(try MadeUp.text(theirs), at: end, in: zone)
+    let begun = try XCTUnwrap(finished.starting(MadeUp.arms, run: MadeUp.otherRun, at: end, in: zone))
+    for heard in [met, begun] {
+      XCTAssertEqual(heard.wrist.underway?.run, MadeUp.otherRun)
+      XCTAssertEqual(heard.wrist.facts.map(\.id), [MadeUp.run])
+      XCTAssertTrue(heard.tasks.contains(.sendFacts(heard.wrist.facts.map(\.text))))
+      guard case .finished(let body) = heard.wrist.facts.first?.body else { return XCTFail("no fact") }
+      XCTAssertFalse(body.saved, "Apple Health has not said so")
+      XCTAssertEqual(body.player.finishedAt, end)
+    }
+    let told = try XCTUnwrap(
+      finished.tellingFinish(saved: true, id: "fact-of-tom-00000001", at: end, in: zone)).wrist
+    let after = told.hearing(try MadeUp.text(theirs), at: end, in: zone)
+    XCTAssertEqual(after.wrist.facts, told.facts, "told once")
+    let short = try XCTUnwrap(try MadeUp.training().tapped(.finish, at: now + 59_000, in: zone).heard)
+    XCTAssertEqual(short.wrist.hearing(try MadeUp.text(theirs), at: end, in: zone).wrist.facts, [])
+  }
+
   func testTheWatchGivesWayAndSaysSo() throws {
     let training = try MadeUp.training()
     let theirs = MadeUp.state(MadeUp.player(), turn: 2)

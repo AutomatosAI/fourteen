@@ -118,22 +118,36 @@ struct Claim: Equatable {
   let turn: Int
   let rev: Int
   let startedAt: Moment
+  /** It is finished. */
+  let isOver: Bool
 
   enum Standing: String {
     case held, got, same
   }
 
-  /** Which stands: of one workout the higher turn, then the higher rev; of two, the one started later
+  /** Which stands: of one workout the higher turn, then the higher rev. Of two, one still going over one
+      that is finished, whichever began later; with both going, or both finished, the one started later
       (the greater run when both began at one moment, so the two devices agree). */
   static func standing(held: Claim, got: Claim) -> Standing {
     if held.run == got.run {
       if (held.turn, held.rev) == (got.turn, got.rev) { return .same }
       return (held.turn, held.rev) > (got.turn, got.rev) ? .held : .got
     }
+    if held.isOver != got.isOver { return got.isOver ? .held : .got }
+    return newest(held: held, got: got)
+  }
+
+  /** The same for a state from the device whose workout is the one held here: its own two workouts have
+      not met, and it began the later one in place of the other, going or finished. */
+  static func newest(held: Claim, got: Claim) -> Standing {
+    guard held.run != got.run else { return standing(held: held, got: got) }
     return (held.startedAt, held.run) > (got.startedAt, got.run) ? .held : .got
   }
 }
 
 extension StateBody {
-  var claim: Claim { Claim(run: run, turn: turn, rev: rev, startedAt: player.startedAt) }
+  var claim: Claim {
+    Claim(
+      run: run, turn: turn, rev: rev, startedAt: player.startedAt, isOver: player.finishedAt != nil)
+  }
 }

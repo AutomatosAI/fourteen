@@ -50,6 +50,8 @@ struct NoteBody: LinkContent {
   let trainedToday: Int
   /** The day "Dry today?" asks about; nil when there is nothing to ask. */
   @Nullable var askDry: String?
+  /** Whether the voice is on in the iPhone's player. Only carried for now: nothing here speaks. */
+  let voice: Bool
   let table: [TableRow]
   /** The workouts to keep, in order; any other is deleted. */
   let workouts: [ShelfRow]

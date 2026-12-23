@@ -141,14 +141,12 @@ extension Wrist {
     _ state: StateBody, madeAt: Moment, at now: Moment, in zone: TimeZone
   ) -> Heard {
     guard !state.player.isStale(at: now, in: zone) else { return Heard(wrist: self) }
-    var next = self
     switch Meeting.between(kept(at: now, in: zone), state, at: madeAt) {
     case .nothing: return Heard(wrist: self)
     case .sendBack: return Heard(wrist: self, tasks: [.sendState])
     case .taken(let theirs, let gaveWay):
-      next.underway = theirs
-      if room?.body.run != theirs.run { next.room = nil }
-      return Heard(wrist: next, tasks: gaveWay ? [.sayItGaveWay] : [])
+      let next = with(theirs, at: now)
+      return Heard(wrist: next.wrist, tasks: (gaveWay ? [.sayItGaveWay] : []) + next.tasks)
     }
   }
 

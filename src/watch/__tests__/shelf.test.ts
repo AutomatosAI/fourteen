@@ -111,6 +111,7 @@ describe('the note’s figures', () => {
       group: GROUP,
       look: 'classic',
       readAt: EVENING,
+      voice: true,
     });
 
   it('are the person’s own week, a count, and the table by initials', () => {
@@ -122,6 +123,7 @@ describe('the note’s figures', () => {
       sessions: { done: 3, target: 3 },
       trainedToday: 3,
       askDry: '2027-01-17',
+      voice: true,
       table: [
         { place: 1, initial: 'B', score: 13, you: false, crown: true },
         { place: 2, initial: 'S', score: 12, you: false, crown: false },

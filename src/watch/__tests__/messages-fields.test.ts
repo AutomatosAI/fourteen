@@ -57,6 +57,7 @@ const MAY_CROSS: Readonly<Record<string, readonly string[]>> = {
     'sessions.target',
     'trainedToday',
     'askDry',
+    'voice',
     ...OF_OTHERS.note,
     'workouts[].id',
     'workouts[].as',

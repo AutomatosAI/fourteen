@@ -201,6 +201,7 @@
           "sessions": { "done": 3, "target": 4 },
           "trainedToday": 3,
           "askDry": "2027-02-01",
+          "voice": false,
           "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
           "workouts": [],
           "handled": []
@@ -225,6 +226,7 @@
           "sessions": { "done": 3, "target": 4 },
           "trainedToday": 3,
           "askDry": "2027-02-01",
+          "voice": false,
           "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
           "workouts": [],
           "handled": [],
@@ -250,6 +252,7 @@
           "sessions": { "done": 3, "target": 4 },
           "trainedToday": 3,
           "askDry": "2027-02-01",
+          "voice": false,
           "table": [{ "place": 1, "initial": "T", "score": 12, "you": false, "crown": true }],
           "workouts": [],
           "handled": []
@@ -299,13 +302,15 @@
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 1,
         "rev": 4,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "got": {
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 1,
         "rev": 5,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "stands": "got"
     },
@@ -315,13 +320,15 @@
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 1,
         "rev": 5,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "got": {
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 1,
         "rev": 4,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "stands": "held"
     },
@@ -331,13 +338,15 @@
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 1,
         "rev": 5,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "got": {
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 1,
         "rev": 5,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "stands": "same"
     },
@@ -347,13 +356,15 @@
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 1,
         "rev": 40,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "got": {
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 2,
         "rev": 0,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "stands": "got"
     },
@@ -363,13 +374,15 @@
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 2,
         "rev": 0,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "got": {
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 1,
         "rev": 41,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "stands": "held"
     },
@@ -379,13 +392,15 @@
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 3,
         "rev": 9,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "got": {
         "run": "5b0f2c1e-0000-4000-8000-000000000901",
         "turn": 1,
         "rev": 0,
-        "startedAt": 1801519560000
+        "startedAt": 1801519560000,
+        "over": false
       },
       "stands": "got"
     },
@@ -395,13 +410,15 @@
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 1,
         "rev": 0,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "got": {
         "run": "5b0f2c1e-0000-4000-8000-000000000901",
         "turn": 3,
         "rev": 9,
-        "startedAt": 1801519440000
+        "startedAt": 1801519440000,
+        "over": false
       },
       "stands": "held"
     },
@@ -411,15 +428,107 @@
         "run": "5b0f2c1e-0000-4000-8000-000000000900",
         "turn": 1,
         "rev": 0,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "got": {
         "run": "5b0f2c1e-0000-4000-8000-000000000901",
         "turn": 1,
         "rev": 0,
-        "startedAt": 1801519500000
+        "startedAt": 1801519500000,
+        "over": false
       },
       "stands": "got"
+    },
+    {
+      "name": "one still going, on the other device, over one that is finished, though it began earlier",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 6,
+        "startedAt": 1801519500000,
+        "over": true
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000901",
+        "turn": 1,
+        "rev": 2,
+        "startedAt": 1801518900000,
+        "over": false
+      },
+      "stands": "got"
+    },
+    {
+      "name": "one still going, begun later than one that is finished",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 2,
+        "startedAt": 1801520100000,
+        "over": false
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000901",
+        "turn": 1,
+        "rev": 6,
+        "startedAt": 1801519500000,
+        "over": true
+      },
+      "stands": "held"
+    },
+    {
+      "name": "two that are finished: the one that began later",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 6,
+        "startedAt": 1801519500000,
+        "over": true
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000901",
+        "turn": 2,
+        "rev": 9,
+        "startedAt": 1801518900000,
+        "over": true
+      },
+      "stands": "held"
+    },
+    {
+      "name": "of one workout, its finish over what came before it",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 5,
+        "startedAt": 1801519500000,
+        "over": false
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 6,
+        "startedAt": 1801519500000,
+        "over": true
+      },
+      "stands": "got"
+    },
+    {
+      "name": "of one workout, the higher turn, though the first owner has finished it",
+      "held": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 2,
+        "rev": 0,
+        "startedAt": 1801519500000,
+        "over": false
+      },
+      "got": {
+        "run": "5b0f2c1e-0000-4000-8000-000000000900",
+        "turn": 1,
+        "rev": 6,
+        "startedAt": 1801519500000,
+        "over": true
+      },
+      "stands": "held"
     }
   ],
   "late": [

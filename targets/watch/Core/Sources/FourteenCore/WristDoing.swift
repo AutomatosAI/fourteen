@@ -57,14 +57,23 @@ extension Wrist {
   /** The workout this watch had is over, and Apple Health has it or would not (`saved`): the iPhone is
       told, once. nil when it is not this watch's to tell, or was thrown away. */
   func tellingFinish(saved: Bool, id: String, at now: Moment, in zone: TimeZone) -> Heard? {
-    guard let mine = underway, mine.isMine, !mine.isTold, mine.player.end?.isKept == true else {
-      return nil
-    }
-    let state = mine.state
-    let body = FinishedBody(run: state.run, turn: state.turn, saved: saved, player: state.player)
+    guard let mine = underway, let body = mine.finish(saved: saved) else { return nil }
     var told = self
     told.underway = mine.told()
-    return told.keeping(.finished(body), id: id, at: now, in: zone)
+    return told.keeping(body, id: id, at: now, in: zone)
+  }
+
+  /** With this workout in place of what was under way. One that had ended here and whose finish was not
+      told yet, because Apple Health was still saving it, is told now, as not saved: it is never lost, and
+      where Apple Health has it after all the iPhone uses that one. Its fact has the run for an id. */
+  func with(_ next: Underway, at now: Moment) -> Heard {
+    var wrist = self
+    wrist.underway = next
+    if room?.body.run != next.run { wrist.room = nil }
+    guard let before = underway, before.run != next.run, let body = before.finish(saved: false),
+      let told = wrist.adding(body, id: before.run, at: now)
+    else { return Heard(wrist: wrist) }
+    return told
   }
 
   /** The day "Dry today?" asks about now; nil when there is nothing to ask, or it was answered here. */
@@ -82,12 +91,11 @@ extension Wrist {
     note.map { LocalDay.text(of: now, in: zone) <= $0.day } ?? false
   }
 
-  /** With this workout in place of what was under way. */
+  /** The same, by what a person did here: the iPhone is told of it. */
   private func having(_ next: Underway, at now: Moment, in zone: TimeZone) -> Heard {
-    var wrist = self
-    wrist.underway = next
-    if room?.body.run != next.run { wrist.room = nil }
-    return Heard(wrist: wrist, tasks: wrist.news(since: self)).settled(from: self, at: now, in: zone)
+    let had = with(next, at: now)
+    return Heard(wrist: had.wrist, tasks: had.wrist.news(since: self) + had.tasks)
+      .settled(from: self, at: now, in: zone)
   }
 
   /** The state is sent when this watch has the workout and it is another than the iPhone was sent. */
@@ -102,10 +110,14 @@ extension Wrist {
   private func keeping(
     _ body: LinkBody, id: String, at now: Moment, in zone: TimeZone
   ) -> Heard? {
+    adding(body, id: id, at: now)?.settled(from: self, at: now, in: zone)
+  }
+
+  private func adding(_ body: LinkBody, id: String, at now: Moment) -> Heard? {
     let message = LinkMessage(id: id, mark: mark, at: now, body: body)
     guard mark != nil, let text = message.text(from: .watch) else { return nil }
     var next = self
     next.facts = Array((facts + [KeptFact(id: id, at: now, text: text)]).suffix(Link.factsMost))
-    return Heard(wrist: next, tasks: [.sendFacts([text])]).settled(from: self, at: now, in: zone)
+    return Heard(wrist: next, tasks: [.sendFacts([text])])
   }
 }

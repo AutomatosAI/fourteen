@@ -44,6 +44,7 @@ enum MadeUp {
       day: day, look: "night-match", group: NoteBody.Group(id: "g-1", name: "The lads"),
       week: NoteBody.Week(score: 10, outOf: 14),
       sessions: NoteBody.Sessions(done: 3, target: 4), trainedToday: 3, askDry: askDry,
+      voice: false,
       table: [NoteBody.TableRow(place: 1, initial: "T", score: 10, you: true, crown: true)],
       workouts: workouts.enumerated().map {
         NoteBody.ShelfRow(id: $0.element, as: $0.offset == 0 ? .next : .book)
