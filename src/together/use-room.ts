@@ -23,6 +23,8 @@ export type FollowedRoom = Readonly<{
   stale: boolean;
   /** The server's clock less the phone's; null until an answer says. */
   offset: number | null;
+  /** When it was read, by the phone's clock; 0 before that. */
+  readAt: number;
   refetch: () => void;
 }>;
 
@@ -54,6 +56,7 @@ export function useRoom(groupId: string | null, on: boolean): FollowedRoom {
     error: query.error,
     stale: query.isError || query.fetchStatus === 'paused',
     offset: offset.current,
+    readAt: query.dataUpdatedAt,
     refetch: again,
   };
 }

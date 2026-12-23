@@ -33,6 +33,8 @@ export function createVoiceDriver(
 ): VoiceDriver {
   let last: Seen | null = null;
   let gone = false;
+  /** The first look since the voice began, or since the person came back. */
+  let since: number | null = null;
 
   function lineOf(cue: Cue, workout: number, writer: Writer): Line {
     const { kind, text, due } = cue;
@@ -45,7 +47,8 @@ export function createVoiceDriver(
     observe: (seen: Seen, { as, writer }: How) => {
       if (gone) return;
       const { cut, lines } = cuesFor(last, seen);
-      last = seen;
+      since ??= seen.at;
+      last = { ...seen, isRoomOld: (seen.roomReadAt ?? 0) < since };
       if (cut) speaker.stop();
       const mayName = as.voice !== undefined;
       const said = lines.filter(({ kind }) => mayName || kind !== 'room');
@@ -57,6 +60,7 @@ export function createVoiceDriver(
     },
     away: () => {
       gone = true;
+      since = null;
       speaker.stop();
       if (last !== null) last = { ...last, away: true };
     },
@@ -65,6 +69,7 @@ export function createVoiceDriver(
     },
     off: () => {
       speaker.stop();
+      since = null;
       last = null;
     },
   });

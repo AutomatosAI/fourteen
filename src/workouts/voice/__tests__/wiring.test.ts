@@ -11,7 +11,7 @@ const src = (file: string) => readFileSync(path.join(__dirname, '../../..', file
 describe('the voice on the screens', () => {
   it('is mounted once by the player, with one speaker key in its bar', () => {
     const screen = src('workouts/PlayerScreen.tsx');
-    expect(screen.match(/useWorkoutVoice\(player, room\)/g)).toHaveLength(1);
+    expect(screen.match(/useWorkoutVoice\(player \?\? onWatch, room\)/g)).toHaveLength(1);
     expect(screen.match(/<VoiceButton \/>/g)).toHaveLength(1);
   });
 

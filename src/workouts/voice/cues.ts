@@ -20,6 +20,11 @@ export type Seen = Readonly<{
   at: number;
   /** The others in the room who have finished; null with no room read. */
   finished: readonly Finished[] | null;
+  /** When the room was read. */
+  roomReadAt?: number;
+  /** The room had not been read since the voice came to this workout, or came back to it: whoever has
+      finished by the next look may have done so long ago. */
+  isRoomOld?: boolean;
   /** The person has been away since this look: the next says the step now, whatever it is. */
   away?: boolean;
 }>;
@@ -110,7 +115,7 @@ function ending(was: Player | null, player: Player, at: number): Said {
 function running(same: Seen, player: Player, now: Seen): Said {
   const was = settled(same);
   // who finished while the person was away is old news
-  const room = same.away ? [] : roomLine(same.finished, now.finished, now.at);
+  const room = same.away || same.isRoomOld ? [] : roomLine(same.finished, now.finished, now.at);
   const moved = same.away || was.index !== player.index || was.pausedAt !== null;
   if (moved) return { cut: true, lines: [...stepLine(player, now.at), ...room] };
   return { cut: false, lines: [...clockLine(was, same.at, player, now.at), ...room] };

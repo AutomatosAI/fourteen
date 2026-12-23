@@ -76,10 +76,16 @@ describe('stopping in the middle of a word', () => {
 
 describe('the others in a room', () => {
   const finished = [{ key: 'b', name: 'Bob' }];
+  const inRoom = (at: number, over: Partial<Seen>): Seen => ({
+    ...seen(started(), at),
+    finished: [],
+    roomReadAt: at,
+    ...over,
+  });
   const observed = (as: SpeakAs) => {
     const { driver, said } = setUp();
-    driver.observe({ ...seen(started(), START), finished: [] }, { as, writer: null });
-    driver.observe({ ...seen(started(), START + 1_000), finished }, { as, writer: null });
+    driver.observe(inRoom(START, {}), { as, writer: null });
+    driver.observe(inRoom(START + 1_000, { finished }), { as, writer: null });
     return said.map((line) => line.text);
   };
 
@@ -90,8 +96,39 @@ describe('the others in a room', () => {
     ]);
   });
 
+  it('are not named for what they did while the person was away, however late it is read', () => {
+    const ours = { as: { ...AS, voice: 'en-gb-x-rjs-local' }, writer: null };
+    const { driver, said } = setUp();
+    driver.observe(inRoom(START, {}), ours);
+    driver.away();
+    driver.back();
+    const back = START + 300_000;
+    // the first looks still have the room as it was read before
+    driver.observe(inRoom(back, { roomReadAt: START }), ours);
+    driver.observe(inRoom(back + 200, { roomReadAt: START }), ours);
+    driver.observe(inRoom(back + 400, { finished }), ours);
+    expect(said.map((line) => line.text)).toEqual(['Squats. 12.', 'Squats. 12.']);
+    const both = [...finished, { key: 'a', name: 'Ann' }];
+    driver.observe(inRoom(back + 9_000, { finished: both }), ours);
+    expect(said.at(-1)?.text).toBe('Ann has finished.');
+  });
+
   it('are never named to an engine left to choose its voice: it may send the words away', () => {
     expect(observed(AS)).toEqual(['Squats. 12.']);
+  });
+});
+
+describe('the watch’s workout', () => {
+  it('is said to be finished when the watch says so, once', () => {
+    const { driver, log } = setUp();
+    const last = act(planking(), { type: 'skip', now: PLANK_AT + 1_000, step: 2 });
+    driver.observe(seen(last, PLANK_AT + 1_100), byNobody);
+    log.length = 0;
+    // over by its own clock here first, and then the watch's word of it
+    driver.observe(seen(last, PLANK_AT + 21_100), byNobody);
+    const over = act(last, { type: 'tick', now: PLANK_AT + 21_001 });
+    driver.observe(seen(over, PLANK_AT + 21_400), byNobody);
+    expect(log).toEqual(['stop', 'say Workout finished.']);
   });
 });
 

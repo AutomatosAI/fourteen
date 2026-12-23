@@ -26,6 +26,7 @@ import { OnWatchLine } from '../watch/OnWatchLine';
 import {
   actOnShown as actOnWorkout,
   useNoPlayerWords,
+  useOnWatch,
   useShownPlayer,
 } from '../watch/shown-player';
 import {
@@ -212,10 +213,12 @@ function Live({ player, step, room }: LiveProps) {
 
 export function PlayerScreen() {
   const player = useShownPlayer();
+  const onWatch = useOnWatch();
   const noneWords = useNoPlayerWords();
   const goBack = useGoBack(routes.workouts);
   const room = usePlayerRoom(player);
-  useWorkoutVoice(player, room);
+  // the watch says when its workout is over, and there is none to show from then on
+  useWorkoutVoice(player ?? onWatch, room);
   const done = () => {
     putAwayWorkout();
     goBack();

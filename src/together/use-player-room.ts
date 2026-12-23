@@ -18,6 +18,8 @@ export type PlayerRoom = Readonly<{
   marks: readonly Mark[];
   stale: boolean;
   groupId: string;
+  /** When it was last read, by the phone's clock. */
+  readAt: number;
 }>;
 
 export function usePlayerRoom(player: Player | null): PlayerRoom | null {
@@ -25,7 +27,7 @@ export function usePlayerRoom(player: Player | null): PlayerRoom | null {
   const link = useRoomLink();
   const mine = link !== null && player !== null && link.startedAt === player.startedAt;
   const on = useOnView();
-  const { room, stale, error } = useRoom(mine ? link.groupId : null, on);
+  const { room, stale, error, readAt } = useRoom(mine ? link.groupId : null, on);
   const last = useRef<Room | null>(null);
   // out of that group now: nothing of its room is shown, not even as it was last read
   if (!mine || player === null || roomRefusalCode(error) === 'no_group') return null;
@@ -33,5 +35,5 @@ export function usePlayerRoom(player: Player | null): PlayerRoom | null {
   last.current = shown;
   if (shown === null) return null;
   const marks = marksOf(shown, progressOf(player), stale);
-  return { room: shown, marks, stale, groupId: link.groupId };
+  return { room: shown, marks, stale, groupId: link.groupId, readAt };
 }

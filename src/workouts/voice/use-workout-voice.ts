@@ -67,13 +67,15 @@ type Watched = Readonly<{
   /** The player is in front and there is a way to speak. */
   as: SpeakAs | null;
   finished: readonly Finished[] | null;
+  roomReadAt: number;
   writer: How['writer'];
 }>;
 
 /** Looks at the workout on each change, and on a tick while a clock runs. */
-function useWatching({ driver, player, wanted, as, finished, writer }: Watched): void {
-  const latest = useRef({ finished, writer });
-  latest.current = { finished, writer };
+function useWatching(watched: Watched): void {
+  const { driver, player, wanted, as, finished, roomReadAt, writer } = watched;
+  const latest = useRef({ finished, roomReadAt, writer });
+  latest.current = { finished, roomReadAt, writer };
   const running = player !== null && player.finishedAt === null && player.pausedAt === null;
   // who has finished, as one word, so that someone finishing is looked at straight away
   const who = finished?.map((each) => each.key).join(' ') ?? null;
@@ -84,8 +86,8 @@ function useWatching({ driver, player, wanted, as, finished, writer }: Watched):
     }
     if (as === null) return undefined;
     const look = () => {
-      const { finished: done, writer: by } = latest.current;
-      driver.observe({ player, at: Date.now(), finished: done }, { as, writer: by });
+      const { writer: by, ...room } = latest.current;
+      driver.observe({ player, at: Date.now(), ...room }, { as, writer: by });
     };
     look();
     if (!running) return undefined;
@@ -94,6 +96,7 @@ function useWatching({ driver, player, wanted, as, finished, writer }: Watched):
   }, [driver, player, wanted, as, running, who]);
 }
 
+/** `player` is a finished one too, when it is the watch's: that it is over is said once, as any other. */
 export function useWorkoutVoice(player: Player | null, room: PlayerRoom | null): void {
   const on = useVoiceOn();
   const watch = useWatchSpeaking();
@@ -109,6 +112,7 @@ export function useWorkoutVoice(player: Player | null, room: PlayerRoom | null):
     wanted,
     as: front ? as : null,
     finished: finishedIn(room),
+    roomReadAt: room?.readAt ?? 0,
     writer,
   });
 }
