@@ -36,6 +36,7 @@ import {
   type Pane,
 } from './columns';
 import { columnStyle } from './measures';
+import { PaneWidth } from './pane-width';
 import { useRailRoom } from './rail-context';
 import { useCarriedScroll } from './use-carried-scroll';
 import { widthClass } from './width';
@@ -55,16 +56,18 @@ export type TwoColumnsProps = Readonly<{
   contentStyle?: StyleProp<ViewStyle>;
 }>;
 
-/** The window's class, the first column's width and the line between the two. */
+/** The window's class, the two columns' widths and the line between them. */
 function useColumns() {
   const { colours } = useTokens();
   const { width } = useWindowDimensions();
   const rail = useRailRoom();
   const size = widthClass(width);
+  const firstWidth = firstColumnWidth(width - rail);
   return {
     size,
     wide: size === 'wide',
-    firstWidth: firstColumnWidth(width - rail),
+    firstWidth,
+    secondWidth: width - rail - firstWidth - COLUMN_LINE,
     line: { borderLeftWidth: COLUMN_LINE, borderLeftColor: colours.border },
   };
 }
@@ -114,7 +117,7 @@ function Stacked({ first, second, head, gap, contentStyle }: TwoColumnsProps) {
 }
 
 function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: NarrowPane }) {
-  const { size, wide, firstWidth, line } = useColumns();
+  const { size, wide, firstWidth, secondWidth, line } = useColumns();
   const [seen, setSeen] = useState(NOTHING_SEEN);
   // nothing to stand beside the first: it has all the room, in the same tree
   const beside = wide && second !== null;
@@ -122,7 +125,7 @@ function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: N
   const next = seenAfter(seen, panes);
   if (next !== seen) setSeen(next);
   const column = [styles.fill, columnStyle(size, 'reading')];
-  const pane = (state: Pane, content: ReactNode, style: StyleProp<ViewStyle>) =>
+  const pane = (state: Pane, content: ReactNode, style: StyleProp<ViewStyle>, room: number) =>
     state.mounted ? (
       <View
         style={state.hidden ? styles.hidden : style}
@@ -130,13 +133,15 @@ function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: N
         accessibilityElementsHidden={state.hidden}
         importantForAccessibility={state.hidden ? 'no-hide-descendants' : 'auto'}
       >
-        <View style={column}>{content}</View>
+        <PaneWidth.Provider value={beside ? room : null}>
+          <View style={column}>{content}</View>
+        </PaneWidth.Provider>
       </View>
     ) : null;
   return (
     <View style={[styles.fill, beside ? styles.across : null]}>
-      {pane(panes.first, first, beside ? { width: firstWidth } : styles.fill)}
-      {pane(panes.second, second, [styles.fill, beside ? line : null])}
+      {pane(panes.first, first, beside ? { width: firstWidth } : styles.fill, firstWidth)}
+      {pane(panes.second, second, [styles.fill, beside ? line : null], secondWidth)}
     </View>
   );
 }

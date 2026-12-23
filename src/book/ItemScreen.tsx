@@ -3,15 +3,17 @@
 // one main action, Start, for a workout (asking first when another is under way, StartWorkout.tsx),
 // and what else it offers (ItemActions.tsx). An id of the library (PRD-007, library/id.ts) is read
 // from there, any other from the book. While it is read, loading; when that fails, the error with Try
-// again; when it is not there, that it is no longer in the library or the book.
+// again; when it is not there, that it is no longer in the library or the book. It is drawn as the
+// page of its place (BookPlace.tsx), beside its list on a wide window, where it needs no header.
 
 import { View } from 'react-native';
 
+import { usePaneClose, usePaneHeader } from '../layout/pane';
 import { routes } from '../navigation/routes';
 import { useGoBack } from '../navigation/use-go-back';
 import { useMe } from '../onboarding/use-me';
 import { useTokens } from '../styles/theme';
-import { EmptyState, ErrorState, Header, LoadingState, Screen, Text } from '../ui';
+import { EmptyState, ErrorState, Header, LoadingState, Text } from '../ui';
 import { StartWorkout } from '../workouts/StartWorkout';
 import { ContentView } from './ContentView';
 import {
@@ -38,7 +40,9 @@ function Body({ found }: { readonly found: Found }) {
   const content = contentOf(found);
   // The library's list says which check-in a copy kept from it is: read for a workout in the book.
   const library = useBookLibrary(found.kind !== 'library' && content.kind === 'workout').data;
-  const goBack = useGoBack(content.kind === 'workout' ? routes.workouts : routes.recipes);
+  const goBack = usePaneClose(
+    useGoBack(content.kind === 'workout' ? routes.workouts : routes.recipes),
+  );
   const lines = itemLines(found);
   return (
     <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
@@ -80,10 +84,13 @@ type FrameProps = ItemRead &
   }>;
 
 function Frame({ found, error, loading, onRetry, words }: FrameProps) {
-  const goBack = useGoBack(routes.coaches);
+  const goBack = usePaneClose(useGoBack(routes.coaches));
+  const header = usePaneHeader(routes.coaches);
   return (
-    <Screen scroll>
-      <Header title={found === null ? '' : contentOf(found).title} backFallback={routes.coaches} />
+    <>
+      {header === null ? null : (
+        <Header title={found === null ? '' : contentOf(found).title} {...header} />
+      )}
       {found !== null ? (
         <Body found={found} />
       ) : error !== null ? (
@@ -93,7 +100,7 @@ function Frame({ found, error, loading, onRetry, words }: FrameProps) {
       ) : (
         <EmptyState title={words.gone} action={{ label: words.back, onPress: goBack }} />
       )}
-    </Screen>
+    </>
   );
 }
 

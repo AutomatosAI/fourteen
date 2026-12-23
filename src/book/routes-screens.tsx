@@ -2,17 +2,18 @@
 // Workouts, Recipes, Ask Trainer, Ask Chef, "What can I cook from this?" and one item by the
 // route's id.
 
+import { Screen } from '../ui';
 import { AskScreen } from './AskScreen';
-import { BookScreen } from './BookScreen';
+import { BookPlace } from './BookPlace';
 import { CookScreen } from './CookScreen';
 import { ItemScreen } from './ItemScreen';
 
 export function WorkoutsScreen() {
-  return <BookScreen kind="workout" />;
+  return <BookPlace kind="workout" />;
 }
 
 export function RecipesScreen() {
-  return <BookScreen kind="recipe" />;
+  return <BookPlace kind="recipe" />;
 }
 
 export function AskTrainerScreen() {
@@ -28,5 +29,13 @@ export function CookFromPhotoScreen() {
 }
 
 export function ItemRoute({ id }: { readonly id: string | null }) {
-  return <ItemScreen id={id} />;
+  // a path that names no item: the page that says it is not there, with no list to stand beside
+  if (id === null) {
+    return (
+      <Screen scroll>
+        <ItemScreen id={null} />
+      </Screen>
+    );
+  }
+  return <BookPlace key={id} id={id} />;
 }

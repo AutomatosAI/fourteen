@@ -2,7 +2,7 @@
 // screen only wires; it is src/library/LibraryMoveScreen.tsx.
 import { useLocalSearchParams } from 'expo-router';
 
-import { LibraryMoveScreen } from '../../../../../src/library/LibraryMoveScreen';
+import { LibraryMoveScreen } from '../../../../../src/library/LibraryRoutes';
 import { libraryMoveParam } from '../../../../../src/library/paths';
 
 export default function LibraryMove() {

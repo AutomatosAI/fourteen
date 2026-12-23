@@ -6,11 +6,11 @@
 // is under the list, as their licence asks. While the list loads or fails the section says so, with
 // Try again, and the rest of the page is still there. A row opens the item's page (../ItemScreen.tsx).
 
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { COACH_NAME } from '../../coaches/strings';
+import { useListRouter } from '../../layout/list-router';
 import { FIGURES_COPY } from '../../recipe-figures/strings';
 import { useShowFigures } from '../../recipe-figures/use-figures';
 import { useTokens } from '../../styles/theme';
@@ -47,7 +47,7 @@ function WrittenBy({ coach }: { readonly coach: Writer }) {
 
 /** The cards of rows; one line when the filters leave none. */
 function Shelves({ shelves, coach }: Readonly<{ shelves: readonly Shelf[]; coach: Writer }>) {
-  const router = useRouter();
+  const router = useListRouter();
   if (shelves.length === 0) {
     return (
       <Text level={4} tone="muted">
@@ -74,6 +74,7 @@ function Shelves({ shelves, coach }: Readonly<{ shelves: readonly Shelf[]; coach
               summary={row.summary}
               stand={row.stand}
               onPress={() => router.push(itemPath(row.id))}
+              current={router.marks(itemPath(row.id))}
             />
           ))}
         </Card>
