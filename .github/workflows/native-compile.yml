@@ -14,7 +14,8 @@ name: Native compile
 # The iOS job uses Xcode 26.0.1, the nearest GitHub has to the cloud builder's SDK 54 image (Xcode
 # 26.0): expo-age-range imports DeclaredAgeRange, which only the iOS 26 SDK has. It names a destination
 # and no `-sdk`: that flag gives every target one SDK, and the watch app inside the iPhone app needs
-# its own. What it made is then checked (scripts/check-watch-app.mjs). The Android job is
+# its own. What it made is then checked (scripts/check-watch-app.mjs). It runs on macOS 26, which has
+# the same Xcode: GitHub drops a job that waits too long for one of its few macOS 15 machines. The Android job is
 # held to Ubuntu 24.04 and its Java 17, as the cloud builder's: Gradle 8 does not run on the Java 25
 # that ubuntu-latest now starts with. ios/ and android/ are made on the runner and thrown away.
 #
@@ -44,7 +45,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.label.name == 'native-compile' &&
       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

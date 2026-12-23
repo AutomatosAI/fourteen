@@ -68,7 +68,7 @@ describe('Native compile (US-310)', () => {
   });
 
   it('uses Xcode 26 (DeclaredAgeRange is only in the iOS 26 SDK)', () => {
-    expect(workflow.jobs.ios?.['runs-on']).toBe('macos-15');
+    expect(workflow.jobs.ios?.['runs-on']).toBe('macos-26');
     expect(runs).toContain('sudo xcode-select -s /Applications/Xcode_26.0.1.app');
   });
 
