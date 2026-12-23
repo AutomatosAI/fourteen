@@ -35,7 +35,7 @@ Get fit with your mates: dry days and sessions, scored weekly. Win the crown.
 
 ### Full description
 
-Limit 4,000 (this text: 3,765 characters). The Android text names Health Connect; the App Store's
+Limit 4,000 (this text: 3,858 characters). The Android text names Health Connect; the App Store's
 names Apple Health. Physio and Sleep show in the app only once the server has their agents set
 (PRD-003 US-304): until then, say "THREE AI COACHES" and drop their two lines, in both stores.
 
@@ -49,6 +49,7 @@ YOUR DAY
 - Plan your week from a suggestion, and see which days your mates are in.
 - Mark a big night ahead, just for you or for the group to back you.
 - Follow a workout step by step, and write down the kilos you lifted. They stay on your phone.
+- A voice can say each move of a workout and count you down. It is off until you turn it on.
 - See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Health Connect. Only you see them, unless you share your week's steps or distance with a group.
 - The group's owner can start a season on any day, with a warm-up first.
 - Two home-screen widgets: your week, and the pint button.
@@ -136,7 +137,7 @@ Run a season of training and dry days with your friends. Scored every week, top 
 
 ### Description
 
-Limit 4,000 (this text: 3,876 characters). The same as Play's, with Apple Health for Health Connect
+Limit 4,000 (this text: 3,969 characters). The same as Play's, with Apple Health for Health Connect
 and the line on the week's averages, which only the iPhone offers, and the same rule for Physio and Sleep:
 
 ```text
@@ -149,6 +150,7 @@ YOUR DAY
 - Plan your week from a suggestion, and see which days your mates are in.
 - Mark a big night ahead, just for you or for the group to back you.
 - Follow a workout step by step, and write down the kilos you lifted. They stay on your phone.
+- A voice can say each move of a workout and count you down. It is off until you turn it on.
 - See your steps, how far a session went, your hours asleep and your resting heart rate, only if you choose to. They come from Apple Health. Only you see them, unless you share your week's steps or distance with a group.
 - The group's owner can start a season on any day, with a warm-up first.
 - Two home-screen widgets: your week, and the pint button.
@@ -213,9 +215,10 @@ fitness,friends,group,dry,sober,workout,training,challenge,streak,leaderboard,co
 - **Countries:** every country and region except mainland China, which asks for separate
   declarations and approvals of its own (App Store Connect, "Pricing and Availability"; check the
   name on screen). Google Play's are the same (above).
-- **iPad and Apple Watch:** the app runs on both since PRD-009, so App Store Connect asks for iPad and
-  Apple Watch screenshots too (below). The iPad’s screens are built; its screenshots are owed, taken
-  from an iPad with the version that goes to the store.
+- **iPad and Apple Watch:** since PRD-009 the app runs on an iPad and carries an Apple Watch app, so App
+  Store Connect asks for iPad and Apple Watch screenshots too (below). The iPad’s screens are built; its
+  screenshots are owed, taken from an iPad with the version that goes to the store. The watch’s screens
+  are not drawn yet: its screenshots and any line about it in the description wait for them.
 
 ### Screenshots (App Store)
 
