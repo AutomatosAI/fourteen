@@ -56,6 +56,7 @@ export const DELETE_ACCOUNT: LegalPage = {
       heading: 'Whose app this is',
       lines: [
         `${APP_NAME} is an app made and run by ${DEVELOPER}. This page says how to delete your ${APP_NAME} account and your data, in the app or by writing to us, and what is kept afterwards.`,
+        `${APP_NAME} runs on an iPad too: where this page says your phone, or an iPhone, the same is true of an iPad. On a wide iPad screen, ${L.me} is at the side rather than the bottom.`,
       ],
     },
     { heading: 'In the app', lines: IN_APP_STEPS, ordered: true },
@@ -105,7 +106,7 @@ export const DELETE_ACCOUNT: LegalPage = {
     {
       heading: 'What never reached us',
       lines: [
-        `Your weight in kilos never left your phone, and ${APP_NAME} never wrote to Apple Health or Health Connect. ${L.row} in the app clears what ${APP_NAME} kept on the phone, your weight included; what Apple Health or Health Connect holds stays there, for you to keep or delete.`,
+        `Your weight in kilos never left your phone. ${APP_NAME} writes nothing to Health Connect, and only one thing to Apple Health: a workout you do with your Apple Watch. ${L.row} in the app clears what ${APP_NAME} kept on the phone, your weight included; what Apple Health or Health Connect holds stays there, for you to keep or delete.`,
         'From a workout, only its kind, its length and its time were sent to us, as a check-in, and, if you switched that on, that you had started one, or, when you trained together with a group, the move you were on. All of it is deleted with the rest.',
         'The distance of a single session, the kilos you lifted, the drinks you did not have and what one costs were never sent to us. The money you kept was not either, unless you added it to a group’s goal, and then only that one figure, which is deleted with the rest.',
         'A big night you kept to yourself stayed on your phone, but for its date when you asked for a plan of that week, which we did not keep.',

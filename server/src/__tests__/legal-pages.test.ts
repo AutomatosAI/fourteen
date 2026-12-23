@@ -94,6 +94,23 @@ describe('the words', () => {
     expect(under('What stays on your phone').join('\n')).toContain('What you tick on your own shopping list');
   });
 
+  it('the privacy policy says what a workout with the watch keeps, and that no heart rate reaches us', () => {
+    const kept = PRIVACY.sections.find((section) => section.heading === 'What stays on your phone')?.lines ?? [];
+    expect(kept).toEqual(
+      expect.arrayContaining([
+        'Your heart rate in a workout: it is shown on your watch and kept in Apple Health. We never receive it.',
+        'A workout done with your watch is saved to Apple Health. We receive what a check-in is now: when, how long and what kind.',
+      ]),
+    );
+  });
+
+  it('the privacy policy says once that an iPad is the same as the phone it speaks of', () => {
+    const naming = PRIVACY.sections.flatMap(({ lines }) => lines).filter((line) => line.includes('iPad'));
+    expect(naming).toEqual([
+      'Fourteen runs on an iPad too. Where this page says your phone, or an iPhone, the same is true of an iPad, and what stays on your phone stays on that iPad.',
+    ]);
+  });
+
   it('the privacy policy says what the AI company is given from the group and the pint button', () => {
     const words = wordsOf(PRIVACY);
     expect(words).toContain('A press of the pint button is sent to Auto as a message from you');
