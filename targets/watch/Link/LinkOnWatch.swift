@@ -14,7 +14,8 @@ extension LinkTools {
   static var onWatch: LinkTools {
     let log = Logger(subsystem: "com.automatos.fourteen.watchkitapp", category: "link")
     return LinkTools(
-      now: { Moment(Date().timeIntervalSince1970 * 1_000) },
+      // the one way the workout's own clock reads it too: a step's end is never read as just before it
+      now: { Moment(date: Date()) },
       zone: { .current },
       newId: { UUID().uuidString.lowercased() },
       later: { wait, work in

@@ -34,6 +34,8 @@ final class LinkDesk<State: LinkState> {
 
   /** The workout running here is to end now, unsaved: a clear came, or the iPhone's stands. */
   @ObservationIgnored var endWorkout: @MainActor () -> Void = {}
+  /** What may be drawn is another, or may be drawn for the first time. Before anything of it is sent. */
+  @ObservationIgnored var changed: @MainActor () -> Void = {}
 
   @ObservationIgnored private let port: LinkPort
   @ObservationIgnored private let store: LinkShelf
@@ -79,6 +81,8 @@ final class LinkDesk<State: LinkState> {
   }
 
   func newId() -> String { port.tools.newId() }
+  var now: Moment { port.tools.now() }
+  var zone: TimeZone { port.tools.zone() }
 
   func seenItGaveWay() { gaveWay = false }
 
@@ -157,7 +161,7 @@ extension LinkDesk {
       have been given goes out again: the same facts under the same ids, and what this watch holds. */
   private func opened() {
     catchUp()
-    state = kept
+    draw()
     if kept.isShown { port.hand(facts: kept.factTexts, mark: kept.mark) }
     renewContext()
   }
@@ -213,7 +217,7 @@ extension LinkDesk {
     if kept != before {
       write()
       writeFace()
-      if state != nil { state = kept }
+      if state != nil { draw() }
       port.wire.stopFacts(except: kept.factTexts)
     }
     took.drops.forEach { port.tools.log($0.kind) }
@@ -221,6 +225,11 @@ extension LinkDesk {
     // whoever keeps the state may say so too: a clear and a new person never depend on it
     let isOther = kept.mark != before.mark || kept.isShown != before.isShown
     if isOther && !took.work.contains(.renewContext) { renewContext() }
+  }
+
+  private func draw() {
+    state = kept
+    changed()
   }
 
   /** What cannot be written is taken away: what was there before may be what a clear was for. */
