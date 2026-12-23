@@ -1,14 +1,14 @@
 // What the app tells the link and what its screens read from it (link.ts). The link is told who is
 // here, the note's figures, the workouts to keep ready, the player as it changes and how the pint
 // button is pressed, all from what the app already holds: the note asks the server for nothing
-// (skipToken), as the widgets' does. The figures and the workouts are made only while a watch is
+// (useCached), as the widgets' does. The figures and the workouts are made only while a watch is
 // paired with Fourteen on it. WatchLink.tsx mounts all of it in the signed-in gate.
 
-import { skipToken, useQuery } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { queryKeys } from '../api/query-keys';
+import { useCached } from '../api/use-cached';
 import { useApiClient } from '../app-state/session';
 import { useAuthSession } from '../auth/AuthRoot';
 import type { Boards } from '../boards/schemas';
@@ -36,11 +36,6 @@ import { answeredOf, figuresOf } from './note';
 import type { RoomInput } from './room';
 import { bookThings, nextThing } from './shelf';
 import { useWatchVoice } from './voice';
-
-/** What the cache holds under a key, read without ever fetching it. */
-function useCached<T>(queryKey: readonly unknown[]) {
-  return useQuery<T>({ queryKey, queryFn: skipToken });
-}
 
 /** The watch as the screens may know it: near or not, and the workout it has. */
 export function useWatch(): WatchView {
