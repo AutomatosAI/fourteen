@@ -6,10 +6,12 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { WORKOUT } from '../book/__tests__/support/fixtures.js';
 import { block, deleteAll, leave, pushedTo, putNotifications, putSharing, removeMember, report, timeline } from './support/actions.js';
 import { errorOf, harness, type Harness } from './support/harness.js';
 import { consented, startGroup, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
+import { call } from './support/several.js';
 import {
   agreedToShared, begun, later, mates, MINUTE, peopleIn, roomCalls, roomFor, roomIn, ROOMY, SECOND, todayFor, took, type RoomCalls,
 } from './support/rooms.js';
@@ -82,6 +84,63 @@ describe('a block with whoever opened the room', () => {
     expect([(await roomFor(calls, bob))?.id, peopleIn(await roomFor(calls, bob))]).toEqual([id, ['Sam in 0']]);
     took(await calls.leaves(sam, id));
     await hasNoRoom(h, calls, bob, id);
+  });
+});
+
+describe('a workout that is someone’s own words', () => {
+  const OWN = { ...WORKOUT, title: 'Cat’s own circuit' };
+
+  /** Cat shares a workout to the group's book, and it is opened by someone else. */
+  async function shared() {
+    const made = await room(['Bob', 'Ann', 'Cat']);
+    const { h, rest: [, , cat] } = made;
+    const { id } = (await call(h, cat, 'POST', '/v1/book', { content: OWN })).json<{ item: { id: string } }>().item;
+    expect((await call(h, cat, 'PUT', `/v1/book/${id}/share`)).statusCode).toBeLessThan(300);
+    return { ...made, source: { type: 'book', id } };
+  }
+  const lines = async (h: Harness, who: Someone) => (await timeline(h, who)).items.filter((item) => item.type === 'together');
+  const mark = async (h: Harness, who: Someone) => (await call(h, who, 'GET', '/v1/me')).json<{ groups: { mark: string }[] }>().groups[0]?.mark;
+
+  it.each(WAYS)('%s: a room with it is hidden from someone apart from whoever shared it, its push, line and mark too', async (way) => {
+    const { h, calls, sam, rest: [bob, ann, cat], source } = await shared();
+    expect((await (way === WAYS[0] ? block(h, bob, cat.memberId) : block(h, cat, bob.memberId))).statusCode).toBe(204);
+    const { id } = roomIn(await calls.open(sam, source), 201);
+    await h.idle();
+    expect([pushedTo(h, bob.push), pushedTo(h, ann.push)]).toEqual([[], ['Sam is about to start a workout. Join in?']]);
+    await hasNoRoom(h, calls, bob, id);
+    expect((await todayFor(h, ann))?.title).toBe(OWN.title);
+    roomIn(await calls.join(ann, id), 200);
+    took(await calls.start(sam, id));
+    later(h, 12 * MINUTE);
+    const before = [await mark(h, bob), await mark(h, cat)];
+    for (const who of [sam, ann]) took(await calls.says(who, id, 'done', 1));
+    expect([(await lines(h, bob)).length, (await lines(h, cat)).length]).toEqual([0, 1]);
+    expect(JSON.stringify(await lines(h, cat))).not.toContain('wordsBy');
+    expect(await mark(h, bob)).toBe(before[0]);
+    expect(await mark(h, cat)).not.toBe(before[1]);
+  });
+
+  it('goes from the chat with the one who wrote it, title and all, though two others finished', async () => {
+    const { h, calls, sam, rest: [bob, , cat], source } = await shared();
+    const finish = async (): Promise<void> => {
+      later(h, 12 * MINUTE);
+      for (const who of [sam, bob]) took(await calls.says(who, (await roomFor(calls, who))?.id ?? '', 'done', 1));
+    };
+    const start = async (): Promise<void> => {
+      const { id } = roomIn(await calls.open(sam, source), 201);
+      roomIn(await calls.join(bob, id), 200);
+      took(await calls.start(sam, id));
+    };
+    await start();
+    await finish();
+    expect(await lines(h, sam)).toHaveLength(1);
+    await start();
+    expect((await deleteAll(h, cat)).statusCode).toBe(204);
+    await h.idle();
+    expect(await lines(h, sam)).toEqual([]);
+    await finish(); // the room carries on, and its end writes no line with a title that has gone
+    expect(await lines(h, sam)).toEqual([]);
+    expect(JSON.stringify((await db.query('SELECT data FROM chat_events')).rows)).not.toContain(OWN.title);
   });
 });
 

@@ -68,7 +68,7 @@ export interface GroupDinnerStore {
   add(ask: Reading & Readonly<{ added: Added }>): Promise<Readonly<{ line: SharedLine }> | 'full' | Absent>;
   tick(ask: Tick): Promise<Readonly<{ line: SharedLine }> | 'no_item' | Absent>;
   takeOff(ask: Reading & Readonly<{ itemId: string }>): Promise<'done' | 'not_yours' | Absent>;
-  /** Deletes the dinners whose week's Sunday is more than GROUP_DINNERS_KEPT_DAYS before today on the
+  /** Deletes, and takes back the line of, the dinners whose week's Sunday is more than GROUP_DINNERS_KEPT_DAYS before today on the
    * group's clock: how many. */
   deleteOld(now: Date): Promise<number>;
 }
@@ -178,7 +178,7 @@ async function writeLine(tx: Queryable, ask: Sharing): Promise<void> {
   );
 }
 
-async function takeBackLine(tx: Queryable, { groupId, week }: Seat, at: Date): Promise<void> {
+async function takeBackLine(tx: Queryable, { groupId, week }: Pick<Seat, 'groupId' | 'week'>, at: Date): Promise<void> {
   await tx.query(
     `UPDATE chat_events SET removed_at = $3, seq = ${NEXT_SEQ}
       WHERE group_id = $1 AND week_monday = $2 AND type = 'dinners_shared' AND removed_at IS NULL`,
@@ -294,6 +294,7 @@ const takeOff = (db: Db, ask: Reading & Readonly<{ itemId: string }>) =>
 const firstKept = (today: string): string => addDays(today, -(DAYS_TO_SUNDAY + GROUP_DINNERS_KEPT_DAYS));
 
 const ZoneRow = z.object({ group_id: z.string(), time_zone: z.string() });
+const WeekRow = z.object({ week: z.string() });
 
 async function deleteOld(db: Db, now: Date): Promise<number> {
   // A day after UTC's is the latest any clock reads: no group's due dinners are missed.
@@ -307,10 +308,11 @@ async function deleteOld(db: Db, now: Date): Promise<number> {
     const group = ZoneRow.parse(row);
     count += await db.transaction(async (tx) => {
       await lockLines(tx, group.group_id); // as every write here, so none lands on a list half gone
-      const deleted = await tx.query('DELETE FROM group_dinners WHERE group_id = $1 AND week_monday < $2 RETURNING id', [
+      const deleted = await tx.query('DELETE FROM group_dinners WHERE group_id = $1 AND week_monday < $2 RETURNING week_monday::text AS week', [
         group.group_id,
         firstKept(localDateOf(now, group.time_zone)),
       ]);
+      for (const { week } of deleted.rows.map((one) => WeekRow.parse(one))) await takeBackLine(tx, { groupId: group.group_id, week }, now);
       if (deleted.rows.length > 0) await tell(tx, group.group_id);
       return deleted.rows.length;
     });

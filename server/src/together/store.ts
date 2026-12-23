@@ -33,6 +33,7 @@ import {
   beginsOf,
   byOf,
   endedOf,
+  hasTitle,
   isLast,
   isOpenTo,
   joinsAtOf,
@@ -48,8 +49,11 @@ import {
 import { lockedRoom, roomsWhere, workoutOfRoom } from './rows.js';
 import { COUNTDOWN_MS, OVER_SHOWN_MS, ROOM_KEPT_MS, ROOM_MS, WAITING_MS, type Progress } from './schemas.js';
 
-/** The workout a room is opened with, as the server read it (workout.ts). */
-export type RoomWorkout = Readonly<{ content: Workout; writer: Writer | null; checkIn: CheckInType | null }>;
+/** Whose workout it is, and their membership in the room's group. */
+export type WordsBy = Readonly<{ personId: PersonId; memberId: string }>;
+
+/** The workout a room is opened with, as the server read it (workout.ts); `wordsBy` null for one of the library's. */
+export type RoomWorkout = Readonly<{ content: Workout; writer: Writer | null; checkIn: CheckInType | null; wordsBy: WordsBy | null }>;
 
 /** Someone acting on a room: which one, in which group, and who they are in it. */
 export type RoomAct = Readonly<{ roomId: string; groupId: string; viewer: RoomViewer; at: Date }>;
@@ -114,9 +118,11 @@ async function openIn(tx: Queryable, { personId, memberId, groupId, workout, at 
   await lockCurrent(tx, memberId);
   if (await isBusy(tx, personId, at)) return { kind: 'already_open' };
   const roomId = randomUUID();
+  const { content, writer, checkIn, wordsBy } = workout;
   await tx.query(
-    `INSERT INTO together_rooms (id, group_id, opened_by, content, written_by, check_in, opened_at) VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7)`,
-    [roomId, groupId, memberId, JSON.stringify(workout.content), workout.writer, workout.checkIn, at],
+    `INSERT INTO together_rooms (id, group_id, opened_by, content, written_by, check_in, opened_at, library, words_by)
+     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, (SELECT id FROM members WHERE id = $9))`,
+    [roomId, groupId, memberId, JSON.stringify(content), writer, checkIn, at, wordsBy === null, wordsBy?.memberId ?? null],
   );
   await putIn(tx, roomId, memberId, at, null);
   return { kind: 'opened', roomId };
@@ -158,8 +164,8 @@ async function startIn(tx: Queryable, act: RoomAct): Promise<Started> {
 async function endIn(tx: Queryable, room: Room, endedAt: Date, at: Date): Promise<void> {
   await tx.query(`UPDATE together_rooms SET state = 'over', ended_at = $2 WHERE id = $1`, [room.id, endedAt]);
   const people = lineNamesOf(room);
-  if (people.length >= TOGETHER_FEWEST) {
-    const data: TogetherData = { title: room.title, people };
+  if (people.length >= TOGETHER_FEWEST && hasTitle(room)) {
+    const data: TogetherData = { title: room.title, people, ...(room.wordsBy === null ? {} : { wordsBy: room.wordsBy }) };
     await tx.query(`INSERT INTO chat_events (id, group_id, type, data, created_at) VALUES ($1, $2, 'together', $3, $4)`, [
       randomUUID(),
       room.groupId,

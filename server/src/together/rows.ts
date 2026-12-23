@@ -17,6 +17,8 @@ const RoomRow = z.object({
   id: z.string(),
   group_id: z.string(),
   opened_by: z.string().nullable(),
+  library: z.boolean(),
+  words_by: z.string().nullable(),
   title: z.string(),
   steps: z.number().int(),
   written_by: z.enum(WRITERS).nullable(),
@@ -41,7 +43,7 @@ const PersonRow = z.object({
 const ContentRow = z.object({ content: z.unknown() });
 
 /** A room without its workout, which can be 16 KB: its title, and its moves with rounds counted (schemas.ts stepsOf). */
-const ROOM = `SELECT r.id, r.group_id, r.opened_by, r.content ->> 'title' AS title,
+const ROOM = `SELECT r.id, r.group_id, r.opened_by, r.library, r.words_by, r.content ->> 'title' AS title,
        (SELECT coalesce(sum((part ->> 'rounds')::int * jsonb_array_length(part -> 'moves')), 0)
           FROM jsonb_array_elements(r.content -> 'parts') AS part)::int AS steps,
        r.written_by, r.check_in, r.opened_at, r.starts_at, r.ended_at
@@ -77,6 +79,8 @@ export async function roomsWhere(q: Queryable, where: string, params: readonly u
     id: room.id,
     groupId: room.group_id,
     openedBy: room.opened_by,
+    fromLibrary: room.library,
+    wordsBy: room.words_by,
     title: room.title,
     steps: room.steps,
     writer: room.written_by,

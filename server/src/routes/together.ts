@@ -26,9 +26,10 @@ import { personOf } from '../http/consent-gate.js';
 import { alreadyOpen, invalidRequest, notFound, roomNotYours, tooLate, workoutNotFound } from '../http/failure.js';
 import { personLimit } from '../http/person-limit.js';
 import type { Person } from '../people/store.js';
+import type { PushEvent } from '../push/rules.js';
 import { pushLater } from '../push/send.js';
 import { openBody, progressBody, PROGRESS_EVERY_MS } from '../together/schemas.js';
-import type { RoomAct } from '../together/store.js';
+import type { RoomAct, RoomWorkout } from '../together/store.js';
 import { answerOf, currentFor, openRoomFor } from '../together/view.js';
 import { workoutFor } from '../together/workout.js';
 import { getTogetherLive, roomIdIn } from './together-live.js';
@@ -53,6 +54,14 @@ async function answerRoom(deps: AppDeps, person: Person, id: string, status: num
   res.status(status).json({ together });
 }
 
+/** The push that a room is opened: a library workout by its title, and any other with no words of it,
+ * and to nobody apart from whose it is. */
+async function openedPush(deps: AppDeps, groupId: string, by: Person, { content, wordsBy }: RoomWorkout): Promise<PushEvent> {
+  const about = { kind: 'together', groupId, by: by.id } as const;
+  if (wordsBy === null) return { ...about, title: content.title, hiddenFrom: new Set() };
+  return { ...about, title: null, hiddenFrom: await deps.safety.blocks.apartIn(wordsBy.personId, groupId) };
+}
+
 function postTogether(deps: AppDeps): RequestHandler {
   return async (req: Request, res: Response): Promise<void> => {
     const ask = groupAskOf(req);
@@ -60,11 +69,11 @@ function postTogether(deps: AppDeps): RequestHandler {
     const person = personOf(res);
     await refuseWithoutSharedConsent(deps, person.id);
     const { groupId, memberId } = await membershipFor(deps, person.id, ask);
-    const workout = await workoutFor(deps, person, groupId, source);
+    const workout = await workoutFor(deps, { person, groupId, memberId }, source);
     if (workout === null) throw workoutNotFound();
     const opened = await deps.chat.together.open({ personId: person.id, memberId, groupId, workout, at: deps.now() });
     if (opened.kind === 'already_open') throw alreadyOpen();
-    pushLater(deps, { kind: 'together', groupId, by: person.id, title: workout.content.title });
+    pushLater(deps, await openedPush(deps, groupId, person, workout));
     await answerRoom(deps, person, opened.roomId, 201, res);
   };
 }

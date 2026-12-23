@@ -3,7 +3,6 @@
 // them. Pure.
 
 import type { Roster } from '../chat/items.js';
-import { textsOf } from '../book/content.js';
 import { AISLES, type Dinners } from './content.js';
 import type { SharedDinners, SharedLine } from './group-store.js';
 import type { GroupDinnersView, ListItem } from './shared-schemas.js';
@@ -81,10 +80,18 @@ export function groupDinnersViewOf(shared: SharedDinners, roster: Roster, apart:
   };
 }
 
-/** Every text a report of the dinners keeps, for this reader: the list first (what people wrote), then
- * each dinner. The reports store cuts it at its own length. */
+/** The texts a report of the dinners keeps, for this reader. The reports store cuts them at its own length,
+ * which a full week is over: so what people added comes first, then each night's title and note, then the
+ * dinners' own list, and the steps and ingredients last. */
 export function reportTextsOf(shared: SharedDinners, apart: Apart): string {
-  const listed = linesRead(shared.lines, apart).flatMap((line) => [line.item, line.amount ?? '']);
-  const dinners = shared.content.nights.flatMap((night) => textsOf({ ...night.recipe }));
-  return [...listed, ...dinners].filter((text) => text !== '').join('\n');
+  const lines = linesRead(shared.lines, apart);
+  const wordsOf = (some: readonly SharedLine[]): string[] => some.flatMap((line) => [line.item, line.amount ?? '']);
+  const added = wordsOf(lines.filter((line) => line.addedBy !== null));
+  const own = wordsOf(lines.filter((line) => line.addedBy === null));
+  const heads = shared.content.nights.flatMap(({ recipe }) => [recipe.title, recipe.note ?? '']);
+  const recipes = shared.content.nights.flatMap(({ recipe }) => [
+    ...recipe.steps,
+    ...recipe.ingredients.flatMap((one) => [one.item, one.amount ?? '']),
+  ]);
+  return [...added, ...heads, ...own, ...recipes].filter((text) => text !== '').join('\n');
 }

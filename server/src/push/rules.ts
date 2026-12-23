@@ -34,8 +34,9 @@ export type PushEvent =
   | Readonly<{ kind: 'plan'; groupId: string; by: PersonId; itemId: string }>
   | Readonly<{ kind: 'training_now'; groupId: string; by: PersonId }>
   | Readonly<{ kind: 'big_night'; groupId: string; by: PersonId; itemId: string }>
-  /** A room opened in the group, with its workout's title (docs/api.md, "Train together"). */
-  | Readonly<{ kind: 'together'; groupId: string; by: PersonId; title: string }>
+  /** A room opened in the group (docs/api.md, "Train together"): its workout's title when it is the library's,
+   * else null; and the memberIds the room is hidden from because of whose workout it is. */
+  | Readonly<{ kind: 'together'; groupId: string; by: PersonId; title: string | null; hiddenFrom: ReadonlySet<string> }>
   /** A league week's crown, to a group that took it (leagues/crowns.ts). */
   | Readonly<{ kind: 'league_crown'; groupId: string; itemId: string }>;
 
@@ -116,11 +117,13 @@ function trainingNowPlan(event: Extract<PushEvent, { kind: 'training_now' }>, st
 }
 
 /** A room goes to the others who want friends' starts, whatever the one who opened it shares: opening
- * it is telling this group, their choice each time. Not to someone they blocked, who cannot see it. */
+ * it is telling this group, their choice each time. Not to someone they blocked, nor to anyone else the
+ * room is hidden from, who cannot see it. */
 function togetherPlan(event: Extract<PushEvent, { kind: 'together' }>, state: GroupState, listeners: readonly Listener[]): Planned[] {
   const body = PUSH_WORDS.together(nameOf(state, event.by), event.title);
+  const hidden = new Set(state.members.filter((member) => event.hiddenFrom.has(member.memberId)).map((member) => member.personId));
   return others(listeners, event.by)
-    .filter((listener) => listener.settings.friendsTrainingNow && !listener.blockedByAbout)
+    .filter((listener) => listener.settings.friendsTrainingNow && !listener.blockedByAbout && !hidden.has(listener.personId))
     .map((listener) => ({ personId: listener.personId, kind: 'together', body }));
 }
 

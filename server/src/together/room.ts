@@ -8,7 +8,8 @@
 // Who may see a room (`seesRoom`), in the one place it is decided:
 // - someone in it, whoever they or another has blocked since;
 // - else a member of its group, unless either of the two blocked the other: they and whoever opened it,
-//   or they and whoever has that person's place now (`byOf`).
+//   they and whoever has that person's place now (`byOf`), or they and whose workout it is (`wordsBy`: a
+//   friend's, opened from the group's book, which the reader does not see there either).
 // Who is in it is read by the store as current members whose delete all has not begun, in the order they
 // joined, so leaving, being removed and deleting everything take a person out with no word from anyone.
 // Whom a reader sees in it (`seenOf`): everyone but those either of the two blocked.
@@ -46,6 +47,10 @@ export type Room = Readonly<{
   groupId: string;
   /** Whoever opened it, in it still or not; null once their membership's row has gone. */
   openedBy: string | null;
+  /** The workout is one of the library's: nobody's words. */
+  fromLibrary: boolean;
+  /** Whose workout it is when it is not the library's; null once their membership's row has gone. */
+  wordsBy: string | null;
   title: string;
   /** The moves in the workout, rounds counted. */
   steps: number;
@@ -103,7 +108,7 @@ export function seesRoom(room: Room, viewer: RoomViewer): boolean {
   if (personIn(room, viewer.memberId) !== null) return true;
   const by = byOf(room);
   const keptApart = (memberId: string | null): boolean => memberId !== null && viewer.apart.has(memberId);
-  return !keptApart(room.openedBy) && !keptApart(by?.memberId ?? null);
+  return !keptApart(room.openedBy) && !keptApart(room.wordsBy) && !keptApart(by?.memberId ?? null);
 }
 
 /** What a write or a report by `{id}` finds: a room the viewer may see that is not over. */
@@ -217,3 +222,6 @@ export function lineNamesOf(room: Room): string[] {
     .sort((a, b) => (a.finishedAt?.getTime() ?? 0) - (b.finishedAt?.getTime() ?? 0))
     .map((person) => person.memberId);
 }
+
+/** Whether the chat's line may still give the workout's title: a person's goes with them when they delete everything. */
+export const hasTitle = (room: Room): boolean => room.fromLibrary || room.wordsBy !== null;

@@ -39,6 +39,14 @@ describe('whom a reader sees', () => {
     expect(people(seenAs({ ...SEES_ALL, privateCheckIns: new Set(['tom']) }, room))).toEqual(['bob', 'ann']);
   });
 
+  it('shows nobody apart from the one whose workout it was the line, and says whose it was to no one', () => {
+    const toms = line('together', { title: 'Tom’s circuit', people: ['bob', 'ann'], wordsBy: 'tom' }, null);
+    expect(seenAs(SEES_ALL, toms)).toBe(toms);
+    expect(seenAs({ ...SEES_ALL, apart: new Set(['tom']) }, toms)).toBeNull();
+    const roster = rosterFor([], 'ann' as PersonId, {} as never);
+    expect(Object.keys(eventItemOf(toms, roster).data)).toEqual(['title', 'people']);
+  });
+
   it('shows no line with fewer than two left to name', () => {
     expect(seenAs({ ...SEES_ALL, apart: new Set(['bob']), privateCheckIns: new Set(['tom']) }, room)).toBeNull();
   });
@@ -81,7 +89,7 @@ describe('the push that a room is opened', () => {
   } as unknown as GroupState;
   const listener = (name: string, part: Readonly<{ off?: true; blocked?: true }> = {}): Listener =>
     ({ personId: id(name), settings: { friendsTrainingNow: part.off !== true }, blockedByAbout: part.blocked === true }) as unknown as Listener;
-  const event: PushEvent = { kind: 'together', groupId: 'g', by: id('tom'), title: 'Full body 20' };
+  const event: PushEvent = { kind: 'together', groupId: 'g', by: id('tom'), title: 'Full body 20', hiddenFrom: new Set() };
 
   it('goes to the others who want friends’ starts, whatever the opener shares, and opens no timeline item', () => {
     expect(planOf(event, state, [listener('tom'), listener('ann')])).toEqual([
@@ -89,6 +97,12 @@ describe('the push that a room is opened', () => {
     ]);
     expect(aboutOf(event)).toBe('tom');
     expect(itemOf(event)).toBeNull();
+  });
+
+  it('says nothing of a workout that is not the library’s, and is not sent to anyone the room is hidden from', () => {
+    const own: PushEvent = { ...event, title: null, hiddenFrom: new Set(['m-ann']) };
+    expect(planOf({ ...own, hiddenFrom: new Set() }, state, [listener('ann')]).map((push) => push.body)).toEqual(['Tom is about to start a workout. Join in?']);
+    expect(planOf(own, state, [listener('ann')])).toEqual([]);
   });
 
   it('not to one who turned friends’ starts off, one the opener blocked, or one who stepped back', () => {

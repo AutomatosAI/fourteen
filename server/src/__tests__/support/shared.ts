@@ -13,7 +13,8 @@ const AT = new Date('2027-01-11T12:00:00.000Z');
 export async function roomWritten(db: TestDb, groupId: string, opener: string, people: readonly string[]): Promise<string> {
   const id = randomUUID();
   await db.query(
-    `INSERT INTO together_rooms (id, group_id, opened_by, content, state, opened_at, starts_at) VALUES ($1, $2, $3, $4, 'going', $5, $5)`,
+    `INSERT INTO together_rooms (id, group_id, opened_by, library, words_by, content, state, opened_at, starts_at)
+     VALUES ($1, $2, $3, false, $3, $4, 'going', $5, $5)`,
     [id, groupId, opener, JSON.stringify(WORKOUT), AT],
   );
   for (const member of people) {

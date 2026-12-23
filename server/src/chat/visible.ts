@@ -12,7 +12,9 @@
 //   blocked the reader; a plan or a challenge done of another member who does not share check-ins.
 // - PRD-009's: a `dinners_shared` line as a book line is; in a `together` line, only the people the
 //   reader may see (no block between the two, and not one who keeps check-ins private), and no line
-//   with fewer than two left.
+//   with fewer than two left, nor one whose workout is someone's a block keeps from the reader.
+//
+// Whether a group's news mark counts a line is the same reading in SQL (groups/several.ts): change both.
 //
 // The reader's own lines are always theirs to see. A coach's message is never hidden: a coach's
 // reply to a blocked person is the coach's.
@@ -85,8 +87,9 @@ function boardLineSeenAs(view: View, line: EventLine): EventLine | null {
   return line;
 }
 
-/** A `together` line cut to the people the reader may see trained; null with fewer than two of them. */
+/** A `together` line cut to the people the reader may see trained; null with fewer than two of them, or when its title is the words of someone apart from the reader. */
 function togetherSeenAs(view: View, line: Extract<EventLine, Readonly<{ type: 'together' }>>): EventLine | null {
+  if (line.data.wordsBy !== undefined && view.apart.has(line.data.wordsBy)) return null;
   const data = peopleKept(line.data, (id) => !view.apart.has(id) && !view.privateCheckIns.has(id));
   if (data === null) return null;
   return data === line.data ? line : { ...line, data };

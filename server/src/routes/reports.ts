@@ -14,8 +14,8 @@
 //                    { target: { type: "together", id }, reason, note? }
 //                                                         a room's workout (PRD-009; together/view.ts)
 //                    { target: { type: "dinners", id }, reason, note? }
-//                                                         a group's dinners for a week (PRD-009): 503
-//                                                         not_ready until built
+//                                                         a group's dinners for a week (PRD-009;
+//                                                         dinners/group-lines.ts)
 //
 // A group item is kept here with its words as they stood (safety/find-item.ts finds it), and its
 // picture when it has one (photos/report-picture.ts), for as long as the report is kept; a book item
@@ -28,6 +28,8 @@
 //
 // A person in several groups: the item (or a group's book item) is looked for in the group `?group=`
 // names, else in each of their groups, the one joined first first (routes/which-group.ts).
+
+import { createHash } from 'node:crypto';
 
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -209,7 +211,8 @@ async function reportTogether(deps: Deps, person: Person, id: string, base: Comm
 }
 
 /** A group's dinners for a week, as the reader sees them (dinners/group-lines.ts): not the ones shared
- * by someone apart from them. No name of who added a line goes with it. */
+ * by someone apart from them. No name of who added a line goes with it. The words can change under one id
+ * (a thing added, a week replaced), so a repeat is one of the same words: others are a report of their own. */
 async function reportDinners(deps: Deps, person: Person, id: string, base: Common, ask: GroupAsk): Promise<Made> {
   for (const { groupId } of await groupsToSearch(deps, person, ask)) {
     const shared = await deps.chat.dinners.group.byId(groupId, id);
@@ -217,8 +220,10 @@ async function reportDinners(deps: Deps, person: Person, id: string, base: Commo
     if (shared === null || apart.has(shared.sharerId)) continue;
     const roster = await deps.chat.rooms.rosterOf(groupId);
     const authorPersonId = roster.find((entry) => entry.memberId === shared.sharerId)?.personId ?? null;
-    const dinners = { groupId, target: 'dinners', targetId: shared.id, authorPersonId, authorCoach: coachOf(shared.by) } as const;
-    const kept = await deps.safety.reports.add({ ...base, ...dinners, words: reportTextsOf(shared, apart), automatosStatus: null });
+    const words = reportTextsOf(shared, apart);
+    const targetId = `${shared.id}:${createHash('sha256').update(words).digest('base64url')}`;
+    const dinners = { groupId, target: 'dinners', targetId, authorPersonId, authorCoach: coachOf(shared.by) } as const;
+    const kept = await deps.safety.reports.add({ ...base, ...dinners, words, automatosStatus: null });
     return { ...kept, target: 'dinners' };
   }
   throw itemNotFound();

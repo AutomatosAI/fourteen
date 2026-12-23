@@ -52,6 +52,8 @@ const waiting = (part: Partial<Room> = {}): Room => ({
   id: 'room',
   groupId: 'group',
   openedBy: 'tom',
+  fromLibrary: true,
+  wordsBy: null,
   title: 'Full body 20',
   steps: 12,
   writer: 'trainer',

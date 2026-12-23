@@ -10,8 +10,8 @@
 // or goes), in one transaction that refuses to run while any membership is still current:
 // - every event line of any membership the person had becomes a tombstone: a removed `left` line
 //   with no member, no day and no data, under a new seq, so a poll lists it in `gone`;
-// - their memberId is taken out of every crown and round-up line (a crown left with no holder is
-//   taken back), and their person id out of what the server last put in each room;
+// - their memberId is taken out of every crown, round-up and `together` line (a crown left with no
+//   holder, a room's line left with fewer than two, and one whose workout was theirs are taken back), and their person id out of what the server last put in each room;
 // - a SHA-256 of their Clerk user id is kept for ERASED_KEPT_MS (people/erased.ts), so a token made
 //   before the delete is refused and makes no new person;
 // - the person's row goes, and with it everything that hangs off it (ON DELETE CASCADE): consent,
@@ -139,8 +139,13 @@ async function tombstones(tx: Queryable, memberIds: readonly string[], at: Date)
 
 type Scrub = Readonly<{ kind: 'keep' }> | Readonly<{ kind: 'change' | 'take_back'; data: unknown }>;
 
-/** A `together` line without them: taken back once fewer than two are left to name. */
+/** In the place of a title taken back with its line: a poll lists only a line it can read in `gone`. */
+const NO_TITLE = '-';
+
+/** A `together` line without them: taken back, title and all, when the workout was theirs, and once fewer
+ * than two are left to name. */
 function scrubOfTogether(data: TogetherData, gone: ReadonlySet<string>): Scrub {
+  if (data.wordsBy !== undefined && gone.has(data.wordsBy)) return { kind: 'take_back', data: { title: NO_TITLE, people: [] } };
   const kept = peopleKept(data, (id) => !gone.has(id));
   if (kept === null) return { kind: 'take_back', data: { ...data, people: [] } };
   return kept === data ? { kind: 'keep' } : { kind: 'change', data: kept };

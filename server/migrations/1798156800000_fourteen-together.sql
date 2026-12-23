@@ -4,7 +4,9 @@
 -- together_rooms: a workout a group does together. `content` is the workout as the server read it when the
 --   room was opened, with who wrote it (null: a person) and the check-in its finish offers first (a
 --   library workout's). `opened_by` is who opened it, null once their membership's row has gone; the room
---   carries on. `state`: waiting (starts_at null), going, over (ended_at set). One that nobody started is
+--   carries on. `library`: the workout is one of the library's. When it is not, `words_by` is whose it is
+--   (the opener's own, or whoever shared it to the group's book), null once their membership's row has gone:
+--   whoever is apart from them by a block sees nothing of it. `state`: waiting (starts_at null), going, over (ended_at set). One that nobody started is
 --   over with starts_at null. The jobs delete a room a day after ended_at.
 -- together_people: a member in a room: how far they are (`step` moves of the workout's own count, rounds
 --   counted), and the times their minutes are worked out from. Never a weight, a heart rate or a move
@@ -19,6 +21,8 @@ CREATE TABLE together_rooms (
   group_id    uuid NOT NULL REFERENCES groups (id) ON DELETE CASCADE,
   opened_by   uuid REFERENCES members (id) ON DELETE SET NULL,
   content     jsonb NOT NULL CONSTRAINT together_rooms_content_size CHECK (octet_length(content::text) <= 16384),
+  library     boolean NOT NULL,
+  words_by    uuid REFERENCES members (id) ON DELETE SET NULL,
   written_by  text CONSTRAINT together_rooms_written_by_known CHECK (written_by IN ('trainer', 'chef', 'app')),
   check_in    text CONSTRAINT together_rooms_check_in_known
               CHECK (check_in IN ('run', 'walk', 'cycle', 'swim', 'strength', 'hiit', 'yoga', 'sport', 'other')),
@@ -26,6 +30,7 @@ CREATE TABLE together_rooms (
   opened_at   timestamptz NOT NULL,
   starts_at   timestamptz,
   ended_at    timestamptz,
+  CONSTRAINT together_rooms_words CHECK (NOT library OR words_by IS NULL),
   CONSTRAINT together_rooms_started CHECK (CASE state WHEN 'waiting' THEN starts_at IS NULL WHEN 'going' THEN starts_at IS NOT NULL ELSE true END),
   CONSTRAINT together_rooms_ended CHECK ((state = 'over') = (ended_at IS NOT NULL))
 );
@@ -34,6 +39,7 @@ CREATE INDEX together_rooms_by_group ON together_rooms (group_id, opened_at DESC
 CREATE INDEX together_rooms_open ON together_rooms (opened_at) WHERE state <> 'over';
 CREATE INDEX together_rooms_ended_at ON together_rooms (ended_at) WHERE state = 'over';
 CREATE INDEX together_rooms_opened_by ON together_rooms (opened_by);
+CREATE INDEX together_rooms_words_by ON together_rooms (words_by);
 
 CREATE TABLE together_people (
   room_id      uuid NOT NULL REFERENCES together_rooms (id) ON DELETE CASCADE,
