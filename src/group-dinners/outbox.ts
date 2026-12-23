@@ -43,6 +43,9 @@ const sameLine = (a: WaitingTick, b: WaitingTick) =>
 
 const after = (one: string, other: string) => Date.parse(one) > Date.parse(other);
 
+/** When the server last had a line changed; a server that names no untick says only of its tick. */
+const changedOf = (item: ListItem): string | null => item.changedAt ?? item.ticked?.at ?? null;
+
 /** The list with this tick; a later one already waiting for the thing stands. */
 export function withTick(list: readonly WaitingTick[], entry: WaitingTick): readonly WaitingTick[] {
   if (list.some((each) => sameLine(each, entry) && after(each.at, entry.at))) return list;
@@ -76,7 +79,8 @@ export function waitingFor(
 }
 
 function withWaiting(item: ListItem, entry: WaitingTick, you: MemberRef | null): ListItem {
-  if (item.ticked !== null && !after(entry.at, item.ticked.at)) return item;
+  const changed = changedOf(item);
+  if (changed !== null && !after(entry.at, changed)) return item;
   if (!entry.ticked) return { ...item, ticked: null };
   // ticked already: the first person's name stays, as the server keeps it
   return { ...item, ticked: item.ticked ?? { member: you, at: entry.at } };
@@ -95,7 +99,7 @@ export function overlaid(
 }
 
 /**
- * The moment of a tick: the phone's clock, but never at or before the tick it answers, which the
+ * The moment of a tick: the phone's clock, but never at or before the change it answers, which the
  * person had on screen (a phone whose clock is slow would otherwise lose).
  */
 export function stampAt(nowMs: number, shownAt: string | null): string {
@@ -115,7 +119,7 @@ export function tickFor(
   lastAt: string | null,
   nowMs: number,
 ): Pick<WaitingTick, 'ticked' | 'at'> {
-  const at = stampAt(nowMs, latestOf(item.ticked?.at, lastAt));
+  const at = stampAt(nowMs, latestOf(changedOf(item), lastAt));
   return { ticked: item.ticked === null, at };
 }
 
@@ -123,7 +127,8 @@ export type Line = Pick<WaitingTick, 'owner' | 'groupId' | 'week'>;
 
 /**
  * Keeps a tap in the box. For as long as the app is open it remembers when each line was last
- * tapped: an untick's moment is in no answer of the server's, so the tap after it must not be older.
+ * tapped: a server before `changedAt` says nothing of when a line was unticked, so the tap after an
+ * untick must not be older than it.
  */
 export function createTapper(box: TickBox) {
   let last: ReadonlyMap<string, string> = new Map();

@@ -40,6 +40,7 @@ const item = (over: Partial<ListItem> = {}): ListItem => ({
   item: 'Foil',
   amount: null,
   ticked: null,
+  changedAt: null,
   addedBy: null,
   ...over,
 });
@@ -202,6 +203,13 @@ describe('what the list shows while a tick waits', () => {
     expect(shown([later], [tick({ ticked: false })])[0]).toEqual(later);
   });
 
+  it('gives way to a later untick from another phone', () => {
+    const later = item({ changedAt: '2027-02-02T12:00:00.000Z' });
+    expect(shown([later], [tick()])[0]).toEqual(later);
+    const earlier = item({ changedAt: '2027-02-02T09:00:00.000Z' });
+    expect(shown([earlier], [tick()])[0]?.ticked?.member).toEqual(you);
+  });
+
   it('adds no line for a thing no longer on the list, and none from another week or group', () => {
     expect(shown([item({ id: 'i-9' })], [tick()])).toEqual([item({ id: 'i-9' })]);
     expect(shown([item()], [tick({ week: '2027-02-08' }), tick({ groupId: 'g-2' })])).toEqual([
@@ -231,6 +239,13 @@ describe('a tap on a slow phone', () => {
     });
   });
 
+  it('is later than the untick shown, also one from another phone', () => {
+    expect(tickFor(item({ changedAt: ahead }), null, now)).toEqual({
+      ticked: true,
+      at: '2027-02-02T10:00:05.001Z',
+    });
+  });
+
   it('is the phone’s own moment otherwise', () => {
     expect(tickFor(item(), '2027-02-02T09:00:00.000Z', now)).toEqual({
       ticked: true,
@@ -249,7 +264,7 @@ describe('taps on one line, one after another', () => {
     const tap = createTapper(box);
     tap(on, ahead, now);
     await createTickSender()(ports(box, async () => item()));
-    // the server says nothing of when a line was unticked
+    // a server before `changedAt` says nothing of when a line was unticked
     tap(on, item(), now + 1000);
     expect(box.get()).toEqual([tick({ at: '2027-02-02T10:00:05.002Z' })]);
   });

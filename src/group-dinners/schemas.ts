@@ -37,6 +37,8 @@ const RawListItemSchema = z.object({
   amount: line(1, 30).nullable(),
   /** Who ticked it and when; `member` is null for someone no longer here to name. */
   ticked: z.object({ member: MemberRefSchema.nullable(), at: Stamp }).nullable(),
+  /** When it was last ticked or unticked; null while never, and from a server before it said. */
+  changedAt: Stamp.nullable().catch(null),
   /** Who added it; null for one of the dinners' own. */
   addedBy: MemberRefSchema.nullable(),
 });
