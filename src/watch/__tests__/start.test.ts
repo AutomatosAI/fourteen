@@ -80,7 +80,13 @@ describe('a workout of a room', () => {
     await put(started(at, inRoom));
     await put({ ...ended(at), ...inRoom });
     expect(places()).toEqual([]);
+    // the room left before the workout ended, and one that was not seen as it began: nobody can tell
+    await put(started(at + 1, inRoom));
+    kit.startedFor.roomAt = at + 2;
+    await put(started(at + 2, inRoom));
     kit.startedFor.roomAt = null;
+    await put({ ...ended(at + 2), ...inRoom });
+    expect(places()).toEqual([]);
     await put(started(EVENING, inRoom));
     await act({ type: 'finish', now: EVENING + 25 * MINUTE });
     expect(places()).toEqual(['last']);

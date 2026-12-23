@@ -139,6 +139,7 @@ A file each. Its `id` is the one `note.workouts` names.
 - **With `now`, these are what the player starts with** (`StartInput`): the watch needs nothing else to start.
 - **A workout that changes is a new one**, with a new id. One that only moves from `book` to `last` keeps its id and is not sent again.
 - **The iPhone sends** each one named in its note that the watch's last `held` does not have, unless it is still on its way. One the watch did not keep goes again ten minutes after the last time at the soonest (`SENT_AGAIN_MS`), so one that is refused each time does not go to and fro all day. The note goes first. A file with an id the note does not name is deleted when it is read.
+- **One whose words it is nobody can tell is not sent**, so none is labelled wrongly. A workout done last with no id in a book is Trainer's draft, noted as it begins; in a room it may be anybody's, and it is not offered on the watch again.
 - **The watch lists only what it has.** A row of `note.workouts` with no file yet is not shown.
 
 ### `room`: how the others are doing
@@ -215,7 +216,7 @@ Only the iPhone knows the room, so it sends this whichever device has the workou
 - **Two of one device's own have not met.** While a device shows the other's workout and is sent another of the other's, the later `startedAt` is the one to show, going or finished: it was begun there in place of the first.
 - **A finish the watch has not told yet**, because Apple Health is still saving it, is told as `saved: false` when another workout takes its place, so it is never lost. Its fact has the `run` for an `id`. Where Apple Health has the workout after all, the iPhone uses that one.
 - **Carry on here** is offered only when the other is out of reach. It makes the state's owner this device: `turn` up by one, `rev` 0, the player as it was; then it is sent, and is in this device's context.
-- **The finish.** The last `state` has `finishedAt`. The owner sends it and leaves it in its context until another workout is started or the day is over, so a device that was away ends at the right moment. The one that follows never offers a check-in from a `state`: the iPhone does that for its own workout and for a `finished` fact.
+- **The finish.** The last `state` has `finishedAt`. The owner sends it and leaves it in its context until another workout is started or the day is over, so a device that was away ends at the right moment. The iPhone, showing the watch's, keeps the last step on screen until the watch says it is over, and tells a room the same. The one that follows never offers a check-in from a `state`: the iPhone does that for its own workout and for a `finished` fact.
 - **Left alone too long** is worked out by each from the state (`isStale`); nothing is sent for it.
 
 ### `act`

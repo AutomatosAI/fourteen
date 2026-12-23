@@ -215,8 +215,8 @@ watch, the Apple Watch app and its face (the next section), and the iPad. Every 
   so there is no microphone, no usage key and no permission. Its Android manifest adds one `<queries>`
   entry, to find the speech engine. No config plugin.
 - **`react-native-watch-connectivity` 3.0.1**, exact: Apple's WatchConnectivity for the iPhone's
-  side. iOS only: its Android half is an empty module. No config plugin, no usage key, no
-  privacy manifest. What it does with the app closed, and how big a message may be, is under
+  side, imported by `src/watch/native.ts` alone, through `index.ts`, so it is loaded at the app's entry.
+  iOS only: its Android half is an empty module. No config plugin, no usage key, no privacy manifest. What it does with the app closed, and how big a message may be, is under
   [Apple Watch](#apple-watch).
 - **iPad:** `ios.supportsTablet` is `true`. `orientation` stays `portrait`, which holds the iPhone
   upright; Expo then gives the iPad all four ways up (`UISupportedInterfaceOrientations~ipad`), which
@@ -237,7 +237,13 @@ Two targets beside the iPhone's widget extension, linked by `@bacons/apple-targe
 | `targets/watch-widgets` | the face and Smart Stack, inside the watch's | `com.automatos.fourteen.watchkitapp.widgets` | the same App Group                                        |
 
 - **The App Group is the watch's own.** An App Group never crosses between two devices, so nothing in
-  it reaches the iPhone. What crosses goes through WatchConnectivity.
+  it reaches the iPhone. What crosses goes through WatchConnectivity. Every message is in
+  [watch-link.md](watch-link.md).
+- **Health.** The watch app asks to save workouts and to read the heart rate, and for nothing else. Beside
+  a workout it writes two marks, `com.automatos.fourteen.minutes` and `com.automatos.fourteen.type`, which
+  `src/health/records.ts` reads back. The iPhone opens the watch app with `startWatchApp` of
+  `@kingstinct/react-native-healthkit` (`src/health/watch-start.ts`), with the kind of activity and
+  nothing else, once for a workout begun there.
 - **Lowest version:** watchOS 10, which goes with iOS 17.
 - **Background modes**, the watch app's only: `workout-processing` (`WKBackgroundModes`) keeps a workout
   running with the wrist down, and `audio` (`UIBackgroundModes`: a watch has no other key for it) lets
@@ -247,7 +253,9 @@ Two targets beside the iPhone's widget extension, linked by `@bacons/apple-targe
   watch app only when the watch app is already there; otherwise it lands in the iPhone app. A new folder
   under `targets/` is added to that list, before `watch` (`watch-targets.test.ts`).
 - **`targets/watch/Core`** is a Swift package: the watch's logic with no screen, sensor or link in it,
-  tested by `swift test` on Linux (`native-compile.yml`, job `watch-core`). Its sources are compiled into
+  tested by `swift test` on Linux (`watch.yml` on every push that touches the watch, and
+  `native-compile.yml`, job `watch-core`). `Core/Tests/FourteenCoreTests/Link` holds symlinks to files of
+  `targets/watch/Link`, so the tests run the app's own link and holder. Its sources are compiled into
   the watch app itself, so the app never writes `import FourteenCore`. Xcode skips a folder with a
   `Package.swift` in it, so `./plugins/with-watch-app` gives the app `Core/Sources` as a folder of its
   own; a new file there needs nothing more.

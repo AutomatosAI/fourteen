@@ -12,13 +12,22 @@ import type { Player } from '../workouts/player';
 import { createAsks, type Asks, type Press } from './asks';
 import { createDesk, type Desk, type LinkDeps } from './desk';
 import { takeFacts } from './facts';
-import { forgetWork, type NoteEntry, type Runs } from './kept';
+import { forgetWork, type NoteEntry } from './kept';
 import { entryFor } from './marks';
 import { makeMessage, type Body, type Message, type MessageOf, type Read } from './messages';
 import { admit } from './messages-rules';
 import type { Asked, Reply } from './port';
 import type { RoomInput } from './room';
-import { carriedOn, nextShown, watchs, withHeard, withoutWatchs, withPlayer } from './runs';
+import {
+  begun,
+  carriedOn,
+  nextShown,
+  watchs,
+  withDraft,
+  withHeard,
+  withoutWatchs,
+  withPlayer,
+} from './runs';
 import { createSender, type Sender } from './send';
 import { doneThing, isDraftHeld, shelved, textOf, type Sources, type Thing } from './shelf';
 
@@ -119,8 +128,9 @@ function keepGiven({ desk, given }: Core): void {
 }
 
 /** The workout just done is the one offered again, if it may cross. */
-function rememberDone(core: Core, player: Player, isDraft: boolean): void {
-  const { shelf } = core.desk.kept;
+function rememberDone(core: Core, player: Player): void {
+  const { shelf, runs } = core.desk.kept;
+  const isDraft = runs.get().draftAt === player.startedAt || isDraftHeld(shelf.get(), player);
   const thing = doneThing(player, { ...core.given.get().shelf?.sources, isDraft });
   const last = thing === null ? null : textOf(thing);
   if (last === null) return;
@@ -144,18 +154,18 @@ function finished(core: Core, { body: { player } }: MessageOf<'finished'>): void
     id !== undefined &&
     kept.shelf.get().rows.some((row) => (JSON.parse(row.text) as Thing).programme?.id === id);
   deps.player.keepResults(player, followed);
-  rememberDone(core, player, isDraftHeld(kept.shelf.get(), player));
+  rememberDone(core, player);
   showFinish(core);
   show(core);
 }
 
-/**
- * Opens the watch app for a workout begun here a moment ago, waited for by nobody: carrying the
- * watch's on, or anything done in a workout, is not one.
- */
-function openWatch({ deps }: Desk, { now }: Runs): void {
-  if (now?.owner !== 'phone' || now.state.turn !== 1 || now.state.rev !== 0) return;
-  void deps.startWatch(now.state.player.type, deps.port.ready);
+/** A workout begun here: whether it is a draft is noted, and the watch app is opened, waited for by nobody. */
+function noteStart({ deps, kept }: Desk): void {
+  const runs = kept.runs.get();
+  const player = begun(runs);
+  if (player === null) return;
+  kept.runs.set(withDraft(runs, player, deps.inRoom(player)));
+  void deps.startWatch(player.type, deps.port.ready);
 }
 
 /** `byPerson`: the app says so as it happens, and not what was found when they signed in. */
@@ -167,12 +177,11 @@ function playerIs(core: Core, player: Player | null, byPerson = false): void {
   if (runs !== before) desk.kept.runs.set(runs);
   if (player === null) showFinish(core);
   if (say === 'nothing') return;
-  if (player?.finishedAt) rememberDone(core, player, !desk.deps.inRoom(player));
+  if (byPerson) noteStart(desk);
+  if (player?.finishedAt) rememberDone(core, player);
   show(core);
   if (say === 'context') void sender.flush();
   else sender.sayState();
-  // after its state has gone
-  if (byPerson) openWatch(desk, runs);
 }
 
 function heardState(core: Core, message: MessageOf<'state'>): void {

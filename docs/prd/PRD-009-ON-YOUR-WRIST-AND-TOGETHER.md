@@ -228,15 +228,16 @@ Three pages, turned with the Crown, and nothing deeper than one tap below them.
 
 ### US-909: The link between them
 
-| Way             | What                                                                                       | Carried by                                | If the other is away          |
-| --------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------- | ----------------------------- |
-| iPhone to watch | The note: day, look, group, score, lamps, sessions, whether to ask "Dry today?", the table | Application context (the latest replaces) | Waits, latest only            |
-| iPhone to watch | Up to eleven workouts, whole                                                               | A file for each                           | Waits                         |
-| Either way      | The workout under way                                                                      | A message, and the context as a net       | Shown as out of reach         |
-| Watch to iPhone | Done, Skip, Pause, Resume, Finish                                                          | A message                                 | Refused, and it says so       |
-| Watch to iPhone | A dry answer, a finished workout                                                           | User info (queued, in order)              | Waits                         |
-| Watch to iPhone | The pint button                                                                            | A message with an answer                  | Refused, and it says so       |
-| iPhone to watch | Clear everything                                                                           | Application context                       | Done before anything is shown |
+| Way             | What                                                                                                                                             | Carried by                                | If the other is away          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | ----------------------------- |
+| iPhone to watch | The note: day, look, group, score, lamps, sessions, how many have trained today, whether to ask "Dry today?", the table, whether the voice is on | Application context (the latest replaces) | Waits, latest only            |
+| iPhone to watch | Up to eleven workouts, whole                                                                                                                     | A file for each                           | Waits                         |
+| Either way      | The workout under way                                                                                                                            | A message, and the context as a net       | Shown as out of reach         |
+| Watch to iPhone | Done, Skip, Pause, Resume, Finish                                                                                                                | A message                                 | Refused, and it says so       |
+| Watch to iPhone | A dry answer, a finished workout                                                                                                                 | User info (queued, in order)              | Waits                         |
+| Watch to iPhone | The pint button                                                                                                                                  | A message with an answer                  | Refused, and it says so       |
+| Watch to iPhone | Which workouts it holds                                                                                                                          | Application context                       | Waits, latest only            |
+| iPhone to watch | Clear everything                                                                                                                                 | Application context                       | Done before anything is shown |
 
 - Every message is one typed shape with a version, checked on both sides. One that does not fit is dropped and logged by its kind.
 - **A test lists every field that may cross**, and fails on a new one, as the widgets' note has. Never: kilos, drinks, money, messages, memories, sleep, a dry answer already given on another day, another member's anything beyond the table and, in a room, what the room shows: initial, state, step and how many steps.

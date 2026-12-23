@@ -97,7 +97,10 @@ describe('a session that ended by itself', () => {
         .keys()
         .filter((key) => key !== LINK_STORAGE_KEY)
         .map((key) => kit.store.getItem(key)),
-    ).toEqual(['{"rows":[],"last":null}', '{"now":null,"past":[],"waiting":[],"shown":null}']);
+    ).toEqual([
+      '{"rows":[],"last":null}',
+      '{"now":null,"past":[],"waiting":[],"shown":null,"draftAt":null}',
+    ]);
   });
 
   it('keeps a print that names nobody', () => {

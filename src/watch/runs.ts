@@ -82,6 +82,20 @@ export function withPlayer(runs: Runs, player: Player | null, uuid: () => string
   return owned(runs, stateOf({ run: uuid(), turn: 1, rev: 0 }, player));
 }
 
+/** A workout begun here a moment ago: carrying the watch's on, or anything done in one, is not. */
+export function begun({ now }: Runs): Player | null {
+  const isFirst = now?.owner === 'phone' && now.state.turn === 1 && now.state.rev === 0;
+  return isFirst ? now.state.player : null;
+}
+
+/**
+ * Whether the workout just begun is a draft of Trainer's, never saved: it has no id in a book and is not
+ * a room's. Noted as it begins, because the room may be left before the workout ends.
+ */
+export function withDraft(runs: Runs, player: Player, isRooms: boolean): Runs {
+  return { ...runs, draftAt: player.itemId === null && !isRooms ? player.startedAt : null };
+}
+
 /** What a state from the watch comes to. */
 export type HeardState = Readonly<{
   runs: Runs;
