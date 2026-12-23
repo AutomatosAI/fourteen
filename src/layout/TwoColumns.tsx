@@ -1,0 +1,142 @@
+// The two-column frame (the iPad standard, T4): when wide, a first column of 320 to 400 pt beside a
+// second that takes the rest, each scrolling by itself and each with its words no wider than 680.
+//
+//   narrow="stack" (the default): for a thing beside its context (Today beside the group). Below
+//   wide it is one scroll, the first then the second. The frame does the scrolling: hand it plain
+//   content, never a list or a ScrollView of your own.
+//
+//   narrow="first" | "second": for a list beside what it opens. Below wide only the one named is
+//   shown. Each child brings its own scrolling (a FlatList stays as it is). The pane not shown
+//   keeps its size out of sight: with no size its scrolls would go back to their tops.
+//
+// One tree at every width, so turning or resizing mounts nothing afresh (columns.ts). A screen
+// that uses it takes <Screen width="full">. Give `narrow` one of the two kinds for good: moving
+// between "stack" and the others would mount the content again.
+
+import { useState, type ReactNode } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+
+import { useTokens } from '../styles/theme';
+import {
+  COLUMN_LINE,
+  NOTHING_SEEN,
+  firstColumnWidth,
+  seenAfter,
+  splitPanes,
+  type NarrowPane,
+  type Pane,
+} from './columns';
+import { columnStyle } from './measures';
+import { useRailRoom } from './rail-context';
+import { useCarriedScroll } from './use-carried-scroll';
+import { widthClass } from './width';
+
+export type TwoColumnsProps = Readonly<{
+  first: ReactNode;
+  second: ReactNode;
+  narrow?: 'stack' | NarrowPane;
+  /**
+   * When the frame does the scrolling ("stack"): the content style of the one scroll, or of each
+   * column's when wide.
+   */
+  contentStyle?: StyleProp<ViewStyle>;
+}>;
+
+/** The window's class, the first column's width and the line between the two. */
+function useColumns() {
+  const { colours } = useTokens();
+  const { width } = useWindowDimensions();
+  const rail = useRailRoom();
+  const size = widthClass(width);
+  return {
+    size,
+    wide: size === 'wide',
+    firstWidth: firstColumnWidth(width - rail),
+    line: { borderLeftWidth: COLUMN_LINE, borderLeftColor: colours.border },
+  };
+}
+
+function Stacked({ first, second, contentStyle }: TwoColumnsProps) {
+  const { size, wide, firstWidth, line } = useColumns();
+  const scroll = useCarriedScroll(wide);
+  const column = columnStyle(size, 'reading');
+  // the status bar's tap goes to one scroll alone: the one, or the first column
+  const inner = { scrollEnabled: wide, contentContainerStyle: wide ? contentStyle : null };
+  return (
+    <ScrollView
+      {...scroll.one}
+      style={styles.fill}
+      scrollEnabled={!wide}
+      scrollsToTop={!wide}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={wide ? styles.row : [styles.grow, contentStyle]}
+    >
+      <ScrollView
+        {...scroll.first}
+        {...inner}
+        scrollsToTop={wide}
+        style={wide ? [styles.still, { width: firstWidth }] : styles.still}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={column} onLayout={scroll.onFirstLayout}>
+          {first}
+        </View>
+      </ScrollView>
+      <ScrollView
+        {...scroll.second}
+        {...inner}
+        scrollsToTop={false}
+        style={wide ? [styles.fill, line] : styles.still}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={column}>{second}</View>
+      </ScrollView>
+    </ScrollView>
+  );
+}
+
+function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: NarrowPane }) {
+  const { size, wide, firstWidth, line } = useColumns();
+  const [seen, setSeen] = useState(NOTHING_SEEN);
+  const panes = splitPanes(size, narrow, seen);
+  const next = seenAfter(seen, panes);
+  if (next !== seen) setSeen(next);
+  const column = [styles.fill, columnStyle(size, 'reading')];
+  const pane = (state: Pane, content: ReactNode, style: StyleProp<ViewStyle>) =>
+    state.mounted ? (
+      <View
+        style={state.hidden ? styles.hidden : style}
+        pointerEvents={state.hidden ? 'none' : 'auto'}
+        accessibilityElementsHidden={state.hidden}
+        importantForAccessibility={state.hidden ? 'no-hide-descendants' : 'auto'}
+      >
+        <View style={column}>{content}</View>
+      </View>
+    ) : null;
+  return (
+    <View style={[styles.fill, wide ? styles.across : null]}>
+      {pane(panes.first, first, wide ? { width: firstWidth } : styles.fill)}
+      {pane(panes.second, second, [styles.fill, wide ? line : null])}
+    </View>
+  );
+}
+
+export function TwoColumns({ narrow = 'stack', ...columns }: TwoColumnsProps) {
+  return narrow === 'stack' ? <Stacked {...columns} /> : <Split {...columns} narrow={narrow} />;
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  grow: { flexGrow: 1 },
+  row: { flex: 1, flexDirection: 'row' },
+  across: { flexDirection: 'row' },
+  still: { flexGrow: 0, flexShrink: 0 },
+  hidden: { ...StyleSheet.absoluteFillObject, opacity: 0 },
+});
