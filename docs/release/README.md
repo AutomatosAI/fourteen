@@ -21,6 +21,9 @@ build, run `node scripts/release/scan-apk.mjs <app.apk|app.aab>`: it must say PA
 Every pull request is read against both stores' written rules before any of this:
 [store-scan.md](store-scan.md).
 
+What only a real iPhone, iPad and Apple Watch can show for PRD-009, in the order to try it, is
+[DEVICE-CHECKS-PRD-009.md](DEVICE-CHECKS-PRD-009.md).
+
 ## Store record
 
 What each store form is answered with, and the files that make each answer true:
@@ -174,9 +177,11 @@ EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build -p ios --profile testflight
   APK, so a signing failure is then the only kind left. `@bacons/apple-targets` warns that `ios.appleTeamId` is not set; EAS
   sets the team when it signs, so the warning is expected.
 
-- **PRD-009's identifiers, for the Apple Watch: set before the first build that carries them** (not done
-  yet). Without them the build stops at signing. Steps 1 to 3 are by hand, by the Account Holder or an
-  Admin, on [developer.apple.com/account](https://developer.apple.com/account), Certificates, Identifiers &
+- **PRD-009's identifiers, for the Apple Watch** (made 22 December 2026: the watch's App Group, its two
+  App IDs, and a store profile for each of the four targets). No build has used them yet, so none of
+  them is proved; a build without them stops at signing. The steps, to check them or make them again:
+  steps 1 to 3 are by hand, by the Account Holder or an Admin, on
+  [developer.apple.com/account](https://developer.apple.com/account), Certificates, Identifiers &
   Profiles, Identifiers. The two App IDs of the iPhone app and its widget are not touched, so their
   profiles stay valid, and the iPad needs nothing. The names are the ones Apple's help pages give
   (22 December 2026); if one reads differently, stop and look. In this order, because an App ID can only

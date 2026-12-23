@@ -208,7 +208,9 @@ make no call of their own and hold no sign-in.
 ## PRD-009's native batch
 
 One fingerprint change, made before the features that use it: a voice in the player, the link to the
-watch, the Apple Watch app and its face (the next section), and the iPad. Every screen in it is empty.
+watch, the Apple Watch app and its face (the next section), and the iPad. Since then the voice, the iPad's
+screens and the watch's logic, link and workout session have been built. The watch app still has one plain
+screen and its face shows only the app's name.
 
 - **`expo-speech` 14.0.8** (the SDK 54 version): the phone's own voice says the words
   (`AVSpeechSynthesizer` on iOS, the system's text to speech on Android). It speaks and never listens,
@@ -259,6 +261,9 @@ Two targets beside the iPhone's widget extension, linked by `@bacons/apple-targe
   the watch app itself, so the app never writes `import FourteenCore`. Xcode skips a folder with a
   `Package.swift` in it, so `./plugins/with-watch-app` gives the app `Core/Sources` as a folder of its
   own; a new file there needs nothing more.
+- **It compiles.** `native-compile.yml` built the app, the widget, the watch app and its face on
+  22 December 2026, unsigned, with empty screens. It has not been run since the link and the workout session
+  went in (`watch.yml` tests and type-checks them), and no build has signed any of it.
 - **Versions.** Apple refuses a watch app whose version or build number is not the iPhone app's.
   Prebuild writes `app.json`'s version on every target, and the cloud builder writes the build number
   into each target's Info.plist. `@bacons/apple-targets` has Xcode generate a plist beside that file, and
@@ -420,7 +425,8 @@ metadata, kept privately at most 90 days), `OtherFinancialInfo` (the money kept,
 a person adds to their group's goal, PRD-004 US-410) and `ProductInteraction` (the weekly marks: what
 was used that week, PRD-004 US-416, US-417), each linked to the person and not used for tracking. Each is
 for app functionality only, but for three: `ProductInteraction` is for analytics, and `Fitness` and
-`Health` are for both, because the marks count check-ins and dry answers. Weight in kilos is never
+`Health` are for both, because the marks count check-ins and dry answers. PRD-009 adds no type: a workout
+saved by the watch reaches the server only as a check-in, and its heart rate never does. Weight in kilos is never
 collected: it stays on the phone. Under Health and Fitness, two things more since PRD-003, each only
 after the person turns it on: the weight percent shared with a group, and the week's averages sent
 with a private message to a coach. No crash data (no crash reporting). A feature that collects more adds its type here and
