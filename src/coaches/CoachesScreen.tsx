@@ -22,6 +22,7 @@ import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
 import { Card, Chip, Header, ListRow, Text } from '../ui';
+import { cardPaint } from '../ui/variants';
 import { ChatFrame } from './ChatFrame';
 import { threadPath, type Coach } from './coaches';
 import { COACH_INK } from './inks';
@@ -41,8 +42,18 @@ type CoachRowProps = Readonly<{
 function CoachRow({ coach, beside, onOpen }: CoachRowProps) {
   const { colours, spacing } = useTokens();
   const name = COACH_NAME[coach];
+  // this look draws a selected card as any other, so the one beside the list is lit here
+  const lit = {
+    backgroundColor: cardPaint(colours, true).backgroundColor,
+    borderColor: colours.mutedForeground,
+  };
   return (
-    <Card onPress={() => onOpen(coach)} accessibilityLabel={name} selected={beside}>
+    <Card
+      onPress={() => onOpen(coach)}
+      accessibilityLabel={name}
+      selected={beside}
+      style={beside ? lit : undefined}
+    >
       <View style={[styles.row, { gap: spacing.space3 }]}>
         <View style={[styles.grow, { gap: spacing.space1 }]}>
           <View style={[styles.row, { gap: spacing.space2 }]}>

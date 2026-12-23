@@ -21,6 +21,8 @@ describe('the coaches beside the thread', () => {
   it('opens a row beside the list when wide, and on its own screen otherwise', () => {
     expect(place).toContain('view.open(coach, threadPath(coach))');
     expect(place).toContain('selected={beside}');
+    // the look paints a selected card as any other: the place lights it itself
+    expect(place).toContain('style={beside ? lit : undefined}');
   });
 
   it('keeps a thread with words or a photo in it on screen when the window narrows', () => {

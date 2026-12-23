@@ -11,6 +11,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { KilosField } from '../lifted/KilosField';
 import { MoveHelpView } from '../moves/MoveHelpView';
+import { PictureRoom } from '../moves/picture-room';
 import type { MoveHelp } from '../moves/schemas';
 import { useTokens } from '../styles/theme';
 import { WhoSees } from '../today/WhoSees';
@@ -109,9 +110,21 @@ function MoveWords({ step, left, share, next, startedAt }: MoveWordsProps) {
   );
 }
 
-export function PlayerStep({ step, left, share, next, startedAt, help }: PlayerStepProps) {
-  const { spacing } = useTokens();
+export function PlayerStep(props: PlayerStepProps) {
   const stage = usePlayerStage();
+  // across a room the move's picture may stand as tall as the dial
+  const room = stage.layout === 'phone' ? null : stage.size.dial.disc;
+  return (
+    <PictureRoom.Provider value={room}>
+      <StepBody {...props} stage={stage} />
+    </PictureRoom.Provider>
+  );
+}
+
+type StepBodyProps = PlayerStepProps & Readonly<{ stage: PlayerStage }>;
+
+function StepBody({ step, left, share, next, startedAt, help, stage }: StepBodyProps) {
+  const { spacing } = useTokens();
   const beside = stage.layout === 'beside';
   const nextWords = next === null ? PLAYER_COPY.last : PLAYER_COPY.next(next.move.name);
   if (step.kind === 'rest') {

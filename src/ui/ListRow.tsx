@@ -100,6 +100,8 @@ export function ListRow({
         frame,
         { borderRadius: radii.control },
         pressed || current ? { backgroundColor: cardPaint(colours, true).backgroundColor } : null,
+        // the light reaches a little past the words, which stay in line with the other rows'
+        current ? { marginHorizontal: -spacing.space1, paddingHorizontal: spacing.space1 } : null,
       ]}
     >
       {body}

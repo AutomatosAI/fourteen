@@ -14,11 +14,18 @@ import { useMovePicture } from './use-moves';
 
 const NOTE_LEVEL = 5;
 
-export function MoveImage({ move, picture }: Readonly<{ move: string; picture: MovePicture }>) {
+type MoveImageProps = Readonly<{
+  move: string;
+  picture: MovePicture;
+  /** What the player gives the picture across a room; size.ts's own when there is none. */
+  tallest?: number | null;
+}>;
+
+export function MoveImage({ move, picture, tallest }: MoveImageProps) {
   const tokens = useTokens();
   const { colours, spacing } = tokens;
   const state = useMovePicture(picture.id);
-  const box = pictureBox(picture);
+  const box = pictureBox(picture, tallest ?? undefined);
   if (state.kind === 'shown') {
     return (
       <Image

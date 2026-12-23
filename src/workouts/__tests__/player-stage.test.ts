@@ -78,4 +78,11 @@ describe('the drawing', () => {
     expect(read('PlayerScreen.tsx')).toContain('<Screen edges={ABOVE_THE_FOOT} width="full">');
     expect(read('PlayerFoot.tsx')).toContain('<Reading width="form"');
   });
+
+  it('gives the move’s picture the dial’s height across a room, and a phone what it had', () => {
+    const step = read('PlayerStep.tsx');
+    expect(step).toContain("stage.layout === 'phone' ? null : stage.size.dial.disc");
+    expect(step).toContain('<PictureRoom.Provider value={room}>');
+    expect(read('../moves/MoveHelpView.tsx')).toContain('if (room === null) return null;');
+  });
 });
