@@ -130,11 +130,11 @@ final class LinkAskTests: XCTestCase {
   }
 
   func testAPressThatMayHaveBeenDoneIsNeverSaidNotToHaveBeen() async {
-    XCTAssertFalse(LinkWords.pint(.silent).contains("Nothing was sent"))
-    XCTAssertEqual(LinkWords.pint(.away), "Your iPhone isn’t near. Nothing was sent.")
+    XCTAssertFalse(LinkWords.pint(.silent).plain.contains("Nothing was sent"))
+    XCTAssertEqual(LinkWords.pint(.away).plain, "Your iPhone isn’t near. Nothing was sent.")
     XCTAssertNil(LinkWords.act(.answered(.done)))
     for result in AnswerBody.Result.allCases where result != .done {
-      XCTAssertTrue(LinkWords.pint(.answered(result)).contains("Nothing was sent"))
+      XCTAssertTrue(LinkWords.pint(.answered(result)).plain.contains("Nothing was sent"))
     }
   }
 }

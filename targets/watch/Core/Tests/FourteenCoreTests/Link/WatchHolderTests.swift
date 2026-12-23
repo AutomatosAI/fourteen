@@ -213,6 +213,31 @@ final class WatchHolderTests: XCTestCase {
     XCTAssertEqual(watch.opens, 1, "the session goes on as it was")
   }
 
+  /** A key that would only be refused is no key: the workout is carried on here, and then it is done. */
+  func testAPressOutOfReachCarriesTheWorkoutOnHere() async throws {
+    let watch = try await Watch(kept: MadeUp.wrist()).opened()
+    try await watch.hears(MadeUp.state(MadeUp.player()))
+    watch.wire.isNear = false
+    watch.wire.hears(.near)
+    let said = await watch.holder.press(.done(step: 0))
+    XCTAssertNil(said)
+    XCTAssertEqual(watch.underway?.isMine, true)
+    XCTAssertEqual(watch.underway?.player.index, 1)
+    XCTAssertEqual(watch.wire.asked, [])
+  }
+
+  func testTheEndIsSaidWithWhatAppleHealthMadeOfIt() async throws {
+    let watch = try await Watch(kept: MadeUp.training()).opened()
+    await watch.clock.move(to: MadeUp.now + 25 * MadeUp.minute)
+    let run = MadeUp.run
+    XCTAssertNil(watch.holder.finishing(at: watch.holder.now))
+    _ = await watch.holder.press(.finish)
+    XCTAssertEqual(watch.holder.finishing(at: watch.holder.now)?.end, .counts(minutes: 25))
+    await watch.settled()
+    XCTAssertEqual(watch.holder.session.isSaved(run), true)
+    XCTAssertNil(watch.holder.session.isSaved(MadeUp.otherRun))
+  }
+
   func testStartAsksForAppleHealthOnce() async throws {
     let watch = try await Watch(kept: MadeUp.wrist(), leave: .notAsked).opened()
     XCTAssertEqual(watch.holder.startAsks, [.health])

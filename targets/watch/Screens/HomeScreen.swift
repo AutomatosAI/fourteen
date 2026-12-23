@@ -20,7 +20,7 @@ struct HomeScreen: View {
 
   private func line(for showing: Showing) -> String {
     switch showing {
-    case .openIPhone: return LinkWords.openIPhone
+    case .openIPhone: return Words.openIPhone.plain
     case .pages(let pages): return pages.group.name
     case .workout(let screen): return screen.player.workout.title
     }

@@ -98,13 +98,27 @@ extension Wrist {
 
   /** nil when there is nobody, or no longer: then what the face had is taken away. */
   var face: FaceNote? {
-    note.map { FaceNote(v: FaceNote.version, day: $0.day, look: $0.look, week: $0.week) }
+    note.map { FaceNote(v: FaceNote.version, day: $0.day, look: $0.look, week: week(of: $0)) }
+  }
+
+  /** The week with a Yes to "Dry today?" already in it: the server counts one for a dry day, and until
+      the iPhone has the answer its figure is one short. The app and the face say the same. */
+  private func week(of note: NoteBody) -> NoteBody.Week? {
+    let isDry = facts.contains {
+      if case .dry(let answered) = $0.body {
+        return answered.day == note.askDry && answered.answer == .dry
+      }
+      return false
+    }
+    return note.week.map {
+      NoteBody.Week(score: min($0.outOf, $0.score + (isDry ? 1 : 0)), outOf: $0.outOf)
+    }
   }
 
   private func figures(of note: NoteBody, at now: Moment, in zone: TimeZone) -> WristPages.Figures? {
     guard isToday(at: now, in: zone) else { return nil }
     return WristPages.Figures(
-      week: note.week, sessions: note.sessions, trainedToday: note.trainedToday,
+      week: week(of: note), sessions: note.sessions, trainedToday: note.trainedToday,
       askDry: askedDay(at: now, in: zone), table: note.table)
   }
 

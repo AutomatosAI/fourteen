@@ -29,6 +29,8 @@ final class SessionKeeper {
 
   private(set) var state = SessionState()
   private(set) var trouble: SessionTrouble?
+  /** The last finished workout Apple Health took. */
+  private(set) var savedRun: String?
   private var reading: HeartReading?
 
   private let door: HealthDoor
@@ -63,6 +65,12 @@ final class SessionKeeper {
   /** Apple Health is saving the workout that has just ended. */
   var isSaving: Bool {
     state.open?.recording == .on && state.wanted?.player.finishedAt != nil
+  }
+
+  /** What came of a finished workout: nil while that is not known yet. */
+  func isSaved(_ run: String) -> Bool? {
+    if savedRun == run { return true }
+    return state.closed == run ? false : nil
   }
 
   /** At each start of the app, before anything else: the workout as it was kept, and the session if the
@@ -177,6 +185,7 @@ extension SessionKeeper {
 
   private func close(_ run: String, saved: Bool) {
     state.closed = run
+    if saved { savedRun = run }
     onClosed?(run, saved)
   }
 

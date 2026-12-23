@@ -84,6 +84,9 @@ extension WatchHolder {
     link.state?.showing(at: now, in: link.zone, isInReach: link.isNear) ?? .openIPhone
   }
 
+  /** The workout that has just ended, until it is no news. */
+  func finishing(at now: Moment) -> Finishing? { link.state?.finishing(at: now, in: link.zone) }
+
   /** The heart rate, whether the finish is being saved, what is wrong and whether to ask: the session
       says each, and the heart rate is read as it is drawn and never handed on. */
   var session: SessionKeeper { workout.session }
@@ -108,10 +111,17 @@ extension WatchHolder {
   func start(_ id: String) -> Bool { link.startWorkout(id) }
 
   /** Done, Skip, Pause, Resume or Finish. What to say when it was asked of the iPhone and not done. */
-  func tap(_ action: PlayerAction) async -> String? {
+  func tap(_ action: PlayerAction) async -> Said? {
     guard let asked = await link.tap(action) else { return nil }
     feel(asked, answered: WristHaptic.acted)
     return LinkWords.act(asked)
+  }
+
+  /** The iPhone has the workout and is out of reach: pressing anything in it carries it on here first. A
+      key that would only be refused is no key. */
+  func press(_ action: PlayerAction) async -> Said? {
+    _ = link.carryOnHere()
+    return await tap(action)
   }
 
   func carryOnHere() -> Bool { link.carryOnHere() }
@@ -120,7 +130,7 @@ extension WatchHolder {
   func answerDry(_ answer: DryBody.Answer) -> Bool { link.answerDry(answer) }
 
   /** The pint button, asked now or refused now. What to say of it. */
-  func pint() async -> String {
+  func pint() async -> Said {
     let asked = await link.pint()
     feel(asked, answered: WristHaptic.sent)
     return LinkWords.pint(asked)
