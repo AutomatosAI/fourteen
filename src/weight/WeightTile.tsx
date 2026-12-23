@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { HereOnly } from '../layout/HereOnly';
 import { useTokens } from '../styles/theme';
 import { WhoSees } from '../today/WhoSees';
 import { Button, Card, Text } from '../ui';
@@ -45,6 +46,7 @@ export function WeightTile({ seasonStartsOn }: { readonly seasonStartsOn: string
           {sinceWords(seasonStartsOn)}
         </Text>
         <WhoSees seen="you" />
+        <HereOnly />
         {missing === null && weight.latest?.source !== 'typed' ? null : (
           <Button
             label={buttonWords(missing)}
