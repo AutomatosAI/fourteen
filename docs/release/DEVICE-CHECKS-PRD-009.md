@@ -99,6 +99,8 @@ find Fourteen and press Install.
 33. Start another app's workout while ours runs, and ours while another runs. **Expect:** the watch
     says what happened, and what was recorded can still be saved. Note what the other app shows.
 34. Force-close the watch app mid-workout and open it. **Expect:** the same workout, paused or not.
+    Then finish it, read the end, and force-close and open it once more. **Expect:** the end comes up by
+    itself after the question, and says the same the second time.
 35. Sign out on the iPhone with the watch app closed, then again with the watch away. **Expect:**
     your week leaves the watch and its face, before anything old is shown.
 36. Save several workouts and change one. **Expect:** up to eleven arrive on the watch, the changed
