@@ -43,7 +43,7 @@
 .k,.pips .lit,.progress .lit{background:radial-gradient(circle at 50% 32%,var(--ses-top),var(--ses-low));box-shadow:0 0 10px color-mix(in srgb,var(--ses) var(--glow),transparent)}
 .k.dry,.pips .lit:nth-child(-n+7),.progress .lit:nth-child(-n+7){background:radial-gradient(circle at 50% 32%,var(--dry-top),var(--dry-low));box-shadow:0 0 10px color-mix(in srgb,var(--dry) var(--glow),transparent)}
 .k.hand{box-shadow:none}
-.progress.full i{background:radial-gradient(circle at 50% 32%,var(--crown-top),var(--crown-low))}
+.progress.full i:nth-child(n){background:radial-gradient(circle at 50% 32%,var(--crown-top),var(--crown-low));box-shadow:0 0 10px color-mix(in srgb,var(--crown) var(--glow),transparent)}
 .pips i,.progress i,.tog i{background:linear-gradient(var(--hole-top),var(--well))}
 .pips i,.progress i{box-shadow:0 0 0 1px color-mix(in srgb,var(--edge) 55%,transparent)}
 .tog i{border-color:var(--edge)}
