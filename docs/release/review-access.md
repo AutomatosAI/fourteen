@@ -103,7 +103,7 @@ Photos: in the Group chat tap "Add a photo", then "Take a photo" (the camera ask
 
 Deleting an account: Me > Settings > the last row, "Delete all my data", then type delete. It all goes at once; a report keeps what was reported for up to 90 days.
 
-Updates: JavaScript comes over the air through Expo. It never changes what the app is for.
+Updates: JavaScript updates come over the air through Expo. They never change what the app is for.
 
 Fourteen is not medical advice and sells nothing. It is for adults, 18 and over, in private groups joined by invite.
 ```
