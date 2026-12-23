@@ -84,9 +84,14 @@ function wordsEnum(name: string, words: Readonly<Record<string, Sentence>>): str
   return [`enum ${name} {`, ...members, '}'];
 }
 
-/** The digits' dots, each row's five as a text: the app draws them from the same grid. */
+/** The nought with nothing in it, as the watch's frames have it: in dots this small the phone's, which has
+    a stroke across it, reads as an 8. */
+const NOUGHT = ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'];
+
+/** The digits' dots, each row's five as a text: the app draws them from the same grid, but for the nought. */
 function dotsEnum(name: string): string[] {
   const digits = Array.from({ length: 10 }, (_, digit) => {
+    if (digit === 0) return `    [${NOUGHT.map(swiftString).join(', ')}],`;
     const dots = dotsOf(digit);
     const rows = Array.from({ length: GLYPH_ROWS }, (_row, row) =>
       dots

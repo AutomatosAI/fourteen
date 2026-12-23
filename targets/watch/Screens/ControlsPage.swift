@@ -11,7 +11,7 @@ struct ControlsPage: View {
 
   var body: some View {
     WholeScreen {
-      PageTitle(text: screen.step.ofMove?.move.name ?? Words.rest)
+      PageTitle(text: screen.step.ofMove?.move.name ?? Words.rest, isLoud: true)
       HStack(spacing: look.size.at(6, 7)) {
         if screen.player.pausedAt == nil {
           key(Words.pause, "pause.fill", .main, .pause)

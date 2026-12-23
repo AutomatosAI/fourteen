@@ -51,6 +51,7 @@ final class ActivityPlanTests: XCTestCase {
       XCTAssertGreaterThanOrEqual(run.count.size, size.at(46, 58))
       let disc = run.disc?.across(at: run.count.top + run.count.size * 0.15) ?? 0
       XCTAssertLessThanOrEqual(wide("30:00")(run.count.size), disc, "inside the disc")
+      XCTAssertLessThanOrEqual(wide("30:00")(run.count.size), size.width - 20, "and off the screen's sides")
     }
   }
 

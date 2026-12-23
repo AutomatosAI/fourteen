@@ -6,7 +6,15 @@
 #if PICTURES
   import SwiftUI
 
+  /** How the wrist is said to be. A page and a sheet ask the system again, not what is made up round them,
+      so every drawing asks here too (LookNow.swift). */
+  enum MadeUpWrist {
+    static let isDown = ProcessInfo.processInfo.environment["DOWN"] != nil
+    static let isLarge = ProcessInfo.processInfo.environment["LARGE"] != nil
+  }
+
   struct PictureScreen: View {
+    @Environment(\.scenePhase) private var phase
     @State private var watch: WatchHolder
     @State private var front: Front
     private let picture: Picture
@@ -23,9 +31,17 @@
       let told = ProcessInfo.processInfo.environment
       shown
         .environment(watch)
-        .environment(\.isLuminanceReduced, told["DOWN"] != nil)
-        .dynamicTypeSize(told["LARGE"] == nil ? .large : .accessibility3)
+        .environment(\.isLuminanceReduced, MadeUpWrist.isDown)
+        .dynamicTypeSize(MadeUpWrist.isLarge ? .accessibility3 : .large)
         .defaultScrollAnchor(picture.isAtFoot ? .bottom : nil)
+        .task(id: phase) { if phase == .active { await say(told["READY"]) } }
+    }
+
+    /** That it has been on the screen for long enough, sheet and all: scripts/watch-pictures.sh waits for
+        this file. */
+    private func say(_ ready: String?) async {
+      guard let ready, (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+      _ = FileManager.default.createFile(atPath: ready, contents: nil)
     }
 
     @ViewBuilder
@@ -35,7 +51,7 @@
         WithLook(paint: .ordinary) { DrySheet(figures: figures, answer: .dry) }.environment(front)
       case .faces:
         #if FACES
-          FacePictures(isDown: ProcessInfo.processInfo.environment["DOWN"] != nil)
+          FacePictures(isDown: MadeUpWrist.isDown)
         #else
           EmptyView()
         #endif

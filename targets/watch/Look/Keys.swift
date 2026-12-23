@@ -17,7 +17,7 @@ struct KeyStyle: ButtonStyle {
   let kind: Kind
   var corner: Double?
   var words = (small: 17.0, large: 20.0)
-  /** Two for a sentence, where words are larger; the key is taller then. */
+  /** Two for a sentence. */
   var lines = 1
 
   func makeBody(configuration: Configuration) -> some View {

@@ -22,9 +22,9 @@ struct FactScreen: View {
 
   private var left: Double { look.size.at(16, 28) }
   private var room: Double { look.size.width - left - look.size.at(10, 18) }
-  /** Under the clock, and the key that closes a sheet. */
-  private var top: Double { look.size.at(34, 44) }
-  private var height: Double { look.size.height - top - look.size.at(14, 22) }
+  private var top: Double { CloseKey.end(on: look.size) }
+  /** As much is left under it as makes its middle the frame's. */
+  private var height: Double { look.size.height - top - look.size.at(20, 32) }
 
   private func words(_ small: Double, _ large: Double) -> some View {
     SaidText(said: said)

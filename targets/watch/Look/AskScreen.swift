@@ -23,6 +23,7 @@ struct AskScreen: View {
       ViewThatFits(in: .vertical) {
         if isShort { words(24, 30) } else { words(17, 21) }
         if isShort { words(20, 25) } else { words(15, 18) }
+        words(14, 17)
         ScrollView { words(15, 18) }
       }
       .frame(width: look.size.width - 2 * side, height: room, alignment: isShort ? .center : .leading)
@@ -35,10 +36,11 @@ struct AskScreen: View {
 
   private var side: Double { look.size.at(14, 24) }
   private var margin: Double { look.size.at(8, 10.5) }
-  private var bottom: Double { answers == .beside ? look.size.at(8, 16) : look.size.at(8, 12) }
-  private var top: Double { look.size.at(32, 42) }
-  private var room: Double { look.size.height - bottom - keysHeight - top - look.size.at(4, 6) }
-  private var gap: Double { look.size.at(6, 7) }
+  private var bottom: Double { answers == .beside ? look.size.at(8, 16) : look.size.at(6, 12) }
+  /** A short one is in the middle, clear of the key that closes the sheet. */
+  private var top: Double { isShort ? look.size.at(32, 42) : CloseKey.end(on: look.size) }
+  private var room: Double { look.size.height - bottom - keysHeight - top - look.size.at(3, 5) }
+  private var gap: Double { answers == .beside ? look.size.at(6, 7) : look.size.at(5, 7) }
   private var keysHeight: Double {
     answers == .beside ? look.size.at(54, 56) : 2 * look.size.at(44, 50) + gap
   }

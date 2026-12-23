@@ -24,7 +24,7 @@ struct TodayPage: View {
         }
         .contentMargins(.all, 0, for: .scrollContent)
         .ignoresSafeArea()
-        TitleBar(title: Words.today, height: look.size.at(30, 42))
+        TitleBar(title: Words.today, height: TitleBar.height(on: look.size))
       }
     } else {
       FactScreen(said: Words.openIPhone)
@@ -38,7 +38,7 @@ struct TodayPage: View {
         Button(Words.dryAsk) { front.show(.dry) }.buttonStyle(KeyStyle(kind: .main))
       }
       Button(Words.pintButton) { front.show(.pint) }
-        .buttonStyle(KeyStyle(kind: .second, words: (15, 18), lines: look.size.grown > 1 ? 2 : 1))
+        .buttonStyle(KeyStyle(kind: .second, words: (15, 18), lines: 2))
     }
     .frame(width: look.size.width - look.size.at(16, 21), height: keyHeight)
   }

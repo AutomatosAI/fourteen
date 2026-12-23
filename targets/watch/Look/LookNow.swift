@@ -11,7 +11,15 @@ struct Look: DynamicProperty {
   @Environment(\.watchPaint) private var paint
   @Environment(\.isLuminanceReduced) private var isDown
 
-  var wrappedValue: LookNow { LookNow(size: size, paint: paint, isDown: isDown) }
+  var wrappedValue: LookNow { LookNow(size: size, paint: paint, isDown: isWristDown) }
+
+  private var isWristDown: Bool {
+    #if PICTURES
+      return isDown || MadeUpWrist.isDown
+    #else
+      return isDown
+    #endif
+  }
 }
 
 struct LookNow {
@@ -58,9 +66,15 @@ struct WithLook<Content: View>: View {
   /** Up to this is what a watch comes with: the larger ones start one step up. */
   private static var usualMost: Double { 107 }
 
+  private var grown: Double {
+    #if PICTURES
+      if MadeUpWrist.isLarge { return WristSize.growsMost }
+    #endif
+    return words <= WithLook.usualMost ? 1 : words / 100
+  }
+
   var body: some View {
     let screen = WKInterfaceDevice.current().screenBounds
-    let grown = words <= WithLook.usualMost ? 1 : words / 100
     content()
       .environment(
         \.wristSize, WristSize(width: screen.width, height: screen.height, grown: grown)

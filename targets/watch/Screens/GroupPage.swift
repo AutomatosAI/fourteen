@@ -39,9 +39,10 @@ private struct TableRow: View {
       Initial(text: row.initial, isYou: row.you, across: look.size.at(26, 31))
         .padding(.leading, look.size.at(5, 7))
       Text(String(row.score))
-        .font(look.font(22, 26, .heavy))
+        .font(.system(size: scorePoints, weight: .heavy))
         .monospacedDigit()
         .foregroundStyle(look.full)
+        .fixedSize()
         .frame(minWidth: look.size.at(28, 33), alignment: .leading)
         .padding(.leading, look.size.at(12, 14))
       if row.crown {
@@ -54,6 +55,7 @@ private struct TableRow: View {
         Text(Words.you)
           .font(look.font(13, 15, .bold))
           .foregroundStyle(look.quiet)
+          .minimumScaleFactor(0.7)
           .padding(.leading, look.size.at(6, 8))
       }
     }
@@ -61,6 +63,11 @@ private struct TableRow: View {
     .frame(height: look.size.at(32, 40))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(spoken)
+  }
+
+  /** The largest there is in the row already, so it grows by less, and the word beside it has its room. */
+  private var scorePoints: Double {
+    look.size.between(look.size.at(22, 26), look.size.at(27, 31))
   }
 
   private var spoken: String {

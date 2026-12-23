@@ -84,8 +84,10 @@ extension ActivityPlan {
       usualEnd: button.map { $0.top - size.at(12, 15) } ?? size.at(136.6, 172.5),
       most: Room.most(wanted, on: size),
       least: size.at(46, 58))
+    // the disc is wider than the screen further down: the screen's sides count there
+    let sides = size.width - (isDisc ? size.at(20, 28) : size.at(16, 24))
     let count = room.count(wide: wanted.wide) { top in
-      isDisc ? disc.map { $0.across(at: top) } ?? size.width : size.width - size.at(16, 24)
+      min(disc.map { $0.across(at: top) } ?? sides, sides)
     }
     self.init(
       top: top, disc: disc,

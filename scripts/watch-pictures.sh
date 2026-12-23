@@ -25,16 +25,31 @@ pictures=(
   'keys LARGE=1' 'healthkey LARGE=1' 'restlong LARGE=1' 'ended LARGE=1' 'notsaved LARGE=1'
   'today LOOK=racing-green' 'reps LOOK=racing-green' 'reps LOOK=late-licence' 'workouts LOOK=classic'
 )
-# Long enough for a new simulator to draw its first app, and for each picture after that one.
+# Long enough for a new simulator to draw its first app.
 first_seconds=20
-settle_seconds=4
+# The app says when a screen has been up for a while, by making this file; "says" once it has ever done so.
+ready="$(mktemp -d)/ready"
+says=''
+
+# Waits for that. Where the simulator lets no app write here, a wait has to do for every one of them.
+drawn() {
+  local left=15
+  [ -z "$says" ] || left=45
+  until [ -e "$ready" ]; do
+    left=$((left - 1))
+    [ "$left" -gt 0 ] || { [ -z "$says" ]; return; }
+    sleep 1
+  done
+  says=1
+}
 
 # One screen opened, given the time to draw, and its picture kept.
 take() {
   local device="$1" screen="$2" how="$3" file="$4"
-  env "SIMCTL_CHILD_PICTURE=$screen" ${how:+"SIMCTL_CHILD_$how"} \
+  rm -f "$ready"
+  env "SIMCTL_CHILD_PICTURE=$screen" "SIMCTL_CHILD_READY=$ready" ${how:+"SIMCTL_CHILD_$how"} \
     xcrun simctl launch --terminate-running-process "$device" "$bundle_id" &&
-    sleep "$settle_seconds" &&
+    drawn &&
     xcrun simctl io "$device" screenshot "$file"
 }
 

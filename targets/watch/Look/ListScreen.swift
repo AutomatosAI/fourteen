@@ -1,5 +1,5 @@
 // The List template (watch standard W2.1): what it is, and rows. The title stays beside the clock, and the
-// rows go out of sight under it. Each row is what its screen makes it.
+// rows go out of sight under it. One with no title is a sheet, and begins under the key that closes it. Each row is what its screen makes it.
 
 import SwiftUI
 
@@ -27,7 +27,9 @@ struct ListScreen<Rows: View>: View {
   }
 
   private var side: Double { margin ?? look.size.at(8, 10.5) }
-  private var top: Double { max(look.size.at(30, 42), PageTitle.end(on: look.size) + 4) }
+  private var top: Double {
+    title.isEmpty ? CloseKey.end(on: look.size) : TitleBar.height(on: look.size)
+  }
 }
 
 /** The title over what scrolls, black behind it as far as its foot and then no more. */
@@ -35,6 +37,10 @@ struct TitleBar: View {
   let title: String
   let height: Double
   @Look private var look
+
+  static func height(on size: WristSize) -> Double {
+    max(size.at(30, 42), PageTitle.end(on: size) + 4)
+  }
 
   var body: some View {
     ZStack(alignment: .topLeading) {
