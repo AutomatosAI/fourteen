@@ -1,6 +1,6 @@
 // The room's stream wired up: one stream while `id` is a room on screen, none otherwise, run by the
 // chat's state (src/chat/live-machine.ts): it opens again after a wait, and stops on a refusal
-// waiting cannot fix. True while it is up.
+// waiting cannot fix. After a limit (429) it waits at least until that lifts. True while it is up.
 
 import { useEffect, useReducer, useRef } from 'react';
 
@@ -17,6 +17,7 @@ import {
 } from '../chat/live-machine';
 import { logger } from '../lib/logger';
 import { liveNow } from '../session/generation';
+import { liftsAt } from './limit';
 import { readRoomLive, readThrottle } from './live';
 
 type Stream = Readonly<{
@@ -25,10 +26,12 @@ type Stream = Readonly<{
   signal: AbortSignal;
   dispatch: (input: LiveInput) => void;
   onChanged: () => void;
+  /** A limit: when the stream may be asked for again. */
+  onLimit: (liftsAt: number) => void;
 }>;
 
 /** Opens one stream and tells the state how it went. */
-function runStream({ id, client, signal, dispatch, onChanged }: Stream): void {
+function runStream({ id, client, signal, dispatch, onChanged, onLimit }: Stream): void {
   const live = liveNow();
   const current = () => live() && !signal.aborted;
   let openedAt: number | null = null;
@@ -50,6 +53,8 @@ function runStream({ id, client, signal, dispatch, onChanged }: Stream): void {
         '[together] the live stream failed',
         error instanceof Error ? error.name : 'unknown',
       );
+      const lifts = liftsAt(error, Date.now());
+      if (lifts !== null) onLimit(lifts);
       dispatch({ type: 'failed', retry: liveRetryable(error), steady: steady() });
     });
 }
@@ -62,6 +67,7 @@ export function useRoomLive(
   const [state, dispatch] = useReducer(nextLive, LIVE_CLOSED);
   const changed = useRef(onChanged);
   changed.current = onChanged;
+  const notBefore = useRef(0);
   // each room is shown afresh: a refusal of the one before says nothing of this one
   useEffect(() => {
     if (id === null) return undefined;
@@ -74,7 +80,16 @@ export function useRoomLive(
     if (!streaming || id === null) return undefined;
     const controller = new AbortController();
     const reads = readThrottle(() => changed.current());
-    runStream({ id, client, signal: controller.signal, dispatch, onChanged: reads.ask });
+    runStream({
+      id,
+      client,
+      signal: controller.signal,
+      dispatch,
+      onChanged: reads.ask,
+      onLimit: (lifts) => {
+        notBefore.current = lifts;
+      },
+    });
     return () => {
       controller.abort();
       reads.stop();
@@ -83,7 +98,10 @@ export function useRoomLive(
   }, [streaming, opens, id, client]);
   useEffect(() => {
     if (status !== 'waiting') return undefined;
-    const wait = liveWaitMs({ status, failures, opens }, Math.random());
+    const wait = Math.max(
+      liveWaitMs({ status, failures, opens }, Math.random()),
+      notBefore.current - Date.now(),
+    );
     const timer = setTimeout(() => dispatch({ type: 'waited' }), wait);
     return () => clearTimeout(timer);
   }, [status, failures, opens]);

@@ -13,9 +13,13 @@ export const READ_GAP_MS = 2_000;
 export const READ_WITHOUT_STREAM_MS = 5_000;
 export const READ_BESIDE_STREAM_MS = 60_000;
 
-/** How often a room is read on the clock; not at all off screen. */
-export function readEvery(on: boolean, up: boolean): number | false {
+/**
+ * How long until a room is next read on the clock; not at all off screen. Under a limit it is read
+ * when the limit lifts, `limitedMs` from now: a `changed` passed over meanwhile is read then.
+ */
+export function readEvery(on: boolean, up: boolean, limitedMs = 0): number | false {
   if (!on) return false;
+  if (limitedMs > 0) return limitedMs;
   return up ? READ_BESIDE_STREAM_MS : READ_WITHOUT_STREAM_MS;
 }
 

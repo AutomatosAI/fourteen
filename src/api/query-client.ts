@@ -46,14 +46,19 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
 export const LIMIT_UNKNOWN_WAIT_MS = 60_000;
 
 /**
- * Whether a query's last error is a limit that has not lifted yet: until its retryAt, or for
- * LIMIT_UNKNOWN_WAIT_MS after it came when it named no time. `now` is the phone's clock, the one
- * the client read retryAt against.
+ * How long until the limit a query's last error is lifts: at its retryAt, or LIMIT_UNKNOWN_WAIT_MS
+ * after it came when it named no time; 0 for no limit, or one that has lifted. `now` is the phone's
+ * clock, the one the client read retryAt against.
  */
-export function limitHolds(query: Pick<Query, 'state'>, now: number = Date.now()): boolean {
+export function limitLeftMs(query: Pick<Query, 'state'>, now: number = Date.now()): number {
   const { status, error, errorUpdatedAt } = query.state;
-  if (status !== 'error' || !isApiError(error) || error.kind !== 'limit') return false;
-  return now < (error.retryAt ?? errorUpdatedAt + LIMIT_UNKNOWN_WAIT_MS);
+  if (status !== 'error' || !isApiError(error) || error.kind !== 'limit') return 0;
+  return Math.max(0, (error.retryAt ?? errorUpdatedAt + LIMIT_UNKNOWN_WAIT_MS) - now);
+}
+
+/** Whether a query's last error is a limit that has not lifted yet. */
+export function limitHolds(query: Pick<Query, 'state'>, now: number = Date.now()): boolean {
+  return limitLeftMs(query, now) > 0;
 }
 
 /** Asked again by a mount, a return to the front or a reconnect only once a limit has lifted. */

@@ -48,15 +48,15 @@ export function useRoomActions({ groupId, room, ask, refetch, left }: Ports) {
   const { client, groupId: scoped } = useGroupClient(groupId);
   const keep = useKeepRoom(scoped);
   const { send, busy } = useSend({ ask, refetch });
-  const join = (replaces: number | null): void =>
+  const join = (replaces: number | null, roomId = room.id): void =>
     send(
       () =>
         keptWhileLive(
           liveNow(),
-          () => joinRoom(client, room.id),
+          () => joinRoom(client, roomId),
           (joined) => keep.entered(joined, { replaces, mine: null }),
         ),
-      () => join(replaces),
+      () => join(replaces, roomId),
     );
   const startAll = (): void =>
     send(() => keptWhileLive(liveNow(), () => startRoom(client, room.id), refetch), startAll);

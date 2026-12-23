@@ -2,9 +2,9 @@
 // wires; it is src/together/RoomScreen.tsx.
 import { useLocalSearchParams } from 'expo-router';
 
-import { roomParam } from '../../src/together/path';
+import { roomParams } from '../../src/together/path';
 import { RoomScreen } from '../../src/together/RoomScreen';
 
 export default function Together() {
-  return <RoomScreen group={roomParam(useLocalSearchParams())} />;
+  return <RoomScreen {...roomParams(useLocalSearchParams())} />;
 }

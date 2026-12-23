@@ -71,6 +71,12 @@ describe('reading on the clock', () => {
     expect(readEvery(true, true)).toBe(READ_BESIDE_STREAM_MS);
     expect(readEvery(false, false)).toBe(false);
   });
+
+  it('under a limit is when it lifts, stream or no stream, and still never off screen', () => {
+    expect(readEvery(true, false, 12_000)).toBe(12_000);
+    expect(readEvery(true, true, 12_000)).toBe(12_000);
+    expect(readEvery(false, true, 12_000)).toBe(false);
+  });
 });
 
 describe('reading when it says so', () => {

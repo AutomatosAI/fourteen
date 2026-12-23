@@ -4,6 +4,7 @@
 // draws the room (routes.ts `live`).
 
 import type { ApiClient } from '../api/client';
+import { isApiError } from '../api/errors';
 import { togetherRoutes } from './routes';
 import {
   RoomAnswerSchema,
@@ -44,6 +45,11 @@ export function sendProgress(client: ApiClient, id: string, progress: Progress):
   return client.request(togetherRoutes.progress, { params: { id }, body: { state, step } });
 }
 
-export function leaveRoom(client: ApiClient, id: string): Promise<void> {
-  return client.request(togetherRoutes.leave, { params: { id } });
+/** Out of the room. One that is not there is over (docs/api.md), so the person is out of it. */
+export async function leaveRoom(client: ApiClient, id: string): Promise<void> {
+  try {
+    await client.request(togetherRoutes.leave, { params: { id } });
+  } catch (error) {
+    if (!isApiError(error) || error.code !== 'not_found') throw error;
+  }
 }

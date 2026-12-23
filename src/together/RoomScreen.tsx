@@ -82,6 +82,7 @@ type StatusProps = Readonly<{ room: Room; phase: Phase; offset: number; words: s
 type ShownProps = Readonly<{
   room: Room;
   groupId: string;
+  asked: string | null;
   offset: number;
   stale: boolean;
   on: boolean;
@@ -133,7 +134,7 @@ function useMarks(room: Room, running: boolean, stale: boolean) {
   return marks;
 }
 
-function Shown({ room, groupId, offset, stale, on, refetch }: ShownProps) {
+function Shown({ room, groupId, asked, offset, stale, on, refetch }: ShownProps) {
   const { spacing } = useTokens();
   // with no bar at the foot, the last of the page clears the phone's own bottom edge
   const { bottom } = useSafeAreaInsets();
@@ -172,12 +173,12 @@ function Shown({ room, groupId, offset, stale, on, refetch }: ShownProps) {
         {canLeave(room) ? <LeaveRoom {...foot} /> : null}
         <TheWorkout room={room} />
       </ScrollView>
-      <RoomFoot {...foot} phase={phase} begin={begin} />
+      <RoomFoot {...foot} phase={phase} begin={begin} asked={asked} />
     </>
   );
 }
 
-function InGroup({ groupId }: { readonly groupId: string }) {
+function InGroup({ groupId, asked }: Readonly<{ groupId: string; asked: string | null }>) {
   const on = useOnView();
   const goBack = useGoBack(routes.home);
   const { room, offset, stale, error, refetch } = useRoom(groupId, on);
@@ -195,12 +196,18 @@ function InGroup({ groupId }: { readonly groupId: string }) {
       <EmptyState title={ROOM_COPY.none} action={{ label: ROOM_COPY.back, onPress: goBack }} />
     );
   }
-  const shown = { room, groupId, offset, stale, on, refetch };
+  const shown = { room, groupId, asked, offset, stale, on, refetch };
   return <Shown key={room.id} {...shown} />;
 }
 
-/** `group`: the group the link named, or null for the one on screen. */
-export function RoomScreen({ group }: { readonly group: string | null }) {
+type RoomScreenProps = Readonly<{
+  /** The group the link named, or null for the one on screen. */
+  group: string | null;
+  /** The room Today named; the page shows the one the server answers. */
+  asked: string | null;
+}>;
+
+export function RoomScreen({ group, asked }: RoomScreenProps) {
   const consent = useMe().data?.consent;
   const onScreen = useMyGroups().onScreen?.id ?? null;
   const router = useRouter();
@@ -215,7 +222,7 @@ export function RoomScreen({ group }: { readonly group: string | null }) {
           action={{ label: ROOM_COPY.back, onPress: () => router.replace(routes.home) }}
         />
       ) : (
-        <InGroup key={groupId} groupId={groupId} />
+        <InGroup key={groupId} groupId={groupId} asked={asked} />
       )}
     </Screen>
   );

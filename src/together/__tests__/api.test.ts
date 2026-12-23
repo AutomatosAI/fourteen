@@ -40,6 +40,13 @@ describe('a room’s calls', () => {
     expect(server.bodies()).toEqual([undefined, { state: 'going', step: 6 }, undefined]);
   });
 
+  it('leave one that is not there any more: it is over, so there is nothing to say', async () => {
+    const gone = fakeServer({ 'POST /v1/together/r-1/leave': refused(404, 'not_found') });
+    await expect(leaveRoom(gone.client, 'r-1')).resolves.toBeUndefined();
+    const down = fakeServer({ 'POST /v1/together/r-1/leave': refused(503, 'not_ready') });
+    await expect(leaveRoom(down.client, 'r-1')).rejects.toMatchObject({ code: 'not_ready' });
+  });
+
   it('fail with the server’s own code', async () => {
     const server = fakeServer({ 'POST /v1/together/r-1/join': refused(409, 'too_late') });
     await expect(joinRoom(server.client, 'r-1')).rejects.toMatchObject({ code: 'too_late' });

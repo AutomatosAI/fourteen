@@ -1,11 +1,12 @@
 // The group's room as a screen follows it: read (GET /v1/together/current), and again when its
-// stream says `changed`; every 5 seconds while there is no stream. With no signal what was read
+// stream says `changed`; every 5 seconds while there is no stream. A limit the server named is waited
+// out, whatever the stream says: the next read comes when it lifts. With no signal what was read
 // stays, marked `stale`. The difference between the two clocks is kept with it (clock.ts).
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef } from 'react';
 
-import { limitHolds } from '../api/query-client';
+import { limitHolds, limitLeftMs } from '../api/query-client';
 import { queryKeys } from '../api/query-keys';
 import { useGroupClient } from '../group/use-on-screen';
 import { readRoom } from './api';
@@ -34,13 +35,16 @@ export function useRoom(groupId: string | null, on: boolean): FollowedRoom {
     enabled: groupId !== null,
     retry: false,
     staleTime: 0,
-    // a limit the server named is not polled through: it is read as seldom as beside a stream
-    refetchInterval: (read) => readEvery(on, up.current || limitHolds(read)),
+    refetchInterval: (read) => readEvery(on, up.current, limitLeftMs(read)),
   });
   const kept = groupId === null ? undefined : query.data?.together;
   const room = readSoFar(kept, query.isFetchedAfterMount);
   const { refetch } = query;
-  const again = useCallback(() => void refetch(), [refetch]);
+  const queryClient = useQueryClient();
+  const again = useCallback(() => {
+    const state = queryClient.getQueryState(queryKeys.together(scoped));
+    if (state === undefined || !limitHolds({ state })) void refetch();
+  }, [queryClient, scoped, refetch]);
   const streamed = on && room !== undefined && room !== null && room.state !== 'over';
   up.current = useRoomLive(streamed ? room.id : null, client, again);
   const offset = useRef<number | null>(null);

@@ -27,6 +27,19 @@ describe('training together on the screens', () => {
     expect(src('together/use-begin.ts')).toContain('startWorkout(');
   });
 
+  it('waits a limit out before it reads or opens its stream again', () => {
+    const room = src('together/use-room.ts');
+    expect(room).toContain('readEvery(on, up.current, limitLeftMs(read))');
+    expect(room).toContain('!limitHolds({ state })');
+    expect(src('together/use-room-live.ts')).toContain('notBefore.current - Date.now()');
+  });
+
+  it('is on Today right after "Carry on", and names its room to the page', () => {
+    expect(src('today/TodayScreen.tsx')).toMatch(/<CarryOnCard \/>\s*<TogetherCard /);
+    expect(src('together/TogetherCard.tsx')).toContain('roomPath(groupId, room.id)');
+    expect(src('together/RoomFoot.tsx')).toContain('newerOf(room, phase, asked)');
+  });
+
   it('leaves the player’s reducer knowing nothing of rooms', () => {
     expect(src('workouts/player.ts')).not.toMatch(/together|room/i);
   });

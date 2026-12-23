@@ -41,7 +41,7 @@ export function TogetherCard({ today, now, readAt }: TogetherCardProps) {
         </Text>
         <Button
           label={TODAY_ROOM_COPY.open}
-          onPress={() => router.push(roomPath(groupId))}
+          onPress={() => router.push(roomPath(groupId, room.id))}
           fullWidth
         />
       </View>

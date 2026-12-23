@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { Live } from '../session/generation';
 import { CheckInTypeSchema } from '../today/schemas';
 import { ProgrammeSessionSchema } from '../workouts/player';
+import { pastLimits } from './limit';
 import { PERSON_STATES } from './schemas';
 
 export const LINK_STORAGE_KEY = 'fourteen.together';
@@ -61,13 +62,14 @@ export function liveLink(link: RoomLink | null, now: number): RoomLink | null {
 /**
  * A call's answer is kept only while the session it was asked in is still the phone's: one that
  * arrives after the person left writes nothing into the cleared phone. False when nothing was kept.
+ * A limit is waited out first (limit.ts).
  */
 export async function keptWhileLive<T>(
   live: Live,
   call: () => Promise<T>,
   keep: (answer: T) => void,
 ): Promise<boolean> {
-  const answer = await call();
+  const answer = await pastLimits(live, call);
   if (!live()) return false;
   keep(answer);
   return true;

@@ -18,12 +18,14 @@ import {
   keysOf,
   lastRead,
   marksOf,
+  newerOf,
   phaseOf,
   readSoFar,
   ROOM_MOST_MS,
   roomRefusalWords,
   todayWords,
 } from '../room-view';
+import { roomParams, roomPath } from '../path';
 import { statusWords, writerWords } from '../room-words';
 import { RoomSchema, TogetherTodaySchema, type Room } from '../schemas';
 import { ROOM_COPY } from '../strings';
@@ -253,6 +255,26 @@ describe('a room taken up by the phone', () => {
   });
 });
 
+describe('the newer room Today named', () => {
+  it('is offered to someone at their own end of the one the server answers', () => {
+    expect(newerOf(going, 'ended_mine', 'newer')).toBe('newer');
+  });
+
+  it('is not while they are still in this one, nor when it is this one, nor with none named', () => {
+    expect(newerOf(going, 'going', 'newer')).toBeNull();
+    expect(newerOf(going, 'over', 'newer')).toBeNull();
+    expect(newerOf(going, 'ended_mine', going.id)).toBeNull();
+    expect(newerOf(going, 'ended_mine', null)).toBeNull();
+  });
+
+  it('is in the page’s address, and read back from it', () => {
+    expect(roomPath('g 1')).toBe('/together?group=g%201');
+    expect(roomPath('g', 'r')).toBe('/together?group=g&room=r');
+    expect(roomParams({ group: 'g', room: 'r' })).toEqual({ group: 'g', asked: 'r' });
+    expect(roomParams({ group: ['g'], room: '' })).toEqual({ group: null, asked: null });
+  });
+});
+
 describe('a room that ends while its workout is under way', () => {
   it('stays as it was last read, when there is none or a newer one in its place', () => {
     expect(lastRead(going, null, going.id)).toBe(going);
@@ -273,7 +295,13 @@ describe('a room that ends while its workout is under way', () => {
 describe('what a call leaves on the phone', () => {
   it('keeps the answer while the session is the one it was asked in', async () => {
     const keep = vi.fn();
-    expect(await keptWhileLive(() => true, async () => 'room', keep)).toBe(true);
+    expect(
+      await keptWhileLive(
+        () => true,
+        async () => 'room',
+        keep,
+      ),
+    ).toBe(true);
     expect(keep).toHaveBeenCalledWith('room');
   });
 

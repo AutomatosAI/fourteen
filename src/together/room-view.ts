@@ -126,6 +126,13 @@ export function canLeave(room: Room): boolean {
   );
 }
 
+/**
+ * The newer room Today named (`asked`), for someone at their own end of this one: the server answers
+ * the one they finished until they join another (docs/api.md), so the page offers it.
+ */
+export const newerOf = (room: Room, phase: Phase, asked: string | null): string | null =>
+  phase === 'ended_mine' && asked !== room.id ? asked : null;
+
 /** The keys at the foot of the room's page: none for a workout that cannot be shown. */
 export function keysOf(room: Room, phase: Phase, begin: Begin['kind']) {
   const shown = room.content !== null;
@@ -140,10 +147,7 @@ export function keysOf(room: Room, phase: Phase, begin: Begin['kind']) {
 }
 
 /** A read's room; a "no room" from before this screen asked may be out of date, so not read yet. */
-export function readSoFar(
-  kept: Room | null | undefined,
-  asked: boolean,
-): Room | null | undefined {
+export function readSoFar(kept: Room | null | undefined, asked: boolean): Room | null | undefined {
   return kept === null && !asked ? undefined : kept;
 }
 
