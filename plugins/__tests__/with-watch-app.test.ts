@@ -182,6 +182,8 @@ describe('with-watch-app', () => {
         'Core/Package.swift',
         'Core/Sources/FourteenCore/AppName.swift',
         'Core/Tests/FourteenCoreTests/AppNameTests.swift',
+        // a link to a file of another folder is one of them too
+        'Core/Tests/FourteenCoreTests/Link/FakeWire.swift',
       ]),
     );
   });

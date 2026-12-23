@@ -2,6 +2,7 @@
 // fixed, with the move's own name: no model is asked. Nothing here comments on a person, a body or a
 // time, or praises.
 
+import { deviceWord } from '../../layout/device';
 import { listInWords } from '../../lib/words';
 
 const counted = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`;
@@ -28,7 +29,8 @@ export const CUE_COPY = Object.freeze({
   finished: (names: readonly string[]) =>
     `${listInWords(names)} ${names.length === 1 ? 'has' : 'have'} finished.`,
   /** Said once, before the first words of a workout a coach wrote (app standard 9.4). */
-  aiWrote: (coach: string) => `${coach}, an AI, wrote this workout. This is your phone’s voice.`,
+  aiWrote: (coach: string) =>
+    `${coach}, an AI, wrote this workout. This is your ${deviceWord()}’s voice.`,
 });
 
 export const VOICE_BUTTON_COPY = Object.freeze({

@@ -95,6 +95,9 @@ export type Read =
   | Readonly<{ message: Message; dropped?: undefined }>
   | Readonly<{ dropped: Dropped; message?: undefined }>;
 
+/** All a log line says of a message: which of the link's messages it is, never its mark or a word of it. */
+export const nameOf = (of: Readonly<{ kind: Kind | 'unknown' }>): string => of.kind;
+
 /** Nobody is signed in: only these say so. */
 const MAY_HAVE_NO_MARK: readonly Kind[] = ['clear', 'answer'];
 

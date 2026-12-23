@@ -1,12 +1,14 @@
 // Settings' words for the voice in workouts (PRD-009 US-905). What is said in a workout is
 // src/workouts/voice/strings.ts's.
 
+import { deviceWord } from '../layout/device';
+
 export const VOICE_SETTINGS_COPY = Object.freeze({
   title: 'Voice in workouts',
   voice: 'Voice',
-  voiceHint: 'Opens this phone’s voices',
+  voiceHint: `Opens this ${deviceWord()}’s voices`,
   automatic: 'Automatic',
-  automaticSummary: 'The best English voice on this phone',
+  automaticSummary: `The best English voice on this ${deviceWord()}`,
   tiers: Object.freeze({ premium: 'Premium', enhanced: 'Enhanced', standard: 'Standard' }),
   accent: (region: string | null) => (region === null ? 'English' : `English (${region})`),
   /** A voice Android names by a code. */
@@ -23,7 +25,6 @@ export const VOICE_SETTINGS_COPY = Object.freeze({
   sampleLine: 'Squats. 12. Rest. 30 seconds. Next, Press-ups.',
   help: Object.freeze({
     ios: 'The speaker button in a workout turns the voice on. For more voices, open the Settings app, then Accessibility, Spoken Content and Voices.',
-    android:
-      'The speaker button in a workout turns the voice on. More voices are in your phone’s text-to-speech settings.',
+    android: `The speaker button in a workout turns the voice on. More voices are in your ${deviceWord()}’s text-to-speech settings.`,
   }),
 });

@@ -9,7 +9,7 @@ import { logger } from '../lib/logger';
 import { keepWaiting, readWaiting } from '../today/outbox';
 import type { Desk } from './desk';
 import { withHandled } from './marks';
-import type { Message, MessageOf } from './messages';
+import { nameOf, type Message, type MessageOf } from './messages';
 import { admit } from './messages-rules';
 import { withFinish } from './runs';
 
@@ -56,7 +56,7 @@ function taken(desk: Desk, fact: Fact, ports: FactPorts): boolean {
     return fact.kind === 'dry' ? takeDry(desk, fact) : takeFinished(desk, fact, ports);
   } catch (error) {
     const why = error instanceof Error ? error.name : typeof error;
-    logger.warn('[watch] a fact was not kept', fact.kind, why);
+    logger.warn('[watch] a fact was not kept', nameOf(fact), why);
     return false;
   }
 }

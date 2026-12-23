@@ -53,6 +53,21 @@ describe('the watch’s workout on the iPhone', () => {
     expect(src('workouts/FinishView.tsx')).toContain("offer.kind === 'offer' && !isSaved");
   });
 
+  it('is asked about before anything on the iPhone takes its place', () => {
+    // Start, Train together, Join and a room that begins: none looks at this phone's player alone
+    const starts = ['workouts/StartWorkout', 'together/TrainTogether', 'together/RoomFoot'];
+    starts.forEach((file) => {
+      expect(src(`${file}.tsx`)).toContain('= useShownPlayer();');
+      expect(src(`${file}.tsx`)).not.toContain('usePlayer()');
+    });
+    expect(src('together/use-begin.ts')).toContain(
+      'roomsPlayer(link, useShownPlayer(), useOnWatch())',
+    );
+    expect(src('together/RoomScreen.tsx')).toContain(
+      'roomsPlayer(useRoomLink(), useShownPlayer(), useOnWatch())',
+    );
+  });
+
   it('is told to the room from wherever the person’s progress is', () => {
     expect(src('together/use-room-progress.ts')).toContain(
       'roomsPlayer(link, usePlayer(), useOnWatch())',

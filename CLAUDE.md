@@ -36,7 +36,8 @@ goal, and the weekly marks (a count of what is used, with no person in it). PRD-
 PRD-007 the recipes and workouts library (written once by Chef and Trainer, data on the server);
 PRD-008 depth: keys that stand up, wells that are sunk, lamps that light (drawing only). PRD-009's
 Release 1 is built: pictures on recipes and workouts, train together, and a group's dinners with one
-shopping list. Its Release 2 is written and not built: a voice in the player, iPad and Apple Watch.
+shopping list. Its Release 2 has a voice in the player, the iPad and the link to the Apple Watch; the
+watch's own screens and its face are not drawn yet.
 Anything past it (real trainers first) only on the owner's word.
 
 ## The rule
@@ -60,24 +61,27 @@ talks to Automatos. Read `server/README.md` before working there.
 
 ## Commands
 
-| Command                                         | What it does                                                                                                                    |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `npm ci --ignore-scripts`                       | install from the committed lockfile (lifecycle scripts off)                                                                     |
-| `npm run typecheck`                             | `tsc --noEmit`                                                                                                                  |
-| `npm run lint`                                  | `eslint .`: the guards in `eslint.config.js`, proved by `scripts/__tests__/eslint-rules*.test.ts`                               |
-| `npx vitest run` / `npm run test:coverage`      | tests; coverage gate on `src/core/*.ts`, `src/api/**`, `src/auth/**` (`vitest.config.ts`)                                       |
-| `npm run check:core`                            | `src/core/web`, `src/core/frozen` and `src/core/route-manifest.json` match `core.lock.json`                                     |
-| `npm run check:routes`                          | every app route (`src/**/routes.ts`) sits under `/v1/`, none is an Automatos route, and each is in `server/route-manifest.json` |
-| `npm run check:bundle` / `check:bundle:android` | `expo export` for iOS / Android: compiles the JS bundle, no native build                                                        |
-| `npx expo-doctor`                               | Expo's project checks                                                                                                           |
-| `node scripts/check-no-keys.mjs`                | no Automatos key, Clerk secret key or webhook signing secret in the repository (CI: `key-scan.yml`)                             |
-| `node scripts/generate-licences.mjs`            | rewrites `src/about/licences.json` after a dependency change                                                                    |
-| `npx tsx scripts/generate-widget-theme.ts`      | rewrites `targets/widget/Generated.swift` after a change to the looks or the widgets' words (a test fails when it is stale)     |
+| Command                                         | What it does                                                                                                                                                                       |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci --ignore-scripts`                       | install from the committed lockfile (lifecycle scripts off)                                                                                                                        |
+| `npm run typecheck`                             | `tsc --noEmit`                                                                                                                                                                     |
+| `npm run lint`                                  | `eslint .`: the guards in `eslint.config.js`, proved by `scripts/__tests__/eslint-rules*.test.ts`                                                                                  |
+| `npx vitest run` / `npm run test:coverage`      | tests; coverage gate on `src/core/*.ts`, `src/api/**`, `src/auth/**` (`vitest.config.ts`)                                                                                          |
+| `npm run check:core`                            | `src/core/web`, `src/core/frozen` and `src/core/route-manifest.json` match `core.lock.json`                                                                                        |
+| `npm run check:routes`                          | every app route (`src/**/routes.ts`) sits under `/v1/`, none is an Automatos route, and each is in `server/route-manifest.json`                                                    |
+| `npm run check:bundle` / `check:bundle:android` | `expo export` for iOS / Android: compiles the JS bundle, no native build                                                                                                           |
+| `npx expo-doctor`                               | Expo's project checks                                                                                                                                                              |
+| `node scripts/check-no-keys.mjs`                | no Automatos key, Clerk secret key or webhook signing secret in the repository (CI: `key-scan.yml`)                                                                                |
+| `node scripts/generate-licences.mjs`            | rewrites `src/about/licences.json` after a dependency change                                                                                                                       |
+| `npx tsx scripts/generate-widget-theme.ts`      | rewrites `targets/widget/Generated.swift` after a change to the looks or the widgets' words (a test fails when it is stale)                                                        |
+| `npx tsx src/watch/cases/write.ts`              | rewrites `src/watch/cases/player.json` after a change to the workout player (a test fails when it is stale); the watch's Swift tests then say whether its player has to change too |
 
 CI (`.github/workflows/ci.yml`): jobs `typecheck · lint · test` and `expo-doctor · iOS bundle`
 (names are read by branch protection: do not rename). `key-scan.yml` runs the key scan;
 `server.yml` is the server's; `native-compile.yml` compiles both phones natively, unsigned, by hand only
 (Run workflow, or the label `native-compile` put on a pull request), and scans the APK it made;
+`watch.yml` tests the watch's logic (`swift test`) and checks the types of all its Swift on every push
+that touches it;
 `store-scan.yml` reads the app against the App Store's and Google Play's rules on every pull request
 (`docs/release/store-scan.md`: how to answer a finding);
 `malware-scan.yml` is never edited. Actions are pinned by SHA
@@ -136,6 +140,9 @@ src/book/             workouts and recipes (PRD-002): the content schema, the bo
                       held in memory only; library/ is the recipes and
                       workouts library (PRD-007), the same for everyone, its items the server's data (server/README.md)
 src/workouts/         the workout player: a pure reducer over kept times, kept in the encrypted store, the finish's check-in
+src/workouts/voice/   what the voice says in the player (cues.ts, pure), who wrote the workout, and the player's speaker button
+src/voice/            the phone's own voice (US-905), copied from Go and cut down: speaker.ts alone imports expo-speech; its part of
+                      Settings; one device speaks at a time (one-device.ts)
 src/lifted/           the kilos lifted on a move, private: kept in the encrypted store only
 src/challenge/        the week's challenge card on Today, and its swap
 src/plans/            who's training: Today's "Training today?" card and the plan calls
@@ -168,7 +175,8 @@ src/boards/           the boards, the crown and the season's end; the season rac
 src/me/               Me: the month, the tiles, your weeks and your bests
 src/charts/           the charts (react-native-svg): pure geometry (geometry.ts, model.ts), thin components, tokens only
 src/targets/          Your targets (sessions a week, the dry days switch, the weight row)
-src/health/           Apple Health and Health Connect behind one port (native.ts, native.android.ts), the ask, workouts sent as check-ins
+src/health/           Apple Health and Health Connect behind one port (native.ts, native.android.ts), the ask, workouts sent as check-ins;
+                      watch-start opens the watch app when a workout begins on the iPhone
 src/weight/           weight, private: kept in the encrypted store only, the percent worked out on the phone
 src/weight-share/     Share as percent (US-303): the percent alone is sent, with its own consent; never kilos, never a coach
 src/activity-share/   steps and distance shared with a group: one total a week, its own consent (2027-04); never scored, never a coach
@@ -183,6 +191,9 @@ src/erase/            delete all my data: the confirm, the deleting screen and t
 src/settings/         the Settings screen; app/(app)/(tabs)/me/settings only mounts it
 src/age/              the store's age signal before sign-up (US-309): read on the phone, never sent; "Fourteen is for 18 and over"
 src/widgets/          the home-screen widgets (US-308): the note Today leaves, the iPhone's App Group port, Android's drawing and task
+src/watch/            the link to the Apple Watch (PRD-009, docs/watch-link.md): the note, the workouts, facts, Asks and every clear,
+                      behind one port; contract/ is the examples both the app's tests and the watch's Swift read; cases/ is what
+                      the phone's player answers, written by a script for the watch's Swift to match
 src/about/            About and Licences (licences.json written by scripts/generate-licences.mjs)
 src/brand/            APP_NAME, POWERED_BY and the "Powered by Automatos AI" caption
 src/styles/, src/ui/  the fourteen palette, depth (tokens/depth*.ts), type and primitives (tokens only, no colour literals); every key
@@ -197,6 +208,9 @@ src/release/__tests__ the release audits; what differs by app lives in settings/
 plugins/              config plugins: build-environment (app.config.js), with-health-privacy, with-gradle-memory
 targets/widget/       the iPhone's WidgetKit extension (Swift), linked by @bacons/apple-targets; Generated.swift is written by
                       scripts/generate-widget-theme.ts and held by a test
+targets/watch/        the Apple Watch app (Swift): Core/ is its logic, a package of its own that `swift test` runs; Link/ is its end of
+                      the link (WatchSession.swift alone holds WCSession; WatchHolder.swift is the one object the screens read);
+                      Workout/ is its workout session (HealthKitDoor.swift alone holds HealthKit's store)
 index.ts              the entry (package.json "main"): expo-router's, then the widgets' task
 scripts/              release-env guard, key scan, sync-core, check-routes, licences, the Android icons; release/ (first release, state check, IPA and APK scans)
 server/               Fourteen's server, its own package; server/site/ is the public website it serves at /

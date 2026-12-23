@@ -41,7 +41,7 @@ function filesUnder(dir, base) {
   if (!fs.existsSync(dir)) return [];
   return fs
     .readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
+    .filter((entry) => entry.isFile() || entry.isSymbolicLink())
     .map((entry) => path.relative(base, path.join(entry.parentPath, entry.name)))
     .map((file) => file.split(path.sep).join('/'));
 }

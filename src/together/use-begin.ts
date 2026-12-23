@@ -8,8 +8,10 @@ import { useEffect } from 'react';
 import type { Workout } from '../book/content';
 import { routes } from '../navigation/routes';
 import type { StartInput } from '../workouts/player';
-import { startWorkout, useClock, usePlayer } from '../workouts/use-player';
+import { useOnWatch, useShownPlayer } from '../watch/shown-player';
+import { startWorkout, useClock } from '../workouts/use-player';
 import type { RoomLink } from './link';
+import { roomsPlayer } from './progress';
 import { beginOf, type Begin } from './room-view';
 import type { Room } from './schemas';
 import { changeLink, readLink, useRoomLink } from './use-link';
@@ -42,7 +44,8 @@ function start(room: Room, at: number): boolean {
 export function useBegin(room: Room | null, offset: number | null, on: boolean): Begin {
   const router = useRouter();
   const link = useRoomLink();
-  const player = usePlayer();
+  // one going on the watch is asked about too; the room's own may be on either
+  const player = roomsPlayer(link, useShownPlayer(), useOnWatch());
   useClock(on && room?.state === 'going' && link?.startedAt === null, COUNT_MS);
   const begin: Begin =
     room === null || offset === null

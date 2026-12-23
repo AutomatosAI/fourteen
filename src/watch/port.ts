@@ -7,6 +7,7 @@
 
 import { logger } from '../lib/logger';
 import {
+  nameOf,
   pack,
   readMessage,
   unpack,
@@ -65,14 +66,14 @@ const SILENT: Asked = Object.freeze({ kind: 'silent' });
 function textsOf(messages: readonly Message[]): readonly string[] | null {
   const texts = messages.map((message) => {
     const text = writeMessage(message, 'phone');
-    if (text === null) logger.warn('[watch] not sent, it does not fit', message.kind);
+    if (text === null) logger.warn('[watch] not sent, it does not fit', nameOf(message));
     return text;
   });
   return texts.some((text) => text === null) ? null : (texts as readonly string[]);
 }
 
 function noted(read: Read): Read {
-  if (read.dropped !== undefined) logger.warn('[watch] dropped', read.dropped.kind);
+  if (read.dropped !== undefined) logger.warn('[watch] dropped', nameOf(read.dropped));
   return read;
 }
 
@@ -121,7 +122,7 @@ async function ask(wire: Wire, message: Message): Promise<Asked> {
   const texts = textsOf([message]);
   if (texts === null || !(await askedNear(wire))) return AWAY;
   const reply = wire.send(pack(texts)).then(answerOf, async (error: unknown) => {
-    logger.warn('[watch] an ask had no answer', message.kind, classOf(error));
+    logger.warn('[watch] an ask had no answer', nameOf(message), classOf(error));
     return (await askedNear(wire)) ? SILENT : AWAY;
   });
   return inTime(reply);

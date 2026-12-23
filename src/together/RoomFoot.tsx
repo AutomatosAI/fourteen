@@ -12,9 +12,9 @@ import { useMoreFirst } from '../consent/MoreFirst';
 import { SHARED_WORDING } from '../consent/late-wordings';
 import { routes } from '../navigation/routes';
 import { Button } from '../ui';
+import { useShownPlayer } from '../watch/shown-player';
 import { PlayerFoot } from '../workouts/PlayerFoot';
 import { BIG_BUTTON } from '../workouts/layout';
-import { usePlayer } from '../workouts/use-player';
 import { AskSheet } from './AskSheet';
 import { keysOf, type Begin, type Phase } from './room-view';
 import type { Room } from './schemas';
@@ -81,7 +81,7 @@ function Keys({ room, phase, begin, newer, busy, onJoin, onStart, onBegin }: Key
 
 export function RoomFoot({ newer, onClosed, ...props }: RoomFootProps) {
   const { room, groupId, phase, begin, refetch, left } = props;
-  const player = usePlayer();
+  const player = useShownPlayer();
   const more = useMoreFirst(SHARED_WORDING);
   const actions = useRoomActions({
     groupId,

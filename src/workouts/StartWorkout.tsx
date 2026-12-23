@@ -1,9 +1,10 @@
 // The Start button of a workout (PRD-002 US-204), on the item screen and on a coach's draft. With no
 // workout under way it starts this one and opens the player. With one under way, running, paused or
 // finished and not yet checked in, it asks first (startAsk): start this one and put that one away,
-// or carry on with that one. Nothing is put away without the person saying so. Under it, Train
-// together (src/together), where the workout is one the server holds; and, for somebody whose watch has
-// Fourteen on it, that the watch runs one workout at a time (src/watch).
+// or carry on with that one, which may be the one on the person's watch. Nothing is put away without
+// the person saying so. Under it, Train together (src/together), where the workout is one the server
+// holds; and, for somebody whose watch has Fourteen on it, that the watch runs one workout at a time
+// (src/watch).
 
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -14,10 +15,11 @@ import { TrainTogether } from '../together/TrainTogether';
 import { useTokens } from '../styles/theme';
 import { useTellTrainingNow } from '../training-now/use-tell';
 import { Button, Sheet, Text } from '../ui';
+import { useShownPlayer } from '../watch/shown-player';
 import { OneWorkoutLine } from '../watch/WatchWords';
 import { startAsk, type StartInput } from './player';
 import { START_COPY } from './strings';
-import { startWorkout, usePlayer } from './use-player';
+import { startWorkout } from './use-player';
 
 type StartWorkoutProps = Readonly<{
   label: string;
@@ -37,7 +39,7 @@ export function StartWorkout({
 }: StartWorkoutProps) {
   const router = useRouter();
   const { spacing } = useTokens();
-  const current = usePlayer();
+  const current = useShownPlayer();
   const [asking, setAsking] = useState(false);
   const ask = startAsk(current);
   const tellGroup = useTellTrainingNow();
