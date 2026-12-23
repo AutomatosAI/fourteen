@@ -68,6 +68,15 @@ const NO_DOM_DIRECTIVE = {
   message: DOM_MESSAGE,
 };
 
+// The room decides, never the device (the iPad standard, T1). One file asks which of the two the
+// app is on, for the word a sentence says (T8).
+const NO_IPAD_CHECK = {
+  selector: "MemberExpression[property.name='isPad'], ObjectPattern > Property[key.name='isPad']",
+  message:
+    'The room decides, never the device (iPad standard T1): ask src/layout for the width class.',
+};
+const DEVICE_WORD_FILE = 'src/layout/device.ios.ts';
+
 // What react-native-svg fetches by address itself, with the global fetch and outside the API
 // client: SvgUri, SvgFromUri and fetchText, and in react-native-svg/css SvgCssUri, SvgWithCssUri
 // and LocalSvg, WithLocalSvg and loadLocalRawResource (they fetch their source's address). The
@@ -247,11 +256,12 @@ const NO_COLOUR_LITERALS = [
 
 // One rule holds every list a file gets: a second no-restricted-syntax for the same files would
 // replace the first, not add to it.
-function restrictedSyntax({ transfers, colours }) {
+function restrictedSyntax({ transfers, colours, device = false }) {
   return [
     'error',
     ...NO_OTHER_LOADERS,
     NO_DOM_DIRECTIVE,
+    ...(device ? [] : [NO_IPAD_CHECK]),
     ...(transfers ? NO_FILE_TRANSFERS : []),
     ...(colours ? NO_COLOUR_LITERALS : []),
   ];
@@ -335,6 +345,12 @@ module.exports = [
     files: APP_CODE,
     ignores: TOKEN_FILES,
     rules: { 'no-restricted-syntax': restrictedSyntax({ transfers: true, colours: true }) },
+  },
+  {
+    files: [DEVICE_WORD_FILE],
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ transfers: true, colours: true, device: true }),
+    },
   },
   {
     // the one client: the network globals, and the file system's transfers (src/api/transfer.ts)

@@ -69,6 +69,7 @@ export function DeleteAllScreen() {
           onChangeText={setTyped}
           autoCapitalize="none"
           autoCorrect={false}
+          onSubmitEditing={confirm}
         />
         <Button label={ERASE_COPY.confirm} onPress={confirm} disabled={!ready} fullWidth />
       </View>

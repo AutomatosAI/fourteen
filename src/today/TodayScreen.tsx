@@ -12,11 +12,13 @@
 // and Today is the group on screen's, drawn afresh for each group. From the round-up on a week's last
 // day, the picture of the week to share comes over the week card (src/wrapped). Under the
 // week, the week ahead's card (src/week-plan) and the group's dinner tonight (src/group-dinners); a
-// room to train in (src/together) comes right after "Carry on".
+// room to train in (src/together) comes right after "Carry on". On a wide window (the iPad standard,
+// T4) the dry question and the week are the first column and the group the second, under one title;
+// narrower, it is the phone's one scroll in the phone's order (src/layout).
 
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { BigNightCards } from '../big-nights/BigNightCards';
 import { TonightCard } from '../group-dinners/TonightCard';
@@ -24,6 +26,8 @@ import { GroupSwitcher } from '../group/GroupSwitcher';
 import { useMyGroups } from '../group/use-on-screen';
 import { localDateOf } from '../lib/local-day';
 import { StepsLine } from '../health-more/StepsLine';
+import { TwoColumns } from '../layout/TwoColumns';
+import { useWidthClass } from '../layout/use-layout';
 import { PintBar } from '../pint/PintBar';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
@@ -101,7 +105,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
       onError: () => toast.show(WEEK_COPY.takeBackFailed),
     });
   return (
-    <View style={{ gap: spacing.space3 }}>
+    <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
       <CarryOnCard />
       <TogetherCard today={today} now={now} readAt={readAt} />
       <BigNightCards today={today} now={now} readAt={readAt} />
@@ -119,16 +123,25 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
       )}
       <WeekAheadCard today={today} now={now} readAt={readAt} />
       <TonightCard today={today} now={now} readAt={readAt} />
-      <EveryDayCards today={today} now={now} readAt={readAt} />
-      <GroupTodayCard today={today} />
-      <StepsLine />
-      <TodayAsks today={today} now={now} fresh={fresh} freshAt={freshAt} />
       <CheckInSheet
         visible={checkingIn}
         onClose={() => setCheckingIn(false)}
         checkInDays={today.checkInDays}
         now={now}
       />
+    </View>
+  );
+}
+
+/** The group's side: the challenge, who's training, the group, then the steps and the asks. */
+function TodayGroup({ today, now, fresh, freshAt, readAt }: BodyProps) {
+  const { spacing } = useTokens();
+  return (
+    <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
+      <EveryDayCards today={today} now={now} readAt={readAt} />
+      <GroupTodayCard today={today} />
+      <StepsLine />
+      <TodayAsks today={today} now={now} fresh={fresh} freshAt={freshAt} />
     </View>
   );
 }
@@ -142,10 +155,54 @@ type BodyProps = {
   readonly readAt: number;
 };
 
+type HeadProps = {
+  readonly query: ReturnType<typeof useToday>;
+  readonly now: number;
+  readonly dayGone: boolean;
+};
+
+/** Above both columns: the title, the group on screen, and where the read stands. */
+function TodayHead({ query, now, dayGone }: HeadProps) {
+  const { spacing } = useTokens();
+  const today = query.data;
+  const title = PLACE_COPY.today.label;
+  return (
+    <>
+      <Header
+        title={title}
+        root
+        trailing={today === undefined ? undefined : dateLine(today.date, new Date(now))}
+      />
+      <GroupSwitcher />
+      {today === undefined ? (
+        <DayStates query={query} loading={DAY_STATE_COPY.loadingToday} />
+      ) : null}
+      {today !== undefined && (query.isRefetchError || dayGone) ? (
+        <View style={{ paddingHorizontal: spacing.space4, paddingBottom: spacing.space3 }}>
+          <OutOfDate
+            dayGone={dayGone}
+            updatedAt={query.dataUpdatedAt}
+            now={now}
+            onRetry={() => void query.refetch()}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** What both columns draw from; null until there is a Today to draw. */
+function shownOf({ data, dataUpdatedAt, isFetchedAfterMount }: HeadProps['query'], now: number) {
+  if (data === undefined) return null;
+  const fresh = isFetchedAfterMount ? data : undefined;
+  return { today: data, now, fresh, freshAt: dataUpdatedAt, readAt: dataUpdatedAt };
+}
+
 export function TodayScreen() {
   const query = useToday();
   const now = useNow();
   const { spacing } = useTokens();
+  const wide = useWidthClass() === 'wide';
   const today = query.data;
   const dayGone = today !== undefined && !readOnSameDay(now, query.dataUpdatedAt);
   const localDate = localDateOf(new Date(now));
@@ -157,43 +214,17 @@ export function TodayScreen() {
     // until it answers, Today is out of date
     if (dayGone) void refetch();
   }, [localDate, dayGone, refetch]);
+  const shown = shownOf(query, now);
   return (
-    <Screen edges={TAB_SCREEN_EDGES}>
-      <ScrollView style={styles.grow} contentContainerStyle={{ paddingBottom: spacing.space4 }}>
-        <Header
-          title={PLACE_COPY.today.label}
-          root
-          trailing={today === undefined ? undefined : dateLine(today.date, new Date(now))}
-        />
-        <GroupSwitcher />
-        {today === undefined ? (
-          <DayStates query={query} loading={DAY_STATE_COPY.loadingToday} />
-        ) : (
-          <View style={{ gap: spacing.space3, paddingHorizontal: spacing.space4 }}>
-            {query.isRefetchError || dayGone ? (
-              <OutOfDate
-                dayGone={dayGone}
-                updatedAt={query.dataUpdatedAt}
-                now={now}
-                onRetry={() => void query.refetch()}
-              />
-            ) : null}
-            <TodayBody
-              key={groupId}
-              today={today}
-              now={now}
-              fresh={query.isFetchedAfterMount ? today : undefined}
-              freshAt={query.dataUpdatedAt}
-              readAt={query.dataUpdatedAt}
-            />
-          </View>
-        )}
-      </ScrollView>
+    <Screen edges={TAB_SCREEN_EDGES} width={wide ? 'full' : 'reading'}>
+      <TwoColumns
+        head={<TodayHead query={query} now={now} dayGone={dayGone} />}
+        first={shown === null ? null : <TodayBody key={groupId} {...shown} />}
+        second={shown === null ? null : <TodayGroup key={groupId} {...shown} />}
+        gap={spacing.space3}
+        contentStyle={{ paddingBottom: spacing.space4 }}
+      />
       {today !== undefined && showsPintButton(today) ? <PintBar /> : null}
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  grow: { flex: 1 },
-});

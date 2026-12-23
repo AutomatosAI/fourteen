@@ -13,9 +13,11 @@ export type ProgrammeFormProps = Readonly<{
   /** The person's sessions a week; null before they have set one. */
   target: number | null;
   onChange: (choices: ProgrammeChoices) => void;
+  /** Return on the line does what the screen's main key does. */
+  onSubmit: () => void;
 }>;
 
-export function ProgrammeForm({ choices, target, onChange }: ProgrammeFormProps) {
+export function ProgrammeForm({ choices, target, onChange, onSubmit }: ProgrammeFormProps) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space5 }}>
@@ -33,7 +35,11 @@ export function ProgrammeForm({ choices, target, onChange }: ProgrammeFormProps)
         words={PROGRAMME_COPY.sessions}
         onChange={(sessionsAWeek) => onChange({ ...choices, sessionsAWeek })}
       />
-      <WorkoutForm choices={choices} onChange={(workout) => onChange({ ...choices, ...workout })} />
+      <WorkoutForm
+        choices={choices}
+        onChange={(workout) => onChange({ ...choices, ...workout })}
+        onSubmit={onSubmit}
+      />
     </View>
   );
 }

@@ -102,7 +102,7 @@ export function WeekScreen({ week }: { readonly week: string | null }) {
   const offered = useWeekOffered();
   if (!offered) return <Redirect href={routes.home} />;
   return (
-    <FlowScreen title={WEEK_PLAN_COPY.title} backFallback={routes.home}>
+    <FlowScreen title={WEEK_PLAN_COPY.title} backFallback={routes.home} width="reading">
       <PickWeek named={week} />
     </FlowScreen>
   );

@@ -11,15 +11,17 @@
 // box is ThreadComposer.tsx: in Chef's thread, Add a photo while the server lets Chef read one
 // (US-209); the picture goes with the words, and the thread keeps its id and shows it. In Auto's
 // thread only, the way-out card may show under Auto's latest reply (src/way-out, PRD-003 US-306).
-// Chef's thread also has "What can I cook from this?" (PRD-004 US-415, src/book/CookEntry.tsx).
+// Chef's thread also has "What can I cook from this?" (PRD-004 US-415, src/book/CookEntry.tsx). It is
+// drawn as a pane: its own screen on a phone, and beside the coaches on a wide window
+// (CoachesScreen.tsx).
 
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { ChatFrame } from './ChatFrame';
 import { WeekBar } from '../coach-week/WeekBar';
 
+import { paneHeader, type PaneBack } from '../layout/list-detail';
 import { routes } from '../navigation/routes';
 import { SafetyCard } from '../safety/SafetyCard';
 import type { PhotoDraft } from '../photos/draft';
@@ -190,7 +192,14 @@ function CookBar() {
   );
 }
 
-export function ThreadScreen({ coach }: { readonly coach: Coach }) {
+export type ThreadPaneProps = Readonly<{
+  coach: Coach;
+  back: PaneBack;
+  /** Picks a coach beside the list, or none: the list's own setter. */
+  onPick: (coach: Coach | null) => void;
+}>;
+
+export function ThreadPane({ coach, back, onPick }: ThreadPaneProps) {
   const { spacing } = useTokens();
   const { thread, text, setText, refusal, send, name, draft, setDraft, sending } = useSend(coach);
   const scroll = useRef<ScrollView>(null);
@@ -199,9 +208,14 @@ export function ThreadScreen({ coach }: { readonly coach: Coach }) {
   const rows = threadRows({ ...thread.turn, entries: thread.entries, now });
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const busy = thread.turn.reply !== null || !thread.ready || sending;
+  // words typed or a photo held make this the coach picked, so a narrower window still shows them
+  const holding = text !== '' || draft !== null;
+  useEffect(() => {
+    if (holding) onPick(coach);
+  }, [holding, coach, onPick]);
   return (
-    <ChatFrame>
-      <Header title={name} backFallback={routes.coaches} />
+    <>
+      <Header title={name} {...paneHeader(back, routes.coaches, () => onPick(null))} />
       <View style={{ paddingHorizontal: spacing.space4, gap: spacing.space1 }}>
         <Text level={LINE_LEVEL} tone="muted">
           {THREAD_COPY.private}
@@ -255,7 +269,7 @@ export function ThreadScreen({ coach }: { readonly coach: Coach }) {
         onDraft={setDraft}
         sending={sending}
       />
-    </ChatFrame>
+    </>
   );
 }
 

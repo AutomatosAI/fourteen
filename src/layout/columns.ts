@@ -46,15 +46,22 @@ export type ColumnOffsets = Readonly<{ first: number; second: number }>;
 /**
  * Where each column starts when one scroll becomes two: the offset was in the first's content or
  * past it, in the second's. `firstHeight` is the first's as it was stacked; 0 while unknown.
+ * `headHeight` is what stood above both in the one scroll, and stays put above the two.
  */
-export function toColumns(offset: number, firstHeight: number): ColumnOffsets {
-  const past = firstHeight > 0 && offset >= firstHeight;
+export function toColumns(offset: number, firstHeight: number, headHeight = 0): ColumnOffsets {
+  const inColumns = Math.max(0, offset - headHeight);
+  const past = firstHeight > 0 && inColumns >= firstHeight;
   return Object.freeze(
-    past ? { first: 0, second: offset - firstHeight } : { first: offset, second: 0 },
+    past ? { first: 0, second: inColumns - firstHeight } : { first: inColumns, second: 0 },
   );
 }
 
 /** Where the one scroll starts when two become one: the first column's place, else the second's. */
-export function toStack({ first, second }: ColumnOffsets, firstHeight: number): number {
-  return first === 0 && second > 0 && firstHeight > 0 ? firstHeight + second : first;
+export function toStack(
+  { first, second }: ColumnOffsets,
+  firstHeight: number,
+  headHeight = 0,
+): number {
+  const inColumns = first === 0 && second > 0 && firstHeight > 0 ? firstHeight + second : first;
+  return inColumns > 0 ? headHeight + inColumns : 0;
 }

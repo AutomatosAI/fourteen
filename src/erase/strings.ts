@@ -2,6 +2,7 @@
 // confirm, and "Deleting your data" until the server has finished.
 
 import { APP_NAME } from '../brand/strings';
+import { deviceWord } from '../layout/device';
 
 /** The word the person types to confirm; any case, spaces at either end aside. */
 export const CONFIRM_WORD = 'delete';
@@ -22,7 +23,7 @@ export const ERASE_COPY = Object.freeze({
   staysHeading: 'What stays',
   stays:
     'If someone reported a message or a photo of yours, the report keeps it for up to 90 days.',
-  phone: 'This phone is cleared too, and you’re back at the start.',
+  phone: `This ${deviceWord()} is cleared too, and you’re back at the start.`,
   confirmLabel: `Type ${CONFIRM_WORD} to confirm`,
   confirmHelper: 'This can’t be undone.',
   confirm: 'Delete all my data',
@@ -34,5 +35,5 @@ export const ERASE_COPY = Object.freeze({
   failedServer: 'That didn’t finish. Your data isn’t all gone yet. Try again.',
   waiting: 'Deleting your data was started, maybe on another phone. Try again to finish it here.',
   tryAgain: 'Try again',
-  clearing: 'Clearing this phone…',
+  clearing: `Clearing this ${deviceWord()}…`,
 });

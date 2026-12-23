@@ -18,9 +18,11 @@ export type PlanFormProps = Readonly<{
   onChange: (choices: DinnerChoices) => void;
   /** The nights of the week still to come. */
   left: number;
+  /** Return on a line does what the screen's main key does. */
+  onSubmit: () => void;
 }>;
 
-export function PlanForm({ choices, onChange, left }: PlanFormProps) {
+export function PlanForm({ choices, onChange, left, onSubmit }: PlanFormProps) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space5 }}>
@@ -51,12 +53,14 @@ export function PlanForm({ choices, onChange, left }: PlanFormProps) {
         value={choices.have}
         onChangeText={(have) => onChange({ ...choices, have })}
         helper={PLAN_COPY.haveHelper}
+        onSubmitEditing={onSubmit}
       />
       <TextField
         label={PLAN_COPY.avoid}
         value={choices.avoid}
         onChangeText={(avoid) => onChange({ ...choices, avoid })}
         helper={PLAN_COPY.avoidHelper}
+        onSubmitEditing={onSubmit}
       />
       <SwitchRow
         title={PLAN_COPY.leftovers}

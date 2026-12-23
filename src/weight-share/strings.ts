@@ -3,12 +3,14 @@
 // weight, and we never hold it." and "−2.4% since 1 May. On the board: −1.6%. At most 1% a week
 // counts." No praise, no body talk: a figure, and what the board counts.
 
+import { deviceWord } from '../layout/device';
+
 export const WEIGHT_SHARE_COPY = Object.freeze({
   title: 'Weight',
   /** With several groups (PRD-003 US-301): the group the choice is about. */
   forGroup: (group: string) => `For ${group}. Each group has its own.`,
-  detail: 'Your weight in kilos never leaves this phone.',
-  detailShared: 'Your weight in kilos never leaves this phone. Your group sees the percent.',
+  detail: `Your weight in kilos never leaves this ${deviceWord()}.`,
+  detailShared: `Your weight in kilos never leaves this ${deviceWord()}. Your group sees the percent.`,
   off: 'Off',
   onlyMe: 'Only me',
   share: 'Share as percent',

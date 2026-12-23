@@ -4,6 +4,8 @@
 
 import { APP_NAME } from '../brand/strings';
 import { moneyWords } from '../drinks/strings';
+import { deviceWord } from '../layout/device';
+import { onlyOnAPad } from '../layout/here';
 
 const TRACKING = `Tracking only. ${APP_NAME} holds no money and moves none.`;
 
@@ -60,8 +62,8 @@ export const GOAL_OWNER_COPY = Object.freeze({
 export const GOAL_SHARE_COPY = Object.freeze({
   title: 'Add my money kept',
   detail: (goal: string) =>
-    `To ${goal}. One figure, worked out on this phone from your dry days. Nobody sees your figure, your drinks or what one costs.`,
-  detailNoGoal: 'One figure, worked out on this phone from your dry days.',
+    `To ${goal}. One figure, worked out on this ${deviceWord()} from your dry days. Nobody sees your figure, your drinks or what one costs.`,
+  detailNoGoal: `One figure, worked out on this ${deviceWord()} from your dry days.`,
   forGroup: (name: string) => `For ${name}`,
   money: 'Your money kept',
 
@@ -82,7 +84,7 @@ export const GOAL_SHARE_COPY = Object.freeze({
 
   notDry:
     'This counts your dry days, and you’re not doing them. You can change that in Your targets.',
-  noUsualWeek: 'First say what a usual week was. It stays on this phone.',
+  noUsualWeek: `First say what a usual week was. It stays on this ${deviceWord()}${onlyOnAPad()}.`,
   setUsualWeek: 'Set a usual week',
   differs: (yours: string, goal: string) =>
     `Your money is in ${yours} and this goal is in ${goal}, so nothing is sent.`,
@@ -99,8 +101,7 @@ export const GOAL_SHARE_COPY = Object.freeze({
   /** Notes under the switch while it is on. */
   onAlone: 'You’re the only one adding, so the total is your figure.',
   steppedBack: 'You’ve stepped back, so your figure isn’t in the total for now.',
-  staleUsualWeek:
-    'This phone has no usual week, so your figure stays as it was last sent. Set one up, or turn this off.',
+  staleUsualWeek: `This ${deviceWord()} has no usual week, so your figure stays as it was last sent. Set one up, or turn this off.`,
   staleNotDry: 'You’re not doing dry days, so your figure stays as it was last sent.',
   staleCurrency: (yours: string, goal: string) =>
     `Your money is in ${yours} and this goal is in ${goal}, so your figure stays as it was last sent.`,

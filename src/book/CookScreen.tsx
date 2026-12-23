@@ -7,10 +7,11 @@
 
 import { Redirect } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useApiClient } from '../app-state/session';
 import { COACH_NAME } from '../coaches/strings';
+import { useFormWidth } from '../layout/use-layout';
 import { routes } from '../navigation/routes';
 import { useGoBack } from '../navigation/use-go-back';
 import { FlowScreen } from '../onboarding/FlowScreen';
@@ -38,7 +39,7 @@ const CHEF = COACH_NAME.chef;
 
 function Picked({ photo, onAnother, busy }: PickedProps) {
   const { spacing } = useTokens();
-  const { width } = useWindowDimensions();
+  const width = useFormWidth();
   return (
     <View style={{ gap: spacing.space2 }}>
       <LocalPreview
@@ -61,7 +62,7 @@ function Picked({ photo, onAnother, busy }: PickedProps) {
 
 type PickedProps = Readonly<{ photo: PhotoDraft; onAnother: () => void; busy: boolean }>;
 
-function Picks({ choices, onChange }: PicksProps) {
+function Picks({ choices, onChange, onSubmit }: PicksProps) {
   return (
     <>
       <Choice
@@ -77,12 +78,17 @@ function Picks({ choices, onChange }: PicksProps) {
         value={choices.avoid}
         onChangeText={(avoid) => onChange({ ...choices, avoid })}
         helper={ASK_COPY.avoidHelper}
+        onSubmitEditing={onSubmit}
       />
     </>
   );
 }
 
-type PicksProps = Readonly<{ choices: PhotoChoices; onChange: (choices: PhotoChoices) => void }>;
+type PicksProps = Readonly<{
+  choices: PhotoChoices;
+  onChange: (choices: PhotoChoices) => void;
+  onSubmit: () => void;
+}>;
 
 /** The photo, the choices and Chef's draft of it. */
 function useCook() {
@@ -128,7 +134,13 @@ function Steps({ cook, onLeave }: StepsProps) {
   return (
     <View style={{ gap: spacing.space5 }}>
       <Picked photo={photo} onAnother={() => cook.pick(null)} busy={busy} />
-      <Picks choices={cook.choices} onChange={cook.setChoices} />
+      <Picks
+        choices={cook.choices}
+        onChange={cook.setChoices}
+        onSubmit={() => {
+          if (!busy) void cook.send();
+        }}
+      />
       <AskStatus draft={draft} coach={CHEF} kind="recipe" />
     </View>
   );

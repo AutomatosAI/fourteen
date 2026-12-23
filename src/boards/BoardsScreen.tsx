@@ -12,10 +12,13 @@
 // SplitCard), drawn only from what the server sent: nobody who does not share, or stepped back. Beside
 // the group's own boards is the League view (PRD-004 US-408, src/league/LeagueView.tsx), chosen at the
 // top, or opened by a tap (its params: src/league/params.ts); a server before leagues offers neither.
+// On a wide window (the iPad standard, T4) the table is the first column and the charts the second.
 
-import { useEffect, useRef, useState } from 'react';
-import { FlatList, View, type ViewToken } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { FlatList, ScrollView, View, type ViewToken } from 'react-native';
 
+import { TwoColumns } from '../layout/TwoColumns';
+import { useWidthClass } from '../layout/use-layout';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
@@ -36,9 +39,9 @@ import { useBoards } from './use-boards';
 import { boardLine, boardNote, notSharingRows, pinnedRow, type BoardRow } from './board-view';
 import { BoardRowView, NotSharingRowView } from './BoardRowView';
 import type { Boards, Period, Shown } from './schemas';
-import { RaceCard } from './RaceCard';
+import { BoardCharts } from './BoardCharts';
+import type { RaceMode } from './race';
 import { SeasonEnd } from './SeasonEnd';
-import { GroupTargetCard, SplitCard } from './SplitCard';
 import { BOARDS_COPY } from './strings';
 import { isShareBoard, shownChoices, shownOf, shownRows } from './weight-board';
 
@@ -76,6 +79,8 @@ function BoardHead(props: {
   readonly choice: Choice;
   readonly onChoice: (choice: Choice) => void;
   readonly outOfDate: boolean;
+  /** The charts, while there is no second column for them. */
+  readonly charts: ReactNode;
 }) {
   const { spacing } = useTokens();
   const label = useWhoSees();
@@ -86,9 +91,7 @@ function BoardHead(props: {
       {props.outOfDate ? <OutOfDateNote words={BOARDS_COPY.outOfDate} /> : null}
       <SteppedBackCard />
       <CountAskCard />
-      <RaceCard boards={boards} />
-      <SplitCard boards={boards} />
-      <GroupTargetCard />
+      {props.charts}
       {isShareBoard(choice.measure) ? null : (
         <SegmentedControl
           options={PERIODS}
@@ -118,7 +121,9 @@ function BoardHead(props: {
   );
 }
 
-function Board({ boards, outOfDate }: { readonly boards: Boards; readonly outOfDate: boolean }) {
+type BoardProps = Readonly<{ boards: Boards; outOfDate: boolean; charts: ReactNode }>;
+
+function Board({ boards, outOfDate, charts }: BoardProps) {
   const { spacing } = useTokens();
   const [chosen, setChoice] = useState<Choice>({ period: 'week', measure: 'score' });
   const choice: Choice = { ...chosen, measure: shownOf(boards, chosen.measure) };
@@ -139,7 +144,13 @@ function Board({ boards, outOfDate }: { readonly boards: Boards; readonly outOfD
         renderItem={({ item }) => <BoardRowView row={item} />}
         onViewableItemsChanged={seen.current}
         ListHeaderComponent={
-          <BoardHead boards={boards} choice={choice} onChoice={setChoice} outOfDate={outOfDate} />
+          <BoardHead
+            boards={boards}
+            choice={choice}
+            onChoice={setChoice}
+            outOfDate={outOfDate}
+            charts={charts}
+          />
         }
         ListFooterComponent={
           unshared.length === 0 ? null : (
@@ -158,6 +169,47 @@ function Board({ boards, outOfDate }: { readonly boards: Boards; readonly outOfD
         </View>
       )}
     </View>
+  );
+}
+
+type TableViewProps = Readonly<{
+  boards: Boards | undefined;
+  head: ReactNode;
+  /** What stands in the table's place while there are no boards. */
+  waiting: ReactNode;
+  outOfDate: boolean;
+}>;
+
+/** The group's table, with its charts over it or, when wide, in a column beside it. */
+function TableView({ boards, head, waiting, outOfDate }: TableViewProps) {
+  const { spacing } = useTokens();
+  const wide = useWidthClass() === 'wide';
+  const [raceMode, setRaceMode] = useState<RaceMode>('week');
+  const charts =
+    boards === undefined ? null : (
+      <BoardCharts boards={boards} raceMode={raceMode} onRaceMode={setRaceMode} />
+    );
+  return (
+    <Screen edges={TAB_SCREEN_EDGES} width={wide ? 'full' : 'reading'}>
+      <TwoColumns
+        narrow="first"
+        first={
+          <>
+            {head}
+            {boards === undefined ? (
+              waiting
+            ) : (
+              <Board boards={boards} outOfDate={outOfDate} charts={wide ? null : charts} />
+            )}
+          </>
+        }
+        second={
+          <ScrollView contentContainerStyle={{ gap: spacing.space3, padding: spacing.space4 }}>
+            {charts}
+          </ScrollView>
+        }
+      />
+    </Screen>
   );
 }
 
@@ -227,15 +279,17 @@ export function BoardsScreen({ leagueAt = null }: { readonly leagueAt?: string |
     );
   }
   return (
-    <Screen edges={TAB_SCREEN_EDGES}>
-      <Header title={PLACE_COPY.boards.label} root />
-      <GroupSwitcher />
-      {choice}
-      {boards === undefined ? (
-        <DayStates query={query} loading={DAY_STATE_COPY.loadingBoards} />
-      ) : (
-        <Board boards={boards} outOfDate={query.isRefetchError} />
-      )}
-    </Screen>
+    <TableView
+      boards={boards}
+      head={
+        <>
+          <Header title={PLACE_COPY.boards.label} root />
+          <GroupSwitcher />
+          {choice}
+        </>
+      }
+      waiting={<DayStates query={query} loading={DAY_STATE_COPY.loadingBoards} />}
+      outOfDate={query.isRefetchError}
+    />
   );
 }

@@ -4,6 +4,7 @@
 // it: "Apple Health" on an iPhone, "Health Connect" on Android.
 
 import type { HealthSource } from './types';
+import { deviceWord } from '../layout/device';
 
 export const STORE_NAME: Readonly<Record<HealthSource, string>> = Object.freeze({
   apple: 'Apple Health',
@@ -14,7 +15,7 @@ export const STORE_NAME: Readonly<Record<HealthSource, string>> = Object.freeze(
 export const HEALTH_ASK_COPY = Object.freeze({
   title: 'Let workouts check in by themselves',
   lead: (store: string) =>
-    `Next, your phone will ask about ${store}. Here’s what that means first.`,
+    `Next, your ${deviceWord()} will ask about ${store}. Here’s what that means first.`,
   readTitle: 'We read your workouts:',
   readBody: 'the type, how long, and when. A gym session on your watch becomes a check-in.',
   weightTitle: 'Weight only if you switch it on',
@@ -75,13 +76,13 @@ export const HEALTH_CARD_COPY = Object.freeze({
 
 /** What a phone without a store that can be read is told, with the check-in by hand offered. */
 export const HEALTH_MISSING_COPY = Object.freeze({
-  notInstalledTitle: 'Health Connect isn’t on this phone',
+  notInstalledTitle: `Health Connect isn’t on this ${deviceWord()}`,
   notInstalledBody:
     'Install Health Connect from Google Play and workouts check in by themselves. Until then, check in by hand from Today.',
   needsUpdateTitle: 'Health Connect needs an update',
   needsUpdateBody:
     'Update Health Connect from Google Play and workouts check in by themselves. Until then, check in by hand from Today.',
-  unsupportedTitle: (store: string) => `${store} isn’t on this phone`,
+  unsupportedTitle: (store: string) => `${store} isn’t on this ${deviceWord()}`,
   unsupportedBody: 'Check in by hand from Today: tap Check in by hand on your week.',
   byHand: 'Check in by hand',
 });
@@ -104,7 +105,7 @@ export const HEALTH_ROW_COPY = Object.freeze({
   title: (store: string) => `Workouts from ${store}`,
   on: 'Workouts check in by themselves.',
   off: 'Off. Check in by hand from Today.',
-  missing: 'Not on this phone. Check in by hand from Today.',
+  missing: `Not on this ${deviceWord()}. Check in by hand from Today.`,
   notAllowed: (store: string) =>
     `Not allowed in ${store}. Switch on to ask again, or check in by hand from Today.`,
   appleNote: 'What Fourteen may read is changed in the Health app: Sharing, Apps, Fourteen.',

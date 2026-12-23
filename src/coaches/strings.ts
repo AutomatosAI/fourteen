@@ -5,6 +5,7 @@
 // the table" there.
 
 import type { Coach } from './coaches';
+import { deviceWord } from '../layout/device';
 
 export const COACH_NAME: Readonly<Record<Coach, string>> = Object.freeze({
   auto: 'Auto',
@@ -51,7 +52,7 @@ export const THREAD_COPY = Object.freeze({
   cutOff: 'The reply was cut off.',
   heldBack: 'That reply was held back.',
   writing: (name: string) => `${name} is writing…`,
-  empty: (name: string) => `Ask ${name} anything. It starts fresh on a new phone.`,
+  empty: (name: string) => `Ask ${name} anything. It starts fresh on a new ${deviceWord()}.`,
   tryAgain: 'Try again',
   /** What VoiceOver reads for a reply that can be reported: "Trainer, Swim instead., 07:42". */
   replyLabel: (name: string, text: string, time: string) => `${name}, ${text}, ${time}`,

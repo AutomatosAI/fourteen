@@ -8,6 +8,7 @@
 
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { POINTER } from '../layout/pointer';
 import { useTokens } from '../styles/theme';
 import { Switch, type SwitchProps } from './Switch';
 import { Text } from './Text';
@@ -41,7 +42,7 @@ export function SwitchRow({ title, detail, note, ...control }: SwitchRowProps) {
       accessibilityLabel={title}
       accessibilityHint={switchRowHint(detail, note)}
       accessibilityState={switchAccessibilityState(value, disabled)}
-      style={[styles.row, { gap: spacing.space4, paddingVertical: spacing.space3 }]}
+      style={[POINTER, styles.row, { gap: spacing.space4, paddingVertical: spacing.space3 }]}
     >
       {({ pressed }) => (
         <>

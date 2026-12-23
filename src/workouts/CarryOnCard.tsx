@@ -6,6 +6,7 @@
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
+import { HereOnly } from '../layout/HereOnly';
 import { routes } from '../navigation/routes';
 import { useTokens } from '../styles/theme';
 import { Button, Card, Text } from '../ui';
@@ -44,6 +45,7 @@ export function CarryOnCard() {
         <Text level={4} tone="muted">
           {lineOf(player)}
         </Text>
+        <HereOnly />
         <Button
           label={CARRY_ON_COPY.open}
           onPress={() => router.push(routes.workoutPlayer)}

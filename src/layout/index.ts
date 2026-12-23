@@ -4,6 +4,7 @@
 
 export { TwoColumns, type TwoColumnsProps } from './TwoColumns';
 export { Reading, type ReadingProps } from './Reading';
+export { HereOnly } from './HereOnly';
 export { useWidthClass, useReadingWidth, useSheetWidth } from './use-layout';
 export { READING_MOST, FORM_MOST, type ContentWidth } from './measures';
 export { POINTER } from './pointer';

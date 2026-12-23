@@ -2,6 +2,7 @@
 // calories, portions or bodies (R9).
 
 import type { AddedLinesCopy } from '../consent/strings';
+import { deviceWord } from '../layout/device';
 
 /** The chat's line when someone shares their week's dinners with the group. */
 export const GROUP_DINNERS_LINE_COPY = Object.freeze({
@@ -44,7 +45,7 @@ export const GROUP_WEEK_COPY = Object.freeze({
   title: 'Group dinners',
   whichWeek: 'Which week',
   loading: 'Loading the group’s dinners…',
-  outOfDate: 'Showing the dinners this phone holds. They update when you’re back online.',
+  outOfDate: `Showing the dinners this ${deviceWord()} holds. They update when you’re back online.`,
   dinners: 'The dinners',
   none: 'No dinners shared for this week',
   noneLine: 'Plan yours, then share them with the group.',
@@ -72,7 +73,7 @@ export const GROUP_LIST_COPY = Object.freeze({
   waiting: (label: string) => `${label}, waiting to send`,
   /** Under a thing whose tick the others cannot see yet. */
   waitingWord: 'Waiting to send',
-  waitingNote: 'Ticks are kept on this phone and sent when you’re back online.',
+  waitingNote: `Ticks are kept on this ${deviceWord()} and sent when you’re back online.`,
   add: 'Add a thing',
   item: 'What to get',
   amount: 'How much',

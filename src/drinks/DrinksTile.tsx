@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { HereOnly } from '../layout/HereOnly';
 import { useTokens } from '../styles/theme';
 import { WhoSees, type Seen } from '../today/WhoSees';
 import { Button, Card, Text } from '../ui';
@@ -59,6 +60,7 @@ export function DrinksTile({
           {DRINKS_COPY.row}
         </Text>
         <KeptWords dryDays={dryDays} />
+        <HereOnly />
         {usual === null || moneySeen === 'you' ? (
           <WhoSees seen="you" />
         ) : (

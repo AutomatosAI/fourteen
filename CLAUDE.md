@@ -187,6 +187,8 @@ src/about/            About and Licences (licences.json written by scripts/gener
 src/brand/            APP_NAME, POWERED_BY and the "Powered by Automatos AI" caption
 src/styles/, src/ui/  the fourteen palette, depth (tokens/depth*.ts), type and primitives (tokens only, no colour literals); every key
                       goes through ui/KeyPress, the bar at the foot is ui/Foot
+src/layout/           the iPad frame (US-906): the window's width class, the places' rail, two columns, a list beside what it
+                      opens, reading widths, sheets as cards, and the device's own word (phone or iPad); pure sums with thin hooks
 src/shell/            the Tabs shell
 src/navigation/       every app route, outside link (in and out) and the invite kept from a link
 src/core/             vendored from Automatos at a pinned commit (check:core); never edited by hand

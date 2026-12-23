@@ -13,6 +13,7 @@ import { useRef, useState, type RefObject } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 import { useBoards } from '../boards/use-boards';
+import { useSheetWidth } from '../layout/use-layout';
 import { sharePicture } from '../group/share-picture';
 import { useMyGroups } from '../group/use-on-screen';
 import { routes } from '../navigation/routes';
@@ -60,8 +61,10 @@ type PreviewProps = Readonly<{
 function Preview({ card, shape, picture }: PreviewProps) {
   const { radii, spacing } = useTokens();
   const window = useWindowDimensions();
+  // the sheet is a card from medium up, narrower than the window
+  const sheetWidth = useSheetWidth();
   const scale = previewScale(shape, {
-    width: window.width - spacing.space9 * 2,
+    width: sheetWidth - spacing.space9 * 2,
     height: window.height * PREVIEW_PART,
   });
   return (

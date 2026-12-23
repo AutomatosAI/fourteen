@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { POINTER } from '../layout/pointer';
 import { useReduceMotion } from '../styles/provider/reduce-motion';
 import { KEY_SINK, sinkTime } from './key-motion';
 
@@ -46,8 +47,9 @@ export function KeyPress({ face, children, onPressIn, onPressOut, ...rest }: Key
     setHeld(false);
     onPressOut?.(event);
   };
+  const style = [POINTER, face(pressed), sink];
   return (
-    <AnimatedPressable {...rest} onPressIn={down} onPressOut={up} style={[face(pressed), sink]}>
+    <AnimatedPressable {...rest} onPressIn={down} onPressOut={up} style={style}>
       {children(pressed)}
     </AnimatedPressable>
   );

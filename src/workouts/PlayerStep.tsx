@@ -3,36 +3,36 @@
 // by its label), the note, the kilos used on a move of the main part (kept on this phone only), and
 // what is next, small. Last, below all of it, how to do the move where there is a picture or steps
 // (MoveHelpView.tsx, PRD-004 US-414): nothing above moves when it arrives. A rest is "Rest" and its
-// dial. A short or narrow screen has the smaller dial and name; every word is Text that grows with
+// dial. A short or narrow screen has the smaller dial and name, and a wider one larger ones, with the
+// picture and steps beside them when wide (player-stage.ts); every word is Text that grows with
 // Dynamic Type and wraps.
 
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { KilosField } from '../lifted/KilosField';
 import { MoveHelpView } from '../moves/MoveHelpView';
+import { PictureRoom } from '../moves/picture-room';
 import type { MoveHelp } from '../moves/schemas';
-import { PLAYER_TITLES } from '../styles/fourteen-type';
 import { useTokens } from '../styles/theme';
 import { WhoSees } from '../today/WhoSees';
 import { Card, Text } from '../ui';
 import { CountFace, Dial } from './Dial';
-import { PLAYER_SIZES, playerSizeFor } from './dial-model';
+import { playerStage, type PlayerStage } from './player-stage';
 import type { MoveStep, Step } from './steps';
 import { PLAYER_COPY } from './strings';
 
-function usePlayerSize() {
-  return playerSizeFor(useWindowDimensions());
+function usePlayerStage(): PlayerStage {
+  return playerStage(useWindowDimensions());
 }
 
+/** The step held to its widest, in the middle of the screen; nothing on a phone. */
+const held = ({ most }: PlayerStage) =>
+  most === null ? null : ({ width: '100%', maxWidth: most, alignSelf: 'center' } as const);
+
 function Title({ words }: { readonly words: string }) {
-  const size = usePlayerSize();
+  const { title } = usePlayerStage();
   return (
-    <Text
-      variant="title"
-      level={1}
-      accessibilityRole="header"
-      style={[PLAYER_TITLES[size], styles.centre]}
-    >
+    <Text variant="title" level={1} accessibilityRole="header" style={[title, styles.centre]}>
       {words}
     </Text>
   );
@@ -43,7 +43,7 @@ type ClockProps = Readonly<{ seconds: number; share: number; refills: boolean }>
 function Clock({ seconds, share, refills }: ClockProps) {
   return (
     <Dial
-      size={PLAYER_SIZES[usePlayerSize()].dial}
+      size={usePlayerStage().size.dial}
       share={share}
       refills={refills}
       value={seconds}
@@ -57,7 +57,7 @@ type MoveCountProps = Readonly<{ step: MoveStep; left: number | null; share: num
 
 function MoveCount({ step, left, share }: MoveCountProps) {
   const { move } = step;
-  const { reps } = PLAYER_SIZES[usePlayerSize()];
+  const { reps } = usePlayerStage().size;
   if (move.reps !== null) {
     return (
       <CountFace
@@ -83,22 +83,13 @@ export type PlayerStepProps = {
   readonly help: MoveHelp | null;
 };
 
-export function PlayerStep({ step, left, share, next, startedAt, help }: PlayerStepProps) {
+type MoveWordsProps = MoveCountProps & Readonly<{ next: string; startedAt: number }>;
+
+/** The move itself: its name, its count, the note, the kilos and what is next. */
+function MoveWords({ step, left, share, next, startedAt }: MoveWordsProps) {
   const { spacing } = useTokens();
-  const nextWords = next === null ? PLAYER_COPY.last : PLAYER_COPY.next(next.move.name);
-  if (step.kind === 'rest') {
-    return (
-      <View style={{ gap: spacing.space5 }}>
-        <Title words={PLAYER_COPY.rest} />
-        <Clock seconds={left ?? step.seconds} share={share ?? 1} refills />
-        <Text level={1} weight={600} style={styles.centre}>
-          {nextWords}
-        </Text>
-      </View>
-    );
-  }
   return (
-    <View style={{ gap: spacing.space5 }}>
+    <>
       <Title words={step.move.name} />
       <MoveCount step={step} left={left} share={share} />
       {step.move.note === null ? null : (
@@ -113,10 +104,48 @@ export function PlayerStep({ step, left, share, next, startedAt, help }: PlayerS
         </View>
       ) : null}
       <Text level={1} weight={600} tone="muted" style={styles.centre}>
-        {nextWords}
+        {next}
       </Text>
+    </>
+  );
+}
+
+export function PlayerStep(props: PlayerStepProps) {
+  const stage = usePlayerStage();
+  // across a room the move's picture may stand as tall as the dial
+  const room = stage.layout === 'phone' ? null : stage.size.dial.disc;
+  return (
+    <PictureRoom.Provider value={room}>
+      <StepBody {...props} stage={stage} />
+    </PictureRoom.Provider>
+  );
+}
+
+type StepBodyProps = PlayerStepProps & Readonly<{ stage: PlayerStage }>;
+
+function StepBody({ step, left, share, next, startedAt, help, stage }: StepBodyProps) {
+  const { spacing } = useTokens();
+  const beside = stage.layout === 'beside';
+  const nextWords = next === null ? PLAYER_COPY.last : PLAYER_COPY.next(next.move.name);
+  if (step.kind === 'rest') {
+    return (
+      <View style={[{ gap: spacing.space5 }, held(stage)]}>
+        <Title words={PLAYER_COPY.rest} />
+        <Clock seconds={left ?? step.seconds} share={share ?? 1} refills />
+        <Text level={1} weight={600} style={styles.centre}>
+          {nextWords}
+        </Text>
+      </View>
+    );
+  }
+  // one tree at every width, so a turn keeps what is typed in the kilos' field
+  return (
+    <View style={[{ gap: spacing.space5 }, held(stage), beside ? styles.across : null]}>
+      <View style={[{ gap: spacing.space5 }, beside ? styles.half : null]}>
+        <MoveWords step={step} left={left} share={share} next={nextWords} startedAt={startedAt} />
+      </View>
       {help === null ? null : (
-        <Card>
+        <Card style={beside ? styles.half : undefined}>
           <MoveHelpView help={help} />
         </Card>
       )}
@@ -126,4 +155,6 @@ export function PlayerStep({ step, left, share, next, startedAt, help }: PlayerS
 
 const styles = StyleSheet.create({
   centre: { textAlign: 'center' },
+  across: { flexDirection: 'row', alignItems: 'flex-start' },
+  half: { flex: 1, minWidth: 0 },
 });

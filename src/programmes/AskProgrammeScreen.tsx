@@ -96,14 +96,12 @@ export function AskProgrammeScreen() {
   const keeping = useKeepDraft(more, choices);
   const { state } = draft;
   const shown = state.kind === 'shown' ? state.draft : null;
+  const send = () => {
+    if (state.kind !== 'asking') more.first(() => draft.ask(choices, target));
+  };
   const footer =
     shown === null ? (
-      <Button
-        label={PROGRAMME_COPY.send}
-        onPress={() => more.first(() => draft.ask(choices, target))}
-        busy={state.kind === 'asking'}
-        fullWidth
-      />
+      <Button label={PROGRAMME_COPY.send} onPress={send} busy={state.kind === 'asking'} fullWidth />
     ) : null;
   return (
     <FlowScreen
@@ -113,7 +111,7 @@ export function AskProgrammeScreen() {
       footer={footer}
     >
       {shown === null ? (
-        <ProgrammeForm choices={choices} target={target} onChange={setChoices} />
+        <ProgrammeForm choices={choices} target={target} onChange={setChoices} onSubmit={send} />
       ) : (
         <DraftView
           draft={shown}

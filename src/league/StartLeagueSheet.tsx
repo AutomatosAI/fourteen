@@ -64,6 +64,7 @@ function Form({ onClose }: { readonly onClose: () => void }) {
         onChangeText={setName}
         maxLength={GROUP_NAME_MOST * 2}
         disabled={start.isPending}
+        onSubmitEditing={send}
       />
       <Choice label={LEAGUE_OWNER_COPY.length}>
         <SegmentedControl

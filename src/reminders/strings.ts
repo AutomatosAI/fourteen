@@ -2,6 +2,8 @@
 // (C-18 "Dry today? question · 21:30"), and the app's one ask for notifications (US-116). The
 // notification says nothing private: no streak, no count.
 
+import { deviceWord } from '../layout/device';
+
 export const REMINDER_COPY = Object.freeze({
   /** The notification itself. */
   title: 'Dry today?',
@@ -21,21 +23,20 @@ export const REMINDER_COPY = Object.freeze({
    */
   askTitle: 'Ask me each evening?',
   askBody: (time: string) =>
-    `A reminder at ${time} to answer Dry today?, and a notification when your group posts or checks in. Your phone asks next whether Fourteen may send them.`,
+    `A reminder at ${time} to answer Dry today?, and a notification when your group posts or checks in. Your ${deviceWord()} asks next whether Fourteen may send them.`,
   askGroupTitle: 'Hear from your group?',
-  askGroupBody:
-    'A notification when your group posts or checks in. Your phone asks next whether Fourteen may send them.',
+  askGroupBody: `A notification when your group posts or checks in. Your ${deviceWord()} asks next whether Fourteen may send them.`,
   turnOn: 'Turn on',
   notNow: 'Not now',
   /** The sheet that changes it. */
   sheetTitle: 'Dry today? question',
   switchTitle: 'Ask me each evening',
-  switchDetail: 'A notification on this phone. Nothing is sent to anyone.',
+  switchDetail: `A notification on this ${deviceWord()}. Nothing is sent to anyone.`,
   at: (time: string) => `At ${time}`,
   earlier: 'Earlier',
   later: 'Later',
   timeLabel: (time: string) => `Reminder time ${time}`,
-  blocked: 'Notifications are off for Fourteen in your phone’s settings.',
+  blocked: `Notifications are off for Fourteen in your ${deviceWord()}’s settings.`,
   openSettings: 'Open settings',
   allow: 'Allow notifications',
   notDoingDry:
@@ -56,5 +57,5 @@ export const TRAINING_REMINDER_COPY = Object.freeze({
   /** Android's name for the notification channel. */
   channel: 'Training today',
   switchTitle: 'Remind me on the day',
-  switchDetail: 'A notification on this phone. Nothing is sent to anyone.',
+  switchDetail: `A notification on this ${deviceWord()}. Nothing is sent to anyone.`,
 });

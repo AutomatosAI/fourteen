@@ -39,6 +39,17 @@ export function readingWidth(windowWidth: number, size: WidthClass, rail: number
   return Math.min(READING_MOST, Math.max(0, windowWidth - rail));
 }
 
+/** How wide a column of words or a form is drawn; the window's width in a compact window. */
+export function columnWidth(
+  windowWidth: number,
+  size: WidthClass,
+  rail: number,
+  content: 'reading' | 'form',
+): number {
+  if (size === 'compact') return windowWidth;
+  return Math.min(MOST[content], readingWidth(windowWidth, size, rail));
+}
+
 /** How wide a sheet is: the window's width when compact, a card's from medium up. */
 export function sheetWidth(windowWidth: number, size: WidthClass): number {
   if (size === 'compact') return windowWidth;

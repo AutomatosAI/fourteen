@@ -2,6 +2,8 @@
 // short. Nothing here talks of calories, portions or bodies (R9).
 
 import type { Aisle } from './content';
+import { deviceWord } from '../layout/device';
+import { onlyOnAPad } from '../layout/here';
 
 const nights = (count: number) => `${count} ${count === 1 ? 'night' : 'nights'}`;
 
@@ -13,7 +15,7 @@ export const DINNERS_COPY = Object.freeze({
   nextWeek: 'Next week',
   onlyYou: 'These are yours. A group sees them, or a recipe, only when you share them.',
   loading: 'Loading your dinners…',
-  outOfDate: 'Showing what this phone holds. It updates when you’re back online.',
+  outOfDate: `Showing what this ${deviceWord()} holds. It updates when you’re back online.`,
   /** On Recipes, and on the week's card. */
   entry: 'Plan my dinners',
   entryLine: 'A week of dinners and one shopping list.',
@@ -85,7 +87,7 @@ export const DRAFT_COPY = Object.freeze({
 export const SHOPPING_COPY = Object.freeze({
   title: 'Shopping list',
   count: (ticked: number, all: number) => `${ticked} of ${all} ticked`,
-  hint: 'Ticks stay on this phone.',
+  hint: `Ticks stay on this ${deviceWord()}${onlyOnAPad()}.`,
   share: 'Share the list',
   shareFailed: 'The share sheet didn’t open. Try again.',
   clear: 'Untick everything',

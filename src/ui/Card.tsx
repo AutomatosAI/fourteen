@@ -19,6 +19,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { POINTER } from '../layout/pointer';
 import type { Dress } from '../styles/dress/dress';
 import { InPanelContext, useDress } from '../styles/dress/use-dress';
 import { useStyle, useTokens } from '../styles/theme';
@@ -118,7 +119,11 @@ export function Card(props: CardProps) {
       accessibilityActions={props.accessibilityActions}
       onAccessibilityAction={props.onAccessibilityAction}
       accessibilityState={selected ? { disabled: false, selected } : { disabled: false }}
-      style={({ pressed }) => [frame(tokens, dress, { padding, radius, pressed, selected }), style]}
+      style={({ pressed }) => [
+        POINTER,
+        frame(tokens, dress, { padding, radius, pressed, selected }),
+        style,
+      ]}
     >
       {body}
     </Pressable>

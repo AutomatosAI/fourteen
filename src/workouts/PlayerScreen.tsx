@@ -235,7 +235,7 @@ export function PlayerScreen() {
     );
   }
   return (
-    <Screen edges={ABOVE_THE_FOOT}>
+    <Screen edges={ABOVE_THE_FOOT} width="full">
       <Live player={player} step={step} room={room} />
     </Screen>
   );

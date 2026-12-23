@@ -82,6 +82,10 @@ function Form(props: FormProps) {
   const { spacing } = useTokens();
   const { typed, change, problem, submit, more, busy } = useForm(props);
   useAnnounce(problem);
+  // Return does what the key does, and nothing while the key would
+  const accept = () => {
+    if (!busy && typed.item.trim() !== '') submit();
+  };
   if (more.waiting !== null) return <AddedLines more={more} />;
   return (
     <View style={{ gap: spacing.space3, padding: spacing.space4 }}>
@@ -93,6 +97,7 @@ function Form(props: FormProps) {
         value={typed.item}
         onChangeText={(item) => change({ item })}
         maxLength={ITEM_MOST}
+        onSubmitEditing={accept}
       />
       <TextField
         label={GROUP_LIST_COPY.amount}
@@ -100,6 +105,7 @@ function Form(props: FormProps) {
         value={typed.amount}
         onChangeText={(amount) => change({ amount })}
         maxLength={AMOUNT_MOST}
+        onSubmitEditing={accept}
       />
       <Aisles value={typed.aisle} onPick={(aisle) => change({ aisle })} />
       {problem === null ? null : (

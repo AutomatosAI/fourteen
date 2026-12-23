@@ -12,3 +12,10 @@ export function itemParam(params: Readonly<Record<string, string | string[] | un
   const id = params['id'];
   return typeof id === 'string' && id.length > 0 && id.length <= 200 ? id : null;
 }
+
+/** The id an item's path names (itemPath's inverse), or null for any other path. */
+export function itemIdOf(path: string): string | null {
+  if (!path.startsWith(`${routes.bookItem}/`)) return null;
+  const tail = path.slice(routes.bookItem.length + 1);
+  return tail === '' || tail.includes('/') ? null : decodeURIComponent(tail);
+}

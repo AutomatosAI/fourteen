@@ -94,6 +94,7 @@ function Form({ goal, onRemove, onClose }: FormProps) {
         onChangeText={form.title.set}
         maxLength={TITLE_MOST * 2}
         disabled={save.isPending}
+        onSubmitEditing={send}
       />
       <Money value={form.currency.value} onPick={form.currency.set} />
       {signChanges ? (
@@ -110,6 +111,7 @@ function Form({ goal, onRemove, onClose }: FormProps) {
         keyboardType="number-pad"
         maxLength={TARGET_TYPED_MOST}
         disabled={save.isPending}
+        onSubmitEditing={send}
       />
       <Text level={4} tone="muted">
         {GOAL_COPY.tracking}

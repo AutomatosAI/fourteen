@@ -11,7 +11,9 @@ import { useTokens } from '../styles/theme';
 import { Text } from '../ui';
 import { MoveCredit } from './MoveCredit';
 import { MoveImage } from './MoveImage';
+import { usePictureRoom } from './picture-room';
 import type { MoveHelp, MoveSteps } from './schemas';
+import { pictureBox, type Shape } from './size';
 import { MOVES_COPY } from './strings';
 
 const STEP_LEVEL = 1;
@@ -49,14 +51,22 @@ function Steps({ steps }: Readonly<{ steps: MoveSteps }>) {
   );
 }
 
+/** Across a room the picture stands in the middle, its credit under its own left edge. */
+function standing(shape: Shape, room: number | null) {
+  if (room === null) return null;
+  const { maxWidth } = pictureBox(shape, room);
+  return { width: '100%', maxWidth, alignSelf: 'center' } as const;
+}
+
 export const MoveHelpView = memo(function MoveHelpView({ help }: { readonly help: MoveHelp }) {
   const { spacing } = useTokens();
   const { picture, steps, source } = help;
+  const room = usePictureRoom();
   return (
     <View style={{ gap: spacing.space3 }}>
       {picture === null ? null : (
-        <View>
-          <MoveImage key={picture.id} move={help.name} picture={picture} />
+        <View style={standing(picture, room)}>
+          <MoveImage key={picture.id} move={help.name} picture={picture} tallest={room} />
           <MoveCredit kind="picture" credit={picture.credit} source={source} />
         </View>
       )}

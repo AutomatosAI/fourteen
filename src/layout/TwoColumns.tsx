@@ -3,11 +3,13 @@
 //
 //   narrow="stack" (the default): for a thing beside its context (Today beside the group). Below
 //   wide it is one scroll, the first then the second. The frame does the scrolling: hand it plain
-//   content, never a list or a ScrollView of your own.
+//   content, never a list or a ScrollView of your own. `head` stands above both: it scrolls away
+//   with them when stacked, and stays put above the two when wide.
 //
 //   narrow="first" | "second": for a list beside what it opens. Below wide only the one named is
 //   shown. Each child brings its own scrolling (a FlatList stays as it is). The pane not shown
-//   keeps its size out of sight: with no size its scrolls would go back to their tops.
+//   keeps its size out of sight: with no size its scrolls would go back to their tops. With no
+//   second (null: there is nothing to put beside it) the first has all the room at every width.
 //
 // One tree at every width, so turning or resizing mounts nothing afresh (columns.ts). A screen
 // that uses it takes <Screen width="full">. Give `narrow` one of the two kinds for good: moving
@@ -34,6 +36,7 @@ import {
   type Pane,
 } from './columns';
 import { columnStyle } from './measures';
+import { PaneWidth } from './pane-width';
 import { useRailRoom } from './rail-context';
 import { useCarriedScroll } from './use-carried-scroll';
 import { widthClass } from './width';
@@ -42,6 +45,10 @@ export type TwoColumnsProps = Readonly<{
   first: ReactNode;
   second: ReactNode;
   narrow?: 'stack' | NarrowPane;
+  /** What stands above both columns ("stack" only), such as a place's title. */
+  head?: ReactNode;
+  /** The space between the two when one is under the other ("stack" only). */
+  gap?: number;
   /**
    * When the frame does the scrolling ("stack"): the content style of the one scroll, or of each
    * column's when wide.
@@ -49,21 +56,23 @@ export type TwoColumnsProps = Readonly<{
   contentStyle?: StyleProp<ViewStyle>;
 }>;
 
-/** The window's class, the first column's width and the line between the two. */
+/** The window's class, the two columns' widths and the line between them. */
 function useColumns() {
   const { colours } = useTokens();
   const { width } = useWindowDimensions();
   const rail = useRailRoom();
   const size = widthClass(width);
+  const firstWidth = firstColumnWidth(width - rail);
   return {
     size,
     wide: size === 'wide',
-    firstWidth: firstColumnWidth(width - rail),
+    firstWidth,
+    secondWidth: width - rail - firstWidth - COLUMN_LINE,
     line: { borderLeftWidth: COLUMN_LINE, borderLeftColor: colours.border },
   };
 }
 
-function Stacked({ first, second, contentStyle }: TwoColumnsProps) {
+function Stacked({ first, second, head, gap, contentStyle }: TwoColumnsProps) {
   const { size, wide, firstWidth, line } = useColumns();
   const scroll = useCarriedScroll(wide);
   const column = columnStyle(size, 'reading');
@@ -76,40 +85,47 @@ function Stacked({ first, second, contentStyle }: TwoColumnsProps) {
       scrollEnabled={!wide}
       scrollsToTop={!wide}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={wide ? styles.row : [styles.grow, contentStyle]}
+      contentContainerStyle={wide ? styles.fill : [styles.grow, contentStyle]}
     >
-      <ScrollView
-        {...scroll.first}
-        {...inner}
-        scrollsToTop={wide}
-        style={wide ? [styles.still, { width: firstWidth }] : styles.still}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={column} onLayout={scroll.onFirstLayout}>
-          {first}
-        </View>
-      </ScrollView>
-      <ScrollView
-        {...scroll.second}
-        {...inner}
-        scrollsToTop={false}
-        style={wide ? [styles.fill, line] : styles.still}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={column}>{second}</View>
-      </ScrollView>
+      <View style={wide ? null : column} onLayout={scroll.onHeadLayout}>
+        {head}
+      </View>
+      <View style={wide ? styles.row : { gap }}>
+        <ScrollView
+          {...scroll.first}
+          {...inner}
+          scrollsToTop={wide}
+          style={wide ? [styles.still, { width: firstWidth }] : styles.still}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={column} onLayout={scroll.onFirstLayout}>
+            {first}
+          </View>
+        </ScrollView>
+        <ScrollView
+          {...scroll.second}
+          {...inner}
+          scrollsToTop={false}
+          style={wide ? [styles.fill, second === null ? null : line] : styles.still}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={column}>{second}</View>
+        </ScrollView>
+      </View>
     </ScrollView>
   );
 }
 
 function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: NarrowPane }) {
-  const { size, wide, firstWidth, line } = useColumns();
+  const { size, wide, firstWidth, secondWidth, line } = useColumns();
   const [seen, setSeen] = useState(NOTHING_SEEN);
-  const panes = splitPanes(size, narrow, seen);
+  // nothing to stand beside the first: it has all the room, in the same tree
+  const beside = wide && second !== null;
+  const panes = splitPanes(beside ? 'wide' : size === 'wide' ? 'medium' : size, narrow, seen);
   const next = seenAfter(seen, panes);
   if (next !== seen) setSeen(next);
   const column = [styles.fill, columnStyle(size, 'reading')];
-  const pane = (state: Pane, content: ReactNode, style: StyleProp<ViewStyle>) =>
+  const pane = (state: Pane, content: ReactNode, style: StyleProp<ViewStyle>, room: number) =>
     state.mounted ? (
       <View
         style={state.hidden ? styles.hidden : style}
@@ -117,13 +133,15 @@ function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: N
         accessibilityElementsHidden={state.hidden}
         importantForAccessibility={state.hidden ? 'no-hide-descendants' : 'auto'}
       >
-        <View style={column}>{content}</View>
+        <PaneWidth.Provider value={beside ? room : null}>
+          <View style={column}>{content}</View>
+        </PaneWidth.Provider>
       </View>
     ) : null;
   return (
-    <View style={[styles.fill, wide ? styles.across : null]}>
-      {pane(panes.first, first, wide ? { width: firstWidth } : styles.fill)}
-      {pane(panes.second, second, [styles.fill, wide ? line : null])}
+    <View style={[styles.fill, beside ? styles.across : null]}>
+      {pane(panes.first, first, beside ? { width: firstWidth } : styles.fill, firstWidth)}
+      {pane(panes.second, second, [styles.fill, beside ? line : null], secondWidth)}
     </View>
   );
 }

@@ -56,6 +56,12 @@ describe('the room a picture is given', () => {
     const tall = (box.maxWidth - 1) / box.aspectRatio;
     expect(tall).toBeLessThanOrEqual(PICTURE_TALLEST);
   });
+
+  it('may stand taller where the player gives it a room’s height, and no wider than it came', () => {
+    expect(pictureBox({ width: 400, height: 400 }, 520).maxWidth).toBe(400);
+    expect(pictureBox({ width: 1200, height: 1200 }, 520).maxWidth).toBe(520);
+    expect(pictureBox({ width: 1200, height: 1200 }).maxWidth).toBe(PICTURE_TALLEST);
+  });
 });
 
 describe('the ground a picture lies on', () => {

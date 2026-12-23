@@ -108,6 +108,7 @@ export function SeasonStep(props: SeasonStepProps) {
         maxLength={FORFEIT_MOST * 2}
         disabled={busy}
         returnKeyType="done"
+        onSubmitEditing={onNext}
       />
     </FlowScreen>
   );

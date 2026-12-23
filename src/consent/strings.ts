@@ -10,6 +10,7 @@
 // offered there (HEALTH_CONNECT_LINE); each phone's words have their own recorded digest.
 
 import aiCompaniesList from './ai-companies.json';
+import { deviceWord } from '../layout/device';
 
 /** The wording's version, as the server knows it (docs/api.md: "2027-03", which added health). */
 export const CONSENT_VERSION = '2027-03';
@@ -74,7 +75,7 @@ export const CONSENT_COPY = Object.freeze({
     lines: Object.freeze([
       'Your email, your group and those numbers, so the table is the same on every phone',
       'Sign-in is handled by Clerk, with your email',
-      'Your phone’s notification address, when you allow notifications: it goes to us and to Expo, then to Apple or Google, to deliver them',
+      `Your ${deviceWord()}’s notification address, when you allow notifications: it goes to us and to Expo, then to Apple or Google, to deliver them`,
       'A report you make. A report on a coach’s private reply also goes to Automatos AI',
     ]),
   }),
@@ -83,7 +84,7 @@ export const CONSENT_COPY = Object.freeze({
   coachesRunBy: 'Auto, Trainer and Chef are AI, run by Automatos AI',
   coachesRead: 'They read what you say to them and your numbers, to answer you.',
   messagesLine: 'Messages you send in Group and to a coach go through Automatos AI.',
-  staysHeading: 'Stays on this phone',
+  staysHeading: `Stays on this ${deviceWord()}`,
   /** "Full detail in the", the link, "." — drawn only when the build has the policy's address. */
   detailBefore: 'Full detail in the',
   privacyPolicy: 'Privacy policy',
@@ -201,7 +202,7 @@ export const SHARED_LINES: AddedLines = Object.freeze({
     'If you share your dinners: the dinners, the shopping list, what you ticked and what you added',
   ]),
   serversKeep: Object.freeze([
-    'A room you trained in, for a day. A group’s dinners, with what was ticked and added, for two weeks after their week. The ticks on a list you keep to yourself stay on this phone',
+    `A room you trained in, for a day. A group’s dinners, with what was ticked and added, for two weeks after their week. The ticks on a list you keep to yourself stay on this ${deviceWord()}`,
   ]),
   coachesRead: Object.freeze([]),
 });

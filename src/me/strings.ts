@@ -1,6 +1,8 @@
 // User-facing copy for Me (C-15), word for word as the frame has it. "What the group sees" is
 // reached from Settings (src/sharing); "What Auto knows about me" is a later story's screen.
 
+import { deviceWord } from '../layout/device';
+
 export const ME_COPY = Object.freeze({
   /** "Tom · January, lads". */
   who: (name: string, group: string) => `${name} · ${group}`,
@@ -19,7 +21,7 @@ export const ME_COPY = Object.freeze({
   notSharing: 'Not sharing',
   settings: 'Settings',
   settingsSummary: 'Appearance, notifications, privacy, sign out',
-  outOfDate: 'Your month as this phone last had it. It updates when you’re back online.',
+  outOfDate: `Your month as this ${deviceWord()} last had it. It updates when you’re back online.`,
 });
 
 /** Me's progress (Your weeks and your bests): the person's own, from the server's history. */
