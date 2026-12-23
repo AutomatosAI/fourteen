@@ -1,7 +1,7 @@
 // "Fourteen is for 18 and over" (US-309): where a person goes when the phone's store says they are
 // under 18, and where every signed-out screen gives way while the phone keeps that mark
 // (app/(auth)/_layout.tsx). No way on, no Back, and no age question. At the next open it reads the
-// store again (use-age.ts); any other answer goes back to the first screen.
+// store again (use-age.ts); only a clear 18 or over goes back to the first screen.
 
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';

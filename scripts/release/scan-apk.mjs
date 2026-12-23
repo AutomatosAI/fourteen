@@ -15,7 +15,7 @@
 // "read it by hand" (resources.arsc is not looked up). 16 KB pages: every 64-bit (base/)lib/*/*.so
 // has every PT_LOAD p_align >= 16384 and, stored in an APK, a data offset that is a multiple of
 // 16384; 32-bit ones are reported only; no 64-bit library fails. secrets: every entry, as latin1
-// and with NULs taken out (UTF-16), for check-no-keys.mjs's shapes plus PEM private keys, a
+// and with NULs taken out (UTF-16), for key-shapes.mjs's shapes plus PEM private keys, a
 // "private_key" field and AWS key ids: the entry and the shape, never the value. A Firebase Web
 // API key (AIza, google-services.json) is info: expected with push, not a secret by Google's docs.
 // build values: the server URL and Clerk publishable key (flags, else EXPO_PUBLIC_SERVER_URL and
@@ -38,7 +38,7 @@ import { pipeline } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 
-import { KEY_SHAPES } from '../check-no-keys.mjs';
+import { KEY_SHAPES } from './key-shapes.mjs';
 
 /** Bytes scanned per window; each window repeats the last OVERLAP bytes of the one before. */
 export const CHUNK_BYTES = 1024 * 1024;
@@ -181,16 +181,16 @@ export async function* entryChunks(file, entry) {
   }
 }
 
-/** Secret shapes: check-no-keys.mjs's own (imported), then the ones only a build can hold. */
+/** Secret shapes: key-shapes.mjs's own (imported), then the ones only a build can hold. */
 export const SECRET_SHAPES = Object.freeze([
-  ...KEY_SHAPES.map(({ kind, shape }) => ({ name: `${kind} key (check-no-keys.mjs)`, shape })),
+  ...KEY_SHAPES.map(({ kind, test }) => ({ name: `${kind} key`, test })),
   {
     name: 'a PEM private key (BEGIN ... PRIVATE KEY)',
     shape:
       /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----(?:\\n|\s)*[0-9A-Za-z+/]{32}/,
   },
   { name: 'a service-account "private_key" field', shape: /"private_key"\s*:\s*"/ },
-  { name: 'an AWS key id (AKIA)', shape: /(?<![0-9A-Z])(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z])/ },
+  { name: 'an AWS key id (AKIA)', shape: /(?:AKIA|ASIA)[0-9A-Z]{16}/ },
 ]);
 /** Expected in a build with push: google-services.json's key, not a secret by Google's docs. */
 export const EXPECTED_SHAPES = Object.freeze([
@@ -198,11 +198,11 @@ export const EXPECTED_SHAPES = Object.freeze([
 ]);
 /** A Clerk publishable key's shape: what the bundle shows when no exact value is given. */
 const PUBLISHABLE_SHAPES = Object.freeze([
-  { name: 'pk_live_ shape', shape: /(?<![0-9A-Za-z])pk_live_[0-9A-Za-z]{16,}/ },
-  { name: 'pk_test_ shape', shape: /(?<![0-9A-Za-z])pk_test_[0-9A-Za-z]{16,}/ },
+  { name: 'pk_live_ shape', shape: /pk_live_[0-9A-Za-z]{16,}/ },
+  { name: 'pk_test_ shape', shape: /pk_test_[0-9A-Za-z]{16,}/ },
 ]);
 
-const shapeProbe = ({ name, shape }) => ({ name, test: (reading) => shape.test(reading) });
+const shapeProbe = ({ name, shape, test = (reading) => shape.test(reading) }) => ({ name, test });
 
 /** The names of the probes that hold in a window, read as latin1 and with its NULs taken out. */
 function probe(window, probes) {

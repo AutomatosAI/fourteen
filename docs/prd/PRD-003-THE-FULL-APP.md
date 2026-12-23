@@ -243,8 +243,8 @@ Rules:
 Fourteen is for people of 18 and over, and it never asks an age. Where the phone's store can say, the app listens: Apple's Declared Age Range (iOS 26 and later) and Google's Play Age Signals.
 
 - It is read once, after "Who it's for" and before sign-up, so before anything about the person is kept.
-- **Under 18:** "Fourteen is for 18 and over", and the app goes no further. It reads again at the next open, in case it was wrong.
-- **18 and over, declined, or no answer:** carry on as today. Not knowing is never treated as a no.
+- **Under 18:** "Fourteen is for 18 and over", and the app goes no further. It reads again at each open, in case it was wrong, and stays stopped until the store says 18 or over: no answer does not lift it.
+- **18 and over, declined, or no answer:** carry on as today. Not knowing is never treated as a no, on a phone the store has not already stopped.
 - The answer stays on the phone, as "under 18" or nothing. It is never sent, not to this server either.
 
 On iOS 26 the system shows its own sheet, and the person can decline. That sheet is Apple's, not a question from the app.
@@ -252,6 +252,7 @@ On iOS 26 the system shows its own sheet, and the person can decline. That sheet
 **How.** `expo-age-range`, the version Expo pins for SDK 54 (`~0.2.1`). On iPhones before iOS 26 it makes up the answer "18", so the app checks the system's version first and counts those as no answer.
 
 - [ ] Under 18, 18 and over, declined, failed, too old a phone and an app not installed from Play each have a test
+- [ ] Once stopped, a declined sheet, a failure and no answer each leave it stopped, and only 18 and over lifts it (test)
 - [ ] No request carries the signal (a test on the request bodies)
 
 ## 6. Part D: loose ends

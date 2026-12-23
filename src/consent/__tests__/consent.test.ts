@@ -7,7 +7,14 @@ import { describe, expect, it } from 'vitest';
 import { API_ERROR_COPY } from '../../api/strings';
 import { fakeServer, refused } from '../../onboarding/__tests__/fake-server';
 import { agree, agreeRefusal, appIsBehind, firstRunVersion, wordingVersion } from '../consent';
-import { healthOffered, moreOffered, needsHealthConsent, needsMoreConsent } from '../health';
+import {
+  healthOffered,
+  moreOffered,
+  needsHealthConsent,
+  needsMoreConsent,
+  needsSharedConsent,
+  sharedOffered,
+} from '../health';
 import { CONSENT_NOTES, CONSENT_VERSION } from '../strings';
 
 async function refusalOf(status: number, code: string) {
@@ -70,6 +77,7 @@ describe('agree', () => {
 
   it('a new person agrees to the whole wording at the start when the server takes it', () => {
     const consent = { agreed: false, version: null, current: '2027-03', photos: false };
+    expect(firstRunVersion({ ...consent, more: false, shared: false })).toBe('2027-06');
     expect(firstRunVersion({ ...consent, more: false })).toBe('2027-05');
     expect(firstRunVersion(consent)).toBe('2027-03');
     expect(firstRunVersion({ ...consent, current: '2027-02' })).toBe('2027-02');
@@ -98,6 +106,13 @@ describe('the health wording (PRD-003 section 8)', () => {
     expect(moreOffered(consent({ more: false }))).toBe(true);
     expect(needsMoreConsent(consent({ more: false }))).toBe(true);
     expect(needsMoreConsent(consent({ more: true }))).toBe(false);
+  });
+
+  it('training together and a group’s dinners are offered by a server that names them, and asked for until agreed', () => {
+    expect(sharedOffered(consent({ more: true }))).toBe(false);
+    expect(sharedOffered(consent({ shared: false }))).toBe(true);
+    expect(needsSharedConsent(consent({ more: true, shared: false }))).toBe(true);
+    expect(needsSharedConsent(consent({ shared: true }))).toBe(false);
   });
 
   it('is asked for until the person agreed to it', () => {

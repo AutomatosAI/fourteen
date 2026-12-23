@@ -10,7 +10,8 @@ Rules for every route under `/v1`:
 - An error is `{ "error": { "code", "message", "requestId" } }`, as `server/README.md` has it. `code` is what the app switches on; `message` is for a log, never shown.
 - A body that is not JSON, does not match its route, or has a field this page does not name is `400 invalid_request`.
 - A path that cannot be decoded (a broken `%`-escape, such as `/j/%ZZ`) is `400 invalid_request`.
-- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to a wording the server still takes (`2027-01`, `2027-02` or `2027-03`). The routes that take a photo ([Photos](#photos)) also need the wording that names photos (`2027-02` or later): `403 photos_consent_required` until then. The two things that carry a health figure ([Share as percent](#share-as-percent), [A coach and your week](#a-coach-and-your-week)) need the wording that names them (`2027-03`): `403 health_consent_required` until then. Steps and distance shared with a group ([Steps and distance shared](#steps-and-distance-shared)) need the wording that names them (`2027-04`): `403 activity_consent_required` until then. What the week ahead adds ([The wording `2027-05`](#the-wording-2027-05)) needs the wording that names it: `403 more_consent_required` until then.
+- Every route but `GET /v1/me`, `POST /v1/consent`, `DELETE /v1/me` and the two push-token routes answers `403 consent_required` until the person has agreed to a wording the server still takes (`2027-01`, `2027-02` or `2027-03`). The routes that take a photo ([Photos](#photos)) also need the wording that names photos (`2027-02` or later): `403 photos_consent_required` until then. The two things that carry a health figure ([Share as percent](#share-as-percent), [A coach and your week](#a-coach-and-your-week)) need the wording that names them (`2027-03`): `403 health_consent_required` until then. Steps and distance shared with a group ([Steps and distance shared](#steps-and-distance-shared)) need the wording that names them (`2027-04`): `403 activity_consent_required` until then. What the week ahead adds ([The wording `2027-05`](#the-wording-2027-05)) needs the wording that names it: `403 more_consent_required` until then. Training together and a group's dinners ([The wording `2027-06`](#the-wording-2027-06)) need theirs: `403 shared_consent_required` until then.
+- A route in `server/route-manifest.json` that this server has not built yet answers `503 not_ready`: the app offers nothing of it.
 - A person may be in several groups. A route about one group takes `?group={groupId}` ([More than one group](#more-than-one-group)).
 - Times are ISO 8601 in UTC. Dates are `YYYY-MM-DD` in the group's time zone.
 - No request carries a weight in kilos (PRD-001 D11). One request carries the percent change, and only while the person shares it ([Share as percent](#share-as-percent)). No request carries a single reading of steps, distance, sleep or resting heart rate: steps and distance go only as one total a week, while the person shares it ([Steps and distance shared](#steps-and-distance-shared)).
@@ -34,7 +35,8 @@ The person for this session, made on their first call.
     "photos": true,
     "health": true,
     "activity": false,
-    "more": false
+    "more": false,
+    "shared": false
   },
   "group": { "id": "…", "name": "Sunday League", "role": "owner" },
   "groups": [{ "id": "…", "name": "Sunday League", "role": "owner", "mark": "…" }],
@@ -48,14 +50,14 @@ The person for this session, made on their first call.
 }
 ```
 
-`displayName` is `null` until set. `consent.agreed` is true only when a wording the server still takes (`2027-01`, `2027-02` or `2027-03`) is on record on the server **and** in Automatos. `consent.photos` is true when a wording that names photos (`2027-02` or later) is on record in both places: a person who agreed only to `2027-01` uses everything as before, and is asked for the new wording before their first photo. `consent.health` is the same for the wording that names the weight percent and the week's averages (`2027-03`): a person without it is asked before either switch is turned on. `consent.activity` is the same for the wording that names steps and distance shared with a group (`2027-04`): a person without it is asked before either of those switches is turned on. `consent.current` stays `2027-03` while `2027-04` only adds to it, so an app that knows `2027-03` and not `2027-04` carries on as before. `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `groups` are the person's current groups, the one joined first first, `[]` when in none; `mark` is opaque and changes when something new shows to the person on that group's timeline, for the dot beside a group with news (the phone keeps the last one it saw). It does not change for what the person did themselves, nor for a check-in, a plan or a challenge done of a member who keeps their check-ins private or has stepped back: the timeline does not show it, so nothing says when they trained. A line a [block](#block) hides does not change it either. `group` is the first of them without its `mark`, `null` when the person is in none: an app older than `groups` reads it as before. `targets` is the person's latest targets (`PUT /v1/me/targets`), the same in every group of theirs, or `null` until set or while in no group. `capabilities.chefPhotos` is the server setting `COACH_PHOTOS` (off unless set): while it is false the app offers no photo to a coach. `capabilities.coaches` are the coaches this server has, in this order: `auto`, `trainer` and `chef` always, `physio` and `sleep` each when its agent is set; the app shows no other. `offer` is the app the [offer card](#the-offer) names, or `null`. `counting` is the person's own "Count me in Fourteen's totals" ([The weekly counts](#the-weekly-counts)), `true` until they turn it off, whichever wording they agreed to. An app older than a field ignores it.
+`displayName` is `null` until set. `consent.agreed` is true only when a wording the server still takes (`2027-01`, `2027-02` or `2027-03`) is on record on the server **and** in Automatos. `consent.photos` is true when a wording that names photos (`2027-02` or later) is on record in both places: a person who agreed only to `2027-01` uses everything as before, and is asked for the new wording before their first photo. `consent.health` is the same for the wording that names the weight percent and the week's averages (`2027-03`): a person without it is asked before either switch is turned on. `consent.activity` is the same for the wording that names steps and distance shared with a group (`2027-04`): a person without it is asked before either of those switches is turned on. `consent.current` stays `2027-03` while `2027-04` only adds to it, so an app that knows `2027-03` and not `2027-04` carries on as before. `consent.more` and `consent.shared` are the same for [the wording `2027-05`](#the-wording-2027-05) and [the wording `2027-06`](#the-wording-2027-06). `consent.version` is the last wording the person agreed to on the server, or `null` before any; `consent.current` is the wording the server asks for now. `groups` are the person's current groups, the one joined first first, `[]` when in none; `mark` is opaque and changes when something new shows to the person on that group's timeline, for the dot beside a group with news (the phone keeps the last one it saw). It does not change for what the person did themselves, nor for a check-in, a plan or a challenge done of a member who keeps their check-ins private or has stepped back: the timeline does not show it, so nothing says when they trained. A line a [block](#block) hides does not change it either. `group` is the first of them without its `mark`, `null` when the person is in none: an app older than `groups` reads it as before. `targets` is the person's latest targets (`PUT /v1/me/targets`), the same in every group of theirs, or `null` until set or while in no group. `capabilities.chefPhotos` is the server setting `COACH_PHOTOS` (off unless set): while it is false the app offers no photo to a coach. `capabilities.coaches` are the coaches this server has, in this order: `auto`, `trainer` and `chef` always, `physio` and `sleep` each when its agent is set; the app shows no other. `offer` is the app the [offer card](#the-offer) names, or `null`. `counting` is the person's own "Count me in Fourteen's totals" ([The weekly counts](#the-weekly-counts)), `true` until they turn it off, whichever wording they agreed to. An app older than a field ignores it.
 
 ### `POST /v1/consent`
 
-Body `{ "version": "2027-03" }`. Records that the person agreed to that wording (`2027-01` and `2027-02` are still taken, from an older app; `2027-04`, which adds steps and distance shared, is taken too): on the server first, then in Automatos (the end user's consent record, with the product's retention). Safe to send twice.
+Body `{ "version": "2027-03" }`. Records that the person agreed to that wording (`2027-01` and `2027-02` are still taken, from an older app; `2027-04`, `2027-05` and `2027-06`, which each add to the one before, are taken too): on the server first, then in Automatos (the end user's consent record, with the product's retention). Safe to send twice.
 
 - `200 { "agreed": true, "version": "2027-01" }` when both are on record.
-- `409 consent_version_stale` when `version` is none of the four: the app shows the wording again. An older app never sends an older version to a new person: it reads `consent.current` (`2027-03`), sees its own wording is behind, and shows "Update the app to carry on" with no Agree. A person who agreed to `2027-01` on it carries on as before (`agreed` stays true), with no photos. `2027-03` only adds to `2027-02`, so a person who agreed to either older one is never stopped. A later agreement never takes an earlier one away: sending an older version after a newer one changes nothing.
+- `409 consent_version_stale` when `version` is none of the six: the app shows the wording again. An older app never sends an older version to a new person: it reads `consent.current` (`2027-03`), sees its own wording is behind, and shows "Update the app to carry on" with no Agree. A person who agreed to `2027-01` on it carries on as before (`agreed` stays true), with no photos. `2027-03` only adds to `2027-02`, so a person who agreed to either older one is never stopped. A later agreement never takes an earlier one away: sending an older version after a newer one changes nothing.
 - `502 automatos_unavailable` when the server's record was kept and Automatos did not take it: the app offers "Try again", and the same call finishes it.
 - `503 automatos_busy` with `Retry-After` while another `POST /v1/consent` of the person is still recording the consent in Automatos: the server's record is kept, and the same call finishes it.
 - `400 invalid_request` when `version` is missing or not a string.
@@ -65,6 +67,12 @@ Body `{ "version": "2027-03" }`. Records that the person agreed to that wording 
 `2027-05` only adds to `2027-04`: the week plan, big nights, Chef's dinners and programmes the server keeps, "Count me in" a league, the goal's figure, "training now" and the weekly marks. `consent.more` is true when it is on record in both places. `consent.current` stays `2027-03`, for an older app. A new person on an app that holds it agrees to it at the start; a person already in is shown its lines once on Today, and again at the first thing that needs it.
 
 These answer `403 more_consent_required` without it: `PUT /v1/week-plan`, `PUT /v1/big-nights/{date}`, `POST /v1/dinners/drafts`, `PUT /v1/dinners/{week}`, `POST /v1/programmes/drafts`, `POST /v1/programmes`, `PUT /v1/me/league-count` with `on: true`, `PUT /v1/me/goal-share`, and `PUT /v1/me/sharing` that turns `tellOnStart` on. Reading, taking back, deleting and turning off never do. A person without it is in no weekly mark and no total.
+
+#### The wording `2027-06`
+
+`2027-06` only adds to `2027-05`: what the group sees of a person who trains together with it or shares their dinners, and how long the server keeps either (PRD-009). `consent.shared` is true when it is on record in both places. `consent.current` stays `2027-03`, for an older app. A new person on an app that holds it agrees to it at the start; a person already in is shown its lines at the first thing that needs it, and nowhere before. `consent.shared` is absent from a server before it, and the app then offers neither thing.
+
+These answer `403 shared_consent_required` without it: `POST /v1/together`, `POST /v1/together/{id}/join`, `PUT /v1/groups/current/dinners/{week}`, `POST /v1/groups/current/dinners/{week}/list` and `PUT /v1/groups/current/dinners/{week}/list/{itemId}`. Reading, starting, progress, leaving, taking off and taking back never do. The pictures of recipes and workouts need no wording: nothing about a person is in them.
 
 ### `PUT /v1/me/counting`
 
@@ -84,13 +92,13 @@ A person is in up to 5 groups at once, and a group holds up to 20 people.
 
 Nothing tells a group's members that a person is in another: no answer, event line, push or word given to a coach names or counts one.
 
-**Which group a route means.** Every route about one group takes `?group={groupId}`: everything under `/v1/groups/current`, and `GET /v1/today`, `GET /v1/boards`, `GET /v1/me/days`, `GET /v1/week-plan`, `POST /v1/week-plan/proposal`, `PUT /v1/big-nights/{date}`, `/v1/me/sharing`, `/v1/me/weight-share`, `/v1/me/notifications` (for `muted`), `POST /v1/pint`, `GET /v1/book`, `/v1/book/{id}/share`, `POST /v1/book/{id}/copy`, `/v1/check-ins/{date}/photo`, everything under `/v1/leagues`, `/v1/me/league-count` and `/v1/me/goal-share`. A value without a group id's shape is `400 invalid_request`; a group the caller is not in now is `404 no_group`, the same as one that does not exist.
+**Which group a route means.** Every route about one group takes `?group={groupId}`: everything under `/v1/groups/current`, and `GET /v1/today`, `GET /v1/boards`, `GET /v1/me/days`, `GET /v1/week-plan`, `POST /v1/week-plan/proposal`, `PUT /v1/big-nights/{date}`, `/v1/me/sharing`, `/v1/me/weight-share`, `/v1/me/notifications` (for `muted`), `POST /v1/pint`, `GET /v1/book`, `/v1/book/{id}/share`, `POST /v1/book/{id}/copy`, `/v1/check-ins/{date}/photo`, everything under `/v1/leagues`, `/v1/me/league-count`, `/v1/me/goal-share`, `POST /v1/together` and `GET /v1/together/current`. A room's other routes name the room, and with it its group: a `?group=` is not read. A value without a group id's shape is `400 invalid_request`; a group the caller is not in now is `404 no_group`, the same as one that does not exist.
 
 With no `group`: for a person in one group, that one. For a person in several, a `GET` answers for the one they joined first, and any other method is `400 group_needed`: the server never guesses which group a write is for. In none: `404 no_group`.
 
 **What goes to every group.** One session, one dry answer, one set of targets, one plan, one week plan. `POST /v1/check-ins`, `DELETE /v1/check-ins/{date}`, `PUT /v1/dry-days/{date}`, `PUT /v1/plans/{date}`, `DELETE /v1/plans/{date}`, `PUT /v1/week-plan`, `DELETE /v1/week-plan/days/{date}` and `PUT /v1/me/targets` are kept in each of the person's groups, in one transaction. Each group judges the day on its own clock and season by its own rules ([The season's days](#the-seasons-days)), and one that does not take it is passed over. The answer is that of the group `?group=` names (the one joined first with none named) when it took the write, else of the first that did. It is a refusal only when no group took it: the named group's own. Taking something back takes it back wherever the day is open.
 
-**What belongs to one group.** Its season, targets bars, boards, crown, challenge, forfeit, chat, round-up and banter level; its league and its goal; and the person's sharing switches, Step back, shared percent, "Count me in", figure in the goal and mute in it. A photo on a check-in goes to one group, and so does a pint press told to a group, and a big night ([Big nights](#big-nights)).
+**What belongs to one group.** Its season, targets bars, boards, crown, challenge, forfeit, chat, round-up and banter level; its league and its goal; and the person's sharing switches, Step back, shared percent, "Count me in", figure in the goal and mute in it. A photo on a check-in goes to one group, and so does a pint press told to a group, a big night ([Big nights](#big-nights)), a room to train in ([Train together](#train-together)) and a week's dinners shared ([A group's dinners](#a-groups-dinners)).
 
 **Joining another group** copies the person's targets into it. Nothing else comes along: no past check-in, dry answer, plan, week plan or big night. Their days in it start the day they join, as for anyone.
 
@@ -339,7 +347,17 @@ Everything the Today place shows, worked out by the server.
     "tomorrow": []
   },
   "trainingNow": [{ "memberId": "…", "displayName": "Bob", "you": false }],
-  "bigNight": null
+  "bigNight": null,
+  "together": {
+    "id": "…",
+    "by": { "memberId": "…", "displayName": "Tom", "you": false },
+    "title": "Full body 20",
+    "state": "waiting"
+  },
+  "dinnerTonight": {
+    "title": "Chicken and chickpea tray bake",
+    "by": { "memberId": "…", "displayName": "Sam", "you": false }
+  }
 }
 ```
 
@@ -362,6 +380,9 @@ Everything the Today place shows, worked out by the server.
 - `plans` is who is in today and tomorrow on the group's clock, in the order the plans were made ([Plans](#plans)).
 - `trainingNow` is who else in this group started a workout in the last 90 minutes, the earliest start first, `[]` for nobody ([Training now](#training-now)).
 - `bigNight` is `{ "kind" }` when the person told a group about a night that is today, whichever of their groups they told, else `null` ([Big nights](#big-nights)). Only the person's own; another member's is its line in the chat. A night kept on the phone ("Just me") is not here: the server never has it.
+- `together` is the group's room, `waiting` or `going`, that the person is in and has not finished, stopped or left, else the newest one they could join now, else `null` ([Train together](#train-together)). `by` is as the room has it. `null` for a room opened by someone either of the two blocked.
+- `dinnerTonight` is tonight's dinner on the group's clock, by its recipe's `title`, when the group has dinners for this week and they have one for today ([A group's dinners](#a-groups-dinners)); `by` is who shared them. Else `null`, and `null` when either of the two blocked the other.
+- `week.days[].source` is where that day's session came from, as its check-in has it: `health`, `manual`, or `null` with no session. An older app ignores all three.
 
 ### `GET /v1/me/days?from=2027-01-01&to=2027-01-31`
 
@@ -655,32 +676,34 @@ When nothing has been posted in the room since `after`, the server answers from 
 
 **An event line:** `{ "kind": "event", "id": "…", "type": "check_in", "data": {}, "createdAt": "…" }`. The app owns every event line's words; the server sends data only. A `member` in `data` is `{ "memberId", "displayName", "you" }`, named as the server holds the name now (a member who has left keeps their last one).
 
-| `type`           | `data`                                                                             | Written when                                                                                                                                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check_in`       | `{ "member", "type": "run", "minutes": 42, "source": "health", "photo": null }`    | A person's day gets its check-in. A check-in that takes another's place changes the line, and taking the check-in back removes it. `photo` is the check-in's picture (`{ "id", "alt", "width", "height" }`) or `null` |
-| `photo`          | `{ "member", "photo": { "id", "alt", "width", "height" }, "caption": "Legs day" }` | A person posts a photo to the chat ([Photos](#photos)); `caption` may be `null`. Deleting the photo takes the line back                                                                                               |
-| `pint`           | `{ "member" }`                                                                     | A press of the pint button with `"tell": "group"`, at most once a member in 30 minutes                                                                                                                                |
-| `joined`         | `{ "member" }`                                                                     | A person joins by invite                                                                                                                                                                                              |
-| `left`           | `{ "member" }`                                                                     | A person leaves, or the owner removes them ([Leaving a group](#leaving-a-group))                                                                                                                                      |
-| `crown`          | `{ "week": 2, "holders": ["member"] }`                                             | A week becomes final (Monday at noon) and gives a crown                                                                                                                                                               |
-| `round_up`       | the week's table ([The Sunday round-up](#the-sunday-round-up))                     | Sunday at 19:00, or the season's last day at 19:00                                                                                                                                                                    |
-| `book`           | `{ "member", "kind": "workout", "title", "itemId" }`                               | A member shares a workout or a recipe with the group ([The book](#the-book)). Taken back when it is taken out of the book                                                                                             |
-| `plan`           | `{ "member", "date", "part": "evening", "type": "run" }`                           | A member's plan for a day ([Plans](#plans)): one a member a day, changed in place, taken back with the plan                                                                                                           |
-| `challenge_set`  | `{ "kind" }`                                                                       | The week's challenge is set ([The week's challenge](#the-weeks-challenge)); changed in place by the owner's swap                                                                                                      |
-| `challenge_done` | `{ "member" \| null, "kind" }`                                                     | A member does the week's challenge (`member` `null`: the group did `everyone_trains`). Taken back when a check-in taken back undoes it                                                                                |
-| `week_planned`   | `{ "member", "week": "2027-01-18" }`                                               | A member keeps a week plan ([The week plan](#the-week-plan)), `week` its Monday: one a member a week, never how many days. Left as it is by later changes; taken back once no day of that week is left                |
-| `big_night`      | `{ "member", "date", "kind": "wedding" }`                                          | A member tells this group about a big night ([Big nights](#big-nights)). Changed in place; taken back with the night, and gone two days after `date`                                                                  |
-| `league`         | `{ "league": "Office Cup", "team": "Lisbon Runners" }`                             | A group joins the league, its first team included: in every team's timeline ([Leagues](#leagues)). Taken back in the others' when the league's owner takes that team out                                              |
-| `league_crown`   | `{ "week": "2027-01-04", "teams": ["Lisbon Runners"] }`                            | A league week becomes final and gives a crown: in every team's timeline, a tie naming each                                                                                                                            |
-| `goal_set`       | `{ "title": "Porto trip" }`                                                        | The owner names the season's goal, or gives it another name ([The group's goal](#the-groups-goal)). Never an amount                                                                                                   |
-| `goal_reached`   | `{ "title": "Porto trip" }`                                                        | The total first reaches the goal's figure. Never an amount                                                                                                                                                            |
-| `season`         | `{ "startsOn": "2027-01-01", "endsOn": "2027-01-31" }`                             | A season the owner added begins (its first day on the group's clock), once a season; never for the season a group started with                                                                                        |
+| `type`           | `data`                                                                             | Written when                                                                                                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_in`       | `{ "member", "type": "run", "minutes": 42, "source": "health", "photo": null }`    | A person's day gets its check-in. A check-in that takes another's place changes the line, and taking the check-in back removes it. `photo` is the check-in's picture (`{ "id", "alt", "width", "height" }`) or `null`     |
+| `photo`          | `{ "member", "photo": { "id", "alt", "width", "height" }, "caption": "Legs day" }` | A person posts a photo to the chat ([Photos](#photos)); `caption` may be `null`. Deleting the photo takes the line back                                                                                                   |
+| `pint`           | `{ "member" }`                                                                     | A press of the pint button with `"tell": "group"`, at most once a member in 30 minutes                                                                                                                                    |
+| `joined`         | `{ "member" }`                                                                     | A person joins by invite                                                                                                                                                                                                  |
+| `left`           | `{ "member" }`                                                                     | A person leaves, or the owner removes them ([Leaving a group](#leaving-a-group))                                                                                                                                          |
+| `crown`          | `{ "week": 2, "holders": ["member"] }`                                             | A week becomes final (Monday at noon) and gives a crown                                                                                                                                                                   |
+| `round_up`       | the week's table ([The Sunday round-up](#the-sunday-round-up))                     | Sunday at 19:00, or the season's last day at 19:00                                                                                                                                                                        |
+| `book`           | `{ "member", "kind": "workout", "title", "itemId" }`                               | A member shares a workout or a recipe with the group ([The book](#the-book)). Taken back when it is taken out of the book                                                                                                 |
+| `plan`           | `{ "member", "date", "part": "evening", "type": "run" }`                           | A member's plan for a day ([Plans](#plans)): one a member a day, changed in place, taken back with the plan                                                                                                               |
+| `challenge_set`  | `{ "kind" }`                                                                       | The week's challenge is set ([The week's challenge](#the-weeks-challenge)); changed in place by the owner's swap                                                                                                          |
+| `challenge_done` | `{ "member" \| null, "kind" }`                                                     | A member does the week's challenge (`member` `null`: the group did `everyone_trains`). Taken back when a check-in taken back undoes it                                                                                    |
+| `week_planned`   | `{ "member", "week": "2027-01-18" }`                                               | A member keeps a week plan ([The week plan](#the-week-plan)), `week` its Monday: one a member a week, never how many days. Left as it is by later changes; taken back once no day of that week is left                    |
+| `big_night`      | `{ "member", "date", "kind": "wedding" }`                                          | A member tells this group about a big night ([Big nights](#big-nights)). Changed in place; taken back with the night, and gone two days after `date`                                                                      |
+| `league`         | `{ "league": "Office Cup", "team": "Lisbon Runners" }`                             | A group joins the league, its first team included: in every team's timeline ([Leagues](#leagues)). Taken back in the others' when the league's owner takes that team out                                                  |
+| `league_crown`   | `{ "week": "2027-01-04", "teams": ["Lisbon Runners"] }`                            | A league week becomes final and gives a crown: in every team's timeline, a tie naming each                                                                                                                                |
+| `goal_set`       | `{ "title": "Porto trip" }`                                                        | The owner names the season's goal, or gives it another name ([The group's goal](#the-groups-goal)). Never an amount                                                                                                       |
+| `goal_reached`   | `{ "title": "Porto trip" }`                                                        | The total first reaches the goal's figure. Never an amount                                                                                                                                                                |
+| `together`       | `{ "title": "Full body 20", "people": ["member"] }`                                | A room ends with two or more who finished ([Train together](#train-together)), once a room: who finished, in the order they did. Never who stopped, a minute or who opened it. It stays when one of them leaves the group |
+| `dinners_shared` | `{ "member", "week": "2027-02-01" }`                                               | A member shares a week's dinners ([A group's dinners](#a-groups-dinners)), `week` its Monday: one a group a week, always the name of whoever's they are; taken back when they go                                          |
+| `season`         | `{ "startsOn": "2027-01-01", "endsOn": "2027-01-31" }`                             | A season the owner added begins (its first day on the group's clock), once a season; never for the season a group started with                                                                                            |
 
-No event line holds a weight, a place, a route or a heart rate. No event line, photo or caption is ever given to a coach. An app older than the `photo` type drops the line (it reads only the types it knows), and ignores `photo` on a check-in.
+No event line holds a weight, a place, a route or a heart rate. No event line, photo or caption is ever given to a coach, and neither is anything of a room or of a group's dinners. An app older than the `photo` type drops the line (it reads only the types it knows), and ignores `photo` on a check-in.
 
-A line about a friend (`check_in`, `plan`, `book`, `week_planned`, `big_night`, and `challenge_done` with a `member`) also carries `"cheers": { "count", "you", "by": [member] }` ([Cheers](#cheers)). An old app drops a line of a type it does not know and reads the fields it knows of the rest.
+A line about a friend (`check_in`, `plan`, `book`, `week_planned`, `big_night`, and `challenge_done` with a `member`) also carries `"cheers": { "count", "you", "by": [member] }` ([Cheers](#cheers)). A `together` and a `dinners_shared` line take no cheers. An old app drops a line of a type it does not know and reads the fields it knows of the rest.
 
-What each reader sees is worked out per reader, after the page's cursors (`server/src/chat/visible.ts`): another member's check-in lines while that member shares check-ins ([What the group sees](#what-the-group-sees)), and nothing of a person the reader blocked ([Block](#block)). A `book`, `plan`, `challenge_done`, `week_planned` or `big_night` line is not shown between two people when either blocked the other, and a `plan`, `challenge_done` or `week_planned` line of another member follows their `checkIns` switch as a check-in line does. So a page can hold fewer than `limit` items while `more` is true; the cursors still move on. When a member switches `checkIns` off or on, their check-in lines come in the next poll: in `gone` for the others while off, as items again when on. A block or an unblock changes what the newest page and older pages show; the app reads the newest page again after either.
+What each reader sees is worked out per reader, after the page's cursors (`server/src/chat/visible.ts`): another member's check-in lines while that member shares check-ins ([What the group sees](#what-the-group-sees)), and nothing of a person the reader blocked ([Block](#block)). A `book`, `plan`, `challenge_done`, `week_planned`, `big_night` or `dinners_shared` line is not shown between two people when either blocked the other, a `together` line names to each reader only those they may see (no block between the two, and nobody else who keeps `checkIns` private) and is not shown with fewer than two of them, nor when its workout is someone's a block keeps from the reader, and a `plan`, `challenge_done` or `week_planned` line of another member follows their `checkIns` switch as a check-in line does. So a page can hold fewer than `limit` items while `more` is true; the cursors still move on. When a member switches `checkIns` off or on, their check-in lines come in the next poll: in `gone` for the others while off, as items again when on. A block or an unblock changes what the newest page and older pages show; the app reads the newest page again after either.
 
 ### `GET /v1/groups/current/chat/live`
 
@@ -688,7 +711,7 @@ While the chat is on screen the app holds this open, and reads the timeline (`?a
 
 `200` with `Content-Type: text/event-stream` and `Cache-Control: no-cache`, then:
 
-- `event: changed` with `data: {}`: something on the timeline changed (a message, a line, a cheer, a photo, anything taken back). Nothing is said of a check-in, a plan or a challenge done of a member who keeps their check-ins private or has stepped back, since the timeline does not show it. One is sent on opening. Several changes close together may be one.
+- `event: changed` with `data: {}`: something on the timeline changed (a message, a line, a cheer, a photo, anything taken back), or something in [the group's dinners](#a-groups-dinners). Nothing is said of a check-in, a plan or a challenge done of a member who keeps their check-ins private or has stepped back, since the timeline does not show it. One is sent on opening. Several changes close together may be one.
 - `event: answering` with `data: {"coach":"chef","on":true}`, and `"on":false` when its reply has ended, however it ended. On opening, one for each coach answering now. The app shows "Chef is answering…" until it ends or 3 minutes pass.
 - `: keep` every 20 seconds.
 
@@ -921,7 +944,7 @@ What can I cook from this?: Chef drafts a recipe from the person's own photo of 
 
 ## The book
 
-An item: `{ "id", "content": <workout or recipe>, "by": "trainer" | "chef" | "app" | null, "shared": true, "addedBy": member | null, "createdAt" }`. `addedBy` is the member who shared it, while it is shared.
+An item: `{ "id", "content": <workout or recipe>, "by": "trainer" | "chef" | "app" | null, "shared": true, "addedBy": member | null, "createdAt" }`. `addedBy` is the member who shared it, while it is shared. It also carries `"picture"`, an object or `null`: [a recipe's](#a-recipes-picture) when the item's content is the same as one of the library's, [a workout's](#a-workouts-picture) for any workout. An older app ignores it.
 
 - `GET /v1/book` → `{ "mine": [item], "group": [item] }`. `mine` newest first; `group` the items current members shared, latest shared first, less those of a person the caller blocked or who blocked the caller. `group` is `[]` with no group.
 - `POST /v1/book` `{ "content", "by" }` → `201 { "item" }`. At most 100 a person: `409 book_full`.
@@ -950,7 +973,14 @@ Recipes and workouts written once for everyone (PRD-007): Chef's recipes and Tra
       "minutes": 30,
       "serves": 4,
       "course": "lunch",
-      "figure": { "kcal": 390, "protein": 19 }
+      "figure": { "kcal": 390, "protein": 19 },
+      "picture": {
+        "id": "0123456789abcdef0123456789abcdef",
+        "small": "fedcba9876543210fedcba9876543210",
+        "alt": "A bowl of red lentil and carrot soup",
+        "width": 1200,
+        "height": 675
+      }
     }
   ],
   "workouts": [
@@ -961,7 +991,8 @@ Recipes and workouts written once for everyone (PRD-007): Chef's recipes and Tra
       "minutes": 15,
       "kit": "none",
       "focus": "mobility",
-      "checkIn": "yoga"
+      "checkIn": "yoga",
+      "picture": { "id": "…", "width": 400, "height": 300, "move": "Cat cow" }
     }
   ]
 }
@@ -972,16 +1003,37 @@ Recipes and workouts written once for everyone (PRD-007): Chef's recipes and Tra
 - `by` is `"chef"`, `"trainer"` or `"app"` (it came with the app), never `null`. A coach's carries the AI caption in the app.
 - `course` is `breakfast`, `lunch`, `dinner`, `snack` or `drink`. `kit` and `focus` are the words a [workout's draft](#post-v1workoutsdrafts-post-v1recipesdrafts) is asked for in. `checkIn` is the check-in `type` its finish offers first.
 - `figure` is calories and protein a portion, by the sum of [A recipe's figure](#a-recipes-figure) and from the same values, however long ago the server read them. It is `null` when one of the recipe's foods has no value kept, and always while the server has no catalogue set. The server reads the library's foods ahead of time, so this never waits on the catalogue.
+- `picture` is [a recipe's](#a-recipes-picture) or [a workout's](#a-workouts-picture), or `null`.
 
 ### `GET /v1/book/library/{id}`
 
-`200 { "item": { "id", "by", "content": <workout or recipe>, "checkIn" } }`: one of them whole, `content` in [the book's shape](#workouts-recipes-and-the-book), `checkIn` `null` for a recipe. `404 item_not_found` for any other `{id}`, whatever its shape.
+`200 { "item": { "id", "by", "content": <workout or recipe>, "checkIn", "picture" } }`: one of them whole, `content` in [the book's shape](#workouts-recipes-and-the-book), `checkIn` `null` for a recipe, `picture` the same as its row's. `404 item_not_found` for any other `{id}`, whatever its shape.
 
 Keeping one is [`POST /v1/book`](#the-book) with its `content` and its `by`; reporting one is [`POST /v1/reports`](#report).
 
+### A recipe's picture
+
+`{ "id", "small", "alt", "width", "height" }` or `null` (PRD-009 US-901). The same wherever a recipe has one: a row of the library, an item of it, and an item in the book whose content is the same as a library recipe's (compared as `by` is, above; any edit and it has none). The library's pictures were made by a model, and the app says so where one is seen.
+
+- `id` is the large picture, `width` by `height` (1200 by 675), for the recipe's page. `small` is a square one of 240 by 240 for a row. Each is the first 32 hex digits, in lower case, of the SHA-256 of the picture's bytes, so a changed picture has another `id`.
+- `alt` is what it shows, 1 to 200 characters, for a person who does not see it.
+- `null` when there is none, and the app draws a plate.
+
+### `GET /v1/book/library/pictures/{id}`
+
+The picture an `id` or a `small` names: `200` with `Content-Type: image/jpeg` (at most 150 KB for a large one, 15 KB for a small one), `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'` and `Cache-Control: private, max-age=31536000, immutable`. It may be kept, unlike [a photo](#get-v1photosid), because it is about no person and an `id` is the same bytes for good. Any signed-in person who has agreed to the wording may read it; no group is needed. `404 picture_not_found` for any other `{id}`, whatever its shape.
+
+It has a limit of its own, in place of the one on every route: 120 at once a person, one back every quarter of a second, then `429 limit_reached` with `Retry-After`. A list of the library's recipes asks for a small picture each, and that uses up nothing the person's other calls need.
+
+### A workout's picture
+
+`{ "id", "width", "height", "move" }` or `null` (PRD-009 US-902): the picture of the first move of the main part that has one, by what [`POST /v1/moves/lookup`](#post-v1moveslookup) answers for the move's name, so a row needs no request of its own. `move` is that move's name as the workout has it. It is read with [`GET /v1/moves/pictures/{id}`](#get-v1movespicturesid). Its credit is where the move's is, a tap away.
+
+Three exercises are passed over, as their pictures carry another owner's mark: wger's 984, 1230 and 1231. The next move that has a picture is used.
+
 ## Chef's dinners
 
-A week's dinners and one shopping list for them (PRD-004). They are the person's own: no group is needed, no group sees them, and nothing about them is in the chat, a push or what a coach is told. A dinner reaches a group only when the person saves its recipe to their book and shares it there.
+A week's dinners and one shopping list for them (PRD-004). They are the person's own: no group is needed, and no group sees them, nor is anything about them in the chat, a push or what a coach is told, until the person shares the week ([A group's dinners](#a-groups-dinners)): that is a copy, and this stays theirs. One dinner reaches a group when the person saves its recipe to their book and shares it there.
 
 ```json
 {
@@ -997,7 +1049,7 @@ A week's dinners and one shopping list for them (PRD-004). They are the person's
 - `nights` 1 to 7, `day` one of `mon` `tue` `wed` `thu` `fri` `sat` `sun`, in week order, each at most once. The date is the week's Monday and the day: no date is in the content.
 - `recipe` is a whole recipe in [the book's shape](#workouts-recipes-and-the-book), with its limits (its 16,384 bytes too) and its word rules, so each one can be kept with `POST /v1/book`. Kept so it has `by` `null`: Chef's receipt is for the dinners, not for one recipe out of them.
 - `leftoversFrom` is `null` or the `day` of an earlier night in `nights`. A chain is allowed (`wed` from `tue`, `tue` from `mon`).
-- `shopping` 1 to 9 aisles, `aisle` one of `veg_and_fruit`, `meat_and_fish`, `dairy_and_eggs`, `bakery`, `tins_and_jars`, `dry_goods`, `frozen`, `herbs_and_spices`, `other`, each at most once, in any order; 1 to 60 items in all, at least one an aisle; `item` 1 to 60, `amount` `null` or 1 to 30. Nothing says whether an item is ticked: the ticks are the phone's.
+- `shopping` 1 to 9 aisles, `aisle` one of `veg_and_fruit`, `meat_and_fish`, `dairy_and_eggs`, `bakery`, `tins_and_jars`, `dry_goods`, `frozen`, `herbs_and_spices`, `other`, each at most once, in any order; 1 to 60 items in all, at least one an aisle; `item` 1 to 60, `amount` `null` or 1 to 30. Nothing says whether an item is ticked: the ticks on a person's own list are the phone's.
 - At most 49,152 bytes as stored.
 
 **The week.** `week` and `{week}` are a Monday (`YYYY-MM-DD`); anything else is `400 invalid_request`. A draft and a `PUT` take this week's or the next one's only (else `400 invalid_request`), read on the clock of the group `?group=` names, or of the one joined first with none named, or UTC for a person in no group. `?group=` is optional here, for a write too, and a group the person is not in is `404 no_group`. It only picks the clock.
@@ -1018,6 +1070,90 @@ A week's dinners and one shopping list for them (PRD-004). They are the person's
 - `GET` → `200 { "content", "by" }`, or `404 not_found` with none kept.
 - `DELETE` → `204`, also with none kept.
 - They are deleted 14 days after the week's Sunday, and on delete all. Leaving a group leaves them.
+
+## A group's dinners
+
+A member shares their kept week of [dinners](#chefs-dinners) with a group, and the group ticks and adds to one shopping list (PRD-009 US-904). One a week for each group. What the group gets is a copy: the person's own week stays theirs, and a change to it, or its deletion, changes nothing here until it is shared again. What they told Chef they had or avoid is not in it.
+
+`{week}` is a Monday (`YYYY-MM-DD`), else `400 invalid_request`. `{itemId}` is a UUID, else `400 invalid_request`. Every route takes `?group=` ([More than one group](#more-than-one-group)).
+
+The answer of the first two:
+
+```json
+{
+  "id": "…",
+  "week": "2027-02-01",
+  "by": { "memberId": "…", "displayName": "Sam", "you": false },
+  "writer": "chef",
+  "content": { "kind": "dinners", "nights": [], "shopping": [] },
+  "list": [
+    {
+      "id": "…",
+      "aisle": "veg_and_fruit",
+      "item": "red onions",
+      "amount": "2",
+      "ticked": {
+        "member": { "memberId": "…", "displayName": "Tom", "you": false },
+        "at": "2027-02-01T17:20:11.000Z"
+      },
+      "changedAt": "2027-02-01T17:20:11.000Z",
+      "addedBy": null
+    }
+  ]
+}
+```
+
+- `id` is what a [report](#report) names. `writer` is `"chef"` or `null`, as the person's own `by` was when they shared.
+- `content` is the dinners as they were shared, in [their own shape](#chefs-dinners).
+- `list` is the one list: `content.shopping`, a line each, and what people added. In the order of the aisles above, and in an aisle the dinners' own lines first, then what was added, earliest first. The app draws the list from here, never from `content.shopping`.
+- `ticked` is `null`, or who ticked it and when. `member` is `null` when that person has left, or when either of the two blocked the other: the tick stays, with no name. A line ticked again keeps the first person's name with the later time, so `at` is not always when that person ticked it.
+- `changedAt` is when the line was last ticked or unticked, as the tick below gave it, and `null` while nobody has. It is there when `ticked` is `null` too: a phone stamps its own tick after it, or one whose clock is behind another's would have its tick ignored. An older app ignores it, and an app works with a server that does not send it.
+- `addedBy` is who added it, `null` for one of the dinners' own. What someone the reader blocked, or who blocked the reader, added is not in the list they read.
+- When the caller and the one who shared are apart by a block, the week reads as not there: `404 not_found`, from every route here but the `PUT` that shares.
+
+### `PUT /v1/groups/current/dinners/{week}`
+
+`{ "replace": false }` → `200`, the answer above. No dinners are in the body: the server reads the caller's own kept week ([`PUT /v1/dinners/{week}`](#put-v1dinnersweek-get-v1dinnersweek-delete-v1dinnersweek)). `403 shared_consent_required`.
+
+- `week` is this week's or the next one's on the group's clock, else `400 invalid_request`. `404 not_found` when the caller keeps no dinners for it.
+- `409 already_shared` with `"replace": false` when the group has dinners for that week, the caller's own among them. The app reads them to say whose they are, and asks. When that read is `404 not_found`, the two are apart by a block: the app says only that the group has dinners for that week already.
+- `"replace": true` takes their place: for the one who shared them or the group's owner, else `403 not_yours`. With none there it only shares. `by` is then the caller. What people added stays, with its ticks. A line of the new list with the same aisle, `item` and `amount` as one before keeps its `id` and its tick; the other lines of the old list go.
+- Sharing puts a `dinners_shared` line on the timeline, one a week a group. When another person's dinners take the place of the first one's, the first one's line is taken back (a poll lists it in `gone`) and one is written in the new sharer's name: the line and the week always agree on who shared, who may see it and with whom it goes. A replace by the same person writes none. Nothing is pushed.
+
+### `GET /v1/groups/current/dinners/{week}`
+
+`200`, the answer above, or `404 not_found` with none.
+
+### `DELETE /v1/groups/current/dinners/{week}`
+
+`204`, also with none there. For the one who shared them or the owner, else `403 not_yours`. The list goes with them, and the line is taken back.
+
+### `POST /v1/groups/current/dinners/{week}/list`
+
+`{ "aisle": "other", "item": "Dishwasher tablets", "amount": null }` → `201 { "item": <a line of the list> }`. Any member. `403 shared_consent_required`; `404 not_found` with no dinners there.
+
+- `aisle` is one of the dinners' own; `item` 1 to 60 and `amount` `null`, left out, or 1 to 30, by the word rules of [the book](#workouts-recipes-and-the-book), else `400 invalid_request`.
+- At most 40 things added are on a week's list at once: `409 list_full`. The same words twice are two lines.
+
+### `PUT /v1/groups/current/dinners/{week}/list/{itemId}`
+
+`{ "ticked": true, "at": "2027-02-01T17:20:11.000Z" }` → `200 { "item": <the line> }`, as it is then. Any member. `403 shared_consent_required`; `404 not_found` with no dinners there; `404 item_not_found` for a line that is not on the list, or not for this reader.
+
+- `at` is when the phone made the tick, so one made with no signal can be sent later. The latest `at` wins: an earlier one changes nothing, and the answer shows what stands. One later than the server's clock is taken as now.
+- Ticking a line that is ticked already keeps the first person's name: two people at once leave it ticked, once.
+- It does not count toward the limit on writes: a phone back from a shop sends a list's worth together.
+
+### `DELETE /v1/groups/current/dinners/{week}/list/{itemId}`
+
+`204`, also when it is not there. Something added is taken off by the one who added it, the one who shared the dinners or the owner; anyone else is `403 not_yours`. One of the dinners' own lines is never taken off: `403 not_yours` for everyone.
+
+**On other phones.** Every change here sends `changed` on [the chat's stream](#get-v1groupscurrentchatlive): the list on screen listens to it and reads the week again. With no stream it reads every 5 seconds while it is on screen.
+
+**Pictures.** The dinners carry none: the app draws a dinner's page, here and in the person's own week, with the plate it draws for [a recipe that has no picture](#a-recipes-picture).
+
+**Today.** `GET /v1/today` has tonight's in `dinnerTonight`.
+
+**How long.** A group's dinners go, with their list, 14 days after the week's Sunday; when the one who shared them leaves, is removed or deletes everything; and when they are taken back. What a person added goes when they do; what they ticked stays ticked, with no name.
 
 ## Programmes
 
@@ -1101,7 +1237,7 @@ The line carries `"cheers": { "count", "you", "by": [member] }`, oldest cheer fi
 
 ### `POST /v1/training-now`
 
-The person has started the player. No body (an empty object is taken; anything in it is `400 invalid_request`), and no group: a `?group=` is not read. `204` always, whoever was told, so the app shows nothing and waits for nothing: in no group, with the switch off in every one, or offline a moment before, the workout is the same.
+The person has started the player. No body (an empty object is taken; anything in it is `400 invalid_request`), and no group: a `?group=` is not read. `204` always, whoever was told, so the app shows nothing and waits for nothing: in no group, with the switch off in every one, or offline a moment before, the workout is the same. The app does not send it for a workout done in a room ([Train together](#train-together)): opening the room told the group.
 
 It is told in each of the person's groups where they turned `tellOnStart` on and share `checkIns` ([What the group sees](#what-the-group-sees)), and have not stepped back. There:
 
@@ -1110,6 +1246,104 @@ It is told in each of the person's groups where they turned `tellOnStart` on and
 - There is no line on the timeline, and nothing says when the person started or what they are doing.
 
 Turning `tellOnStart` or `checkIns` off, stepping back, leaving and deleting everything take the person out of `trainingNow` at once. The server keeps a start for 2 hours, then deletes it. Finishing or stopping the workout sends nothing: the 90 minutes are the end of it.
+
+## Train together
+
+Several people of one group do the same workout from the same moment, and see how far the others are (PRD-009 US-903). One opens a **room** with a workout; the others join it; the one who opened it starts everyone. A room is one group's. Joining is agreeing to be seen in it: the others in the group read that the person joined, the move they are on and when they finish. Nothing else of a workout is sent: no kilo, no heart rate, no skipped move.
+
+`together`, a room as every route here answers one:
+
+```json
+{
+  "id": "…",
+  "state": "going",
+  "by": { "memberId": "…", "displayName": "Tom", "you": false },
+  "writer": "trainer",
+  "checkIn": "strength",
+  "content": { "kind": "workout", "title": "Full body 20" },
+  "startsAt": "2027-02-01T18:03:05.000Z",
+  "now": "2027-02-01T18:12:00.000Z",
+  "people": [
+    {
+      "member": { "memberId": "…", "displayName": "Tom", "you": false },
+      "state": "going",
+      "step": 6,
+      "steps": 14,
+      "minutes": null
+    }
+  ]
+}
+```
+
+- `state`: `waiting` (nobody has started it), `going` (from the moment the start is asked for, the five seconds of the countdown included) or `over`.
+- `by` is who may start it: the one who opened it. If they leave the room, leave the group or delete everything, whoever of those left joined earliest takes their place. `null` only when nobody can be named to this reader.
+- `writer` is `"trainer"`, `"chef"`, `"app"` or `null`, as [the book's](#the-book) `by`: a coach's words carry the AI caption. It is the workout's writer, never who opened the room.
+- `checkIn` is the check-in `type` its finish offers first, for a library workout; `null` for any other.
+- `content` is the whole workout, in [the book's shape](#workouts-recipes-and-the-book), as the server read it when the room was opened: a later change to it, or its going, does not change the room. A programme's session is as Trainer wrote it, with no step-up: how far a person has stepped up is on their phone.
+- `startsAt` is `null` while `waiting`, and the moment everyone begins after that. `now` is the server's clock as it answered: a phone counts from the two of them, never from its own clock.
+- `people`, in the order they joined, less anyone the caller blocked or who blocked them. `state`: `in` (joined, not begun), `going`, `paused`, `done` or `stopped`. `steps` is the moves in the workout with rounds counted (the sum of each part's `rounds` times its `moves`, 360 at most), the same for everyone. `step` is the move they are on, from 1, or 0 before the first; a rest belongs to the move before it. `minutes` is the whole minutes from when they began to `done`, less any time paused, as the server counts them; `null` for anyone who is not `done`.
+
+**When a room closes.** One nobody started closes after 15 minutes. A started one is over when everyone in it is `done` or `stopped` and ten minutes have passed since `startsAt`, or 3 hours after `startsAt`, whatever anyone says. A room with nobody left in it is over at once. The server deletes a room a day after it is over, and everyone's progress in it with it.
+
+**One at a time.** A person is held to one room at a time, across all their groups: the one they are in that is not over, and that they have not finished, stopped or left. Someone who has finished or stopped may open or join another, and until they do, the one they were in is still [the room they are answered](#get-v1togethercurrent).
+
+**Refusals.** `403 shared_consent_required` to open or join without [the wording `2027-06`](#the-wording-2027-06); every other route here needs only what every route does. `{id}` is a UUID, else `400 invalid_request`. `404 not_found` for a room that is not there, is over, is another group's than one the caller is in, or was opened by someone the caller blocked or who blocked them, or has a workout such a person shared to the group's book: one answer for all of them, so nothing says which. A person already in a room stays in it whoever they block; they no longer see each other.
+
+**What the app makes of them.** `404 not_found` to its own `done`, `stopped` or leave is a room that is over: the last person's `done` can end it, and a send repeated after that finds none. It is never an error on screen. On `429 limit_reached` the app waits for `Retry-After` before the next read or write of the room, the stream's opening included, whatever the stream says meanwhile.
+
+### `POST /v1/together`
+
+`{ "workout": <source> }` → `201 { "together" }`: a room in the group `?group=` names, `waiting`, with the caller in it. No workout is ever in the body: the server reads it itself, so nobody is sent one nothing has checked. `<source>` is one of:
+
+- `{ "type": "library", "id": "trainer-fifteen-minute-easy-mobility" }`: a workout of [the library](#the-recipes-and-workouts-library).
+- `{ "type": "book", "id": "<uuid>" }`: one in the caller's own book, or in the group's as they see it.
+- `{ "type": "programme", "id": "<uuid>", "session": 0 }`: a session of the caller's own [programme](#programmes), by its place in `sessions`, from 0.
+
+`404 item_not_found` when there is no such workout for the caller, or it is a recipe, or the programme has no such session. `409 already_open` when the person is in a room (One at a time, above). `404 no_group`, `400 group_needed`.
+
+It pushes `together` to the others ([What is pushed](#what-is-pushed)), each time the person's choice, whatever `tellOnStart` says. The app sends no [`POST /v1/training-now`](#post-v1training-now) for a workout done in a room, so one start is never two pushes.
+
+### `GET /v1/together/current`
+
+`{ "together": <room> | null }`: the group's room for the caller. The one they are in, if it is not over and they have not left it; else the newest they could join; else one they were in that ended in the last hour, so the finish can show who did it; else `null`. A room that closed without being started is never answered. `404 no_group`.
+
+Someone who has finished (or stopped) still gets that room, so the finish can show who did it as the others come in, until it is over, they leave it, or they open or join another: then the other one. A newer room they could join is not answered meanwhile; `GET /v1/today` names it, and its `id` is all a join needs.
+
+### `POST /v1/together/{id}/join`
+
+No body (an empty object is taken). `200 { "together" }`, the caller in it. Already in it: the same answer, and nothing changes; someone who left may join again, from the first move. Joining is open while the room is `waiting` and for ten minutes after `startsAt`: after that `409 too_late` to anyone who is not in it. Someone who joins late begins at once, and their minutes count from then. `409 already_open` when they are in another room.
+
+### `POST /v1/together/{id}/start`
+
+No body (an empty object is taken). `204`. `startsAt` is set five seconds on, once: a second start changes nothing and is `204` too. `403 not_yours` for anyone but `by`.
+
+### `POST /v1/together/{id}/progress`
+
+`{ "state": "going" | "paused" | "done" | "stopped", "step": 6 }` → `204`. The caller's own.
+
+- The app sends it when the state or the move changes, and nothing in between. At most one a second a person: `429 limit_reached` with `Retry-After`, and the app sends only the latest then. It does not count toward the limit on writes.
+- `step` is 0 to `steps`; one over is `400 invalid_request`. It may go down: a person can step back in the player.
+- `done` and `stopped` are for good: anything after either is `204` and changes nothing. So is anything sent before `startsAt`.
+- A person not in the room, or who left it, is `404 not_found`.
+
+### `POST /v1/together/{id}/leave`
+
+No body (an empty object is taken). `204`, also when the caller is not in it. They are out of `people` at once and in no line about it. Someone who has finished is not taken out by closing the page: the app sends this only when the person says so.
+
+### `GET /v1/together/{id}/live`
+
+While a room is on screen the app holds this open, and reads [`GET /v1/together/current`](#get-v1togethercurrent) when it says so. `200` with `Content-Type: text/event-stream` and `Cache-Control: no-cache`, then:
+
+- `event: changed` with `data: {}`: something in the room changed (someone joined or left, the start, a move, a finish, its end). It never says what or who, and nothing is said of a change by someone the reader does not see. One is sent on opening. Several close together may be one.
+- `: keep` every 20 seconds.
+
+It opens for whoever may read the room, in it or not: someone in it, or someone who could join it now. One check decides this and what [`GET /v1/together/current`](#get-v1togethercurrent) may answer; anyone else is `404 not_found`, and someone who only watched is told no more once it is too late to join.
+
+The server ends the stream after 15 minutes, and at once when the room is over (after a last `changed`), when the person leaves the room, their membership ends or they begin delete all, or when they open a third (the oldest goes; two a person at most). It is a help, never the only way: the app reads at most once in 2 seconds however often it says `changed`, and every 5 seconds while it has no stream. With no signal the player carries on, as the workout is on the phone.
+
+**At the end.** When two or more finished, one `together` line goes on the group's timeline, once ([The group chat](#the-group-chat)): none when the workout was a person's who has deleted everything meanwhile, since the title was theirs. Each person's check-in is their own, offered by the app as after any workout ([`POST /v1/check-ins`](#post-v1check-ins)): nothing here makes one.
+
+**A person who keeps check-ins private** ([What the group sees](#what-the-group-sees)) may join, and is seen in the room as anyone is. The line afterwards leaves them out.
 
 ## The week plan
 
@@ -1335,7 +1569,7 @@ In `GET /v1/boards` such a person is still in `people`, with `"onScoreBoard": fa
 - To everyone else it is exactly as if `checkIns` and `dryDays` were both off: every answer another member can read, every line and every word given to a coach or the round-up is the same for the two. Nothing anywhere says that a person stepped back or came back. They are not on the weight board either. The group's targets do not move.
 - They do not count for the group's team in its league, and are not in the goal's total.
 - The group is not told when they start a workout, whatever `tellOnStart` says.
-- The race's pushes do not reach them: `check_in`, `plan`, `challenge_set`, `trained_today`, `training_now` and `league_crown`. `mention`, `message`, `pint`, `big_night`, `round_up` and `cheer` do.
+- The race's pushes do not reach them: `check_in`, `plan`, `challenge_set`, `trained_today`, `training_now`, `together` and `league_crown`. `mention`, `message`, `pint`, `big_night`, `round_up` and `cheer` do.
 - Their own Today, month and streak are unchanged.
 
 Their own switches and their shared percent are kept as they left them and hold again when they come back, past weeks included. The crown goes to the next person at once, as with the switches.
@@ -1394,7 +1628,7 @@ Kilos are never sent, so they are never in this table. Nor is what a drink costs
 
 ## Push
 
-The server pushes through Expo's push service. A push's title is the group's name. Its body is fixed words filled only with display names and facts the group already sees: never a message's text, a score, a count of dry days or any private number. Its `data` is `{ "kind", "groupId", "id" }`: `id` is the timeline item's `id` where there is one (a message, or the check-in, pint, plan, challenge or cheered line), and is left out otherwise (a `training_now` has none: the app opens Today). An old app build reads a `kind` it does not know as a push with nowhere to open: the phone shows it, and a tap opens the app as it is. The app opens the group chat at that item.
+The server pushes through Expo's push service. A push's title is the group's name. Its body is fixed words filled only with display names, the title of a library workout and facts the group already sees: never a message's text, the title of any other workout (a person may have typed it), a score, a count of dry days or any private number. Its `data` is `{ "kind", "groupId", "id" }`: `id` is the timeline item's `id` where there is one (a message, or the check-in, pint, plan, challenge or cheered line), and is left out otherwise (a `training_now` and a `together` have none: the app opens Today). An old app build reads a `kind` it does not know as a push with nowhere to open: the phone shows it, and a tap opens the app as it is. The app opens the group chat at that item.
 
 ### `PUT /v1/me/push-token`, `DELETE /v1/me/push-token`
 
@@ -1416,7 +1650,7 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 ```
 
 - `friendsCheckIns`: whether other members' check-ins are pushed to the person. Kept on the person.
-- `friendsTrainingNow`: whether other members' starts are ([Training now](#training-now)). Kept on the person. It changes the push only, not Today's `trainingNow`.
+- `friendsTrainingNow`: whether other members' starts are ([Training now](#training-now)), and the rooms they open ([Train together](#train-together)). Kept on the person. It changes the push only, not Today's `trainingNow`.
 - `quietHours`: `HH:MM` to `HH:MM` on the group's clock (the server knows no phone's time zone, and none is sent), or `null` for none. `from` and `to` differ. A window may cross midnight. Kept on the person.
 - `muted`: the mute of the person's current group, kept on the membership: no push of any kind from that group. Everything still shows in the app. With no group, `GET` answers `false` and a `PUT` with `true` is `404 no_group`.
 
@@ -1424,26 +1658,27 @@ Both are open before consent, so a phone can register at sign-in, but nothing is
 
 ### What is pushed
 
-| `kind`          | Body                                                                                                       | Goes to                                                                                                                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mention`       | "{Name} mentioned you."                                                                                    | each member a post mentions                                                                                                                                                                                  |
-| `message`       | "{Name} posted in the group." A coach's reply: "{Coach} posted in the group."                              | every other member, at most one `message` push in any 15 minutes                                                                                                                                             |
-| `check_in`      | "{Name} checked in: {type}, {minutes} min."                                                                | every other member with `friendsCheckIns` on, for a day's first check-in, while the one who checked in has `checkIns` and `tellOnCheckIn` on                                                                 |
-| `pint`          | "{Name} is thinking about a pint. Talk them out of it."                                                    | every other member, for a press with `"tell": "group"` that wrote its line                                                                                                                                   |
-| `round_up`      | "Auto has posted this week's round-up."                                                                    | every member, once Auto's round-up is posted                                                                                                                                                                 |
-| `trained_today` | "{n} of {total} have trained today. You're one of the {rest}." With one left: "You're the one who hasn't." | at 18:00 on the group's clock, once a day on a day of the current season, each member who shares check-ins and has none today, when at least one has trained. `total` counts the members who share check-ins |
-| `challenge_set` | "This week's challenge is up."                                                                             | every member, when the week's challenge is set (not on a swap)                                                                                                                                               |
-| `cheer`         | "{Name} cheered you on."                                                                                   | the one whose line was cheered, once a cheerer and line ever, at most one `cheer` push in any 60 minutes                                                                                                     |
-| `plan`          | "{Name} is training tomorrow. Are you in?"                                                                 | every other member, for the first plan of tomorrow in the group, by a member who shares check-ins                                                                                                            |
-| `training_now`  | "{Name} is training now. Join in?"                                                                         | every other member with `friendsTrainingNow` on, when a member who tells the group starts a workout, at most once a person starting in any 3 hours                                                           |
-| `big_night`     | "{Name}'s big night is tonight. Back them."                                                                | every other member of the group it was told to, at 16:00 on the day on the group's clock, once a night ([Big nights](#big-nights))                                                                           |
-| `league_crown`  | "{Group} took the league crown this week."                                                                 | every member of each group that took a league week's crown ([Leagues](#leagues)), once a person however many of those groups they are in                                                                     |
+| `kind`          | Body                                                                                                       | Goes to                                                                                                                                                                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mention`       | "{Name} mentioned you."                                                                                    | each member a post mentions                                                                                                                                                                                                                                                                                                                                  |
+| `message`       | "{Name} posted in the group." A coach's reply: "{Coach} posted in the group."                              | every other member, at most one `message` push in any 15 minutes                                                                                                                                                                                                                                                                                             |
+| `check_in`      | "{Name} checked in: {type}, {minutes} min."                                                                | every other member with `friendsCheckIns` on, for a day's first check-in, while the one who checked in has `checkIns` and `tellOnCheckIn` on                                                                                                                                                                                                                 |
+| `pint`          | "{Name} is thinking about a pint. Talk them out of it."                                                    | every other member, for a press with `"tell": "group"` that wrote its line                                                                                                                                                                                                                                                                                   |
+| `round_up`      | "Auto has posted this week's round-up."                                                                    | every member, once Auto's round-up is posted                                                                                                                                                                                                                                                                                                                 |
+| `trained_today` | "{n} of {total} have trained today. You're one of the {rest}." With one left: "You're the one who hasn't." | at 18:00 on the group's clock, once a day on a day of the current season, each member who shares check-ins and has none today, when at least one has trained. `total` counts the members who share check-ins                                                                                                                                                 |
+| `challenge_set` | "This week's challenge is up."                                                                             | every member, when the week's challenge is set (not on a swap)                                                                                                                                                                                                                                                                                               |
+| `cheer`         | "{Name} cheered you on."                                                                                   | the one whose line was cheered, once a cheerer and line ever, at most one `cheer` push in any 60 minutes                                                                                                                                                                                                                                                     |
+| `plan`          | "{Name} is training tomorrow. Are you in?"                                                                 | every other member, for the first plan of tomorrow in the group, by a member who shares check-ins                                                                                                                                                                                                                                                            |
+| `training_now`  | "{Name} is training now. Join in?"                                                                         | every other member with `friendsTrainingNow` on, when a member who tells the group starts a workout, at most once a person starting in any 3 hours                                                                                                                                                                                                           |
+| `big_night`     | "{Name}'s big night is tonight. Back them."                                                                | every other member of the group it was told to, at 16:00 on the day on the group's clock, once a night ([Big nights](#big-nights))                                                                                                                                                                                                                           |
+| `together`      | "{Name} is about to start {workout}. Join in?"                                                             | every other member of the group with `friendsTrainingNow` on, when a member opens a room ([Train together](#train-together)), at most one `together` push in any 15 minutes. `{workout}` is a library workout's title, and "a workout" for any other: a title a person may have typed is shown in the app, which checks it first, and never on a lock screen |
+| `league_crown`  | "{Group} took the league crown this week."                                                                 | every member of each group that took a league week's crown ([Leagues](#leagues)), once a person however many of those groups they are in                                                                                                                                                                                                                     |
 
 `{type}` is the check-in's type in words (`run` is "a run", as the app says it); a coach is named "Auto", "Trainer" or "Chef".
 
 - A person mentioned gets `mention`, not also `message`. Nobody is pushed about their own post, check-in or press, and the one whose mention started a coach's reply gets no push for that reply.
 - `muted` stops every kind for that group.
-- Nothing about a person is pushed to someone who blocked them, and a mention by a blocked person pushes nothing to the blocker. A `cheer`, a `plan`, a `big_night` or a `training_now` is not pushed to someone the person blocked either.
+- Nothing about a person is pushed to someone who blocked them, and a mention by a blocked person pushes nothing to the blocker. A `cheer`, a `plan`, a `big_night`, a `training_now` or a `together` is not pushed to someone the person blocked either.
 - A day of a week plan that becomes a plan is pushed as a plan is. Where a person's groups are on different clocks, whoever the first noon told is not told again at the second.
 - One thing a person does (a check-in, a plan, a start) is pushed to another once, however many groups they share: through the one the receiver joined first. It does not go through a group where the one who did it does not share check-ins (or, for a start, does not tell the group), or that the receiver has muted or stepped back from: the next shared group is tried.
 - Nothing is pushed to, or about, a person who has not agreed to a wording the server still takes or whose delete-all has begun.
@@ -1468,7 +1703,8 @@ The owner removes a current member. `204`. `403 owner_only`. `404 member_not_fou
 
 Both do the same to the membership:
 
-- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses, week plan, big nights, shared percent, shared steps and distance (the switches and every week's total), "training now", weekly marks ([The weekly counts](#the-weekly-counts)), "Count me in" and figure in the group's goal are deleted. Its check-in, pint, joined, plan, week-planned, big-night, challenge-done, book and photo lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
+- It ends. Its photos (with their pictures), targets, dry answers, check-ins, pint presses, week plan, big nights, shared percent, shared steps and distance (the switches and every week's total), "training now", weekly marks ([The weekly counts](#the-weekly-counts)), "Count me in" and figure in the group's goal are deleted. Its check-in, pint, joined, plan, week-planned, big-night, challenge-done, book, photo and dinners-shared lines are taken back: a poll lists them in `gone`. What it shared leaves the group's book (the items stay in the person's own book; copies others saved stay). Its cheers, and the cheers on its lines, go. Its sharing switches and mute go with it.
+- It is out of the room it was in at once, and the room carries on for the rest ([Train together](#train-together)). The dinners it shared with the group go, with their list; so does what it added to another's list. What it ticked stays ticked, with no name ([A group's dinners](#a-groups-dinners)). A `together` line it is named in stays, as a crown does, and so does one of its workout.
 - The person is taken out of the group's room in Automatos at once. If that call fails, the server keeps it owed and tries it again, further apart each time, until Automatos takes it; the next post or round-up puts it right too.
 - What they wrote in the group chat stays, under the name they had (delete all is what removes the words).
 - One `left` line says they are no longer in the group. Leaving and being removed write the same line, and it names nobody who removed anyone.
@@ -1488,7 +1724,7 @@ Open before consent and with no group. `204` when everything is deleted. The ste
 1. The server marks that the delete has begun. From then on every other route answers the person `409 erase_in_progress` (the app shows "Deleting your data" and offers the same call again), and nothing is pushed to them or about them.
 2. Automatos erases the person: their memories, their private conversations (a draft's conversation, whose id the server never keeps, included: Automatos erases by person), the words of their messages in the group chat (each message shows `removed`), their place in the room and their consent record. `502 automatos_unavailable` or `503 automatos_busy` when it could not. While a request of the person's that began before step 1 is still running (a coach turn, a group post, a pint button's turn, a forget-all or a `POST /v1/consent`), this step waits: the call answers `503 automatos_busy` with `Retry-After` (at most 5 seconds) and erases nothing yet, because that request could still write a memory, a conversation or a consent record in Automatos after the erase, and it would stay. The same call carries on once it has finished, and so does the server's own job (below).
 3. Their Clerk account is deleted. `502 server_error` when Clerk could not be reached.
-4. The server deletes its own record: each of their memberships as leaving does (so a group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book, their dinners and programmes, and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing, notification and counting settings, when they last started a workout, their weekly marks, their week plan and big nights, their cheers and the cheers on their lines, and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
+4. The server deletes its own record: each of their memberships as leaving does (so a group gets a new owner, or goes), then the person and everything that hangs off them: consent, photos and their pictures, coach threads, their book, their dinners and programmes, and the receipts of their drafts, push tokens, what was pushed to them, their blocks both ways, their sharing, notification and counting settings, when they last started a workout, their weekly marks, their week plan and big nights, their cheers and the cheers on their lines, the rooms they are in and the dinners they shared with a group and what they added to one, their name in every `together` line (one left with fewer than two is taken back, and so is one whose workout was theirs, its title with it), and every event line of theirs (a poll lists them in `gone`; their `left` line goes too).
 
 **What delete all leaves.** A report keeps the words (and the picture) it was made about until the report's own time is up (90 days unless the server is set otherwise). If the person made a report, it stays with no reporter. If a report is about a message they wrote, their id goes from it and the words they wrote stay in it until then. Nothing else of theirs is kept by the server, apart from the hash above for its hour: each of their event lines stays only as an empty row with no member and no data, so a poll can drop it. What other members, or a coach, wrote in the group chat stays as it was, even where it names them.
 
@@ -1531,7 +1767,7 @@ For the blocker only:
 - a message that quotes one of theirs carries `"replyHidden": true` (every message carries `replyHidden`, `false` otherwise), and the app shows the quote as hidden, with no text and no name;
 - nothing about the blocked person is pushed to them, and the blocked person's mention pushes nothing.
 
-Between the two, whoever blocked whom: no `book`, `plan`, `challenge_done`, `week_planned` or `big_night` line of the other, none of the other's cheers, none of the other's plans in Today, nor of their days in the group's week (`together`), no `big_night` push about the other, items in the group's book or place in `doneBy`, and no cheer of the other's lines (`404 not_found`).
+Between the two, whoever blocked whom: no `book`, `plan`, `challenge_done`, `week_planned`, `big_night` or `dinners_shared` line of the other, nor their name in a `together` one, no room the other opened or whose workout is the other's, nor the other in a room, nor the `together` line of such a workout ([Train together](#train-together)), none of the dinners the other shared, what they added to a list or their name on a tick ([A group's dinners](#a-groups-dinners)), none of the other's cheers, none of the other's plans in Today, nor of their days in the group's week (`together`), no `big_night` or `together` push about the other, items in the group's book or place in `doneBy`, and no cheer of the other's lines (`404 not_found`).
 
 The blocked person is not told and sees nothing different apart from those. The boards are not filtered. Auto's round-up names neither of the two in its facts of the week ahead, to anyone ([The Sunday round-up](#the-sunday-round-up)). A coach's reply to the blocked person stays: it is the coach's.
 
@@ -1539,7 +1775,7 @@ The blocked person is not told and sees nothing different apart from those. The 
 
 ### `POST /v1/reports`
 
-Five kinds of target. An item in the group chat:
+Seven kinds of target. An item in the group chat:
 
 ```json
 { "itemId": "…", "reason": "offensive", "note": "Not on." }
@@ -1569,13 +1805,24 @@ A team in the league the caller's group plays:
 { "target": { "type": "team", "id": "<teamId>" }, "reason": "offensive" }
 ```
 
+The workout of a room, and a group's dinners for a week with their list, each by its `id`:
+
+```json
+{ "target": { "type": "together", "id": "<uuid>" }, "reason": "inaccurate" }
+```
+
+```json
+{ "target": { "type": "dinners", "id": "<uuid>" }, "reason": "offensive" }
+```
+
 - `reason`: `harmful`, `offensive`, `inaccurate`, `privacy` or `other`. `note`: optional, at most 500 characters.
 - `itemId` is a timeline item's `id`, a member's message, a coach's message or an event line, that the caller can read in their current group (`404 no_group` with no group). One that is not there is `404 item_not_found`. The server keeps the report: who made it, the group, the item, its author, the item's words as they stood, the reason, the note and the time. For a photo line, a check-in with a picture or a message a picture went with, it keeps a copy of the picture with the report, for the report's life only (deleted with the report, even when the photo went before).
 - `replyId` is the `replyId` of the private turn's `end` frame ([`POST /v1/coaches/{coach}/turns`](#post-v1coachescoachturns)). The server passes the report on to Automatos for that person, and keeps a record with no words. A reply Automatos does not find for that person is `404 item_not_found`; Automatos down is `502 automatos_unavailable`.
 - A book item is one of the caller's own, or one in their group's book as they see it; any other is `404 item_not_found`. The report keeps every text in the item and its writer (`by`, when a coach wrote it).
 - A library item is one the library has, by its `id`: one it does not have is `404 item_not_found`, and an `id` of another shape `400 invalid_request`. The report keeps every text in it and the coach who wrote it, with no group and no author who is a person.
 - A team is one `GET /v1/leagues/current` shows the caller now, by its `teamId`; any other id is `404 item_not_found`. The report keeps the team's name as it stands and the reporter's own group: nothing says which group the team is.
-- `201 { "reportId": "…" }` for a new report; `200` with the same `reportId` when the person already reported that item.
+- A room is one the caller can read now, one over in the last hour that they were in among them; the report keeps every text of its workout and its writer. A group's dinners are the ones the caller's current group has for a week, as they see them; the report keeps, up to 4,000 characters, the things people added to the list that the caller can see, each night's title and note, the dinners' own list, then the steps and ingredients, in that order, and `chef` when he wrote them, with no name of who added a line. Any other `id` is `404 item_not_found`, and one that is not a UUID `400 invalid_request`.
+- `201 { "reportId": "…" }` for a new report; `200` with the same `reportId` when the person already reported that item. A group's dinners change under one `id` (a thing added, a week replaced): reported again with other words than before, they are a new report, `201`, and the earlier one is kept.
 - At most `REPORTS_PER_HOUR` reports a person in any hour (10 unless set): `429 limit_reached` with `Retry-After`.
 
 A report is read by the person named to read them; nobody in the group is told. A report is kept 90 days unless the server is set otherwise, then deleted.

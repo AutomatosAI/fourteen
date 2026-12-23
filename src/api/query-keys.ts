@@ -67,6 +67,12 @@ export const queryKeys = Object.freeze({
   weekPlan: (week: string, groupId?: string) => withGroup(['week-plan', week], groupId),
   /** GET /v1/leagues/current: the league the group plays, or that it plays none (src/league). */
   league: (groupId?: string) => withGroup(['league'], groupId),
+  /** GET /v1/together/current: the group's room now, or that there is none (src/together). */
+  together: (groupId?: string) => withGroup(['together'], groupId),
+  /** GET /v1/groups/current/dinners/{week}: a group's dinners, by the week's Monday (src/group-dinners). */
+  groupDinners: (week: string, groupId?: string) => withGroup(['group-dinners', week], groupId),
+  /** GET /v1/book/library/pictures/{id}: a recipe's picture, by its id (src/book/library/routes.ts). */
+  recipePicture: (id: string) => ['recipe-picture', id] as const,
 });
 
 type Segment = string;
@@ -91,7 +97,10 @@ export type KeyFamilyName =
   | 'dinners'
   | 'programmes'
   | 'weekPlan'
-  | 'league';
+  | 'league'
+  | 'together'
+  | 'groupDinners'
+  | 'recipePicture';
 
 type KeyFamily = {
   /** The key's leading segments; every key the family's builder makes starts with them. */
@@ -124,7 +133,10 @@ type KeyFamily = {
  * the week plan, to see who is in with no signal; a big night kept as "Just me" is never in it
  * (src/big-nights/nights.ts). The league's table is kept as the boards are; its
  * code is only shown from an answer read since the app opened (src/league/LeagueView.tsx). The moves
- * library is not kept: it is a thousand moves to browse, read again when it is opened (src/library).
+ * library is not kept: it is a thousand moves to browse, read again when it is opened (src/library). A
+ * room is not kept either: it is only ever as it is now (src/together). A group's dinners are, for the
+ * same shop with no signal (src/group-dinners/schemas.ts, screened as they are parsed), with the ticks
+ * the server sent. A recipe's picture is held in memory only: bytes never go in this cache.
  */
 export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.freeze({
   me: { pattern: ['me'], persist: false },
@@ -147,6 +159,9 @@ export const KEY_FAMILIES: Readonly<Record<KeyFamilyName, KeyFamily>> = Object.f
   programmes: { pattern: ['programmes'], persist: true },
   weekPlan: { pattern: ['week-plan'], persist: true },
   league: { pattern: ['league'], persist: true },
+  together: { pattern: ['together'], persist: false },
+  groupDinners: { pattern: ['group-dinners'], persist: true },
+  recipePicture: { pattern: ['recipe-picture'], persist: false },
 });
 
 const FAMILY_NAMES = Object.keys(KEY_FAMILIES) as readonly KeyFamilyName[];
@@ -168,6 +183,8 @@ export const GROUP_SCOPED_FAMILIES: readonly KeyFamilyName[] = Object.freeze([
   'book',
   'weekPlan',
   'league',
+  'together',
+  'groupDinners',
 ]);
 
 /** The group a group-scoped key names (its last segment), or null for any other key. */
@@ -184,6 +201,7 @@ const LEADING: Partial<Record<KeyFamilyName, number>> = {
   chat: 2,
   days: 3,
   weekPlan: 2,
+  groupDinners: 2,
 };
 
 /** How many segments a family's key has when it names its group. */

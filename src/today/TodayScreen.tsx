@@ -11,13 +11,15 @@
 // or more groups the switcher sits under the title (src/group/GroupSwitcher.tsx, nothing with one),
 // and Today is the group on screen's, drawn afresh for each group. From the round-up on a week's last
 // day, the picture of the week to share comes over the week card (src/wrapped). Under the
-// week, the week ahead's card (src/week-plan).
+// week, the week ahead's card (src/week-plan) and the group's dinner tonight (src/group-dinners); a
+// room to train in (src/together) comes right after "Carry on".
 
 import RefreshCw from 'lucide-react-native/icons/refresh-cw';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { BigNightCards } from '../big-nights/BigNightCards';
+import { TonightCard } from '../group-dinners/TonightCard';
 import { GroupSwitcher } from '../group/GroupSwitcher';
 import { useMyGroups } from '../group/use-on-screen';
 import { localDateOf } from '../lib/local-day';
@@ -26,6 +28,7 @@ import { PintBar } from '../pint/PintBar';
 import { PLACE_COPY } from '../places/strings';
 import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
+import { TogetherCard } from '../together/TogetherCard';
 import { Button, Header, OutOfDateNote, Screen, Text, useToast } from '../ui';
 import { CarryOnCard } from '../workouts/CarryOnCard';
 import { CheckInSheet } from './CheckInSheet';
@@ -100,6 +103,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
   return (
     <View style={{ gap: spacing.space3 }}>
       <CarryOnCard />
+      <TogetherCard today={today} now={now} readAt={readAt} />
       <BigNightCards today={today} now={now} readAt={readAt} />
       <SeasonNote today={today} />
       <DryCard card={card} today={today} answering={answering} onChange={setChanging} />
@@ -114,6 +118,7 @@ function TodayBody({ today, now, fresh, freshAt, readAt }: BodyProps) {
         />
       )}
       <WeekAheadCard today={today} now={now} readAt={readAt} />
+      <TonightCard today={today} now={now} readAt={readAt} />
       <EveryDayCards today={today} now={now} readAt={readAt} />
       <GroupTodayCard today={today} />
       <StepsLine />

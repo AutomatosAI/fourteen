@@ -19,6 +19,7 @@ import type { Banter } from './banter.js';
 import { isAheadLine, type AheadType } from './ahead-data.js';
 import { isEveryDayLine, type EveryDayType } from './event-data.js';
 import type { EventLine } from './events-store.js';
+import { isSharedLine, type SharedType } from './shared-data.js';
 import { BANTER_WORDS, EVENT_WORDS, FACT_WORDS, ROOM_CONTEXT_HEADING, nameAsData, namesInWords } from './words.js';
 
 /** A row of the week's table as the facts read it. */
@@ -104,7 +105,7 @@ function aheadWords(line: Extract<EventLine, Readonly<{ type: AheadType }>>, nam
   }
 }
 
-type FirstLine = Exclude<EventLine, Readonly<{ type: EveryDayType | AheadType }>>;
+type FirstLine = Exclude<EventLine, Readonly<{ type: EveryDayType | AheadType | SharedType }>>;
 
 /** A line of PRD-001's, a season's or a photo in words. */
 function firstWords(line: FirstLine, nameOf: (memberId: string | null) => string): string {
@@ -133,6 +134,8 @@ function firstWords(line: FirstLine, nameOf: (memberId: string | null) => string
 export function eventWords(line: EventLine, displayNameOf: (memberId: string | null) => string): string {
   const nameOf = (memberId: string | null): string => nameAsData(displayNameOf(memberId));
   if (isEveryDayLine(line)) return everyDayWords(line, nameOf);
+  // never reached: audience.ts gives a coach neither of PRD-009's lines
+  if (isSharedLine(line)) return '';
   return isAheadLine(line) ? aheadWords(line, nameOf) : firstWords(line, nameOf);
 }
 

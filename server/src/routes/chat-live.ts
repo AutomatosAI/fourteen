@@ -14,21 +14,10 @@ import type { Request, Response } from 'express';
 import type { AppDeps } from '../deps.js';
 import { personOf } from '../http/consent-gate.js';
 import { notReady } from '../http/failure.js';
-import type { Sink } from '../live/index.js';
+import { sinkOf, streamStarted } from '../live/sse.js';
 import { groupAskOf, membershipFor } from './which-group.js';
 
 type Deps = Pick<AppDeps, 'groups' | 'live'>;
-
-function sinkOf(res: Response): Sink {
-  return Object.freeze({
-    write: (text: string) => {
-      if (!res.writableEnded && !res.destroyed) res.write(text);
-    },
-    end: () => {
-      if (!res.writableEnded) res.end();
-    },
-  });
-}
 
 export function getChatLive(deps: Deps) {
   return async (req: Request, res: Response): Promise<void> => {
@@ -42,11 +31,7 @@ export function getChatLive(deps: Deps) {
     const membership = await membershipFor(deps, person.id, groupAskOf(req));
     if (deps.live === undefined) throw notReady();
     if (phone.gone) return;
-    res.status(200);
-    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('X-Accel-Buffering', 'no');
-    res.flushHeaders();
+    streamStarted(res);
     phone.close = deps.live.hub.open({ personId: person.id, groupId: membership.groupId }, sinkOf(res));
   };
 }

@@ -3,7 +3,7 @@
 // are listed here once (GROUP_ROUTES, held to the contract by __tests__/scoped-client.test.ts):
 // everything under /v1/groups/current, Today, the boards, the person's days, their switches, the
 // shared percent, the mute, a pint press, the book and its share and copy, a check-in's photo, the
-// league and counting in it, and adding to the group's goal.
+// league and counting in it, adding to the group's goal, and opening and reading the group's room.
 // The writes that go to every group (a check-in, a dry answer, a plan, the targets) are not here:
 // they need no group. Against a server before several groups (`send` false) nothing is added, as
 // before. The scope is fixed when the client is made, so a read asked for one group is never sent
@@ -38,6 +38,8 @@ export const GROUP_ROUTES: readonly RouteRule[] = Object.freeze([
   { methods: 'any', path: '/v1/leagues', under: true },
   { methods: ['PUT'], path: '/v1/me/league-count' },
   { methods: ['PUT', 'DELETE'], path: '/v1/me/goal-share' },
+  { methods: ['POST'], path: '/v1/together' },
+  { methods: ['GET'], path: '/v1/together/current' },
 ]);
 
 function matches(rule: RouteRule, route: Route): boolean {

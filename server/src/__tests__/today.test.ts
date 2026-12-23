@@ -47,6 +47,22 @@ describe('GET /v1/today', () => {
   });
 });
 
+describe("the week's sessions", () => {
+  it("say where each came from, and a day with none says null; the field an older app reads is as it was", async () => {
+    const h = await harness(db);
+    const { sam } = await seasonGroup(h);
+    setClock(h, '2027-01-12T10:00:00Z');
+    await checkIn(h, sam, { ...CHECK_IN, startedAt: '2027-01-11T07:00:00Z', source: 'health' });
+    await checkIn(h, sam, { ...CHECK_IN, startedAt: '2027-01-12T07:00:00Z', source: 'manual' });
+    const { week } = await getJson<TodayView>(h, sam, '/v1/today');
+    expect(week?.days.slice(0, 3)).toEqual([
+      { date: '2027-01-11', dry: 'open', session: true, source: 'health' },
+      { date: '2027-01-12', dry: 'open', session: true, source: 'manual' },
+      { date: '2027-01-13', dry: 'to_come', session: false, source: null },
+    ]);
+  });
+});
+
 describe('GET /v1/me/days', () => {
   it("answers the person's own days in the range, from the day they joined to the season's end", async () => {
     const h = await harness(db);

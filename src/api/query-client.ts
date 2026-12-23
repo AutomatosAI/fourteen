@@ -15,8 +15,9 @@ import { isPersistableKey } from './query-keys';
 /** The one MMKV item that holds the persisted cache. */
 export const QUERY_CACHE_STORAGE_KEY = 'automatos.query-cache';
 /** Bump when a persisted family's shape or key changes (v3: the group's id in the key; v4:
- * Today's `trainingNow`): a cache saved under another buster is dropped. */
-export const QUERY_CACHE_BUSTER = 'fourteen-cache-v4';
+ * Today's `trainingNow`; v5: `picture` on the book and the library, a day's `source`, and Today's
+ * `together` and `dinnerTonight`): a cache saved under another buster is dropped. */
+export const QUERY_CACHE_BUSTER = 'fourteen-cache-v5';
 /** A persisted cache older than this is dropped on restore. */
 export const PERSIST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 /** Cache writes are batched to at most one per this interval. */
@@ -45,14 +46,19 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
 export const LIMIT_UNKNOWN_WAIT_MS = 60_000;
 
 /**
- * Whether a query's last error is a limit that has not lifted yet: until its retryAt, or for
- * LIMIT_UNKNOWN_WAIT_MS after it came when it named no time. `now` is the phone's clock, the one
- * the client read retryAt against.
+ * How long until the limit a query's last error is lifts: at its retryAt, or LIMIT_UNKNOWN_WAIT_MS
+ * after it came when it named no time; 0 for no limit, or one that has lifted. `now` is the phone's
+ * clock, the one the client read retryAt against.
  */
-export function limitHolds(query: Pick<Query, 'state'>, now: number = Date.now()): boolean {
+export function limitLeftMs(query: Pick<Query, 'state'>, now: number = Date.now()): number {
   const { status, error, errorUpdatedAt } = query.state;
-  if (status !== 'error' || !isApiError(error) || error.kind !== 'limit') return false;
-  return now < (error.retryAt ?? errorUpdatedAt + LIMIT_UNKNOWN_WAIT_MS);
+  if (status !== 'error' || !isApiError(error) || error.kind !== 'limit') return 0;
+  return Math.max(0, (error.retryAt ?? errorUpdatedAt + LIMIT_UNKNOWN_WAIT_MS) - now);
+}
+
+/** Whether a query's last error is a limit that has not lifted yet. */
+export function limitHolds(query: Pick<Query, 'state'>, now: number = Date.now()): boolean {
+  return limitLeftMs(query, now) > 0;
 }
 
 /** Asked again by a mount, a return to the front or a reconnect only once a limit has lifted. */

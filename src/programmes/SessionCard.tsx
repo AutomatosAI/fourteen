@@ -106,6 +106,7 @@ export function SessionCard({ item, steps, session, next }: SessionCardProps) {
           label={PROGRAMME_COPY.start}
           accessibilityLabel={PROGRAMME_COPY.startNamed(title)}
           input={() => startInputOf(session)}
+          togetherLine={next}
         />
         <Moves session={session} />
         <StepBack item={item} session={session} step={step} />

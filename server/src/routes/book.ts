@@ -27,6 +27,7 @@ import { z } from 'zod';
 
 import { bookContent, isTooLong, type Content } from '../book/content.js';
 import { WRITERS, type Writer } from '../book/store.js';
+import { pictureFinder, type PictureDeps } from '../book/pictures-of.js';
 import { groupBookFor, itemViewOf, mineViewOf, type BookDeps } from '../book/view.js';
 import type { AppDeps } from '../deps.js';
 import { personOf } from '../http/consent-gate.js';
@@ -36,7 +37,7 @@ import { requestIdOf } from '../http/request-id.js';
 import { membershipOrRefuse, mineOrRefuse } from './groups.js';
 import { groupAskOf } from './which-group.js';
 
-type Deps = BookDeps & Pick<AppDeps, 'log'>;
+type Deps = BookDeps & PictureDeps & Pick<AppDeps, 'log'>;
 
 const addBody = z.strictObject({
   content: bookContent,
@@ -76,9 +77,11 @@ export function getBook(deps: Deps) {
     const group = await groupBookFor(deps, person, ask);
     const mine = await deps.chat.book.mine(person.id, group?.reader.groupId ?? null);
     const roster = group?.reader.roster ?? null;
+    const shared = group?.items ?? [];
+    const pictures = await pictureFinder(deps, [...mine, ...shared].map((item) => item.content));
     res.status(200).json({
-      mine: mine.map((item) => mineViewOf(item, roster)),
-      group: (group?.items ?? []).map((item) => itemViewOf(item, roster)),
+      mine: mine.map((item) => mineViewOf(item, roster, pictures)),
+      group: shared.map((item) => itemViewOf(item, roster, pictures)),
     });
   };
 }
@@ -89,10 +92,12 @@ export function postBook(deps: Deps) {
     const person = personOf(res);
     const at = deps.now();
     const by = await provenWriterOf(deps, person.id, body.content, body.by, at);
+    // Looked for before the write: a lookup that fails leaves nothing kept, so asking again keeps one.
+    const pictures = await pictureFinder(deps, [body.content]);
     const item = await deps.chat.book.add(person.id, body.content, by, at);
     if (item === null) throw bookFull();
     deps.log.info('book.added', { person: person.id, kind: item.content.kind, requestId: requestIdOf(res) });
-    res.status(201).json({ item: itemViewOf(item, null) });
+    res.status(201).json({ item: itemViewOf(item, null, pictures) });
   };
 }
 
@@ -148,9 +153,10 @@ export function postBookCopy(deps: Deps) {
     const group = await groupBookFor(deps, person, { groupId: membership.groupId, write: false });
     const found = (group?.items ?? []).find((item) => item.id === id);
     if (found === undefined) throw bookItemNotFound();
+    const pictures = await pictureFinder(deps, [found.content]);
     const copy = await deps.chat.book.add(person.id, found.content, found.by, deps.now());
     if (copy === null) throw bookFull();
     deps.log.info('book.copied', { person: person.id, kind: copy.content.kind, requestId: requestIdOf(res) });
-    res.status(201).json({ item: itemViewOf(copy, null) });
+    res.status(201).json({ item: itemViewOf(copy, null, pictures) });
   };
 }

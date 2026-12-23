@@ -65,13 +65,16 @@ type NightRowProps = Readonly<{
 export type NightRowsProps = Readonly<{
   week: string;
   dinners: Dinners;
-  of: 'kept' | 'draft';
+  of?: 'kept' | 'draft';
+  /** Where a tap goes instead: a group's dinner (src/group-dinners). */
+  onOpen?: (night: Night) => void;
   /** Today's night, when it is in this week. */
   tonight: Night | null;
 }>;
 
-export function NightRows({ week, dinners, of, tonight }: NightRowsProps) {
+export function NightRows({ week, dinners, of = 'kept', onOpen, tonight }: NightRowsProps) {
   const router = useRouter();
+  const open = onOpen ?? ((night: Night) => router.push(dinnerPath(week, night, of)));
   return (
     <Card padding="space4">
       {dinners.nights.map((dinner, index) => (
@@ -81,7 +84,7 @@ export function NightRows({ week, dinners, of, tonight }: NightRowsProps) {
             week={week}
             dinner={dinner}
             tonight={dinner.day === tonight}
-            onPress={() => router.push(dinnerPath(week, dinner.day, of))}
+            onPress={() => open(dinner.day)}
           />
         </View>
       ))}

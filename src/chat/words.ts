@@ -5,12 +5,13 @@
 // dates, PRD-002 US-201), the week's challenge set and done, a plan ("Bob is in for a run tomorrow
 // morning.", said against the phone's date today) and a workout or recipe added to the group's
 // book; a week planned or a big night told to the group; a team in the league, a week's league crown
-// and the goal's (PRD-004). The round-up is a card (RoundUpCard.tsx), not a line. Pure.
+// and the goal's (PRD-004); a workout finished together, and a week's dinners shared (PRD-009). The round-up is a card (RoundUpCard.tsx), not a line. Pure.
 
 import { bigNightLine } from '../big-nights/words';
 import { BOOK_LINE_COPY } from '../book/strings';
 import { CHALLENGE_LINE_COPY, CHALLENGE_NAME } from '../challenge/strings';
 import { GOAL_LINE_COPY } from '../goal/strings';
+import { GROUP_DINNERS_LINE_COPY } from '../group-dinners/strings';
 import { seasonLabel } from '../group/season';
 import { LEAGUE_LINE_COPY } from '../league/strings';
 import { dayAndMonth } from '../lib/calendar';
@@ -18,6 +19,7 @@ import { localDateOf } from '../lib/local-day';
 import { listInWords } from '../lib/words';
 import { planLine } from '../plans/words';
 import { CHECK_IN_COPY } from '../today/strings';
+import { TOGETHER_LINE_COPY } from '../together/strings';
 import { WEEK_LINE_COPY } from '../week-plan/strings';
 import type { ChatEvent } from './schemas';
 import { EVENT_COPY } from './strings';
@@ -75,6 +77,22 @@ function weekAheadWords(event: ChatEvent): string | null {
       return GOAL_LINE_COPY.set(event.data.title);
     case 'goal_reached':
       return GOAL_LINE_COPY.reached(event.data.title);
+    default:
+      return sharedWords(event);
+  }
+}
+
+/** The lines of PRD-009: a workout finished together, and a week's dinners shared. */
+function sharedWords(event: ChatEvent): string | null {
+  switch (event.type) {
+    case 'together': {
+      const { people, title } = event.data;
+      return title === null
+        ? TOGETHER_LINE_COPY.trainedOnly(names(people))
+        : TOGETHER_LINE_COPY.trained(names(people), title);
+    }
+    case 'dinners_shared':
+      return GROUP_DINNERS_LINE_COPY.shared(event.data.member.displayName);
     default:
       return null;
   }

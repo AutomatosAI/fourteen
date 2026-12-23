@@ -11,7 +11,7 @@ export const DINNERS_COPY = Object.freeze({
   whichWeek: 'Which week',
   thisWeek: 'This week',
   nextWeek: 'Next week',
-  onlyYou: 'Only you see these. A recipe reaches your group only if you share it.',
+  onlyYou: 'These are yours. A group sees them, or a recipe, only when you share them.',
   loading: 'Loading your dinners…',
   outOfDate: 'Showing what this phone holds. It updates when you’re back online.',
   /** On Recipes, and on the week's card. */

@@ -101,6 +101,27 @@ export const libraryItemNotFound = (): Failure => new Failure(404, 'item_not_fou
 /** The week's challenge was done, swapped already, or there is none. */
 export const challengeSettled = (): Failure => new Failure(409, 'challenge_settled', MESSAGES.challengeSettled);
 
+/** The wording that names training together and a group's dinners is not on record (consent/shared.ts). */
+export const sharedConsentRequired = (): Failure => new Failure(403, 'shared_consent_required', MESSAGES.sharedConsentRequired);
+/** The person is in a room that has not ended, and has not finished, stopped or left it (docs/api.md, "Train together"). */
+export const alreadyOpen = (): Failure => new Failure(409, 'already_open', MESSAGES.alreadyOpen);
+/** A room that started more than ten minutes ago, to a person who is not in it. */
+export const tooLate = (): Failure => new Failure(409, 'too_late', MESSAGES.tooLate);
+/** A workout a room cannot be opened with: not there, not the person's or their group's, or a recipe. */
+export const workoutNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.workoutNotFound);
+/** A start by someone who did not open the room. */
+export const roomNotYours = (): Failure => new Failure(403, 'not_yours', MESSAGES.roomNotYours);
+/** A week of a group's dinners someone else shared, to a person who is not the owner (docs/api.md, "A group's dinners"). */
+export const dinnersNotYours = (): Failure => new Failure(403, 'not_yours', MESSAGES.dinnersNotYours);
+/** A thing on the list the person did not add, nor shared the week, nor owns the group. */
+export const listItemNotYours = (): Failure => new Failure(403, 'not_yours', MESSAGES.listItemNotYours);
+/** The group has dinners for the week, and the share did not ask to take their place. */
+export const alreadyShared = (): Failure => new Failure(409, 'already_shared', MESSAGES.alreadyShared);
+/** The list holds as many things people added as it may. */
+export const listFull = (): Failure => new Failure(409, 'list_full', MESSAGES.listFull);
+/** A thing that is not on the list, or not on it for this reader. */
+export const listItemNotFound = (): Failure => new Failure(404, 'item_not_found', MESSAGES.listItemNotFound);
+
 export type Envelope = Readonly<{ error: Readonly<{ code: ErrorCode; message: string; requestId: string }> }>;
 
 export function envelopeOf(failure: Failure, requestId: string): Envelope {

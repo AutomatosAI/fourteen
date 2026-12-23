@@ -14,18 +14,11 @@ import { COACH_NAME } from '../../coaches/strings';
 import { FIGURES_COPY } from '../../recipe-figures/strings';
 import { useShowFigures } from '../../recipe-figures/use-figures';
 import { useTokens } from '../../styles/theme';
-import {
-  Button,
-  Card,
-  FilterRow,
-  ListRow,
-  LoadingState,
-  Section,
-  SectionNote,
-  Text,
-} from '../../ui';
+import { Button, Card, FilterRow, LoadingState, Section, SectionNote, Text } from '../../ui';
 import type { ContentKind } from '../content';
 import { itemPath } from '../item-path';
+import { PictureRow } from '../pictures/PictureRow';
+import { listNote } from '../pictures/stand';
 import { ASK_COPY, BOOK_COPY } from '../strings';
 import {
   coursesIn,
@@ -62,22 +55,32 @@ function Shelves({ shelves, coach }: Readonly<{ shelves: readonly Shelf[]; coach
       </Text>
     );
   }
-  return shelves.map((shelf) => (
-    <Card
-      key={shelf.label}
-      header={{ label: shelf.label, value: String(shelf.rows.length) }}
-      padding="space2"
-    >
-      {shelf.rows.map((row) => (
-        <ListRow
-          key={row.id}
-          title={row.title}
-          summary={row.summary}
-          onPress={() => router.push(itemPath(row.id))}
-        />
+  const note = listNote(
+    coach === 'chef' ? 'recipe' : 'workout',
+    shelves.flatMap((shelf) => shelf.rows.map((row) => row.stand)),
+  );
+  return (
+    <>
+      {shelves.map((shelf) => (
+        <Card
+          key={shelf.label}
+          header={{ label: shelf.label, value: String(shelf.rows.length) }}
+          padding="space2"
+        >
+          {shelf.rows.map((row) => (
+            <PictureRow
+              key={row.id}
+              title={row.title}
+              summary={row.summary}
+              stand={row.stand}
+              onPress={() => router.push(itemPath(row.id))}
+            />
+          ))}
+        </Card>
       ))}
-    </Card>
-  ));
+      {note === null ? null : <SectionNote>{note}</SectionNote>}
+    </>
+  );
 }
 
 function Recipes({ rows }: { readonly rows: readonly RecipeRow[] }) {

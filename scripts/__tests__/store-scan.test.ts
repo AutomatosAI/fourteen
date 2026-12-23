@@ -4,6 +4,7 @@
 // and every proof is in the repository, so an edit that breaks one is seen here, in seconds, and
 // not after a scan of minutes.
 
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -282,6 +283,12 @@ describe('the bar', () => {
     expect(judge(scan({ report })).problems).toEqual([report]);
   });
 
+  it('fails when the scanner’s report is missing: a part it skipped would go unseen', () => {
+    const verdict = judge(scan({ report: '' }));
+    expect(verdict.ok).toBe(false);
+    expect(verdict.problems).toEqual([expect.stringContaining('report is missing')]);
+  });
+
   it('says what to answer, what was accepted and why, and what was not scanned', () => {
     const verdict = judge(
       scan({
@@ -294,6 +301,32 @@ describe('the bar', () => {
     expect(text.join('\n')).toContain('- **high** `NEW` NEW');
     expect(text.join('\n')).toContain('- `NO-DELETION`: It is in Settings.');
     expect(text.at(-1)).toBe('docs');
+  });
+});
+
+describe('the wrapper that keeps the scanner’s report', () => {
+  const wrapped = (report: string) =>
+    spawnSync('bash', [path.join(REPO, 'scripts/store-scan/guard.sh'), 'an argument'], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        STORE_SCAN_GUARD: path.join(root, 'guard'),
+        STORE_SCAN_REPORT: report,
+      },
+    });
+
+  it('keeps the whole report, and passes on the scanner’s words and its verdict', () => {
+    write('guard', 'echo "Note. $1 was not checked."\nexit 3\n');
+    const ran = wrapped(path.join(root, 'report.txt'));
+    expect([ran.status, ran.stdout]).toEqual([3, 'Note. an argument was not checked.\n']);
+    expect(read('report.txt')).toBe(ran.stdout);
+  });
+
+  it('leaves no report when it could not be written, and still passes on the verdict', () => {
+    write('guard', 'echo "Note. $1 was not checked."\n');
+    const report = path.join(root, 'no-such-folder', 'report.txt');
+    expect(wrapped(report).status).toBe(0);
+    expect(existsSync(report)).toBe(false);
   });
 });
 

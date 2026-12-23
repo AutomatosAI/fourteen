@@ -13,6 +13,8 @@ import { useOneAtATime } from '../lib/one-at-a-time';
 import { liveNow } from '../session/generation';
 import { PLAYER_TITLES } from '../styles/fourteen-type';
 import { useTokens } from '../styles/theme';
+import { RoomFinish } from '../together/RoomFinish';
+import type { PlayerRoom } from '../together/use-player-room';
 import { checkInRefusalWords } from '../today/refusals';
 import { CHECK_IN_TYPES, type CheckInType } from '../today/schemas';
 import { CHECK_IN_COPY } from '../today/strings';
@@ -47,10 +49,12 @@ type FinishedProps = Readonly<{
   /** What the card says, and the keys at the foot. */
   children: ReactNode;
   foot: ReactNode;
+  /** The room it was done in; null for one done alone. */
+  room: PlayerRoom | null;
 }>;
 
 /** Done, what was done, and the minutes on a raised face; then a card, and the keys at the foot. */
-function Finished({ player, minutes, children, foot }: FinishedProps) {
+function Finished({ player, minutes, children, foot, room }: FinishedProps) {
   const { spacing } = useTokens();
   return (
     <View style={styles.grow}>
@@ -78,6 +82,7 @@ function Finished({ player, minutes, children, foot }: FinishedProps) {
           label={FINISH_COPY.took(minutes)}
           unit={FINISH_COPY.minutesWord(minutes)}
         />
+        {room === null ? null : <RoomFinish room={room.room} stale={room.stale} />}
         <Card>{children}</Card>
       </ScrollView>
       <PlayerFoot>{foot}</PlayerFoot>
@@ -114,7 +119,7 @@ function TypePicker({ type, onPick }: TypePickerProps) {
   );
 }
 
-function CheckInOffer({ offer, player, onDone }: OfferProps) {
+function CheckInOffer({ offer, player, onDone, room }: OfferProps) {
   const toast = useToast();
   const once = useOneAtATime();
   const checkIn = useCheckIn();
@@ -140,6 +145,7 @@ function CheckInOffer({ offer, player, onDone }: OfferProps) {
   return (
     <Finished
       player={player}
+      room={room}
       minutes={offer.minutes}
       foot={
         <>
@@ -168,20 +174,26 @@ type OfferProps = {
   readonly offer: Extract<FinishOffer, { kind: 'offer' }>;
   readonly player: Player;
   readonly onDone: () => void;
+  readonly room: PlayerRoom | null;
 };
 
 export function FinishView({
   player,
   onDone,
+  room = null,
 }: {
   readonly player: Player;
   readonly onDone: () => void;
+  readonly room?: PlayerRoom | null;
 }) {
   const offer: FinishOffer = finishOffer(player);
-  if (offer.kind === 'offer') return <CheckInOffer offer={offer} player={player} onDone={onDone} />;
+  if (offer.kind === 'offer') {
+    return <CheckInOffer offer={offer} player={player} onDone={onDone} room={room} />;
+  }
   return (
     <Finished
       player={player}
+      room={room}
       minutes={offer.minutes}
       foot={<Button label={PLAYER_COPY.close} onPress={onDone} fullWidth minHeight={BIG_BUTTON} />}
     >

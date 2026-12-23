@@ -344,7 +344,7 @@ export function elf(bits: 32 | 64, aligns: readonly number[], padTo = 512): Buff
 const BODY = 'A1b2C3d4E5f6G7h8J9k0';
 export const FAKE = Object.freeze({
   automatos: () => ['ak', 'srv', BODY].join('_'),
-  clerk: () => ['sk', 'live', BODY].join('_'),
+  clerk: () => ['sk', 'live', BODY.repeat(2)].join('_'),
   webhook: () => ['whsec', BODY].join('_'),
   pem: () =>
     [['-----BEGIN', 'PRIVATE', 'KEY-----'].join(' '), 'MIIEv'.padEnd(64, 'Qx9')].join('\n'),

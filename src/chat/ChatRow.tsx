@@ -15,6 +15,7 @@ import type { Coach } from '../coaches/coaches';
 import { CoachBubble, DayLine, FixedLine, FriendBubble, OwnBubble } from '../coaches/Bubbles';
 import { COACH_NAME, THREAD_COPY } from '../coaches/strings';
 import { SafetyCard } from '../safety/SafetyCard';
+import { DinnersLine } from '../group-dinners/DinnersLine';
 import { useTokens } from '../styles/theme';
 import { Button } from '../ui';
 import {
@@ -115,10 +116,13 @@ function lineOf(row: Row): Readonly<{ text: string; time?: string }> | null {
   }
 }
 
-/** A fixed line: an event line about a friend with its cheer, or the app's line alone. */
+/** A fixed line: a week's dinners as the way to them, one about a friend with its cheer, or alone. */
 function Line({ row, onCheer }: Pick<ChatRowProps, 'row' | 'onCheer'>) {
   const line = lineOf(row);
   if (line === null) return null;
+  if (row.kind === 'event' && row.dinnersWeek !== undefined) {
+    return <DinnersLine week={row.dinnersWeek} text={line.text} time={line.time} />;
+  }
   if (row.kind === 'event' && row.cheer !== null && onCheer !== undefined) {
     return <CheerLine text={row.text} time={row.time} cheer={row.cheer} onCheer={onCheer} />;
   }

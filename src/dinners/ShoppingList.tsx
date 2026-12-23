@@ -6,6 +6,7 @@
 
 import Check from 'lucide-react-native/icons/check';
 import Share2 from 'lucide-react-native/icons/share-2';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTokens } from '../styles/theme';
@@ -21,15 +22,17 @@ const BOX = 30;
 const TICK = 22;
 const ROW_LEAST = 56;
 const WORDS_LEVEL = 2;
+const NOTE_LEVEL = 5;
 
-function TickRow({ item, ticked, onPress }: TickRowProps) {
+/** One thing to tick. A group's list draws it too (src/group-dinners), with who ticked it. */
+export function TickRow({ item, ticked, onPress, label, note = null, trailing }: TickRowProps) {
   const { colours, radii, spacing } = useTokens();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: ticked }}
-      accessibilityLabel={item.words}
+      accessibilityLabel={label ?? item.words}
       style={[styles.row, { gap: spacing.space4, paddingVertical: spacing.space2 }]}
     >
       <View
@@ -44,18 +47,31 @@ function TickRow({ item, ticked, onPress }: TickRowProps) {
       >
         {ticked ? <Check size={TICK} color={colours.foreground} strokeWidth={ICON_STROKE} /> : null}
       </View>
-      <Text
-        level={WORDS_LEVEL}
-        tone={ticked ? 'muted' : 'default'}
-        style={[styles.words, ticked ? styles.struck : null]}
-      >
-        {item.words}
-      </Text>
+      <View style={styles.words}>
+        <Text
+          level={WORDS_LEVEL}
+          tone={ticked ? 'muted' : 'default'}
+          style={ticked ? styles.struck : null}
+        >
+          {item.words}
+        </Text>
+        {note === null ? null : <Text level={NOTE_LEVEL}>{note}</Text>}
+      </View>
+      {trailing}
     </Pressable>
   );
 }
 
-type TickRowProps = Readonly<{ item: ListItem; ticked: boolean; onPress: () => void }>;
+export type TickRowProps = Readonly<{
+  item: Pick<ListItem, 'words'>;
+  ticked: boolean;
+  onPress: () => void;
+  /** VoiceOver's name when the row says more than the thing. */
+  label?: string;
+  /** A small line under the thing: a group's tick that has not been sent. */
+  note?: string | null;
+  trailing?: ReactNode;
+}>;
 
 export type ShoppingListProps = Readonly<{ week: string; dinners: Dinners }>;
 

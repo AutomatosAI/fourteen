@@ -3,8 +3,9 @@
 // removal or a change of group, the group's answers are removed outright, and the book keeps the
 // person's own and drops the group's part at once. On a block, what the blocked member put on the
 // phone comes off at once, from what the phone holds (offline too): their items in the group's
-// book, their plans on Today and in the group's week, and their cheers on the chat's lines; the
-// book, Today and the week are then read again. With several groups (PRD-003 US-301) leaving one names it: only the keys that end with
+// book, their plans on Today and in the group's week, their cheers on the chat's lines, their place
+// in a room and what is theirs in the group's dinners; the book, Today, the week, the room and the
+// dinners are then read again. With several groups (PRD-003 US-301) leaving one names it: only the keys that end with
 // that group's id go (query-keys.ts GROUP_SCOPED_FAMILIES), whole, and every other group's stay.
 // Pure: __tests__/group-data.test.ts walks every family.
 
@@ -19,7 +20,9 @@ import {
 } from '../api/query-keys';
 import type { Book } from '../book/schemas';
 import type { ChatItem, Page } from '../chat/schemas';
+import { NO_GROUP_DINNERS, type GroupDinners } from '../group-dinners/schemas';
 import type { Plans, Today } from '../today/schemas';
+import type { Room } from '../together/schemas';
 import type { WeekPlan } from '../week-plan/schemas';
 
 /** What leaving does to a family: nothing (the person's own), remove it, or keep the person's own. */
@@ -51,7 +54,7 @@ export function bookWithout(data: unknown, memberId: string): unknown {
   return { ...data, group: data.group.filter((item) => item.addedBy?.memberId !== memberId) };
 }
 
-/** Today without the member's plans, or them training now. */
+/** Today without the member's plans, them training now, the room they opened or the dinner they shared. */
 export function todayWithout(data: unknown, memberId: string): unknown {
   if (!isToday(data)) return data;
   const keep = (list: Plans['today']) => list.filter((plan) => plan.member.memberId !== memberId);
@@ -59,6 +62,8 @@ export function todayWithout(data: unknown, memberId: string): unknown {
     ...data,
     plans: { today: keep(data.plans.today), tomorrow: keep(data.plans.tomorrow) },
     trainingNow: data.trainingNow.filter((member) => member.memberId !== memberId),
+    together: data.together?.by?.memberId === memberId ? null : data.together,
+    dinnerTonight: data.dinnerTonight?.by.memberId === memberId ? null : data.dinnerTonight,
   };
 }
 
@@ -88,6 +93,45 @@ export function weekWithout(data: unknown, memberId: string): unknown {
     }))
     .filter((day) => day.members.length > 0);
   return { ...data, together };
+}
+
+const isRoom = (data: unknown): data is Readonly<{ together: Room }> =>
+  isObject(data) && isObject(data.together) && Array.isArray(data.together.people);
+
+/** The room (as GET /v1/together/current answers it) without the member: the person may stay in it, and they no longer see each other. */
+export function roomWithout(data: unknown, memberId: string): unknown {
+  if (!isRoom(data)) return data;
+  const { together } = data;
+  return {
+    ...data,
+    together: {
+      ...together,
+      by: together.by?.memberId === memberId ? null : together.by,
+      people: together.people.filter(({ member }) => member.memberId !== memberId),
+    },
+  };
+}
+
+type Shared = Extract<GroupDinners, { kind: 'shared' }>;
+
+const isShared = (data: unknown): data is Shared =>
+  isObject(data) && data.kind === 'shared' && Array.isArray(data.list);
+
+/**
+ * The group's dinners without the member: none when they shared them, else without what they added,
+ * and with their ticks left and their name off them.
+ */
+export function dinnersWithout(data: unknown, memberId: string): unknown {
+  if (!isShared(data)) return data;
+  if (data.by.memberId === memberId) return NO_GROUP_DINNERS;
+  const list = data.list
+    .filter((item) => item.addedBy?.memberId !== memberId)
+    .map((item) =>
+      item.ticked?.member?.memberId === memberId
+        ? { ...item, ticked: { ...item.ticked, member: null } }
+        : item,
+    );
+  return { ...data, list };
 }
 
 const KEEP: GroupDataRule = Object.freeze({ leave: 'keep', block: null });
@@ -124,6 +168,10 @@ export const GROUP_DATA: Readonly<Record<KeyFamilyName, GroupDataRule>> = Object
   weekPlan: { leave: 'remove', block: weekWithout },
   /** The league is the group's: another member's name is never in it, so a block changes nothing. */
   league: REMOVE,
+  together: { leave: 'remove', block: roomWithout },
+  groupDinners: { leave: 'remove', block: dinnersWithout },
+  /** A library recipe's picture: about a dish, in no group and about no person. */
+  recipePicture: KEEP,
 });
 
 const NAMES = Object.keys(GROUP_DATA) as readonly KeyFamilyName[];
@@ -136,7 +184,9 @@ export const REMOVED_ON_LEAVE: readonly QueryKey[] = Object.freeze(
 
 /** The families read again after a block, once the member's part is off. */
 export const REFETCHED_ON_BLOCK: readonly QueryKey[] = Object.freeze(
-  NAMES.filter((name) => ['book', 'today', 'weekPlan'].includes(name)).map(patternOf),
+  NAMES.filter((name) =>
+    ['book', 'today', 'weekPlan', 'together', 'groupDinners'].includes(name),
+  ).map(patternOf),
 );
 
 export type GroupCache = Pick<

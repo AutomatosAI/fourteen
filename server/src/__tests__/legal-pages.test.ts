@@ -3,9 +3,11 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { GROUP_DINNERS_KEPT_DAYS } from '../dinners/shared-schemas.js';
 import { PRIVACY, TERMS, type LegalPage } from '../legal/words.js';
 import { LEGAL_PAGE_CSP, legalPageOf } from '../routes/legal-pages.js';
 import { escapeHtml } from '../routes/page.js';
+import { ROOM_KEPT_MS } from '../together/schemas.js';
 import { harness } from './support/harness.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 
@@ -76,6 +78,20 @@ describe('the words', () => {
       'the drinks you did not have and what one costs. The money you kept too, unless you add it to a group’s goal, and then only that one figure is sent.',
     );
     expect(words).toContain('18 and over');
+  });
+
+  it('the privacy policy says what a group sees of training together and of its dinners, and for how long', () => {
+    const under = (heading: string) => PRIVACY.sections.find((section) => section.heading === heading)?.lines ?? [];
+    expect(under('What your group sees')).toEqual(
+      expect.arrayContaining([
+        'If you train together: that you joined, the move you’re on and when you finish.',
+        'If you share your dinners: the dinners, the shopping list, what you ticked and what you added.',
+      ]),
+    );
+    expect(under('How long')).toContain('A room you trained in: a day. A group’s dinners: two weeks after their week.');
+    expect(ROOM_KEPT_MS).toBe(24 * 3_600_000);
+    expect(GROUP_DINNERS_KEPT_DAYS).toBe(14);
+    expect(under('What stays on your phone').join('\n')).toContain('What you tick on your own shopping list');
   });
 
   it('the privacy policy says what the AI company is given from the group and the pint button', () => {

@@ -116,6 +116,7 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `POST /v1/book/{id}/copy` | gated | Saves a copy of one in the group's book as the person's own |
 | `GET /v1/book/library` | gated | The recipes and workouts library: every item as a row, a recipe's with its figure (`src/routes/book-library.ts`) |
 | `GET /v1/book/library/{id}` | gated | One item of it whole, with who wrote it |
+| `GET /v1/book/library/pictures/{id}` | gated, a limit of its own | A recipe's picture, large or small, by the hash of its bytes (`src/routes/recipe-pictures.ts`) |
 | `POST /v1/groups/current/challenge/swap` | gated | The owner swaps the week's challenge, once a week, while nobody has done it |
 | `PUT /v1/groups/current/chat/events/{id}/cheer` | gated | Cheers a line about a friend |
 | `DELETE /v1/groups/current/chat/events/{id}/cheer` | gated | Takes the cheer back |
@@ -128,6 +129,19 @@ in one transaction (`src/routes/fan-out.ts`, `src/days/every-group.ts`).
 | `GET /v1/big-nights` | gated | The caller's own told nights from today on, in any of their groups |
 | `PUT /v1/big-nights/{date}` | gated, the wording `2027-05` | Tells one group about a big night, today to 13 days ahead |
 | `DELETE /v1/big-nights/{date}` | gated | Takes it back, whichever group was told |
+| `POST /v1/together` | gated, the wording `2027-06` | Opens a room in the group named with a workout the server reads itself: the library, the book or a programme (`src/routes/together.ts`) |
+| `GET /v1/together/current` | gated | The group's room the person is in, or could join |
+| `POST /v1/together/{id}/join` | gated, the wording `2027-06` | Joins it, up to ten minutes after the start |
+| `POST /v1/together/{id}/start` | gated | Everyone's start, five seconds on, by the one who opened it |
+| `POST /v1/together/{id}/progress` | gated | The move the person is on; at most one a second |
+| `POST /v1/together/{id}/leave` | gated | Out of it |
+| `GET /v1/together/{id}/live` | gated | `text/event-stream`: `changed` when something in the room does, never what (`src/routes/together-live.ts`) |
+| `PUT /v1/groups/current/dinners/{week}` | gated, the wording `2027-06` | Shares the person's own kept week with the group named, or takes the place of what is there (`src/routes/dinners-shared.ts`) |
+| `GET /v1/groups/current/dinners/{week}` | gated | The group's dinners for a week, and its one list |
+| `DELETE /v1/groups/current/dinners/{week}` | gated | Takes them from the group: the one who shared them, or the owner |
+| `POST /v1/groups/current/dinners/{week}/list` | gated, the wording `2027-06` | Adds a thing to the list (at most 40 at once) |
+| `PUT /v1/groups/current/dinners/{week}/list/{itemId}` | gated, the wording `2027-06` | Ticks a thing, or takes the tick off; the latest tick wins. Not behind the limit on writes |
+| `DELETE /v1/groups/current/dinners/{week}/list/{itemId}` | gated | Takes off a thing someone added |
 | `POST /v1/photos` | gated, photos | Takes a JPEG (raw bytes, `Idempotency-Key`), strips its metadata and keeps it (`src/photos/upload.ts`) |
 | `GET /v1/photos/{id}` | gated | The picture, to its person or a member of its own group who may see it (`src/photos/access.ts`) |
 | `DELETE /v1/photos/{id}` | gated | Its person deletes it, wherever it is |
@@ -179,10 +193,20 @@ a keep-alive comment every 20 s, 15 minutes at most a stream, two a person (a th
 oldest), and everything ends on SIGTERM. The stream says nothing a member could not already read
 with the poll: `changed` carries no id or word, and the app reads the timeline as before.
 
+**The rooms to train in** (`src/together/`, `src/live/rooms-hub.ts`, `src/routes/together*.ts`):
+each write sends `pg_notify('fourteen_together', <room id>)` in its own transaction, and the same
+one connection listens to it. The rooms' hub reads the room once for everyone holding its stream,
+and writes `changed` only to a person whose own view of it differs; it also reads a room again when
+anything is said on `fourteen_chat` for its group, which is how a leave, a removal or a delete-all
+ends a stream at once. `readsRoom` in `src/together/room.ts` decides who may read a room, for
+`GET /v1/together/current` and the stream alike. A room the clock has ended is over whenever it is
+read; the `together` job writes that down, with the chat's line, and `together-gone` deletes the
+room a day later.
+
 **The consent gate** (`src/http/consent-gate.ts`): every gated route answers 403
 `consent_required` until a wording the gate takes (`GATE_CONSENT_VERSIONS`: `2027-01`, `2027-02`,
-the current `2027-03`, and the two that only add lines, `2027-04` on steps and distance shared and
-`2027-05` on the week ahead, in
+the current `2027-03`, and the three that only add lines, `2027-04` on steps and distance shared,
+`2027-05` on the week ahead and `2027-06` on training together and a group's dinners, in
 `src/consent/store.ts`) is on record here AND Automatos has taken the
 record. The routes marked "photos" also need `PHOTOS_CONSENT_VERSION` (`2027-02` or later, the
 wording that names photos) on record in both places: 403 `photos_consent_required`
@@ -192,8 +216,9 @@ carry a health figure (a shared percent, a coach turn with the week) need `HEALT
 need `ACTIVITY_CONSENT_VERSION` (`2027-04`): 403 `activity_consent_required`
 (`src/consent/activity.ts`). What PRD-004 keeps needs `2027-05`: 403 `more_consent_required`
 (`src/consent/more.ts`; docs/api.md lists the routes), and the weekly marks skip a person without it.
-`CURRENT_CONSENT_VERSION` stays `2027-03` while the later two only add to it: an app that reads `consent.current` and knows `2027-03` carries on, and `/v1/me` says whether
-the person agreed to the new lines (`consent.activity`, `consent.more`). An older wording sent after a
+Training together and a group's dinners need `2027-06`: 403 `shared_consent_required` (`src/consent/shared.ts`).
+`CURRENT_CONSENT_VERSION` stays `2027-03` while the later three only add to it: an app that reads `consent.current` and knows `2027-03` carries on, and `/v1/me` says whether
+the person agreed to the new lines (`consent.activity`, `consent.more`, `consent.shared`). An older wording sent after a
 newer one changes nothing: the later one stays on record. Pushes and the round-up reach every
 member who agreed to a wording the gate takes, not only the current one. `src/routes/v1.ts` is
 the one table of `/v1` routes, each marked gated or open; `src/__tests__/consent-gate.test.ts`
@@ -477,7 +502,7 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `photo_not_supported` | 415 | An upload that is not a JPEG by its first bytes, or cannot be read |
 | `photo_not_found` | 404 | A photo the caller may not see or use, whatever the reason |
 | `check_in_not_found` | 404 | A picture for a day with no check-in |
-| `picture_not_found` | 404 | A move's picture by an id this server does not hold |
+| `picture_not_found` | 404 | A move's or a recipe's picture by an id this server does not hold |
 | `picture_refused` | 422 | Automatos would not take a picture sent to a coach (its 413 or 422), or Chef said the photo for a recipe shows no food; one plain sentence |
 | `owner_only` | 403 | A group change by a member who is not its owner |
 | `no_group` | 404 | A group route for a person in none, or naming a group the caller is not in |
@@ -505,9 +530,15 @@ reads back the winner's row, so there is only ever one row per Clerk user.
 | `book_full` | 409 | `POST /v1/book` or a copy when the person holds 100 items |
 | `programmes_full` | 409 | `POST /v1/programmes` when the person holds 5, and it is not one of them |
 | `challenge_settled` | 409 | A swap when the week has no challenge, someone has done it, or it was swapped already |
+| `shared_consent_required` | 403 | Training together or a group's dinners without the wording `2027-06` on record |
+| `already_open` | 409 | The person is in a room already |
+| `too_late` | 409 | The room started more than ten minutes ago |
+| `not_yours` | 403 | A room's start by someone who did not open it; a group's dinners, or a thing on their list, that is someone else's |
+| `already_shared` | 409 | The group has dinners for that week, and the call did not ask to take their place |
+| `list_full` | 409 | 40 things added are on a group's list |
 | `draft_failed` | 502 | A coach's draft that did not fit the schema twice |
 | `not_found` | 404 | No such route |
-| `not_ready` | 503 | `/readyz` cannot reach the database |
+| `not_ready` | 503 | `/readyz` cannot reach the database; or a stream (`/live`) on a server with no connection of its own to listen on |
 | `automatos_unavailable` | 502 | Automatos did not take a call the route needed (the consent record, the erase, a report); what the server keeps is kept |
 | `server_error` | 502 | Clerk could not be asked (or failed in the last 5 seconds), or the unknown-key-id limit is reached (below). Never a 401 or a 429, so an outage never signs anyone out. Also delete all when Clerk did not delete the account |
 | `server_error` | 500 | Anything else. No stack and no internal detail |
@@ -641,6 +672,14 @@ least recently is forgotten; `src/windows.ts`). The route limits' numbers are in
   coming back every 6 seconds, on top of the per-person limit. **Uploads**: 30 photos or 40 MiB a
   person in any 24 hours, counted in the database (`photo_uploads`; 429 with `Retry-After`). **Reports**: `REPORTS_PER_HOUR` a person in any hour, counted in the
   database (429 with `Retry-After`).
+- **Training together** (`src/routes/together.ts`): opening, joining, starting and leaving are writes,
+  as above; the move a person is on has a bucket of its own instead, one a second.
+- **A group's dinners** (`src/routes/dinners-shared.ts`): writes, as above, but a tick, which only the
+  per-person limit holds: a phone back from a shop with no signal sends a list's worth at once.
+- **Recipe pictures** (`src/routes/recipe-pictures.ts`): 120 at once a person, one coming back every
+  quarter of a second. The one route whose limit is in place of the per-person limit (`ownLimit` in
+  `src/routes/v1.ts`): a list of the library's recipes asks for each one's small picture, which must
+  not use up what every other call needs.
 
 ## Settings
 
@@ -778,6 +817,12 @@ A league's events (`league.created`, `league.joined`, `league.left`, `league.tea
 `league_crown.written` and `goals.expired` hold a count. `goal.set`, `goal.removed`, `goal_share.set`
 and `goal_share.removed` hold the person and the group, never a title, the money or a figure.
 
+PRD-009's: a group's dinners shared and taken away are `dinners.kept` and `dinners.deleted` with the
+group beside the person, and its old weeks `dinners.expired` (a count), never a dish or a thing on
+the list. A room's stream that could not be read is `live.failed` with `call: room`. A recipe picture
+left out at the start is `recipe_picture.left_out` (`kind`: `list`, `entry`, `twice`, `file`,
+`not_jpeg`, `pixels` or `bytes`; the recipe's id in `call` when its entry could be read).
+
 ## Migrations
 
 `migrations/*.sql`, applied by `node-pg-migrate` on every boot before the server listens
@@ -839,6 +884,8 @@ only. A change is a new file, never an edit to one that has been applied. The ta
 | `weight_shares` | One shared percent a membership: the season, the week of the last update, `counts` and `base` (the figure that counts and where the week started, in tenths of a percent). Never the percent sent, never kilos. Goes with the membership, on a stop, when the group's next season begins and 30 days after the season ends | A figure outside -5.0 to 30.0 or lower than a week allows (`weight_shares_within_a_week`) |
 | `activity_shares`, `activity_weeks` | Steps and distance shared (`migrations/1797638400000_fourteen-steps-and-distance.sql`): a switch a membership and kind, and one total a membership, kind, season and week (0 to 2,000,000), dropped with the switch, the membership or the season. Never a single reading; nothing derived | A kind but `steps` or `distance`; a total out of range; a total with no switch |
 | `leagues`, `league_teams`, `league_counts`, `league_crowns` | Leagues (`migrations/1797724800002_fourteen-leagues-and-goal.sql`): the league, its first Monday, weeks and code; each group's team under an id of its own, with the order they joined in, whether it left, was taken out or moved on; who said "Count me in" (a membership and a team); and the weeks whose crown has been given, with the winners' names as their lines said them. No score is kept | A first day that is not a Monday; weeks but 4, 6 or 8; a code used before; a group in two leagues at once; a team with its group's id |
+| `together_rooms`, `together_people` | A room a group trains in (`migrations/1798156800000_fourteen-together.sql`): the workout as it was read, whether it is the library's and whose it is when not, who opened it, its state and times; and each membership in it: state, step and times. Never a weight, a heart rate or a move skipped. Written by `src/together/store.ts`; deleted a day after the room is over | A state not on the list; a start or an end that does not fit the state; a step over 360; the same membership twice in a room |
+| `group_dinners`, `group_dinner_items` | A week's dinners a member shared with a group (`migrations/1798156800001_fourteen-group-dinners.sql`), and its one list: each thing, who added it, who ticked it and when it was last ticked or unticked. Written by `src/dinners/group-store.ts`; deleted 14 days after the week | Two a group a week; a week that does not start on a Monday; an aisle not on the list; a name on a thing nobody ticked |
 | `group_goals`, `goal_shares` | The season's goal (title, money sign, figure to reach, when it was reached) and one whole figure a membership. Never a drink or what one costs | A second goal a season; money but €, £ or $; a figure over 100,000; a figure with no goal |
 | `coach_threads`, `reports` | `physio` and `sleep` added to the coaches the two checks take (`migrations/1797465600002_fourteen-more-coaches.sql`) | An unknown coach |
 | `members.tell_on_start`, `people` (training now) | The two switches (`tell_on_start` off, `friends_training_now` on), and `training_told_at`: when the person's groups were last pushed about a start, emptied after 3 hours (`migrations/1797724800004_fourteen-usage-and-training-now.sql`, as are the rest below) | |
@@ -878,6 +925,23 @@ again. To add some, or to put a coach's new version in place of an old one:
    and safety gate, and to the words no recipe or workout may have.
 5. When a new workout names a move the moves library has under another name, add the name to
    `src/library/other-names.json`.
+
+### The library's recipe pictures
+
+Two JPEGs a recipe in `assets/recipes/`, `<recipe id>.large.jpg` (1200 by 675, at most 150,000
+bytes) and `<recipe id>.small.jpg` (240 by 240, at most 15,000 bytes), with their camera and editor
+metadata taken out, and an entry in `assets/recipes/pictures.json`, a JSON list:
+
+```json
+[{ "id": "<recipe id>", "alt": "<what VoiceOver reads, 1 to 200 characters>", "model": "<the model that made it>" }]
+```
+
+From the first entry in the list, `src/__tests__/recipe-pictures-complete.test.ts` fails unless
+every library recipe has a picture and every entry is a library recipe's, so they go in together; a
+recipe added later brings its picture with it, and one taken out takes its entry and files with it.
+The server reads and checks them once at the start (`src/book/pictures.ts`): one that is wrong is
+left out and logged (`recipe_picture.left_out`), and never stops the server. A picture's address is
+a hash of its bytes, so a changed file has a new address.
 
 ## Jobs
 
@@ -954,6 +1018,11 @@ once by a claim in the database, and one's failure never stops the others:
   (`pushed_at` is the claim); two days after its date, the night goes and its line becomes a tombstone.
 - **Drafts' receipts**: receipts in `draft_receipts` more than a day old are deleted.
 - **Old dinners** (`src/dinners/store.ts`): `dinner_weeks` rows go 14 days after their week's Sunday (UTC).
+- **A group's dinners** (`src/dinners/group-store.ts`): a `group_dinners` row goes, with its list,
+  14 days after the week's Sunday on the group's clock.
+- **Rooms to train in** (`src/together/jobs.ts`): a room the clock has ended is written down as over,
+  under its lock, with its line in the chat when two or more finished; a room is deleted a day after
+  it is over.
 - **Training now** (`src/training/store.ts`): starts more than 2 hours old are deleted, and
   `people.training_told_at` is emptied once its 3 hours are over.
 - **The weekly counts** (`src/usage/jobs.ts`): each group's final weeks become totals and their marks

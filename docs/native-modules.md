@@ -166,14 +166,15 @@ a pull request), and scans the APK, before a paid build is spent on it.
   carries "[ios] fix compilation on sdk-54 projects", and 0.2.21 changed that Swift again. On iOS
   it asks Apple's Declared Age Range (`AgeRangeService`, iOS 26) for a range with 18 as the one
   threshold; the app asks only on iOS 26 and later (`src/age/read.ts`), and earlier the module
-  answers nothing. Its Swift imports `DeclaredAgeRange` whatever the OS, so the build needs the
+  answers nothing. Apple's pages disagree on the upper bound for a person under 18 (the gate itself,
+  18, or the age below it, 17), so `src/age/read.ts` reads both as under 18. Its Swift imports `DeclaredAgeRange` whatever the OS, so the build needs the
   iOS 26 SDK (Xcode 26: the SDK 54 build image has 26.0). It needs the
   `com.apple.developer.declared-age-range` entitlement, which `app.json` carries (no plugin), and so
   the Declared Age Range capability on the App ID. On Android it asks Google Play's Age Signals
   (`com.google.android.play:age-signals` 0.0.2, through Gradle); its own manifest is empty, and
   what Play's library declares is read by the APK scan of the first build. The answer is read on
   the phone, never sent and never logged; the phone keeps only "under 18"
-  (`automatos.under-18` in the encrypted store, `src/age/mark.ts`).
+  (`automatos.under-18` in the encrypted store, `src/age/mark.ts`), until the store says 18 or over.
 - **`@bacons/apple-targets` 4.0.7**, exact: a config plugin that links `targets/widget` (Swift,
   `expo-target.config.js`, `Info.plist`, `PrivacyInfo.xcprivacy`) into the Xcode project as a
   WidgetKit extension, `com.automatos.fourteen.widget`, iOS 17, with the App Group

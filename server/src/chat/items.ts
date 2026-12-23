@@ -9,6 +9,7 @@ import type { PhotoRef } from '../photos/store.js';
 import type { AgentIds } from '../settings.js';
 import { coachOfAgent, type Coach } from './coaches.js';
 import { isAheadLine, type AheadType } from './ahead-data.js';
+import { isSharedLine, type SharedType } from './shared-data.js';
 import { isEveryDayLine, type EveryDayType } from './event-data.js';
 import type { EventLine } from './events-store.js';
 import type { RosterEntry } from './rooms-store.js';
@@ -157,7 +158,13 @@ function aheadView(line: Extract<EventLine, Readonly<{ type: AheadType }>>, rost
   return { ...line.data };
 }
 
-type FirstLine = Exclude<EventLine, Readonly<{ type: EveryDayType | AheadType }>>;
+/** A line of PRD-009: who trained together, by name, or the member who shared the week's dinners. */
+function sharedView(line: Extract<EventLine, Readonly<{ type: SharedType }>>, roster: Roster): Readonly<Record<string, unknown>> {
+  if (line.type === 'dinners_shared') return { member: roster.member(line.memberId), week: line.data.week };
+  return { title: line.data.title, people: line.data.people.map((memberId) => roster.member(memberId)) };
+}
+
+type FirstLine = Exclude<EventLine, Readonly<{ type: EveryDayType | AheadType | SharedType }>>;
 
 function firstView(line: FirstLine, roster: Roster): Readonly<Record<string, unknown>> {
   switch (line.type) {
@@ -180,6 +187,7 @@ function firstView(line: FirstLine, roster: Roster): Readonly<Record<string, unk
 
 function eventDataView(line: EventLine, roster: Roster): Readonly<Record<string, unknown>> {
   if (isEveryDayLine(line)) return everyDayView(line, roster);
+  if (isSharedLine(line)) return sharedView(line, roster);
   return isAheadLine(line) ? aheadView(line, roster) : firstView(line, roster);
 }
 

@@ -9,12 +9,14 @@
 // for a member whose training the group does not see: a dot then would tell the others when someone
 // who keeps it private, or has stepped back, trained (chat_line_shown, migrations'
 // fourteen-live, which the live stream's triggers read too). A line a block hides from the caller
-// (chat/visible.ts seenAs) is passed over too. It says nothing of how much happened.
+// (chat/visible.ts seenAs) is passed over too, and so is a `together` line the caller is not shown
+// (fewer than two people they may see in it, or a workout of someone apart from them). It says nothing of how much happened.
 
 import { createHash } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { TOGETHER_FEWEST } from '../chat/shared-data.js';
 import type { Db } from '../people/db.js';
 import type { PersonId } from '../people/ids.js';
 
@@ -36,6 +38,16 @@ const MembershipRow = z.object({
   member_id: z.string(),
   joined_at: z.date(),
 });
+/** The members `m` of a line `e` whom a block keeps apart from the person $2. */
+const APART = `EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = $2 AND b.blocked_id = m.person_id) OR (b.blocked_id = $2 AND b.blocker_id = m.person_id))`;
+
+/** Whether the person $2 is shown a `together` line `e`: chat/visible.ts togetherSeenAs, in SQL. */
+const TOGETHER_SEEN = `(
+  NOT EXISTS (SELECT 1 FROM members m WHERE m.id::text = e.data ->> 'wordsBy' AND ${APART})
+  AND (SELECT count(*) FROM members m
+        WHERE m.id::text IN (SELECT jsonb_array_elements_text(e.data -> 'people')) AND NOT ${APART}
+          AND (m.person_id = $2 OR m.left_at IS NOT NULL OR (m.shares_check_ins AND m.stepped_back_at IS NULL))) >= ${TOGETHER_FEWEST})`;
+
 const MarkRow = z.object({ group_id: z.string(), line: z.string(), changed: z.string() });
 
 export async function membershipsOf(db: Db, personId: PersonId): Promise<Membership[]> {
@@ -63,9 +75,10 @@ export async function marksOf(db: Db, personId: PersonId, groupIds: readonly str
     `SELECT g.id AS group_id,
             coalesce((SELECT e.id::text FROM chat_events e
                        WHERE e.group_id = g.id AND e.removed_at IS NULL AND chat_line_shown(e.type, e.member_id)
+                         AND (e.type <> 'together' OR ${TOGETHER_SEEN})
                          AND NOT EXISTS (SELECT 1 FROM members m WHERE m.id = e.member_id AND (m.person_id = $2
                                OR EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = $2 AND b.blocked_id = m.person_id)
-                               OR (e.type IN ('book', 'plan', 'challenge_done', 'week_planned', 'big_night')
+                               OR (e.type IN ('book', 'plan', 'challenge_done', 'week_planned', 'big_night', 'dinners_shared')
                                    AND EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = m.person_id AND b.blocked_id = $2))))
                        ORDER BY e.created_at DESC, e.id DESC LIMIT 1), '') AS line,
             coalesce((SELECT r.changed_seq FROM group_rooms r WHERE r.group_id = g.id), 0)::text AS changed

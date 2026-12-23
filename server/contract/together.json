@@ -1,0 +1,777 @@
+{
+  "about": "Train together (docs/api.md): what the server takes and answers, read by the server's tests and the app's. Every id and name here is made up.",
+  "source": {
+    "good": [
+      {
+        "type": "library",
+        "id": "trainer-full-body-twenty"
+      },
+      {
+        "type": "book",
+        "id": "5b0f2c1e-0000-4000-8000-000000000020"
+      },
+      {
+        "type": "programme",
+        "id": "5b0f2c1e-0000-4000-8000-000000000021",
+        "session": 0
+      },
+      {
+        "type": "programme",
+        "id": "5b0f2c1e-0000-4000-8000-000000000021",
+        "session": 3
+      }
+    ],
+    "bad": [
+      {
+        "type": "library",
+        "id": "5b0f2c1e-0000-4000-8000-000000000020"
+      },
+      {
+        "type": "book",
+        "id": "trainer-full-body-twenty"
+      },
+      {
+        "type": "programme",
+        "id": "5b0f2c1e-0000-4000-8000-000000000021"
+      },
+      {
+        "type": "programme",
+        "id": "5b0f2c1e-0000-4000-8000-000000000021",
+        "session": 4
+      },
+      {
+        "type": "book",
+        "id": "5b0f2c1e-0000-4000-8000-000000000020",
+        "session": 0
+      },
+      {
+        "type": "book",
+        "id": "5b0f2c1e-0000-4000-8000-000000000020",
+        "title": "Full body 20"
+      },
+      {
+        "type": "typed",
+        "content": {
+          "kind": "workout",
+          "title": "Full body 20",
+          "minutes": 20,
+          "kit": [
+            "Dumbbell"
+          ],
+          "parts": [
+            {
+              "part": "warm_up",
+              "rounds": 1,
+              "moves": [
+                {
+                  "name": "March on the spot",
+                  "reps": null,
+                  "seconds": 60,
+                  "rest": 0,
+                  "note": null
+                },
+                {
+                  "name": "Arm circles",
+                  "reps": null,
+                  "seconds": 30,
+                  "rest": 10,
+                  "note": null
+                }
+              ]
+            },
+            {
+              "part": "main",
+              "rounds": 3,
+              "moves": [
+                {
+                  "name": "Goblet squat",
+                  "reps": 10,
+                  "seconds": null,
+                  "rest": 30,
+                  "note": null
+                },
+                {
+                  "name": "Press-up",
+                  "reps": 8,
+                  "seconds": null,
+                  "rest": 30,
+                  "note": "From the knees is fine."
+                },
+                {
+                  "name": "Plank",
+                  "reps": null,
+                  "seconds": 30,
+                  "rest": 45,
+                  "note": null
+                }
+              ]
+            },
+            {
+              "part": "cool_down",
+              "rounds": 1,
+              "moves": [
+                {
+                  "name": "Child's pose",
+                  "reps": null,
+                  "seconds": 60,
+                  "rest": 0,
+                  "note": null
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "progress": {
+    "good": [
+      {
+        "state": "going",
+        "step": 1
+      },
+      {
+        "state": "paused",
+        "step": 6
+      },
+      {
+        "state": "done",
+        "step": 12
+      },
+      {
+        "state": "stopped",
+        "step": 0
+      }
+    ],
+    "bad": [
+      {
+        "state": "in",
+        "step": 0
+      },
+      {
+        "state": "going"
+      },
+      {
+        "state": "going",
+        "step": -1
+      },
+      {
+        "state": "going",
+        "step": 1.5
+      },
+      {
+        "state": "going",
+        "step": 361
+      },
+      {
+        "state": "done",
+        "step": 12,
+        "minutes": 21
+      },
+      {
+        "state": "going",
+        "step": 2,
+        "heartRate": 140
+      }
+    ]
+  },
+  "rooms": {
+    "waiting": {
+      "id": "5b0f2c1e-0000-4000-8000-000000000010",
+      "state": "waiting",
+      "by": {
+        "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+        "displayName": "Tom",
+        "you": false
+      },
+      "writer": "trainer",
+      "checkIn": "strength",
+      "content": {
+        "kind": "workout",
+        "title": "Full body 20",
+        "minutes": 20,
+        "kit": [
+          "Dumbbell"
+        ],
+        "parts": [
+          {
+            "part": "warm_up",
+            "rounds": 1,
+            "moves": [
+              {
+                "name": "March on the spot",
+                "reps": null,
+                "seconds": 60,
+                "rest": 0,
+                "note": null
+              },
+              {
+                "name": "Arm circles",
+                "reps": null,
+                "seconds": 30,
+                "rest": 10,
+                "note": null
+              }
+            ]
+          },
+          {
+            "part": "main",
+            "rounds": 3,
+            "moves": [
+              {
+                "name": "Goblet squat",
+                "reps": 10,
+                "seconds": null,
+                "rest": 30,
+                "note": null
+              },
+              {
+                "name": "Press-up",
+                "reps": 8,
+                "seconds": null,
+                "rest": 30,
+                "note": "From the knees is fine."
+              },
+              {
+                "name": "Plank",
+                "reps": null,
+                "seconds": 30,
+                "rest": 45,
+                "note": null
+              }
+            ]
+          },
+          {
+            "part": "cool_down",
+            "rounds": 1,
+            "moves": [
+              {
+                "name": "Child's pose",
+                "reps": null,
+                "seconds": 60,
+                "rest": 0,
+                "note": null
+              }
+            ]
+          }
+        ]
+      },
+      "startsAt": null,
+      "now": "2027-02-01T18:00:00.000Z",
+      "people": [
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+            "displayName": "Tom",
+            "you": false
+          },
+          "state": "in",
+          "step": 0,
+          "steps": 12,
+          "minutes": null
+        },
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
+            "displayName": "Ann",
+            "you": true
+          },
+          "state": "in",
+          "step": 0,
+          "steps": 12,
+          "minutes": null
+        }
+      ]
+    },
+    "countingDown": {
+      "id": "5b0f2c1e-0000-4000-8000-000000000010",
+      "state": "going",
+      "by": {
+        "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+        "displayName": "Tom",
+        "you": false
+      },
+      "writer": "trainer",
+      "checkIn": "strength",
+      "content": {
+        "kind": "workout",
+        "title": "Full body 20",
+        "minutes": 20,
+        "kit": [
+          "Dumbbell"
+        ],
+        "parts": [
+          {
+            "part": "warm_up",
+            "rounds": 1,
+            "moves": [
+              {
+                "name": "March on the spot",
+                "reps": null,
+                "seconds": 60,
+                "rest": 0,
+                "note": null
+              },
+              {
+                "name": "Arm circles",
+                "reps": null,
+                "seconds": 30,
+                "rest": 10,
+                "note": null
+              }
+            ]
+          },
+          {
+            "part": "main",
+            "rounds": 3,
+            "moves": [
+              {
+                "name": "Goblet squat",
+                "reps": 10,
+                "seconds": null,
+                "rest": 30,
+                "note": null
+              },
+              {
+                "name": "Press-up",
+                "reps": 8,
+                "seconds": null,
+                "rest": 30,
+                "note": "From the knees is fine."
+              },
+              {
+                "name": "Plank",
+                "reps": null,
+                "seconds": 30,
+                "rest": 45,
+                "note": null
+              }
+            ]
+          },
+          {
+            "part": "cool_down",
+            "rounds": 1,
+            "moves": [
+              {
+                "name": "Child's pose",
+                "reps": null,
+                "seconds": 60,
+                "rest": 0,
+                "note": null
+              }
+            ]
+          }
+        ]
+      },
+      "startsAt": "2027-02-01T18:03:05.000Z",
+      "now": "2027-02-01T18:03:00.000Z",
+      "people": [
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+            "displayName": "Tom",
+            "you": false
+          },
+          "state": "in",
+          "step": 0,
+          "steps": 12,
+          "minutes": null
+        },
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
+            "displayName": "Ann",
+            "you": true
+          },
+          "state": "in",
+          "step": 0,
+          "steps": 12,
+          "minutes": null
+        }
+      ]
+    },
+    "going": {
+      "id": "5b0f2c1e-0000-4000-8000-000000000010",
+      "state": "going",
+      "by": {
+        "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+        "displayName": "Tom",
+        "you": false
+      },
+      "writer": "trainer",
+      "checkIn": "strength",
+      "content": {
+        "kind": "workout",
+        "title": "Full body 20",
+        "minutes": 20,
+        "kit": [
+          "Dumbbell"
+        ],
+        "parts": [
+          {
+            "part": "warm_up",
+            "rounds": 1,
+            "moves": [
+              {
+                "name": "March on the spot",
+                "reps": null,
+                "seconds": 60,
+                "rest": 0,
+                "note": null
+              },
+              {
+                "name": "Arm circles",
+                "reps": null,
+                "seconds": 30,
+                "rest": 10,
+                "note": null
+              }
+            ]
+          },
+          {
+            "part": "main",
+            "rounds": 3,
+            "moves": [
+              {
+                "name": "Goblet squat",
+                "reps": 10,
+                "seconds": null,
+                "rest": 30,
+                "note": null
+              },
+              {
+                "name": "Press-up",
+                "reps": 8,
+                "seconds": null,
+                "rest": 30,
+                "note": "From the knees is fine."
+              },
+              {
+                "name": "Plank",
+                "reps": null,
+                "seconds": 30,
+                "rest": 45,
+                "note": null
+              }
+            ]
+          },
+          {
+            "part": "cool_down",
+            "rounds": 1,
+            "moves": [
+              {
+                "name": "Child's pose",
+                "reps": null,
+                "seconds": 60,
+                "rest": 0,
+                "note": null
+              }
+            ]
+          }
+        ]
+      },
+      "startsAt": "2027-02-01T18:03:05.000Z",
+      "now": "2027-02-01T18:12:00.000Z",
+      "people": [
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+            "displayName": "Tom",
+            "you": false
+          },
+          "state": "going",
+          "step": 6,
+          "steps": 12,
+          "minutes": null
+        },
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
+            "displayName": "Ann",
+            "you": true
+          },
+          "state": "paused",
+          "step": 4,
+          "steps": 12,
+          "minutes": null
+        },
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000003",
+            "displayName": "Bob",
+            "you": false
+          },
+          "state": "done",
+          "step": 12,
+          "steps": 12,
+          "minutes": 8
+        },
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000004",
+            "displayName": "Sam",
+            "you": false
+          },
+          "state": "in",
+          "step": 0,
+          "steps": 12,
+          "minutes": null
+        }
+      ]
+    },
+    "over": {
+      "id": "5b0f2c1e-0000-4000-8000-000000000010",
+      "state": "over",
+      "by": {
+        "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+        "displayName": "Tom",
+        "you": false
+      },
+      "writer": "trainer",
+      "checkIn": "strength",
+      "content": {
+        "kind": "workout",
+        "title": "Full body 20",
+        "minutes": 20,
+        "kit": [
+          "Dumbbell"
+        ],
+        "parts": [
+          {
+            "part": "warm_up",
+            "rounds": 1,
+            "moves": [
+              {
+                "name": "March on the spot",
+                "reps": null,
+                "seconds": 60,
+                "rest": 0,
+                "note": null
+              },
+              {
+                "name": "Arm circles",
+                "reps": null,
+                "seconds": 30,
+                "rest": 10,
+                "note": null
+              }
+            ]
+          },
+          {
+            "part": "main",
+            "rounds": 3,
+            "moves": [
+              {
+                "name": "Goblet squat",
+                "reps": 10,
+                "seconds": null,
+                "rest": 30,
+                "note": null
+              },
+              {
+                "name": "Press-up",
+                "reps": 8,
+                "seconds": null,
+                "rest": 30,
+                "note": "From the knees is fine."
+              },
+              {
+                "name": "Plank",
+                "reps": null,
+                "seconds": 30,
+                "rest": 45,
+                "note": null
+              }
+            ]
+          },
+          {
+            "part": "cool_down",
+            "rounds": 1,
+            "moves": [
+              {
+                "name": "Child's pose",
+                "reps": null,
+                "seconds": 60,
+                "rest": 0,
+                "note": null
+              }
+            ]
+          }
+        ]
+      },
+      "startsAt": "2027-02-01T18:03:05.000Z",
+      "now": "2027-02-01T18:30:00.000Z",
+      "people": [
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+            "displayName": "Tom",
+            "you": false
+          },
+          "state": "done",
+          "step": 12,
+          "steps": 12,
+          "minutes": 21
+        },
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
+            "displayName": "Ann",
+            "you": true
+          },
+          "state": "done",
+          "step": 12,
+          "steps": 12,
+          "minutes": 23
+        },
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000003",
+            "displayName": "Bob",
+            "you": false
+          },
+          "state": "stopped",
+          "step": 3,
+          "steps": 12,
+          "minutes": null
+        }
+      ]
+    },
+    "ownWords": {
+      "id": "5b0f2c1e-0000-4000-8000-000000000010",
+      "state": "waiting",
+      "by": null,
+      "writer": null,
+      "checkIn": null,
+      "content": {
+        "kind": "workout",
+        "title": "Full body 20",
+        "minutes": 20,
+        "kit": [
+          "Dumbbell"
+        ],
+        "parts": [
+          {
+            "part": "warm_up",
+            "rounds": 1,
+            "moves": [
+              {
+                "name": "March on the spot",
+                "reps": null,
+                "seconds": 60,
+                "rest": 0,
+                "note": null
+              },
+              {
+                "name": "Arm circles",
+                "reps": null,
+                "seconds": 30,
+                "rest": 10,
+                "note": null
+              }
+            ]
+          },
+          {
+            "part": "main",
+            "rounds": 3,
+            "moves": [
+              {
+                "name": "Goblet squat",
+                "reps": 10,
+                "seconds": null,
+                "rest": 30,
+                "note": null
+              },
+              {
+                "name": "Press-up",
+                "reps": 8,
+                "seconds": null,
+                "rest": 30,
+                "note": "From the knees is fine."
+              },
+              {
+                "name": "Plank",
+                "reps": null,
+                "seconds": 30,
+                "rest": 45,
+                "note": null
+              }
+            ]
+          },
+          {
+            "part": "cool_down",
+            "rounds": 1,
+            "moves": [
+              {
+                "name": "Child's pose",
+                "reps": null,
+                "seconds": 60,
+                "rest": 0,
+                "note": null
+              }
+            ]
+          }
+        ]
+      },
+      "startsAt": null,
+      "now": "2027-02-01T18:00:00.000Z",
+      "people": [
+        {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
+            "displayName": "Ann",
+            "you": true
+          },
+          "state": "in",
+          "step": 0,
+          "steps": 12,
+          "minutes": null
+        }
+      ]
+    }
+  },
+  "today": [
+    null,
+    {
+      "id": "5b0f2c1e-0000-4000-8000-000000000010",
+      "by": {
+        "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+        "displayName": "Tom",
+        "you": false
+      },
+      "title": "Full body 20",
+      "state": "waiting"
+    },
+    {
+      "id": "5b0f2c1e-0000-4000-8000-000000000010",
+      "by": null,
+      "title": "Full body 20",
+      "state": "going"
+    }
+  ],
+  "line": {
+    "title": "Full body 20",
+    "people": [
+      {
+        "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+        "displayName": "Tom",
+        "you": false
+      },
+      {
+        "memberId": "5b0f2c1e-0000-4000-8000-000000000003",
+        "displayName": "Bob",
+        "you": false
+      },
+      {
+        "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
+        "displayName": "Ann",
+        "you": true
+      }
+    ]
+  },
+  "push": {
+    "by": "Tom",
+    "title": "Full body 20",
+    "body": "Tom is about to start Full body 20. Join in?"
+  }
+}

@@ -1,28 +1,40 @@
-// What needs the week ahead's wording ("2027-05", PRD-004 section 9) asked for in its place: the
-// lines the person has not agreed to are shown first (HealthConsentStep), in a sheet, and agreeing
-// carries on with what they had asked for. `first` runs it at once for a person who has agreed;
-// `ask` shows the lines whatever this phone holds, for the server's 403 more_consent_required. Not
-// now forgets what was asked and changes nothing.
+// What needs a wording that came later (late-wordings.ts) asked for in its place: the lines the
+// person has not agreed to are shown first (HealthConsentStep), in a sheet, and agreeing carries on
+// with what they had asked for. The week ahead's ("2027-05") unless another is named: training
+// together and a group's dinners name SHARED_WORDING. `first` runs it at once for a person who has
+// agreed; `ask` shows the lines whatever this phone holds, for the server's 403. Not now forgets what
+// was asked and changes nothing.
 
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
-import { isApiError } from '../api/errors';
 import { useMe } from '../onboarding/use-me';
 import { useTokens } from '../styles/theme';
 import { Sheet } from '../ui';
 import { HealthConsentStep } from './HealthConsentStep';
-import { needsMoreConsent } from './health';
-import { MORE_VERSION, type AddedLinesCopy } from './strings';
+import {
+  asksFirst,
+  isRefusalFor,
+  MORE_WORDING,
+  SHARED_WORDING,
+  type LateWording,
+} from './late-wordings';
+import type { AddedLinesCopy } from './strings';
 
-/** The server refused for want of the wording. */
+/** The server refused for want of the week ahead's wording. */
 export function isMoreRefusal(error: unknown): boolean {
-  return isApiError(error) && error.code === 'more_consent_required';
+  return isRefusalFor(MORE_WORDING, error);
+}
+
+/** The server refused for want of training together's and a group's dinners' wording. */
+export function isSharedRefusal(error: unknown): boolean {
+  return isRefusalFor(SHARED_WORDING, error);
 }
 
 type Waiting = Readonly<{ run: () => void }>;
 
 export type MoreFirst = Readonly<{
+  wording: LateWording;
   /** Runs it now, or once the person has agreed. */
   first: (run: () => void) => void;
   /** Shows the lines, then runs it. */
@@ -31,14 +43,14 @@ export type MoreFirst = Readonly<{
   close: () => void;
 }>;
 
-export function useMoreFirst(): MoreFirst {
+export function useMoreFirst(wording: LateWording = MORE_WORDING): MoreFirst {
   const consent = useMe().data?.consent;
   const [waiting, setWaiting] = useState<Waiting | null>(null);
   const ask = useCallback((run: () => void) => setWaiting({ run }), []);
   const close = useCallback(() => setWaiting(null), []);
-  const needed = consent === undefined || needsMoreConsent(consent);
+  const needed = asksFirst(wording, consent);
   const first = useCallback((run: () => void) => (needed ? ask(run) : run()), [needed, ask]);
-  return { first, ask, waiting, close };
+  return { wording, first, ask, waiting, close };
 }
 
 export type MoreFirstSheetProps = Readonly<{
@@ -47,27 +59,37 @@ export type MoreFirstSheetProps = Readonly<{
   words?: AddedLinesCopy;
 }>;
 
-export function MoreFirstSheet({ more, words }: MoreFirstSheetProps) {
+/**
+ * The lines on their own, for a sheet that shows something else after them: iOS does not open a
+ * second sheet while the first is still closing, so what follows must be drawn in the same one.
+ */
+export function MoreFirstLines({ more, words }: MoreFirstSheetProps) {
   const { spacing } = useTokens();
   const agreed = useMe().data?.consent.version ?? null;
   const { waiting, close } = more;
+  if (waiting === null) return null;
   const onAgreed = () => {
     close();
-    waiting?.run();
+    waiting.run();
   };
   return (
-    <Sheet visible={waiting !== null} onClose={close}>
-      <View style={{ gap: spacing.space3, padding: spacing.space4 }}>
-        {waiting === null ? null : (
-          <HealthConsentStep
-            agreed={agreed}
-            version={MORE_VERSION}
-            words={words}
-            onAgreed={onAgreed}
-            onClose={close}
-          />
-        )}
-      </View>
+    <View style={{ gap: spacing.space3, padding: spacing.space4 }}>
+      <HealthConsentStep
+        agreed={agreed}
+        version={more.wording.version}
+        words={words}
+        onAgreed={onAgreed}
+        onClose={close}
+      />
+    </View>
+  );
+}
+
+/** The lines in a sheet of their own, where nothing asked for opens another. */
+export function MoreFirstSheet({ more, words }: MoreFirstSheetProps) {
+  return (
+    <Sheet visible={more.waiting !== null} onClose={more.close}>
+      <MoreFirstLines more={more} words={words} />
     </Sheet>
   );
 }

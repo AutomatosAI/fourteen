@@ -8,6 +8,9 @@
 //
 // They go 14 days after their week (the jobs), or with the person (ON DELETE CASCADE). Leaving a group
 // leaves them.
+//
+// `group` is what a group's members see of a week one of them shared (group-store.ts): a copy, with
+// its own life.
 
 import { z } from 'zod';
 
@@ -16,6 +19,7 @@ import type { PersonId } from '../people/ids.js';
 import { lockPerson } from '../people/lock.js';
 import { addDays } from '../scoring/calendar.js';
 import { dinnersDraft, type Dinners } from './content.js';
+import { createGroupDinnerStore, type GroupDinnerStore } from './group-store.js';
 
 /** Kept this many days after the week's Sunday. */
 export const DINNERS_KEPT_DAYS = 14;
@@ -24,6 +28,7 @@ const DAYS_TO_SUNDAY = 6;
 export type DinnerWeek = Readonly<{ content: Dinners; by: 'chef' | null }>;
 
 export interface DinnerStore {
+  readonly group: GroupDinnerStore;
   /** Keeps the week's dinners in place of any there: as kept. */
   keep(ask: Readonly<{ personId: PersonId; week: string; content: Dinners; by: 'chef' | null; at: Date }>): Promise<DinnerWeek>;
   weekOf(personId: PersonId, week: string): Promise<DinnerWeek | null>;
@@ -50,6 +55,7 @@ const KeptRow = WeekRow.pick({ written_by: true });
 
 export function createDinnerStore(db: Db): DinnerStore {
   return Object.freeze({
+    group: createGroupDinnerStore(db),
     keep: (ask: Parameters<DinnerStore['keep']>[0]): Promise<DinnerWeek> =>
       db.transaction(async (tx) => {
         await lockPerson(tx, ask.personId);
