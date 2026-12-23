@@ -8,7 +8,8 @@
 //
 //   narrow="first" | "second": for a list beside what it opens. Below wide only the one named is
 //   shown. Each child brings its own scrolling (a FlatList stays as it is). The pane not shown
-//   keeps its size out of sight: with no size its scrolls would go back to their tops.
+//   keeps its size out of sight: with no size its scrolls would go back to their tops. With no
+//   second (null: there is nothing to put beside it) the first has all the room at every width.
 //
 // One tree at every width, so turning or resizing mounts nothing afresh (columns.ts). A screen
 // that uses it takes <Screen width="full">. Give `narrow` one of the two kinds for good: moving
@@ -115,7 +116,9 @@ function Stacked({ first, second, head, gap, contentStyle }: TwoColumnsProps) {
 function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: NarrowPane }) {
   const { size, wide, firstWidth, line } = useColumns();
   const [seen, setSeen] = useState(NOTHING_SEEN);
-  const panes = splitPanes(size, narrow, seen);
+  // nothing to stand beside the first: it has all the room, in the same tree
+  const beside = wide && second !== null;
+  const panes = splitPanes(beside ? 'wide' : size === 'wide' ? 'medium' : size, narrow, seen);
   const next = seenAfter(seen, panes);
   if (next !== seen) setSeen(next);
   const column = [styles.fill, columnStyle(size, 'reading')];
@@ -131,9 +134,9 @@ function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: N
       </View>
     ) : null;
   return (
-    <View style={[styles.fill, wide ? styles.across : null]}>
-      {pane(panes.first, first, wide ? { width: firstWidth } : styles.fill)}
-      {pane(panes.second, second, [styles.fill, wide ? line : null])}
+    <View style={[styles.fill, beside ? styles.across : null]}>
+      {pane(panes.first, first, beside ? { width: firstWidth } : styles.fill)}
+      {pane(panes.second, second, [styles.fill, beside ? line : null])}
     </View>
   );
 }

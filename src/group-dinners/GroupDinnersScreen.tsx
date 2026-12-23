@@ -1,10 +1,11 @@
 // The group's week of dinners (routes.groupDinners; PRD-009 US-904), on Group's stack: this week's
 // or the next one's for the group on screen, or one night of it. A server without a group's dinners
 // has no such screen: it gives way to Group. What the phone holds stays on screen after a failed
-// refresh, said so.
+// refresh, said so. On a wide window the Group place draws the same picker beside the chat
+// (src/chat/GroupAside.tsx), with `KeptWeek`: the chat holds the group's one live stream there.
 
-import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { View } from 'react-native';
 
 import type { Night } from '../dinners/content';
@@ -20,9 +21,9 @@ import { GroupNight } from './GroupNight';
 import { ReportDinners } from './ReportDinners';
 import { SharedWeek } from './SharedWeek';
 import { GROUP_WEEK_COPY } from './strings';
-import { useGroupDinnersOffered, useGroupWeeks } from './use-group-dinners';
+import { useGroupDinners, useGroupDinnersOffered, useGroupWeeks } from './use-group-dinners';
 import { useLiveWeek } from './use-live-week';
-import { mayPlan } from './view';
+import { mayPlan, readEvery } from './view';
 
 type WeekProps = Readonly<{
   week: string;
@@ -31,10 +32,11 @@ type WeekProps = Readonly<{
   plannable: boolean;
 }>;
 
-function Week({ week, today, plannable }: WeekProps) {
+type WeekViewProps = WeekProps & Readonly<{ query: ReturnType<typeof useGroupDinners> }>;
+
+function WeekView({ week, today, plannable, query }: WeekViewProps) {
   const { spacing } = useTokens();
   const router = useRouter();
-  const query = useLiveWeek(week);
   const dinners = query.data;
   if (dinners === undefined) return <DayStates query={query} loading={GROUP_WEEK_COPY.loading} />;
   return (
@@ -72,7 +74,35 @@ function Week({ week, today, plannable }: WeekProps) {
   );
 }
 
-function PickWeek({ named }: { readonly named: string | null }) {
+function LiveWeek(props: WeekProps) {
+  return <WeekView {...props} query={useLiveWeek(props.week)} />;
+}
+
+/** Beside the chat, which holds the stream: read once a minute, and each time the place is opened. */
+export function KeptWeek(props: WeekProps) {
+  const [focused, setFocused] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+  const query = useGroupDinners(props.week, readEvery(focused, true));
+  const { refetch } = query;
+  useEffect(() => {
+    if (focused) void refetch();
+  }, [focused, refetch]);
+  return <WeekView {...props} query={query} />;
+}
+
+type PickWeekProps = Readonly<{
+  named: string | null;
+  Week: ComponentType<WeekProps>;
+  /** Over the picker where the screen has no title of its own for it. */
+  heading?: string;
+}>;
+
+export function PickWeek({ named, Week, heading }: PickWeekProps) {
   const { spacing } = useTokens();
   const { current, next, today } = useGroupWeeks();
   const group = useMyGroups().onScreen;
@@ -85,9 +115,14 @@ function PickWeek({ named }: { readonly named: string | null }) {
   ];
   return (
     <View style={{ gap: spacing.space5 }}>
-      {group === null ? null : (
+      {heading === undefined && group !== null ? (
         <Text level={3} tone="muted">
           {group.name}
+        </Text>
+      ) : null}
+      {heading === undefined ? null : (
+        <Text variant="title" level={4} accessibilityRole="header">
+          {heading}
         </Text>
       )}
       {plannable ? (
@@ -113,7 +148,7 @@ export function GroupDinnersScreen({
   if (week !== null && night !== null) return <GroupNight week={week} night={night} />;
   return (
     <FlowScreen title={GROUP_WEEK_COPY.title} backFallback={routes.group} width="reading">
-      <PickWeek named={week} />
+      <PickWeek named={week} Week={LiveWeek} />
     </FlowScreen>
   );
 }
