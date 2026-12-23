@@ -1,0 +1,52 @@
+/* The app's depth (src/styles/tokens/depth-source.ts; scripts/__tests__/site-look.test.ts holds the
+   two together). One light, straight above: what holds something stands off the page, what is pressed
+   is a key that sinks while it is held, what something goes in is a well, and what counts is a lamp.
+   Every surface keeps its line, so it still reads with its shadows off. */
+[data-look=night][data-light=night]{--main:#FF6A2B;--on-main:#090E1F;--main-held:#DB5B25;--key:#28355F;--key-held:#090E1F;--well:#090E1F;--hole-top:#04060E;--edge:#7782A2;--shade:#000000;--glint:#F3F6FF;--ses-top:#FF976B;--ses-low:#FF6A2B;--dry-top:#82D6FF;--dry-low:#4CC4FF;--crown-top:#FFD877;--crown-low:#FFC83D}
+[data-look=night][data-light=day]{--main:#0C1430;--on-main:#FFFFFF;--main-held:#333A51;--key:#FFFFFF;--key-held:#DAE2F2;--well:#DAE2F2;--hole-top:#B9C1D3;--edge:#767F97;--shade:#0C1430;--glint:#FFFFFF;--ses-top:#CF4709;--ses-low:#AE3C08;--dry-top:#0A78BE;--dry-low:#0865A0;--crown-top:#B07400;--crown-low:#946100}
+[data-look=green][data-light=night]{--main:#FF7A33;--on-main:#061711;--main-held:#DB692C;--key:#184035;--key-held:#061711;--well:#061711;--hole-top:#030A08;--edge:#768F84;--shade:#000000;--glint:#F6F2E4;--ses-top:#FFA270;--ses-low:#FF7A33;--dry-top:#ADE1F8;--dry-low:#8AD4F5;--crown-top:#FFDB7E;--crown-low:#FFCB47}
+[data-look=green][data-light=day]{--main:#0F4A38;--on-main:#FFFFFF;--main-held:#0D4030;--key:#FFFFFF;--key-held:#D0DCD1;--well:#D0DCD1;--hole-top:#B0BEB4;--edge:#6B7E74;--shade:#0B231B;--glint:#FFFFFF;--ses-top:#CE4C0B;--ses-low:#AD4009;--dry-top:#14769E;--dry-low:#116385;--crown-top:#A06D00;--crown-low:#865C00}
+[data-look=late][data-light=night]{--main:#FF6F3C;--on-main:#150B1A;--main-held:#DB5F34;--key:#442A52;--key-held:#150B1A;--well:#150B1A;--hole-top:#09050C;--edge:#927C9A;--shade:#000000;--glint:#FCF3F8;--ses-top:#FF9A76;--ses-low:#FF6F3C;--dry-top:#8BDEE4;--dry-low:#59D0D8;--crown-top:#FFD980;--crown-low:#FFC94A}
+[data-look=late][data-light=day]{--main:#4A1F5C;--on-main:#FFFFFF;--main-held:#401B4F;--key:#FFFFFF;--key-held:#E3D2DE;--well:#E3D2DE;--hole-top:#C5B3C2;--edge:#84708A;--shade:#26112D;--glint:#FFFFFF;--ses-top:#D44410;--ses-low:#B2390D;--dry-top:#0A7681;--dry-low:#08636C;--crown-top:#A36D00;--crown-low:#895C00}
+[data-look=classic][data-light=night]{--main:#F5F5F3;--on-main:#0A0A0B;--main-held:#D3D3D1;--key:#232327;--key-held:#0A0A0B;--well:#0A0A0B;--hole-top:#040405;--edge:#6E6E73;--shade:#000000;--glint:#F5F5F3;--ses-top:#FF8F62;--ses-low:#FF5F1F;--dry-top:#F8F8F7;--dry-low:#F5F5F3;--crown-top:#FF8F62;--crown-low:#FF5F1F}
+[data-look=classic][data-light=day]{--main:#0B0B0C;--on-main:#FFFFFF;--main-held:#323233;--key:#FFFFFF;--key-held:#E6E6E3;--well:#E6E6E3;--hole-top:#C3C3C1;--edge:#828286;--shade:#0B0B0C;--glint:#FFFFFF;--ses-top:#E8500F;--ses-low:#C3430D;--dry-top:#0B0B0C;--dry-low:#09090A;--crown-top:#E8500F;--crown-low:#C3430D}
+[data-light=night]{--glow:50%;--depth-card:0 1px 2px 0 color-mix(in srgb,var(--shade) 45%,transparent),0 14px 28px -8px color-mix(in srgb,var(--shade) 60%,transparent),inset 0 1px 0 0 color-mix(in srgb,var(--glint) 14%,transparent),inset 0 -1px 0 0 color-mix(in srgb,var(--shade) 25%,transparent);--depth-key:0 1px 2px 0 color-mix(in srgb,var(--shade) 50%,transparent),0 6px 12px -3px color-mix(in srgb,var(--shade) 55%,transparent),inset 0 1px 0 0 color-mix(in srgb,var(--glint) 32%,transparent),inset 0 -2px 0 0 color-mix(in srgb,var(--shade) 22%,transparent);--depth-held:inset 0 2px 5px 0 color-mix(in srgb,var(--shade) 45%,transparent),0 1px 0 0 color-mix(in srgb,var(--glint) 12%,transparent);--depth-well:inset 0 2px 5px 0 color-mix(in srgb,var(--shade) 60%,transparent),inset 0 1px 1px 0 color-mix(in srgb,var(--shade) 40%,transparent),0 1px 0 0 color-mix(in srgb,var(--glint) 16%,transparent)}
+[data-light=day]{--glow:22%;--depth-card:0 1px 2px 0 color-mix(in srgb,var(--shade) 12%,transparent),0 14px 28px -10px color-mix(in srgb,var(--shade) 24%,transparent),inset 0 1px 0 0 var(--glint),inset 0 -1px 0 0 color-mix(in srgb,var(--shade) 5%,transparent);--depth-key:0 1px 2px 0 color-mix(in srgb,var(--shade) 22%,transparent),0 6px 12px -3px color-mix(in srgb,var(--shade) 24%,transparent),inset 0 1px 0 0 color-mix(in srgb,var(--glint) 28%,transparent),inset 0 -2px 0 0 color-mix(in srgb,var(--shade) 10%,transparent);--depth-held:inset 0 2px 5px 0 color-mix(in srgb,var(--shade) 28%,transparent),0 1px 0 0 color-mix(in srgb,var(--glint) 90%,transparent);--depth-well:inset 0 2px 5px 0 color-mix(in srgb,var(--shade) 20%,transparent),inset 0 1px 1px 0 color-mix(in srgb,var(--shade) 16%,transparent),0 1px 0 0 color-mix(in srgb,var(--glint) 90%,transparent)}
+
+/* What holds something. */
+.card,.coach,.gets li{box-shadow:var(--depth-card)}
+.card{border:1px solid var(--line)}
+
+/* What is pressed: a key, and the same key held down. */
+.btn{background:var(--main);color:var(--on-main);border:1px solid var(--main);box-shadow:var(--depth-key)}
+.btn:active{background:var(--main-held);border-color:var(--main-held);box-shadow:var(--depth-held)}
+.btn.ghost,.chip{background:var(--key);color:var(--ink);border:1px solid var(--line);box-shadow:var(--depth-key)}
+.btn.ghost:active,.chip:active{background:var(--key-held);border-color:var(--line);box-shadow:var(--depth-held)}
+.choice,.bigbtn{background:var(--key);border:1px solid var(--line);box-shadow:var(--depth-key)}
+.choice:active,.bigbtn:active{background:var(--key-held);box-shadow:var(--depth-held)}
+.choice[aria-pressed=true]{box-shadow:var(--depth-key),0 0 0 3px var(--ink)}
+.tog{background:var(--key);border:1px solid var(--line);box-shadow:var(--depth-key)}
+.tog:active{background:var(--key-held);box-shadow:var(--depth-held)}
+.look{box-shadow:var(--depth-key),0 0 0 1px var(--line)}
+.look:active{box-shadow:var(--depth-held),0 0 0 1px var(--line)}
+.look[aria-pressed=true]{box-shadow:var(--depth-key),0 0 0 4px var(--ses)}
+.weeks button[aria-pressed=true]{background:var(--key);box-shadow:var(--depth-key)}
+.btn:active,.chip:active,.choice:active,.bigbtn:active,.tog:active,.look:active{transform:translateY(1px)}
+
+/* What something goes in: a part switch's track (its chosen part a key), a field, a button's socket. */
+.seg,.looks .seg{background:var(--well);border:1px solid var(--line);box-shadow:var(--depth-well)}
+.seg button[aria-pressed=true]{background:var(--key);color:var(--ink);box-shadow:var(--depth-key)}
+.namer input{background:var(--well);border:1px solid var(--edge);box-shadow:var(--depth-well)}
+.pint,.look span{background:var(--well);box-shadow:var(--depth-well)}
+
+/* What counts is a lamp, brightest near its top; what is still to count is a hole. */
+.k,.pips .lit,.progress .lit{background:radial-gradient(circle at 50% 32%,var(--ses-top),var(--ses-low));box-shadow:0 0 10px color-mix(in srgb,var(--ses) var(--glow),transparent)}
+.k.dry,.pips .lit:nth-child(-n+7),.progress .lit:nth-child(-n+7){background:radial-gradient(circle at 50% 32%,var(--dry-top),var(--dry-low));box-shadow:0 0 10px color-mix(in srgb,var(--dry) var(--glow),transparent)}
+.k.hand{box-shadow:none}
+.progress.full i{background:radial-gradient(circle at 50% 32%,var(--crown-top),var(--crown-low))}
+.pips i,.progress i,.tog i{background:linear-gradient(var(--hole-top),var(--well))}
+.pips i,.progress i{box-shadow:0 0 0 1px color-mix(in srgb,var(--edge) 55%,transparent)}
+.tog i{border-color:var(--edge)}
+.tog[aria-pressed=true]{background:linear-gradient(var(--ses-top),var(--ses-low));border-color:var(--ses-low);box-shadow:var(--depth-held),0 0 14px color-mix(in srgb,var(--ses) var(--glow),transparent)}
+.tog.dry[aria-pressed=true]{background:linear-gradient(var(--dry-top),var(--dry-low));border-color:var(--dry-low);box-shadow:var(--depth-held),0 0 14px color-mix(in srgb,var(--dry) var(--glow),transparent)}
+.tog[aria-pressed=true] i{background:currentColor;border-color:currentColor}

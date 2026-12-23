@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { PERSON_MAX_GROUPS } from '../groups/several.js';
 import { siteFiles } from '../routes/site.js';
 
 const files = siteFiles('https://fourteen.test');
@@ -32,6 +33,36 @@ describe("the page's phones", () => {
           expect(styles).toContain(`[data-look=${look}][data-light=${tone}] .${screen}{background-image:url(../img/app/${name})}`);
         }
       }
+    }
+  });
+});
+
+const page = textOf('/');
+const more = /<section [^>]*id="more"[\s\S]*?<\/section>/.exec(page)?.[0] ?? '';
+const COUNT_WORDS: Readonly<Record<number, string>> = { 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
+
+describe('what else the group gets', () => {
+  it('says what a group gets from each of the six, one line each', () => {
+    const items = [...more.matchAll(/<li><h3>([^<]+)<\/h3><p>([^<]+)<\/p><\/li>/g)].map((match) => match[1]);
+    expect(items).toEqual([
+      `Up to ${COUNT_WORDS[PERSON_MAX_GROUPS]} groups`,
+      'Leagues',
+      'Programmes',
+      'One shopping list',
+      'Libraries',
+      'Train together',
+    ]);
+  });
+
+  it('says a session written by a coach is written by an AI', () => {
+    expect(more).toContain('Trainer, an AI,');
+  });
+});
+
+describe('what the page does not say yet', () => {
+  it('names no watch app, no iPad and no January: neither is on anyone’s wrist or desk', () => {
+    for (const file of files.filter(({ path }) => path === '/' || /\.(css|js|webmanifest)$/.test(path))) {
+      expect([file.path, /Apple Watch|Fourteen watch|watchOS|iPad|January/i.exec(file.body.toString('utf8'))?.[0]]).toEqual([file.path, undefined]);
     }
   });
 });
