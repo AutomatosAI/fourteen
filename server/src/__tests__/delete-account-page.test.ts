@@ -115,6 +115,21 @@ describe('the words', () => {
     expect(words).toContain('Signing out, or deleting the app from your phone, does not delete your account');
   });
 
+  it('say the one thing written to Apple Health, a workout done with the watch', () => {
+    expect(words).not.toContain('never wrote to Apple Health');
+    expect(words).toContain(
+      'Fourteen writes nothing to Health Connect, and only one thing to Apple Health: a workout you do with your Apple Watch.',
+    );
+    expect(words).toContain('what Apple Health or Health Connect holds stays there, for you to keep or delete.');
+  });
+
+  it('say once that an iPad is the same, and where Me is on a wide one', () => {
+    const naming = DELETE_ACCOUNT.sections.flatMap(({ lines }) => lines).filter((line) => line.includes('iPad'));
+    expect(naming).toEqual([
+      'Fourteen runs on an iPad too: where this page says your phone, or an iPhone, the same is true of an iPad. On a wide iPad screen, Me is at the side rather than the bottom.',
+    ]);
+  });
+
   it('keep for the days the privacy policy gives, and say what never reached the server', () => {
     expect(REPORT_KEPT_DAYS).toBe(DEFAULT_REPORT_RETENTION_DAYS);
     expect(wordsOf(PRIVACY)).toContain(`A report keeps the words, or the photo, that were reported for up to ${REPORT_KEPT_DAYS} days`);
