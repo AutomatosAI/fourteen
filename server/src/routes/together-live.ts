@@ -2,8 +2,8 @@
 //
 // GET /v1/together/{id}/live   text/event-stream: `changed`, and `: keep`.
 //
-// The room is the one the other routes read: 404 not_found for one that is over or that the person may
-// not see. Once open, the stream is the rooms' hub's (live/rooms-hub.ts): it says only that what this
+// It opens for whoever GET /v1/together/current would answer the room to, in it or able to join it, and for
+// nobody else: one check decides both (together/room.ts `readsRoom`), else 404 not_found. Once open, the stream is the rooms' hub's (live/rooms-hub.ts): it says only that what this
 // person would read has changed, never what or who, and the app then reads GET /v1/together/current. The
 // phone going away closes it.
 
@@ -15,7 +15,7 @@ import { personOf } from '../http/consent-gate.js';
 import { invalidRequest, notFound, notReady } from '../http/failure.js';
 import { sinkOf, streamStarted } from '../live/sse.js';
 import { personIn, printOf } from '../together/room.js';
-import { openRoomFor } from '../together/view.js';
+import { readRoomFor } from '../together/view.js';
 
 type Deps = Pick<AppDeps, 'chat' | 'groups' | 'live' | 'now' | 'safety'>;
 
@@ -37,7 +37,7 @@ export function getTogetherLive(deps: Deps): RequestHandler {
       phone.close();
     });
     const at = deps.now();
-    const seen = await openRoomFor(deps, person.id, id, at);
+    const seen = await readRoomFor(deps, person.id, id, at);
     if (seen === null) throw notFound();
     if (deps.live === undefined) throw notReady();
     if (phone.gone) return;

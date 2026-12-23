@@ -12,7 +12,7 @@ import type { Viewer } from '../challenges/view.js';
 import type { AppDeps } from '../deps.js';
 import type { Membership } from '../groups/several.js';
 import type { PersonId } from '../people/ids.js';
-import { currentOf, isJustOver, isOpenTo, seenOf, todayRoomOf, type Room, type RoomViewer } from './room.js';
+import { currentOf, isJustOver, isOpenTo, readsRoom, seenOf, todayRoomOf, type Room, type RoomViewer } from './room.js';
 import type { TogetherToday, TogetherView } from './schemas.js';
 
 export type TogetherDeps = Pick<AppDeps, 'chat' | 'groups' | 'safety'>;
@@ -45,6 +45,12 @@ async function roomInTheirs(deps: TogetherDeps, personId: PersonId, id: string, 
 export async function openRoomFor(deps: TogetherDeps, personId: PersonId, id: string, at: Date): Promise<SeenRoom | null> {
   const found = await roomInTheirs(deps, personId, id, await deps.groups.membershipsOf(personId));
   return found !== null && isOpenTo(found.room, found.viewer, at) ? found : null;
+}
+
+/** The same, and one they read now (room.ts `readsRoom`): whose stream they may hold. */
+export async function readRoomFor(deps: TogetherDeps, personId: PersonId, id: string, at: Date): Promise<SeenRoom | null> {
+  const found = await openRoomFor(deps, personId, id, at);
+  return found !== null && readsRoom(found.room, found.viewer, at) ? found : null;
 }
 
 /** The group's room for the member (GET /v1/together/current), or null. */

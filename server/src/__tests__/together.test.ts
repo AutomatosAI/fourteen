@@ -173,6 +173,34 @@ describe('joining and leaving', () => {
     expect([(await roomFor(calls, bob))?.id, (await todayFor(h, bob))?.id]).toEqual([second, second]);
   });
 
+  it('answers someone who has finished the room they did until it is over, they leave it or they are in another', async () => {
+    const { h, calls, sam, rest: [bob, ann] } = await room(['Bob', 'Ann']);
+    const first = await begun(h, calls, sam, bob);
+    took(await calls.says(bob, first, 'done', 3));
+    const second = roomIn(await calls.open(ann), 201).id;
+    later(h, 11 * MINUTE);
+    took(await calls.says(sam, first, 'going', 2));
+    // Sam's later moves still reach Bob, for who did it, though there is a newer room to join
+    expect((await roomFor(calls, bob))?.id).toBe(first);
+    expect(peopleIn(await roomFor(calls, bob))).toEqual(['Sam going 2', 'Bob done 3']);
+    took(await calls.leaves(bob, first));
+    expect((await roomFor(calls, bob))?.id).toBe(second);
+  });
+
+  it('gives the one they open next once they have finished, and the newer one while it is not over', async () => {
+    const { h, calls, sam, rest: [bob] } = await room(['Bob']);
+    const first = await begun(h, calls, sam, bob);
+    took(await calls.says(bob, first, 'done', 3));
+    later(h, SECOND);
+    const second = roomIn(await calls.open(bob), 201).id;
+    expect((await roomFor(calls, bob))?.id).toBe(second);
+    took(await calls.start(bob, second));
+    later(h, 6 * SECOND);
+    took(await calls.says(bob, second, 'done', 3));
+    expect((await roomFor(calls, bob))?.id).toBe(second);
+    expect((await roomFor(calls, sam))?.id).toBe(first);
+  });
+
   it('an id that is no UUID is 400, a body with anything in it is 400, and a room that is not there is 404', async () => {
     const { calls, h, sam } = await room([]);
     const { id } = roomIn(await calls.open(sam), 201);

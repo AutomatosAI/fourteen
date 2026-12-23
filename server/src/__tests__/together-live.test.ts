@@ -10,7 +10,7 @@ import { harness, type Harness } from './support/harness.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import {
   begun, HOUR, later, listensToRooms, mates, MINUTE, peopleIn, roomCalls, roomFor, roomIn, ROOMY, SECOND, secondServer, settle, timesChanged, took, watches,
-  type Mate,
+  type Mate, type RoomCalls,
 } from './support/rooms.js';
 import type { RoomsHub } from '../live/index.js';
 
@@ -106,6 +106,36 @@ const ENDS: readonly Ends[] = [
   { name: 'deletes everything', go: (h, _sam, bob) => deleteAll(h, bob) },
 ];
 
+describe('who may hold a room’s stream', () => {
+  /** What asking for the stream comes to: a refusal is answered, and one that opens stays open. */
+  const asks = (calls: RoomCalls, who: Mate, id: string): Promise<number | 'open'> =>
+    Promise.race([calls.live(who, id).then((answer) => answer.statusCode), settle().then(settle).then(() => 'open' as const)]);
+
+  it('is whoever reads the room, joined or not, and nobody else: blocked, or come too late to join it', async () => {
+    const { h, calls, sam, rest: [bob, ann, cat] } = await live(['Bob', 'Ann', 'Cat']);
+    expect((await block(h, cat, sam.memberId)).statusCode).toBe(204);
+    const id = await begun(h, calls, sam, bob);
+    for (const [who, status] of [[sam, 'open'], [bob, 'open'], [ann, 'open'], [cat, 404]] as const) {
+      expect([who.name, (await roomFor(calls, who))?.id === id, await asks(calls, who, id)]).toEqual([who.name, status === 'open', status]);
+    }
+    later(h, 10 * MINUTE); // Ann can join it no more, so she reads it no more
+    for (const [who, status] of [[bob, 'open'], [ann, 404]] as const) {
+      expect([who.name, (await roomFor(calls, who))?.id === id, await asks(calls, who, id)]).toEqual([who.name, status === 'open', status]);
+    }
+  });
+
+  it('is told no more once it is too late to join, and the rest are', async () => {
+    const { h, calls, rooms, sam, rest: [bob, ann] } = await live(['Bob', 'Ann']);
+    const id = await begun(h, calls, sam, bob);
+    const [anns, bobs] = [await watches(calls, rooms, ann, id), await watches(calls, rooms, bob, id)];
+    later(h, 10 * MINUTE);
+    took(await calls.says(sam, id, 'going', 2));
+    expect(timesChanged(await anns.ended)).toBe(1);
+    rooms.stop();
+    expect(timesChanged(await bobs.ended)).toBe(2);
+  });
+});
+
 describe('when a room’s stream ends', () => {
   it.each(ENDS.map((one) => [one.name, one] as const))('a person who %s: theirs at once with not a word more, and nobody else’s', async (_name, { go }) => {
     const { h, calls, rooms, sam, rest: [bob, ann] } = await live(['Bob', 'Ann']);
@@ -140,7 +170,7 @@ describe('when a room’s stream ends', () => {
 
   it.each([['nobody started it', false, 15 * MINUTE], ['its longest is up', true, 3 * HOUR]] as const)('%s: the job ends everyone’s', async (_why, started, ms) => {
     const { h, calls, rooms, sam, rest: [bob] } = await live(['Bob']);
-    const id = started ? await begun(h, calls, sam) : roomIn(await calls.open(sam), 201).id;
+    const id = started ? await begun(h, calls, sam, bob) : roomIn(await calls.open(sam), 201).id;
     const streams = [await watches(calls, rooms, sam, id), await watches(calls, rooms, bob, id)];
     later(h, ms - 1);
     await h.jobs();

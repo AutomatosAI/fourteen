@@ -106,12 +106,17 @@ export function seesRoom(room: Room, viewer: RoomViewer): boolean {
   return !keptApart(room.openedBy) && !keptApart(by?.memberId ?? null);
 }
 
-/** What `{id}` finds: a room the viewer may see that is not over. */
+/** What a write or a report by `{id}` finds: a room the viewer may see that is not over. */
 export const isOpenTo = (room: Room, viewer: RoomViewer, at: Date): boolean => endedOf(room, at) === null && seesRoom(room, viewer);
 
 /** Whether someone new may still join: before the start, and for ten minutes after it. */
 export const takesMore = (room: Room, at: Date): boolean =>
   endedOf(room, at) === null && (room.startsAt === null || at.getTime() < plus(room.startsAt, JOIN_LATE_MS).getTime());
+
+/** Whether the viewer reads the room now: they are in it, or could join it. GET /v1/together/current
+ * answers only such a room while it is not over, and its stream is open to nobody else. */
+export const readsRoom = (room: Room, viewer: RoomViewer, at: Date): boolean =>
+  isOpenTo(room, viewer, at) && (personIn(room, viewer.memberId) !== null || takesMore(room, at));
 
 /** A room the viewer was in when it ended in the last hour, once started: what the finish shows. */
 export function isJustOver(room: Room, viewer: RoomViewer, at: Date): boolean {
@@ -125,14 +130,15 @@ const newest = (rooms: readonly Room[], when: (room: Room) => Date): Room | null
 
 /** The newest room the viewer could join now: none while they are busy in one anywhere. */
 const joinableOf = (rooms: readonly Room[], viewer: RoomViewer, at: Date, busy: boolean): Room | null =>
-  busy ? null : newest(rooms.filter((room) => personIn(room, viewer.memberId) === null && seesRoom(room, viewer) && takesMore(room, at)), (room) => room.openedAt);
+  busy ? null : newest(rooms.filter((room) => personIn(room, viewer.memberId) === null && readsRoom(room, viewer, at)), (room) => room.openedAt);
 
 const joinedAtOf = (viewer: RoomViewer) => (room: Room): Date => personIn(room, viewer.memberId)?.joinedAt ?? room.openedAt;
 
 /** The group's room for the viewer (GET /v1/together/current): the one they are in, the one they are busy
- * in first; else the newest they could join; else one they were in that has just ended. */
+ * in first, so one they have finished stays theirs, for who did it, until it is over, they leave it or they
+ * are in another; else the newest they could join; else one they were in that has just ended. */
 export function currentOf(rooms: readonly Room[], viewer: RoomViewer, at: Date, busy: boolean): Room | null {
-  const mine = rooms.filter((room) => endedOf(room, at) === null && personIn(room, viewer.memberId) !== null);
+  const mine = rooms.filter((room) => personIn(room, viewer.memberId) !== null && readsRoom(room, viewer, at));
   const training = mine.filter((room) => isBusyIn(room, viewer.memberId));
   return (
     newest(training, joinedAtOf(viewer)) ??
