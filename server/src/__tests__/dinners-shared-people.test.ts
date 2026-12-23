@@ -114,16 +114,40 @@ describe.each(['leaves', 'is removed', 'deletes everything'] as const)('a person
     expect(await sharedLines(w)).toHaveLength(1);
   });
 
-  it('takes the line with dinners they put in the place of another’s', async () => {
-    const w = await world();
-    await kept(w.h, w.sam);
-    expect((await share(w.h, w.sam, true)).statusCode).toBe(200);
-    await kept(w.h, w.ann);
-    expect((await takeBack(w.h, w.sam)).statusCode).toBe(204);
-    expect((await share(w.h, w.ann)).statusCode).toBe(200);
-    await db.query('UPDATE group_dinners SET member_id = $1', [w.bobId]); // as the owner's replace leaves it
+  it('takes nothing of the dinners the owner put in the place of theirs, nor their line', async () => {
+    const w = await ownersInPlace();
     await gone(w, 'bob', way);
-    expect((await read(w.h, w.sam, WEEK)).statusCode).toBe(404);
-    expect(await sharedLines(w)).toEqual([]);
+    expect((await viewed(w.h, w.ann)).by).toMatchObject({ memberId: w.samId });
+    expect((await sharedLines(w)).map((line) => line.data)).toEqual([{ member: { memberId: w.samId, displayName: 'Sam', you: true }, week: WEEK }]);
+  });
+});
+
+/** Bob shared; Sam, who owns the group, put his own in their place. */
+async function ownersInPlace(): Promise<Trio> {
+  const w = await world();
+  await kept(w.h, w.sam);
+  expect((await share(w.h, w.sam, true)).statusCode).toBe(200);
+  return w;
+}
+
+describe('dinners the owner put in the place of another’s', () => {
+  it.each(['leaves', 'deletes everything'] as const)('go with the owner who %s, their line too', async (way) => {
+    const w = await ownersInPlace();
+    expect((await (way === 'leaves' ? leave(w.h, w.sam) : deleteAll(w.h, w.sam))).statusCode).toBe(204);
+    await w.h.idle();
+    expect((await read(w.h, w.bob, WEEK)).statusCode).toBe(404);
+    expect((await timeline(w.h, w.bob)).items.filter((one) => one.type === 'dinners_shared')).toEqual([]);
+  });
+
+  it('are seen with their line, or not at all, by someone apart from either sharer', async () => {
+    const w = await ownersInPlace();
+    const sees = async () => [
+      (await read(w.h, w.ann)).statusCode,
+      (await timeline(w.h, w.ann)).items.filter((one) => one.type === 'dinners_shared').length,
+    ];
+    expect((await block(w.h, w.ann, w.bobId)).statusCode).toBe(204);
+    expect(await sees()).toEqual([200, 1]); // Bob's are no longer there to hide
+    expect((await block(w.h, w.ann, w.samId)).statusCode).toBe(204);
+    expect(await sees()).toEqual([404, 0]);
   });
 });

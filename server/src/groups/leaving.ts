@@ -29,7 +29,6 @@ import { z } from 'zod';
 
 import { lockLines, NEXT_SEQ } from '../chat/events-store.js';
 import { oweIn } from '../chat/rooms-owed-store.js';
-import { takeBackLinesOfDinners } from '../dinners/group-leaving.js';
 import type { Db, Queryable } from '../people/db.js';
 import { endEveryDayIn } from './leaving-every-day.js';
 
@@ -83,7 +82,6 @@ async function endMembership(tx: Queryable, memberId: string, groupId: string, a
   // member's row, before anything is deleted, so a write in flight lands first or finds it ended.
   await lockLines(tx, groupId);
   await tx.query('SELECT 1 FROM members WHERE id = $1 FOR UPDATE', [memberId]);
-  await takeBackLinesOfDinners(tx, memberId, groupId, at);
   for (const table of MEMBER_ROWS) await tx.query(`DELETE FROM ${table} WHERE member_id = $1`, [memberId]);
   // What they ticked on a group's list stays ticked, with nobody's name on it (docs/api.md, "A group's dinners").
   await tx.query('UPDATE group_dinner_items SET ticked_by = NULL WHERE ticked_by = $1', [memberId]);

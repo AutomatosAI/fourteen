@@ -108,7 +108,7 @@ describe('sharing', () => {
     expect((await share(t.h, t.sam, false, NEXT_WEEK)).statusCode).toBe(200);
   });
 
-  it('writes one line a week a group, and tells the chat', async () => {
+  it('writes one line a week, and tells the chat', async () => {
     const t = await trio(db);
     await kept(t.h, t.sam);
     const heard = await listenOn(db);
@@ -186,7 +186,26 @@ describe('a replace', () => {
     expect((await replaced(t, 'sam')).statusCode).toBe(200);
     expect((await viewed(t.h, t.bob)).by).toMatchObject({ memberId: t.samId });
     expect(errorOf(await share(t.h, t.bob, true)).code).toBe('not_yours');
-    expect(await sharedLines(t)).toHaveLength(1);
+  });
+
+  it('by another takes back the first one’s line and writes one in the new sharer’s name; by the same person writes none', async () => {
+    const t = await trio(db);
+    await kept(t.h, t.bob);
+    await share(t.h, t.bob);
+    const [first] = await sharedLines(t);
+    expect((await replaced(t, 'bob')).statusCode).toBe(200);
+    expect(await sharedLines(t)).toEqual([first]);
+    expect((await replaced(t, 'sam')).statusCode).toBe(200);
+    const [now, ...more] = await sharedLines(t);
+    expect([now?.id === first?.id, more]).toEqual([false, []]);
+    expect(now?.data).toEqual({ member: { memberId: t.samId, displayName: 'Sam', you: false }, week: WEEK });
+    // a phone that has read up to the first one is told it has gone, and given the new one
+    expect((await db.query(`SELECT id, removed_at IS NULL AS stands FROM chat_events WHERE type = 'dinners_shared' ORDER BY seq`)).rows).toEqual([
+      { id: first?.id, stands: false },
+      { id: now?.id, stands: true },
+    ]);
+    expect((await replaced(t, 'sam')).statusCode).toBe(200);
+    expect((await sharedLines(t)).map((line) => line.id)).toEqual([now?.id]);
   });
 
   it('of dinners the server can no longer read leaves no line of theirs behind', async () => {

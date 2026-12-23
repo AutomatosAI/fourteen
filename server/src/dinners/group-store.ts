@@ -168,15 +168,8 @@ async function insertLine(tx: Queryable, dinnersId: string, place: number, line:
   return LineRow.parse(made.rows[0]);
 }
 
-/** New dinners for the week, with their list and, once a week a group, their line in the chat. */
-async function insertDinners(tx: Queryable, ask: Sharing): Promise<void> {
-  const id = randomUUID();
-  await tx.query(
-    `INSERT INTO group_dinners (id, group_id, week_monday, member_id, content, written_by, shared_at)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)`,
-    [id, ask.groupId, ask.week, ask.memberId, JSON.stringify(ask.content), ask.by, ask.at],
-  );
-  for (const [place, line] of ownLinesOf(ask.content).entries()) await insertLine(tx, id, place, line, null);
+/** The week's line in the chat, in the name of whoever shares it now. */
+async function writeLine(tx: Queryable, ask: Sharing): Promise<void> {
   await tx.query(
     `INSERT INTO chat_events (id, group_id, member_id, type, week_monday, data, created_at)
      VALUES ($1, $2, $3, 'dinners_shared', $4, $5, $6)
@@ -185,8 +178,34 @@ async function insertDinners(tx: Queryable, ask: Sharing): Promise<void> {
   );
 }
 
-/** The caller's dinners in the place of those there: the same row, so its id and what people added stay. */
-async function replaceDinners(tx: Queryable, ask: Sharing, id: string): Promise<void> {
+async function takeBackLine(tx: Queryable, { groupId, week }: Seat, at: Date): Promise<void> {
+  await tx.query(
+    `UPDATE chat_events SET removed_at = $3, seq = ${NEXT_SEQ}
+      WHERE group_id = $1 AND week_monday = $2 AND type = 'dinners_shared' AND removed_at IS NULL`,
+    [groupId, week, at],
+  );
+}
+
+/** New dinners for the week, with their list and their one line in the chat. */
+async function insertDinners(tx: Queryable, ask: Sharing): Promise<void> {
+  const id = randomUUID();
+  await tx.query(
+    `INSERT INTO group_dinners (id, group_id, week_monday, member_id, content, written_by, shared_at)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)`,
+    [id, ask.groupId, ask.week, ask.memberId, JSON.stringify(ask.content), ask.by, ask.at],
+  );
+  for (const [place, line] of ownLinesOf(ask.content).entries()) await insertLine(tx, id, place, line, null);
+  await writeLine(tx, ask);
+}
+
+/** The caller's dinners in the place of those there: the same row, so its id and what people added stay.
+ * Another person's line gives way to one in the caller's name, so the line and the week always agree on
+ * who shared, who may see it and with whom it goes; the caller's own line stays as it is. */
+async function replaceDinners(tx: Queryable, ask: Sharing, { id, member_id: sharerId }: Head): Promise<void> {
+  if (sharerId !== ask.memberId) {
+    await takeBackLine(tx, ask, ask.at);
+    await writeLine(tx, ask);
+  }
   const plan = replacementOf(await linesOf(tx, id), ownLinesOf(ask.content));
   await tx.query('UPDATE group_dinners SET member_id = $2, content = $3::jsonb, written_by = $4, shared_at = $5 WHERE id = $1', [
     id,
@@ -206,7 +225,7 @@ const share = (db: Db, ask: Sharing) =>
     if (head === null) await insertDinners(tx, ask);
     else if (!ask.replace) return 'already_shared';
     else if (head.member_id !== ask.memberId && role !== 'owner') return 'not_yours';
-    else await replaceDinners(tx, ask, head.id);
+    else await replaceDinners(tx, ask, head);
     await tell(tx, ask.groupId);
     return 'shared';
   });
@@ -215,11 +234,7 @@ const takeBack = (db: Db, ask: Reading & Readonly<{ at: Date }>) =>
   onDinners(db, ask, async (tx, head, role) => {
     if (head.member_id !== ask.memberId && role !== 'owner') return 'not_yours';
     await tx.query('DELETE FROM group_dinners WHERE id = $1', [head.id]);
-    await tx.query(
-      `UPDATE chat_events SET removed_at = $3, seq = ${NEXT_SEQ}
-        WHERE group_id = $1 AND week_monday = $2 AND type = 'dinners_shared' AND removed_at IS NULL`,
-      [ask.groupId, ask.week, ask.at],
-    );
+    await takeBackLine(tx, ask, ask.at);
     await tell(tx, ask.groupId);
     return 'done';
   });
