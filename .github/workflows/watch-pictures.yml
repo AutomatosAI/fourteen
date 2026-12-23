@@ -11,7 +11,8 @@ name: Watch pictures
 # does a label on a pull request from a fork.
 #
 # Xcode 26.2, not native-compile.yml's 26.0.1: a picture needs a watchOS simulator, and the runner has
-# none for 26.0.
+# none for 26.0. On macOS 26, as watch.yml: GitHub has few machines left for macOS 15, and drops a job
+# that has waited a quarter of an hour for one.
 
 on:
   workflow_dispatch:
@@ -33,7 +34,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.label.name == 'watch-pictures' &&
       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

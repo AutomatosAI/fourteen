@@ -39,7 +39,7 @@ jobs:
 
   types:
     name: Watch types (watchOS SDK)
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 15
     env:
       TARGET: arm64-apple-watchos10.0-simulator
