@@ -70,6 +70,8 @@ export type V1Route = Readonly<{
   takesCode?: true;
   /** Runs after the gate, before the handler (a route's own limit). */
   before?: readonly RequestHandler[];
+  /** In place of the per-person limit on every route: a route with a bucket of its own. */
+  ownLimit?: RequestHandler;
   /** Goes on once the person's delete-all has begun (DELETE /v1/me only). */
   whileErasing?: true;
   /** Reads a body up to LONG_BODY_LIMIT, after everything above (http/json-body.ts). */

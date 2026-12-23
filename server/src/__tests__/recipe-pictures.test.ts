@@ -15,6 +15,7 @@ import { goodFolder, hashOf, largeOf, smallOf } from '../book/__tests__/support/
 import { createLogger } from '../logger.js';
 import { png } from '../moves/__tests__/pictures.js';
 import type { ListedMove } from '../moves/list.js';
+import { PICTURES_BURST } from '../routes/recipe-pictures.js';
 import { errorOf, harness, type Harness, type HarnessOptions } from './support/harness.js';
 import { consented, signedUp, startGroup, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
@@ -105,6 +106,22 @@ describe('GET /v1/book/library/pictures/{id}', () => {
       expect([id, answer.statusCode, errorOf(answer).code]).toEqual([id, 404, 'picture_not_found']);
       expect(answer.headers['cache-control'] ?? '').not.toContain('immutable');
     }
+  });
+
+  it('has a limit of its own: a list of them leaves the person’s other calls alone, and past it is 429', async () => {
+    const { h, ana } = await world({ tuning: { personBurst: 8 } });
+    const url = `/v1/book/library/pictures/${hashOf(smallOf(SOUP))}`;
+    const asked = async (count: number) => {
+      const answers = [];
+      for (let one = 0; one < count; one += 1) answers.push((await get(h, ana, url)).statusCode);
+      return [...new Set(answers)];
+    };
+    expect(await asked(46)).toEqual([200]);
+    expect((await get(h, ana, '/v1/me')).statusCode).toBe(200);
+    expect(await asked(PICTURES_BURST - 46)).toEqual([200]);
+    const over = await get(h, ana, url);
+    expect([over.statusCode, errorOf(over).code, over.headers['retry-after']]).toEqual([429, 'limit_reached', '1']);
+    expect((await get(h, ana, '/v1/me')).statusCode).toBe(200);
   });
 
   it('needs the person signed in and agreed, and no group', async () => {
