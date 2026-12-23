@@ -20,7 +20,7 @@ struct WeekDrawing: View {
   var body: some View {
     Group {
       switch shows {
-      case .openTheApp: open
+      case .openTheApp: asksToOpen
       case .week(let lit, let all, let look):
         week(FaceLamps(lit: lit, all: all, paint: FacePaint.of(look: look), isDown: isDown))
       }
@@ -58,7 +58,7 @@ struct WeekDrawing: View {
   }
 
   @ViewBuilder
-  private var open: some View {
+  private var asksToOpen: some View {
     switch family {
     case .accessoryInline: Text(FaceWords.openApp)
     case .accessoryRectangular:
