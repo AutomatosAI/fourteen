@@ -29,7 +29,17 @@ pictures=(
 first_seconds=20
 settle_seconds=4
 
+# One screen opened, given the time to draw, and its picture kept.
+take() {
+  local device="$1" screen="$2" how="$3" file="$4"
+  env "SIMCTL_CHILD_PICTURE=$screen" ${how:+"SIMCTL_CHILD_$how"} \
+    xcrun simctl launch --terminate-running-process "$device" "$bundle_id" &&
+    sleep "$settle_seconds" &&
+    xcrun simctl io "$device" screenshot "$file"
+}
+
 mkdir -p "$out"
+missing=''
 for size in "${sizes[@]}"; do
   name="${size%%|*}"
   device="$(xcrun simctl create "pictures-$name" "${size#*|}")"
@@ -40,11 +50,18 @@ for size in "${sizes[@]}"; do
   sleep "$first_seconds"
   for picture in "${pictures[@]}"; do
     read -r screen how <<< "$picture"
-    env "SIMCTL_CHILD_PICTURE=$screen" ${how:+"SIMCTL_CHILD_$how"} \
-      xcrun simctl launch --terminate-running-process "$device" "$bundle_id"
-    sleep "$settle_seconds"
-    xcrun simctl io "$device" screenshot "$out/$screen${how:+-${how//=/-}}-$name.png"
+    shown="$screen${how:+-${how//=/-}}-$name"
+    # A busy simulator refuses one now and then: once more, and then on with the rest.
+    take "$device" "$screen" "$how" "$out/$shown.png" || {
+      sleep "$first_seconds"
+      take "$device" "$screen" "$how" "$out/$shown.png" || missing="$missing $shown"
+    }
   done
   xcrun simctl shutdown "$device"
   xcrun simctl delete "$device"
 done
+
+if [ -n "$missing" ]; then
+  echo "Never opened, twice each:$missing" >&2
+  exit 1
+fi
