@@ -13,5 +13,5 @@ import { useCoachRoster } from './use-roster';
 export function ThreadRoute({ coach }: { readonly coach: Coach | null }) {
   const roster = useCoachRoster();
   if (coach === null || !hasCoach(roster, coach)) return <Redirect href={routes.coaches} />;
-  return <CoachesScreen key={coach} initial={coach} />;
+  return <CoachesScreen initial={coach} />;
 }

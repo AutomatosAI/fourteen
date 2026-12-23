@@ -14,7 +14,7 @@ describe('the coaches beside the thread', () => {
     expect(place).toContain('<TwoColumns');
     expect(place).toContain('narrow={view.narrow}');
     expect(place).toContain('<ThreadPane key={shown} coach={shown}');
-    expect(read('ThreadRoute.tsx')).toContain('<CoachesScreen key={coach} initial={coach} />');
+    expect(read('ThreadRoute.tsx')).toContain('<CoachesScreen initial={coach} />');
     expect(place).toContain("width={view.wide ? 'full' : 'reading'}");
   });
 

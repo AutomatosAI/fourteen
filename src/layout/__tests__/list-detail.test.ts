@@ -3,6 +3,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
+import { readRepoFile } from '../../release/__tests__/support/tree';
 import { listDetail, paneHeader, type ListDetailInput } from '../list-detail';
 import { widthClass } from '../width';
 
@@ -44,6 +45,18 @@ describe('the list’s own screen', () => {
   });
 });
 
+describe('an item touched beside the list', () => {
+  it('is the one picked from then on, so what is open in it is there after a turn', () => {
+    expect(readRepoFile('src/layout/use-list-detail.ts')).toMatch(
+      /const hold = \(\) => \{\s*if \(picked === null\) setPicked\(\(\) => view\.shown\);/,
+    );
+    expect(readRepoFile('src/layout/TwoColumns.tsx')).toContain('onTouchStart={onTouch}');
+    for (const file of ['src/layout/ListAndItem.tsx', 'src/coaches/CoachesScreen.tsx']) {
+      expect(readRepoFile(file), file).toContain('onSecondTouch={view.hold}');
+    }
+  });
+});
+
 describe('an item’s own screen', () => {
   it('is that item alone below wide, going back by the route', () => {
     expect(at(375, { initial: 'trainer' })).toMatchObject({
@@ -56,7 +69,17 @@ describe('an item’s own screen', () => {
 
   it('stands beside the list when wide', () => {
     expect(at(1366, { initial: 'trainer' })).toMatchObject({ shown: 'trainer', back: 'none' });
-    expect(at(1366, { initial: 'trainer', picked: 'chef' }).shown).toBe('chef');
+  });
+
+  it('is the route’s item whatever was picked there: a link to it always shows it', () => {
+    for (const width of [375, 1366]) {
+      expect(at(width, { initial: 'trainer', picked: 'chef' }).shown).toBe('trainer');
+    }
+    const hook = readRepoFile('src/layout/use-list-detail.ts');
+    expect(hook).toContain('else router.setParams({ [param]: String(item) });');
+    // [coach], and [id] for a move, a workout and a recipe
+    expect(readRepoFile('src/coaches/CoachesScreen.tsx')).toContain("roster[0] ?? null, 'coach')");
+    expect(readRepoFile('src/layout/ListAndItem.tsx')).toContain("param = 'id'");
   });
 });
 

@@ -54,6 +54,8 @@ export type TwoColumnsProps = Readonly<{
    * column's when wide.
    */
   contentStyle?: StyleProp<ViewStyle>;
+  /** Something in the second was touched, whatever else the touch does ("first" and "second" only). */
+  onSecondTouch?: () => void;
 }>;
 
 /** The window's class, the two columns' widths and the line between them. */
@@ -116,7 +118,9 @@ function Stacked({ first, second, head, gap, contentStyle }: TwoColumnsProps) {
   );
 }
 
-function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: NarrowPane }) {
+type SplitProps = TwoColumnsProps & { readonly narrow: NarrowPane };
+
+function Split({ first, second, narrow, onSecondTouch }: SplitProps) {
   const { size, wide, firstWidth, secondWidth, line } = useColumns();
   const [seen, setSeen] = useState(NOTHING_SEEN);
   // nothing to stand beside the first: it has all the room, in the same tree
@@ -125,10 +129,17 @@ function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: N
   const next = seenAfter(seen, panes);
   if (next !== seen) setSeen(next);
   const column = [styles.fill, columnStyle(size, 'reading')];
-  const pane = (state: Pane, content: ReactNode, style: StyleProp<ViewStyle>, room: number) =>
+  const pane = (
+    state: Pane,
+    content: ReactNode,
+    style: StyleProp<ViewStyle>,
+    room: number,
+    onTouch?: () => void,
+  ) =>
     state.mounted ? (
       <View
         style={state.hidden ? styles.hidden : style}
+        onTouchStart={onTouch}
         pointerEvents={state.hidden ? 'none' : 'auto'}
         accessibilityElementsHidden={state.hidden}
         importantForAccessibility={state.hidden ? 'no-hide-descendants' : 'auto'}
@@ -141,7 +152,7 @@ function Split({ first, second, narrow }: TwoColumnsProps & { readonly narrow: N
   return (
     <View style={[styles.fill, beside ? styles.across : null]}>
       {pane(panes.first, first, beside ? { width: firstWidth } : styles.fill, firstWidth)}
-      {pane(panes.second, second, [styles.fill, beside ? line : null], secondWidth)}
+      {pane(panes.second, second, [styles.fill, beside ? line : null], secondWidth, onSecondTouch)}
     </View>
   );
 }

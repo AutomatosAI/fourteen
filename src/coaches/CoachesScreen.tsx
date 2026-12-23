@@ -120,7 +120,7 @@ function CoachList({ marked, onOpen }: CoachListProps) {
 /** The place, and each thread's own screen: `initial` is the coach a thread's route names. */
 export function CoachesScreen({ initial = null }: { readonly initial?: Coach | null }) {
   const roster = useCoachRoster();
-  const view = useListDetail<Coach>(initial, roster[0] ?? null);
+  const view = useListDetail<Coach>(initial, roster[0] ?? null, 'coach');
   const { shown } = view;
   return (
     <ChatFrame
@@ -129,6 +129,7 @@ export function CoachesScreen({ initial = null }: { readonly initial?: Coach | n
     >
       <TwoColumns
         narrow={view.narrow}
+        onSecondTouch={view.hold}
         first={
           <CoachList marked={view.marked} onOpen={(coach) => view.open(coach, threadPath(coach))} />
         }

@@ -72,7 +72,9 @@ function Results({ ask, onFirst }: ResultsProps) {
   const router = useListRouter();
   const search = useLibrarySearch(ask);
   const first = search.data === undefined ? null : (movesOf(search.data.pages)[0]?.id ?? null);
-  useEffect(() => onFirst(first), [first, onFirst]);
+  const answered = search.data !== undefined;
+  // while another search is on its way the last one's stays beside the list
+  useEffect(() => (answered ? onFirst(first) : undefined), [answered, first, onFirst]);
   if (search.data === undefined) {
     if (search.isError)
       return <ErrorState error={search.error} onRetry={() => void search.refetch()} />;

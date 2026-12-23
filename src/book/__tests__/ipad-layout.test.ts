@@ -57,7 +57,7 @@ describe('the frame', () => {
   it('holds Workouts, Recipes and a page, one tree at every width', () => {
     expect(read('BookPlace.tsx')).toContain('<ListAndItem<string>');
     expect(read('routes-screens.tsx')).toContain('<BookPlace kind="workout" />');
-    expect(read('routes-screens.tsx')).toContain('<BookPlace key={id} id={id} />');
+    expect(read('routes-screens.tsx')).toContain('<BookPlace id={id} />');
   });
 
   it('opens the list’s rows beside it through the list’s router, and marks the one shown', () => {

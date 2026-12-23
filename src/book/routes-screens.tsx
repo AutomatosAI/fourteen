@@ -37,5 +37,5 @@ export function ItemRoute({ id }: { readonly id: string | null }) {
       </Screen>
     );
   }
-  return <BookPlace key={id} id={id} />;
+  return <BookPlace id={id} />;
 }

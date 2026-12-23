@@ -33,5 +33,5 @@ export function LibraryMoveScreen({ id }: { readonly id: number | null }) {
       </Screen>
     );
   }
-  return <MovesPlace key={id} id={id} />;
+  return <MovesPlace id={id} />;
 }

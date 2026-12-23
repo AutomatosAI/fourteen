@@ -17,18 +17,20 @@ export type ListAndItemProps<T> = Readonly<{
   initial: T | null;
   list: (onFirst: (item: T | null) => void) => ReactNode;
   item: (item: T) => ReactNode;
+  /** The name an item goes by in its own route, `[id]`. */
+  param?: string;
   /** The path a row pushes for an item, and the item a path names (null for any other). */
   pathOf: (item: T) => string;
   itemOf: (path: string) => T | null;
 }>;
 
 export function ListAndItem<T extends string | number>(props: ListAndItemProps<T>) {
-  const { initial, list, item, pathOf, itemOf } = props;
+  const { initial, list, item, pathOf, itemOf, param = 'id' } = props;
   const [first, setFirst] = useState<T | null>(null);
-  const view = useListDetail<T>(initial, first);
+  const view = useListDetail<T>(initial, first, param);
   const open = (path: string) => {
     const picked = itemOf(path);
-    if (picked !== null) view.setPicked(() => picked);
+    if (picked !== null) view.open(picked, path);
   };
   const beside = view.wide
     ? { open, marked: view.marked === null ? null : pathOf(view.marked) }
@@ -40,6 +42,7 @@ export function ListAndItem<T extends string | number>(props: ListAndItemProps<T
       <BesideList beside={beside}>
         <TwoColumns
           narrow={view.narrow}
+          onSecondTouch={view.hold}
           first={
             <ScrollView contentContainerStyle={styles.all} keyboardShouldPersistTaps="handled">
               {list(setFirst)}
