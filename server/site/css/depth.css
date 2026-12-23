@@ -48,5 +48,17 @@
 .pips i,.progress i{box-shadow:0 0 0 1px color-mix(in srgb,var(--edge) 55%,transparent)}
 .tog i{border-color:var(--edge)}
 .tog[aria-pressed=true]{background:linear-gradient(var(--ses-top),var(--ses-low));border-color:var(--ses-low);box-shadow:var(--depth-held),0 0 14px color-mix(in srgb,var(--ses) var(--glow),transparent)}
+/* Classic by day has dark words on its lamp, and the lamp's low colour is too dark under them. */
+[data-look=classic][data-light=day] .tog[aria-pressed=true]:not(.dry){background:var(--ses-top)}
 .tog.dry[aria-pressed=true]{background:linear-gradient(var(--dry-top),var(--dry-low));border-color:var(--dry-low);box-shadow:var(--depth-held),0 0 14px color-mix(in srgb,var(--dry) var(--glow),transparent)}
 .tog[aria-pressed=true] i{background:currentColor;border-color:currentColor}
+
+/* Auto's answer stands on the page itself, and in a light look the two are nearly one colour. */
+.ai p{box-shadow:0 0 0 1px color-mix(in srgb,var(--edge) 55%,transparent)}
+
+/* An older browser drops a whole shadow it cannot mix: what is chosen keeps its ring. */
+@supports not (color:color-mix(in srgb,red 50%,blue)){
+.choice[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.look[aria-pressed=true]{box-shadow:0 0 0 4px var(--ses)}
+.ai p{box-shadow:0 0 0 1px var(--edge)}
+}

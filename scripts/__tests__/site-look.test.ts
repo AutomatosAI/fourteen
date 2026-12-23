@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { contrastRatio } from '../../src/core/web/lib/look-kit/contrast';
 import {
   RELIEF_SOURCE,
   SURFACE_LAYERS,
@@ -116,6 +117,25 @@ describe("the website's look", () => {
       const escaped = part.replace('.', '\\.');
       expect(rules).toMatch(new RegExp(`${escaped}[^{}]*\\{[^}]*var\\(--depth-key\\)`));
       expect(rules).toMatch(new RegExp(`${escaped}:active[^{}]*\\{[^}]*var\\(--depth-held\\)`));
+    }
+  });
+
+  it('keeps the words on a pressed key readable from its top to its foot', () => {
+    const flat = '[data-look=classic][data-light=day] .tog[aria-pressed=true]:not(.dry)';
+    expect(css('depth.css')).toContain(`${flat}{background:var(--ses-top)}`);
+    for (const look of LOOK_IDS) {
+      for (const scheme of SCHEMES) {
+        const site = `[data-look=${SITE_LOOK[look]}][data-light=${SITE_TONE[scheme]}]`;
+        const set = propertiesOf(site);
+        const ends = flat.startsWith(site)
+          ? ['ses-top', 'dry-top', 'dry-low']
+          : ['ses-top', 'ses-low', 'dry-top', 'dry-low'];
+        for (const end of ends) {
+          const words = set.get(end.startsWith('ses') ? '--on-ses' : '--on-dry') ?? '';
+          const ratio = contrastRatio(words, set.get(`--${end}`) ?? '');
+          expect({ site, end, readable: ratio >= 4.5 }).toEqual({ site, end, readable: true });
+        }
+      }
     }
   });
 });
