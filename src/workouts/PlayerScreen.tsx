@@ -39,6 +39,8 @@ import { PlayerFoot } from './PlayerFoot';
 import { PlayerStep } from './PlayerStep';
 import { moveCount, nextMove, stepsOf, type Step } from './steps';
 import { PLAYER_COPY } from './strings';
+import { useWorkoutVoice } from './voice/use-workout-voice';
+import { VoiceButton } from './voice/VoiceButton';
 import { actOnWorkout, putAwayWorkout, useClock, usePlayer } from './use-player';
 import { ITEM_COPY } from '../book/strings';
 
@@ -140,6 +142,7 @@ function Live({ player, step, room }: LiveProps) {
         <Text variant="eyebrow" tone="muted" style={styles.grow}>
           {paused ? PLAYER_COPY.paused : where(player, step)}
         </Text>
+        <VoiceButton />
         <IconButton
           icon={paused ? Play : Pause}
           accessibilityLabel={paused ? PLAYER_COPY.resume : PLAYER_COPY.pause}
@@ -203,6 +206,7 @@ export function PlayerScreen() {
   const player = usePlayer();
   const goBack = useGoBack(routes.workouts);
   const room = usePlayerRoom(player);
+  useWorkoutVoice(player, room);
   const done = () => {
     putAwayWorkout();
     goBack();
