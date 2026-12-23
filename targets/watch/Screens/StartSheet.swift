@@ -35,10 +35,10 @@ struct StartSheet: View {
   /** Refused, the workout still runs, and it is said once what that means. */
   private func begin(after answer: HealthLeave?) {
     guard watch.start(id) else {
-      front.sheet = .said(Words.notHere)
+      front.show(.said(Words.notHere))
       return
     }
-    if answer == .refused { front.sheet = .said(Words.healthRefused) }
+    if answer == .refused { front.show(.said(Words.healthRefused)) }
     front.close(.start(id))
   }
 }

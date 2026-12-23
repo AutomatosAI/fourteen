@@ -12,16 +12,18 @@ struct RootScreen: View {
     TimelineView(.everyMinute) { time in
       let now = watch.moment(of: time.date)
       let due = front.seen.next(of: watch.toSay(at: now))
+      let sheet = shown(front.sheet)
       WithLook(paint: WatchPaint.of(look: watch.look)) {
         showing(watch.showing(at: now))
-          .sheet(item: Bindable(front).sheet, onDismiss: closed) { sheet in
+          .sheet(item: sheet, onDismiss: gone) { sheet in
             WithLook(paint: WatchPaint.of(look: watch.look)) { over(sheet, at: now) }
               .environment(watch)
               .environment(front)
           }
       }
-      .onChange(of: due, initial: true) { front.show(due) }
+      .onChange(of: due, initial: true) { front.due(due) }
     }
+    .task(id: front.isLeaving) { await leave() }
     .environment(front)
     .onOpenURL { if $0.host() == WristPage.workout.rawValue { front.page = .workout } }
   }
@@ -35,9 +37,27 @@ struct RootScreen: View {
     }
   }
 
-  private func closed() {
-    if front.closed() == .gaveWay { watch.seenItGaveWay() }
-    front.show(front.seen.next(of: watch.toSay(at: watch.now)))
+  private func shown(_ sheet: WristSheet?) -> Binding<WristSheet?> {
+    Binding(get: { sheet }, set: { if $0 == nil { close(sheet) } })
+  }
+
+  /** The system's own key, or a swipe. That this watch gave way is the link's to remember. */
+  private func close(_ sheet: WristSheet?) {
+    guard let sheet else { return }
+    front.close(sheet)
+    if sheet == .up(.gaveWay) { watch.seenItGaveWay() }
+  }
+
+  /** Nothing is over the pages: what has been waiting comes up. */
+  private func gone() {
+    front.gone()
+    front.due(front.seen.next(of: watch.toSay(at: watch.now)))
+  }
+
+  /** The system says when a sheet is gone. Should it not, the next one waits this long and no longer. */
+  private func leave() async {
+    guard front.isLeaving, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+    gone()
   }
 
   @ViewBuilder
@@ -52,7 +72,7 @@ struct RootScreen: View {
     case .up(.gaveWay): FactScreen(said: Words.gaveWay)
     case .up(.ended(let over)): EndedScreen(over: over)
     case .up(.askHealth): HealthScreen { answer in
-      if answer == .refused { front.sheet = .said(Words.healthRefused) }
+      if answer == .refused { front.show(.said(Words.healthRefused)) }
     }
     case .up(.trouble(.anotherApp, _)): FactScreen(said: Words.tookOver)
     case .up(.trouble(.failed, _)): FactScreen(said: Words.noSession)

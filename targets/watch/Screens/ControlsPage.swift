@@ -22,7 +22,7 @@ struct ControlsPage: View {
       }
       .frame(width: width, height: look.size.at(66, 80))
       .offset(x: left, y: max(look.size.at(34, 48), PageTitle.end(on: look.size) + 6))
-      Button(Words.finish) { front.sheet = .finish }
+      Button(Words.finish) { front.show(.finish) }
         .buttonStyle(KeyStyle(kind: .outline))
         .frame(width: width, height: look.size.at(46, 54))
         .offset(x: left, y: look.size.height - look.size.at(8, 16) - look.size.at(46, 54))
