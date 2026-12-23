@@ -10,8 +10,8 @@
 // or goes), in one transaction that refuses to run while any membership is still current:
 // - every event line of any membership the person had becomes a tombstone: a removed `left` line
 //   with no member, no day and no data, under a new seq, so a poll lists it in `gone`;
-// - their memberId is taken out of every crown and round-up line (a crown left with no holder is
-//   taken back), and their person id out of what the server last put in each room;
+// - their memberId is taken out of every crown, round-up and `together` line (a crown left with no
+//   holder, a room's line left with fewer than two, and one whose workout was theirs are taken back), and their person id out of what the server last put in each room;
 // - a SHA-256 of their Clerk user id is kept for ERASED_KEPT_MS (people/erased.ts), so a token made
 //   before the delete is refused and makes no new person;
 // - the person's row goes, and with it everything that hangs off it (ON DELETE CASCADE): consent,
@@ -24,6 +24,7 @@ import { z } from 'zod';
 
 import { lockLines, NEXT_SEQ } from '../chat/events-store.js';
 import { eventDataOf } from '../chat/event-data.js';
+import { peopleKept, type TogetherData } from '../chat/shared-data.js';
 import type { ClerkUserId } from '../clerk/index.js';
 import type { Db, Queryable } from './db.js';
 import { clerkHashOf, ERASED_KEPT_MS } from './erased.js';
@@ -138,7 +139,19 @@ async function tombstones(tx: Queryable, memberIds: readonly string[], at: Date)
 
 type Scrub = Readonly<{ kind: 'keep' }> | Readonly<{ kind: 'change' | 'take_back'; data: unknown }>;
 
-/** What becomes of a crown or round-up line once the memberIds are taken out of it. */
+/** In the place of a title taken back with its line: a poll lists only a line it can read in `gone`. */
+const NO_TITLE = '-';
+
+/** A `together` line without them: taken back, title and all, when the workout was theirs, and once fewer
+ * than two are left to name. */
+function scrubOfTogether(data: TogetherData, gone: ReadonlySet<string>): Scrub {
+  if (data.wordsBy !== undefined && gone.has(data.wordsBy)) return { kind: 'take_back', data: { title: NO_TITLE, people: [] } };
+  const kept = peopleKept(data, (id) => !gone.has(id));
+  if (kept === null) return { kind: 'take_back', data: { ...data, people: [] } };
+  return kept === data ? { kind: 'keep' } : { kind: 'change', data: kept };
+}
+
+/** What becomes of a crown, a round-up or a `together` line once the memberIds are taken out of it. */
 function scrubOf(type: string, data: unknown, gone: ReadonlySet<string>): Scrub {
   const line = eventDataOf(type, data);
   if (line?.type === 'crown') {
@@ -150,13 +163,14 @@ function scrubOf(type: string, data: unknown, gone: ReadonlySet<string>): Scrub 
     const people = line.data.people.filter((row) => !gone.has(row.memberId));
     return people.length === line.data.people.length ? { kind: 'keep' } : { kind: 'change', data: { ...line.data, people } };
   }
+  if (line?.type === 'together') return scrubOfTogether(line.data, gone);
   return { kind: 'keep' };
 }
 
 async function scrubWeekLines(tx: Queryable, groupIds: readonly string[], memberIds: readonly string[], at: Date): Promise<void> {
   const found = await tx.query(
     `SELECT id, type, data FROM chat_events
-      WHERE group_id = ANY($1::uuid[]) AND type IN ('crown', 'round_up') AND removed_at IS NULL`,
+      WHERE group_id = ANY($1::uuid[]) AND type IN ('crown', 'round_up', 'together') AND removed_at IS NULL`,
     [[...groupIds]],
   );
   const gone = new Set(memberIds);

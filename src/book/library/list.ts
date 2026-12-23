@@ -4,6 +4,7 @@
 
 import { FIGURES_COPY } from '../../recipe-figures/strings';
 import { FOCUSES, KITS } from '../ask';
+import { recipeStand, workoutStand, type Stand } from '../pictures/stand';
 import { ASK_COPY, BOOK_COPY } from '../strings';
 import {
   COURSES,
@@ -15,8 +16,13 @@ import {
 } from './schemas';
 import { BOOK_LIBRARY_COPY } from './strings';
 
-/** A row as it is drawn: its title, and one line under it. */
-export type ShownRow = Readonly<{ id: string; title: string; summary: string }>;
+/** A row as it is drawn: its title, one line under it and, from a server with pictures, its square. */
+export type ShownRow = Readonly<{
+  id: string;
+  title: string;
+  summary: string;
+  stand: Stand | null;
+}>;
 /** A card of rows under its label. */
 export type Shelf = Readonly<{ label: string; rows: readonly ShownRow[] }>;
 
@@ -65,19 +71,20 @@ type Shelving<K, R> = Readonly<{
   key: (row: R) => K;
   label: (key: K) => string;
   line: (row: R) => string;
+  stand: (row: R) => Stand | null;
 }>;
 
 /** The rows in a card for each key, in the keys' order; a key with no row has no card. */
 function shelvesOf<K extends string, R extends Readonly<{ id: string; title: string }>>(
   rows: readonly R[],
   order: readonly K[],
-  { key: keyOf, label, line }: Shelving<K, R>,
+  { key: keyOf, label, line, stand }: Shelving<K, R>,
 ): readonly Shelf[] {
   return keysOf(rows, order, keyOf).map((key) => ({
     label: label(key),
     rows: rows
       .filter((row) => keyOf(row) === key)
-      .map((row) => ({ id: row.id, title: row.title, summary: line(row) })),
+      .map((row) => ({ id: row.id, title: row.title, summary: line(row), stand: stand(row) })),
   }));
 }
 
@@ -94,6 +101,7 @@ export function recipeShelves(
       key: (row) => row.course,
       label: (key) => BOOK_LIBRARY_COPY.courses[key],
       line: (row) => recipeLine(row, figures),
+      stand: (row) => recipeStand(row.picture),
     },
   );
 }
@@ -111,6 +119,11 @@ export function workoutShelves(
       (row) => (focus === null || row.focus === focus) && (kit === null || row.kit === kit),
     ),
     KITS,
-    { key: (row) => row.kit, label: (key) => ASK_COPY.kits[key], line: workoutLine },
+    {
+      key: (row) => row.kit,
+      label: (key) => ASK_COPY.kits[key],
+      line: workoutLine,
+      stand: (row) => workoutStand(row.picture, row.kit),
+    },
   );
 }

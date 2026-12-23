@@ -5,7 +5,8 @@
 // too, when this was their last group), targets, dry answers, check-ins, pint presses, shared percent, shared steps and distance, "training now", weekly
 // marks (usage/), week plan and big nights are deleted; its check-in, pint, joined and
 // photo lines are taken back (a new seq, so a poll lists them in `gone`), with its plan, book,
-// challenge-done, week-planned and big-night lines; its items leave the group's book and its cheers go
+// challenge-done, week-planned, big-night and dinners-shared lines; it is out of the room it trained in, the
+// week's dinners it shared go, their list with them, and so do the things it added to another's list; its items leave the group's book and its cheers go
 // (groups/leaving-every-day.ts).
 // When the owner leaves, the current member who joined first becomes the owner (a tie by memberId).
 // One `left` line is written. A member the owner removed is kept in group_bans, so no code of that
@@ -61,6 +62,9 @@ const MEMBER_ROWS = [
   'big_nights',
   'league_counts',
   'goal_shares',
+  'together_people',
+  'group_dinners',
+  'group_dinner_items',
 ] as const;
 
 async function lockedMember(tx: Queryable, memberId: string): Promise<z.infer<typeof MemberRow> | null> {
@@ -79,6 +83,8 @@ async function endMembership(tx: Queryable, memberId: string, groupId: string, a
   await lockLines(tx, groupId);
   await tx.query('SELECT 1 FROM members WHERE id = $1 FOR UPDATE', [memberId]);
   for (const table of MEMBER_ROWS) await tx.query(`DELETE FROM ${table} WHERE member_id = $1`, [memberId]);
+  // What they ticked on a group's list stays ticked, with nobody's name on it (docs/api.md, "A group's dinners").
+  await tx.query('UPDATE group_dinner_items SET ticked_by = NULL WHERE ticked_by = $1', [memberId]);
   // Chef's photos hang off the person, not the membership: they go when the person leaves their last
   // group, and leaving one of several touches nothing outside that group.
   await tx.query(
@@ -91,7 +97,7 @@ async function endMembership(tx: Queryable, memberId: string, groupId: string, a
   await tx.query(
     `UPDATE chat_events SET removed_at = $2, seq = ${NEXT_SEQ}
       WHERE member_id = $1 AND removed_at IS NULL
-        AND type IN ('check_in', 'pint', 'joined', 'book', 'plan', 'challenge_done', 'photo', 'week_planned', 'big_night')`,
+        AND type IN ('check_in', 'pint', 'joined', 'book', 'plan', 'challenge_done', 'photo', 'week_planned', 'big_night', 'dinners_shared')`,
     [memberId, at],
   );
   await tx.query('UPDATE members SET left_at = $2 WHERE id = $1', [memberId, at]);

@@ -26,9 +26,9 @@ describe('the week’s columns', () => {
         outOf: 8,
         sessions: { done: 1, target: 2, met: false },
         days: [
-          { date: '2027-01-01', dry: 'dry', session: true },
-          { date: '2027-01-02', dry: 'dry', session: false },
-          { date: '2027-01-03', dry: 'to_come', session: false },
+          { date: '2027-01-01', dry: 'dry', session: true, source: 'manual' },
+          { date: '2027-01-02', dry: 'dry', session: false, source: null },
+          { date: '2027-01-03', dry: 'to_come', session: false, source: null },
         ],
       },
     });

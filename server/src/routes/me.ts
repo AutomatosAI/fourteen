@@ -21,6 +21,7 @@ import {
   HEALTH_CONSENT_VERSION,
   MORE_CONSENT_VERSION,
   PHOTOS_CONSENT_VERSION,
+  SHARED_CONSENT_VERSION,
   type ConsentRecord,
 } from '../consent/store.js';
 import type { AppDeps } from '../deps.js';
@@ -43,12 +44,14 @@ export type ConsentView = Readonly<{
   health: boolean;
   activity: boolean;
   more: boolean;
+  shared: boolean;
 }>;
 
 /** `agreed`: a wording the gate takes is on record in both places; `photos`: the one that named photos
  * or a later one; `health`: the one that named the health figures or a later one; `activity`: the one
  * that named steps and distance shared with a group or a later one; `more`: the one that names the week
- * ahead (PRD-004) or a later one. */
+ * ahead (PRD-004) or a later one; `shared`: the one that names training together and a group's dinners (PRD-009)
+ * or a later one. */
 export function consentViewOf(latest: ConsentRecord | null, recorded: readonly string[]): ConsentView {
   return {
     agreed: recorded.some((version) => GATE_CONSENT_VERSIONS.includes(version)),
@@ -58,6 +61,7 @@ export function consentViewOf(latest: ConsentRecord | null, recorded: readonly s
     health: agreedSince(recorded, HEALTH_CONSENT_VERSION),
     activity: agreedSince(recorded, ACTIVITY_CONSENT_VERSION),
     more: agreedSince(recorded, MORE_CONSENT_VERSION),
+    shared: agreedSince(recorded, SHARED_CONSENT_VERSION),
   };
 }
 

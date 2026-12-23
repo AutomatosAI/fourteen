@@ -52,6 +52,8 @@ export const routes = Object.freeze({
    */
   week: '/today/week',
   group: '/group',
+  /** A group's shared dinners and one list (PRD-009 US-904), pushed on Group's stack. */
+  groupDinners: '/group/dinners',
   boards: '/boards',
   coaches: '/coaches',
   me: '/me',
@@ -90,6 +92,8 @@ export const routes = Object.freeze({
   bookItem: '/coaches/book',
   /** The workout player (US-204): full screen, over the tabs. */
   workoutPlayer: '/workout',
+  /** Train together (PRD-009 US-903): the group's room, /together?group={id} (src/together/path.ts). */
+  together: '/together',
   /** Group settings (C-GS): members, invite, targets, forfeit, pushed on Group's stack. */
   groupSettings: '/group/settings',
   /** Settings: Sign out, About (app/(app)/(tabs)/me/settings/index.tsx). */

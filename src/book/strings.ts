@@ -27,6 +27,9 @@ export const BOOK_COPY = Object.freeze({
   /** The AI caption on anything a coach wrote (FR-14). */
   writtenByAi: (coach: string) => `Written by AI · ${coach}`,
   outOfDate: 'Showing what this phone holds. It updates when you’re back online.',
+  /** Under a recipe's picture, and under a list that has one (PRD-009 US-901). */
+  pictureByAi: 'Picture made with AI',
+  picturesByAi: 'Pictures made with AI',
   /** Today's card outside a season: something to follow or cook meanwhile. */
   somethingToDo: 'Something to do',
 });

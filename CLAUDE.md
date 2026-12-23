@@ -34,9 +34,9 @@ programmes, training now, how to do a move, the week's picture, leagues between 
 goal, and the weekly marks (a count of what is used, with no person in it). PRD-005 is the catalogue
 (Fourteen's own copy of wger, the coaches reading it, calories per dish); PRD-006 the moves library;
 PRD-007 the recipes and workouts library (written once by Chef and Trainer, data on the server);
-PRD-008 depth: keys that stand up, wells that are sunk, lamps that light (drawing only). PRD-009 is
-written and not built: pictures, train together, a group's dinners, a voice in the player, iPad and
-Apple Watch.
+PRD-008 depth: keys that stand up, wells that are sunk, lamps that light (drawing only). PRD-009's
+Release 1 is built: pictures on recipes and workouts, train together, and a group's dinners with one
+shopping list. Its Release 2 is written and not built: a voice in the player, iPad and Apple Watch.
 Anything past it (real trainers first) only on the owner's word.
 
 ## The rule
@@ -119,6 +119,7 @@ No Automatos address, key, token or workspace id is ever in the app.
 app/                  expo-router screens: (auth)/{welcome,who-its-for,sign-up}, (app)/{consent,your-name,start,join,your-targets,health},
                       (app)/(tabs)/{today,group,boards,coaches,me}, coaches/[coach], coaches/memories,
                       coaches/{workouts,recipes}/{index,ask}, coaches/book/[id], coaches/moves/{index,[id]}, (app)/workout (the player),
+                      (app)/together (the room), group/dinners (the group's week and a night of it),
                       group/settings, me/settings, invite/[code], health-privacy (Health Connect's privacy link)
 src/api/              the one API client: the bearer, the error taxonomy, the one retry after a 401 (reauth.ts)
 src/auth/             AuthRoot (ClerkProvider), the sign-up/sign-in screens and machine, providers/ (the seam, Clerk)
@@ -130,7 +131,9 @@ src/chat/             the group chat (the Group place): the timeline and its mer
 src/coaches/          the Coaches place, the private threads (kept per person and coach in the encrypted store), the one reply reducer
 src/pint/             the pint button on Today, its sheet and the next morning's follow-up
 src/memories/         What Auto knows: the person's memories, forget one or all
-src/book/             workouts and recipes (PRD-002): the content schema, the book, drafts from Trainer and Chef; library/ is the recipes and
+src/book/             workouts and recipes (PRD-002): the content schema, the book, drafts from Trainer and Chef; pictures/ is the picture, or the
+                      drawn stand-in, on each recipe's and workout's row and across a recipe's page (PRD-009), a recipe's
+                      held in memory only; library/ is the recipes and
                       workouts library (PRD-007), the same for everyone, its items the server's data (server/README.md)
 src/workouts/         the workout player: a pure reducer over kept times, kept in the encrypted store, the finish's check-in
 src/lifted/           the kilos lifted on a move, private: kept in the encrypted store only
@@ -139,9 +142,13 @@ src/plans/            who's training: Today's "Training today?" card and the pla
 src/week-plan/        the week ahead (PRD-004): the suggested week, changing it, the group's week and Me too
 src/big-nights/       a big night marked (kept on the phone, or told to a group), the day's words and the morning after
 src/dinners/          Chef's week of dinners and its shopping list (ticks kept on the phone)
+src/group-dinners/    a group's shared week of dinners and its one list (PRD-009 US-904): ticks kept on the phone and sent later
 src/programmes/       Trainer's programmes: the sessions in turn, the steps kept on the phone only, the next session
 src/training-now/     "Training now" on Today, and telling the group when a workout starts (off until turned on)
-src/moves/            how to do a move: its picture and steps from the server, with who made them
+src/together/         train together (PRD-009 US-903): the group's room, its live stream, progress sent from the player's state (the
+                      player knows no rooms), the player's line, who did it and Today's card
+src/moves/            how to do a move: its picture and steps from the server, with who made them; the small square beside each move
+                      of a workout, asked for only near the screen (near.ts, LazyPicture.tsx)
 src/library/          the moves library (PRD-006): every move in Fourteen's copy of wger, searched by name, muscle and kit, each with its credit
 src/recipe-figures/   a recipe's calories and protein a portion (PRD-005), worked out by the server; Show calories on recipes, kept on the phone
 src/wrapped/          the week's picture for the share sheet, from what the group already sees

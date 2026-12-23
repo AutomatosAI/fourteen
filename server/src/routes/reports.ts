@@ -11,6 +11,11 @@
 //                    { target: { type: "library", id }, reason, note? }
 //                                                         a recipe or a workout in the library
 //                                                         (book/library-store.ts); no group is needed
+//                    { target: { type: "together", id }, reason, note? }
+//                                                         a room's workout (PRD-009; together/view.ts)
+//                    { target: { type: "dinners", id }, reason, note? }
+//                                                         a group's dinners for a week (PRD-009;
+//                                                         dinners/group-lines.ts)
 //
 // A group item is kept here with its words as they stood (safety/find-item.ts finds it), and its
 // picture when it has one (photos/report-picture.ts), for as long as the report is kept; a book item
@@ -23,6 +28,8 @@
 //
 // A person in several groups: the item (or a group's book item) is looked for in the group `?group=`
 // names, else in each of their groups, the one joined first first (routes/which-group.ts).
+
+import { createHash } from 'node:crypto';
 
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -50,9 +57,11 @@ import { WebhookError, type ReportNotice } from '../safety/webhook.js';
 import { findItem, type Found, type ItemDeps } from '../safety/find-item.js';
 import { REPORT_REASONS, type Kept, type NewReport, type ReportTarget } from '../safety/reports-store.js';
 import { libraryId } from '../book/library-store.js';
+import { reportTextsOf } from '../dinners/group-lines.js';
 import { groupBookFor, reportWordsOf } from '../book/view.js';
 import type { BookItem, Writer } from '../book/store.js';
 import { reportedPictureOf } from '../photos/report-picture.js';
+import { reportedRoomFor } from '../together/view.js';
 import { inGroupOrRefuse } from './chat.js';
 import { chosenOf, groupAskOf, type GroupAsk } from './which-group.js';
 import type { Membership } from '../groups/several.js';
@@ -69,7 +78,9 @@ const ReplyBody = z.strictObject({ coach: coachSchema, replyId: z.uuid(), ...com
 const BookBody = z.strictObject({ target: z.strictObject({ type: z.literal('book'), id: z.uuid() }), ...common });
 const TeamBody = z.strictObject({ target: z.strictObject({ type: z.literal('team'), id: z.uuid() }), ...common });
 const LibraryBody = z.strictObject({ target: z.strictObject({ type: z.literal('library'), id: libraryId }), ...common });
-const ReportBody = z.union([ItemBody, ReplyBody, BookBody, TeamBody, LibraryBody]);
+const TogetherBody = z.strictObject({ target: z.strictObject({ type: z.literal('together'), id: z.uuid() }), ...common });
+const DinnersBody = z.strictObject({ target: z.strictObject({ type: z.literal('dinners'), id: z.uuid() }), ...common });
+const ReportBody = z.union([ItemBody, ReplyBody, BookBody, TeamBody, LibraryBody, TogetherBody, DinnersBody]);
 
 type Common = Pick<NewReport, 'reporter' | 'reason' | 'note' | 'at'>;
 
@@ -189,6 +200,35 @@ async function reportTeam(deps: Deps, person: Person, id: string, base: Common, 
   throw itemNotFound();
 }
 
+/** A room's workout, by the room the person can read now or was in within the hour (together/view.ts): never who opened it. */
+async function reportTogether(deps: Deps, person: Person, id: string, base: Common, ask: GroupAsk): Promise<Made> {
+  const roomId = id.toLowerCase();
+  const room = await reportedRoomFor(deps, person.id, roomId, await groupsToSearch(deps, person, ask), base.at);
+  if (room === null) throw itemNotFound();
+  const { groupId, content, writer } = room;
+  const words = { authorPersonId: null, authorCoach: coachOf(writer), words: reportWordsOf(content), automatosStatus: null };
+  return { ...(await deps.safety.reports.add({ ...base, groupId, target: 'together', targetId: roomId, ...words })), target: 'together' };
+}
+
+/** A group's dinners for a week, as the reader sees them (dinners/group-lines.ts): not the ones shared
+ * by someone apart from them. No name of who added a line goes with it. The words can change under one id
+ * (a thing added, a week replaced), so a repeat is one of the same words: others are a report of their own. */
+async function reportDinners(deps: Deps, person: Person, id: string, base: Common, ask: GroupAsk): Promise<Made> {
+  for (const { groupId } of await groupsToSearch(deps, person, ask)) {
+    const shared = await deps.chat.dinners.group.byId(groupId, id);
+    const apart = await deps.safety.blocks.apartIn(person.id, groupId);
+    if (shared === null || apart.has(shared.sharerId)) continue;
+    const roster = await deps.chat.rooms.rosterOf(groupId);
+    const authorPersonId = roster.find((entry) => entry.memberId === shared.sharerId)?.personId ?? null;
+    const words = reportTextsOf(shared, apart);
+    const targetId = `${shared.id}:${createHash('sha256').update(words).digest('base64url')}`;
+    const dinners = { groupId, target: 'dinners', targetId, authorPersonId, authorCoach: coachOf(shared.by) } as const;
+    const kept = await deps.safety.reports.add({ ...base, ...dinners, words, automatosStatus: null });
+    return { ...kept, target: 'dinners' };
+  }
+  throw itemNotFound();
+}
+
 type Asked = Readonly<{ body: z.infer<typeof ReportBody>; ask: GroupAsk }>;
 
 async function reportOf(deps: Deps, person: Person, { body, ask }: Asked, base: Common, res: Response): Promise<Made> {
@@ -197,6 +237,8 @@ async function reportOf(deps: Deps, person: Person, { body, ask }: Asked, base: 
   const { type, id } = body.target;
   if (type === 'team') return reportTeam(deps, person, id, base, ask);
   if (type === 'library') return reportLibrary(deps, id, base);
+  if (type === 'together') return reportTogether(deps, person, id, base, ask);
+  if (type === 'dinners') return reportDinners(deps, person, id, base, ask);
   return reportBook(deps, person, id, base, ask);
 }
 

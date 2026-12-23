@@ -34,7 +34,15 @@ export type ChatRow =
   | Readonly<{ kind: 'day'; key: string; label: string }>
   | PhotoRow
   /** cheer: the line's cheers when it is about a friend (US-207); null otherwise. */
-  | Readonly<{ kind: 'event'; key: string; text: string; time: string; cheer: CheerView | null }>
+  | Readonly<{
+      kind: 'event';
+      key: string;
+      text: string;
+      time: string;
+      cheer: CheerView | null;
+      /** The Monday of the week a `dinners_shared` line opens. */
+      dinnersWeek?: string;
+    }>
   | Readonly<{ kind: 'roundUp'; key: string; roundUp: RoundUp }>
   | (Readonly<{ kind: 'own'; key: string; text: string; time: string; quote: Quote | null }> &
       Picture)
@@ -173,7 +181,9 @@ function itemRow(item: ChatItem, byId: ById, cheered: Cheered, today: string): C
   const cheer = cheerOf(item, cheered.get(item.id));
   const photo = photoRow(item, { text, time, cheer });
   if (photo !== null) return photo;
-  return text === null ? null : { kind: 'event', key: item.id, text, time, cheer };
+  if (text === null) return null;
+  const opens = item.type === 'dinners_shared' ? { dinnersWeek: item.data.week } : {};
+  return { kind: 'event', key: item.id, text, time, cheer, ...opens };
 }
 
 function messagesById(items: readonly ChatItem[]): ById {

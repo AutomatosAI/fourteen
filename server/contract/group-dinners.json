@@ -1,0 +1,418 @@
+{
+  "about": "A group's dinners (docs/api.md): what the server takes and answers, read by the server's tests and the app's. Every id and name here is made up.",
+  "share": {
+    "good": [
+      {
+        "replace": false
+      },
+      {
+        "replace": true
+      }
+    ],
+    "bad": [
+      {},
+      {
+        "replace": "yes"
+      },
+      {
+        "replace": false,
+        "content": {
+          "kind": "dinners",
+          "nights": [
+            {
+              "day": "mon",
+              "recipe": {
+                "kind": "recipe",
+                "title": "Chicken and chickpea tray bake",
+                "minutes": 35,
+                "serves": 4,
+                "ingredients": [
+                  {
+                    "item": "chicken thighs",
+                    "amount": "8"
+                  },
+                  {
+                    "item": "chickpeas",
+                    "amount": "2 tins"
+                  },
+                  {
+                    "item": "red onions",
+                    "amount": "2"
+                  }
+                ],
+                "steps": [
+                  "Heat the oven to 200 C.",
+                  "Roast everything for 30 minutes."
+                ],
+                "note": null
+              },
+              "leftoversFrom": null
+            },
+            {
+              "day": "tue",
+              "recipe": {
+                "kind": "recipe",
+                "title": "Tray bake wraps",
+                "minutes": 35,
+                "serves": 4,
+                "ingredients": [
+                  {
+                    "item": "wraps",
+                    "amount": "8"
+                  }
+                ],
+                "steps": [
+                  "Heat the oven to 200 C.",
+                  "Roast everything for 30 minutes."
+                ],
+                "note": null
+              },
+              "leftoversFrom": "mon"
+            }
+          ],
+          "shopping": [
+            {
+              "aisle": "veg_and_fruit",
+              "items": [
+                {
+                  "item": "red onions",
+                  "amount": "2"
+                }
+              ]
+            },
+            {
+              "aisle": "meat_and_fish",
+              "items": [
+                {
+                  "item": "chicken thighs",
+                  "amount": "8"
+                }
+              ]
+            },
+            {
+              "aisle": "bakery",
+              "items": [
+                {
+                  "item": "wraps",
+                  "amount": "8"
+                }
+              ]
+            },
+            {
+              "aisle": "tins_and_jars",
+              "items": [
+                {
+                  "item": "chickpeas",
+                  "amount": "2 tins"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "tick": {
+    "good": [
+      {
+        "ticked": true,
+        "at": "2027-02-01T17:20:11.000Z"
+      },
+      {
+        "ticked": false,
+        "at": "2027-02-01T18:20:11+01:00"
+      }
+    ],
+    "bad": [
+      {
+        "ticked": true
+      },
+      {
+        "ticked": 1,
+        "at": "2027-02-01T17:20:11.000Z"
+      },
+      {
+        "ticked": true,
+        "at": "yesterday"
+      },
+      {
+        "ticked": true,
+        "at": "2027-02-01T17:20:11.000Z",
+        "by": "Tom"
+      }
+    ]
+  },
+  "add": {
+    "good": [
+      {
+        "aisle": "other",
+        "item": "Dishwasher tablets",
+        "amount": null
+      },
+      {
+        "aisle": "dairy_and_eggs",
+        "item": "Milk",
+        "amount": "2 litres"
+      },
+      {
+        "aisle": "bakery",
+        "item": "Bread"
+      }
+    ],
+    "bad": [
+      {
+        "aisle": "drinks",
+        "item": "Milk",
+        "amount": null
+      },
+      {
+        "item": "Milk",
+        "amount": null
+      },
+      {
+        "aisle": "other",
+        "item": "",
+        "amount": null
+      },
+      {
+        "aisle": "other",
+        "item": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "amount": null
+      },
+      {
+        "aisle": "other",
+        "item": "Milk",
+        "amount": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+      },
+      {
+        "aisle": "other",
+        "item": "100 kcal bars",
+        "amount": null
+      },
+      {
+        "aisle": "other",
+        "item": "Milk",
+        "amount": null,
+        "ticked": true
+      }
+    ]
+  },
+  "answer": {
+    "id": "5b0f2c1e-0000-4000-8000-000000000030",
+    "week": "2027-02-01",
+    "by": {
+      "memberId": "5b0f2c1e-0000-4000-8000-000000000004",
+      "displayName": "Sam",
+      "you": false
+    },
+    "writer": "chef",
+    "content": {
+      "kind": "dinners",
+      "nights": [
+        {
+          "day": "mon",
+          "recipe": {
+            "kind": "recipe",
+            "title": "Chicken and chickpea tray bake",
+            "minutes": 35,
+            "serves": 4,
+            "ingredients": [
+              {
+                "item": "chicken thighs",
+                "amount": "8"
+              },
+              {
+                "item": "chickpeas",
+                "amount": "2 tins"
+              },
+              {
+                "item": "red onions",
+                "amount": "2"
+              }
+            ],
+            "steps": [
+              "Heat the oven to 200 C.",
+              "Roast everything for 30 minutes."
+            ],
+            "note": null
+          },
+          "leftoversFrom": null
+        },
+        {
+          "day": "tue",
+          "recipe": {
+            "kind": "recipe",
+            "title": "Tray bake wraps",
+            "minutes": 35,
+            "serves": 4,
+            "ingredients": [
+              {
+                "item": "wraps",
+                "amount": "8"
+              }
+            ],
+            "steps": [
+              "Heat the oven to 200 C.",
+              "Roast everything for 30 minutes."
+            ],
+            "note": null
+          },
+          "leftoversFrom": "mon"
+        }
+      ],
+      "shopping": [
+        {
+          "aisle": "veg_and_fruit",
+          "items": [
+            {
+              "item": "red onions",
+              "amount": "2"
+            }
+          ]
+        },
+        {
+          "aisle": "meat_and_fish",
+          "items": [
+            {
+              "item": "chicken thighs",
+              "amount": "8"
+            }
+          ]
+        },
+        {
+          "aisle": "bakery",
+          "items": [
+            {
+              "item": "wraps",
+              "amount": "8"
+            }
+          ]
+        },
+        {
+          "aisle": "tins_and_jars",
+          "items": [
+            {
+              "item": "chickpeas",
+              "amount": "2 tins"
+            }
+          ]
+        }
+      ]
+    },
+    "list": [
+      {
+        "id": "5b0f2c1e-0000-4000-8000-000000000031",
+        "aisle": "veg_and_fruit",
+        "item": "red onions",
+        "amount": "2",
+        "ticked": {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000001",
+            "displayName": "Tom",
+            "you": false
+          },
+          "at": "2027-02-01T17:20:11.000Z"
+        },
+        "changedAt": "2027-02-01T17:20:11.000Z",
+        "addedBy": null
+      },
+      {
+        "id": "5b0f2c1e-0000-4000-8000-000000000032",
+        "aisle": "meat_and_fish",
+        "item": "chicken thighs",
+        "amount": "8",
+        "ticked": {
+          "member": null,
+          "at": "2027-02-01T17:20:11.000Z"
+        },
+        "changedAt": "2027-02-01T17:20:11.000Z",
+        "addedBy": null
+      },
+      {
+        "id": "5b0f2c1e-0000-4000-8000-000000000033",
+        "aisle": "dairy_and_eggs",
+        "item": "Milk",
+        "amount": "2 litres",
+        "ticked": null,
+        "changedAt": null,
+        "addedBy": {
+          "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
+          "displayName": "Ann",
+          "you": true
+        }
+      },
+      {
+        "id": "5b0f2c1e-0000-4000-8000-000000000034",
+        "aisle": "bakery",
+        "item": "wraps",
+        "amount": "8",
+        "ticked": null,
+        "changedAt": "2027-02-01T17:21:40.000Z",
+        "addedBy": null
+      },
+      {
+        "id": "5b0f2c1e-0000-4000-8000-000000000035",
+        "aisle": "tins_and_jars",
+        "item": "chickpeas",
+        "amount": "2 tins",
+        "ticked": null,
+        "changedAt": null,
+        "addedBy": null
+      },
+      {
+        "id": "5b0f2c1e-0000-4000-8000-000000000036",
+        "aisle": "other",
+        "item": "Dishwasher tablets",
+        "amount": null,
+        "ticked": {
+          "member": {
+            "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
+            "displayName": "Ann",
+            "you": true
+          },
+          "at": "2027-02-01T17:20:11.000Z"
+        },
+        "changedAt": "2027-02-01T17:20:11.000Z",
+        "addedBy": {
+          "memberId": "5b0f2c1e-0000-4000-8000-000000000003",
+          "displayName": "Bob",
+          "you": false
+        }
+      }
+    ]
+  },
+  "item": {
+    "item": {
+      "id": "5b0f2c1e-0000-4000-8000-000000000033",
+      "aisle": "dairy_and_eggs",
+      "item": "Milk",
+      "amount": "2 litres",
+      "ticked": null,
+      "changedAt": null,
+      "addedBy": {
+        "memberId": "5b0f2c1e-0000-4000-8000-000000000002",
+        "displayName": "Ann",
+        "you": true
+      }
+    }
+  },
+  "tonight": [
+    null,
+    {
+      "title": "Chicken and chickpea tray bake",
+      "by": {
+        "memberId": "5b0f2c1e-0000-4000-8000-000000000004",
+        "displayName": "Sam",
+        "you": false
+      }
+    }
+  ],
+  "line": {
+    "member": {
+      "memberId": "5b0f2c1e-0000-4000-8000-000000000004",
+      "displayName": "Sam",
+      "you": false
+    },
+    "week": "2027-02-01"
+  }
+}

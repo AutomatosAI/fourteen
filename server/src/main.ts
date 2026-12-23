@@ -17,7 +17,9 @@ import { createInviteStore } from './invites/store.js';
 import { createLogger, errorKindOf } from './logger.js';
 import { JOBS_EVERY_MS, runJobs } from './jobs.js';
 import { createLater } from './later.js';
-import { createHub, createLiveStore, pgClientOf, pgListener, type Live } from './live/index.js';
+import { createHub, createLiveStore, createRoomsHub, handlersOf, pgClientOf, pgListener, type Live } from './live/index.js';
+import { createRoomAudience } from './together/live-view.js';
+import { createTogetherStore } from './together/store.js';
 import { migrate, sqlStateOf } from './migrate.js';
 import { LISTED_MOVES } from './moves/list.js';
 import { createMoveStore } from './moves/store.js';
@@ -37,6 +39,7 @@ import { createWeightStore } from './weight/store.js';
 import { createGoalStore } from './goals/store.js';
 import { createLeagueStore } from './leagues/store.js';
 import { createStore } from './people/store.js';
+import { loadRecipePictures, RECIPE_PICTURES_DIR } from './book/pictures.js';
 import { createPostgresBlobs } from './photos/blobs.js';
 import { createPhotoStore } from './photos/store.js';
 import { createExpo } from './push/expo.js';
@@ -111,6 +114,7 @@ function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.Pro
     training: createTrainingStore(db),
     usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
     ...fromWger(settings, db),
+    recipePictures: loadRecipePictures(RECIPE_PICTURES_DIR, log),
     leagues: createLeagueStore(db, createDayStore(db)),
     goals: createGoalStore(db),
     erasing: createEraseStore(db),
@@ -127,10 +131,11 @@ function depsOf(settings: Settings, db: ReturnType<typeof pgDb>, env: NodeJS.Pro
   };
 }
 
-/** The live chat: the hub of this process's streams, over the database's two statements. */
+/** The live streams: the chat's hub over the database's two statements, and the rooms' over what each person sees of one. */
 function liveOf(db: ReturnType<typeof pgDb>): Live {
   const store = createLiveStore(db);
-  return { store, hub: createHub({ store, log, now: Date.now }) };
+  const audience = createRoomAudience({ rooms: createTogetherStore(db), blocks: createBlockStore(db), now: () => new Date() });
+  return { store, hub: createHub({ store, log, now: Date.now }), rooms: createRoomsHub({ audience, log }) };
 }
 
 function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
@@ -143,7 +148,7 @@ function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
   const db = pgDb(pool);
   const live = liveOf(db);
   const listener = pgListener({ log, newClient: pgClientOf(settings.databaseUrl) });
-  listener.start({ notice: live.hub.notice, back: live.hub.back });
+  listener.start(handlersOf(live));
   // Nothing calls Automatos at start: the first call is a person's POST /v1/consent, or a job.
   const deps = depsOf(settings, db, env, live);
   const server = createApp(deps).listen(settings.port, () => log.info('server.started', { count: settings.port }));
@@ -155,6 +160,7 @@ function listen(settings: Settings, env: NodeJS.ProcessEnv): void {
   const stop = (): void => {
     log.info('server.stopping');
     clearInterval(jobs);
+    live.rooms.stop();
     live.hub.stop(); // the open streams end now, so server.close() is not held up by them
     void listener.stop();
     setTimeout(() => process.exit(0), STOP_GRACE_MS).unref();

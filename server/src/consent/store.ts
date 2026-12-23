@@ -34,13 +34,18 @@ export const ACTIVITY_CONSENT_VERSION = '2027-04';
  * has not agreed to it is counted. CURRENT_CONSENT_VERSION stays "2027-03", for the older app. */
 export const MORE_CONSENT_VERSION = '2027-05';
 
+/** The wording that names training together and a group's dinners (PRD-009 section 9): "2027-05" with
+ * lines added. What shows a person in either is refused without it (consent/shared.ts).
+ * CURRENT_CONSENT_VERSION stays "2027-03", for the older app. */
+export const SHARED_CONSENT_VERSION = '2027-06';
+
 /**
  * Every wording the gate takes, oldest first. A wording that only ADDS to the one before (2027-02
  * adds photos to 2027-01) leaves the older one taken, so a person who agreed to it is not stopped:
  * they are asked only for what is new, when they first add a photo. A wording that changes or takes
  * away from what a person agreed to starts a new list here, and everyone is asked again.
  */
-export const GATE_CONSENT_VERSIONS: readonly string[] = Object.freeze(['2027-01', '2027-02', '2027-03', '2027-04', '2027-05']);
+export const GATE_CONSENT_VERSIONS: readonly string[] = Object.freeze(['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06']);
 
 /** Whether `recorded` holds a wording the gate takes that is `first` or later: one that only adds to
  * `first` names everything it named (YYYY-MM sorts as text). */

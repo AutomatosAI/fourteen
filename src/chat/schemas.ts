@@ -2,7 +2,7 @@
 // cannot read (a new event type, a broken field) is dropped, never the whole page. Every-day
 // lines (PRD-002): `challenge_set`, `challenge_done`, `plan` and `book` (its title screened as a
 // coach's words are, since a coach may have written it), each with its `cheers` when it takes them; and PRD-004's
-// `week_planned` and `big_night`. A coach's words
+// `week_planned` and `big_night`; and PRD-009's `together` and `dinners_shared`. A coach's words
 // are screened as they are parsed (src/safety/screen.ts screenReply, whole: the message is
 // complete): one that trips keeps no text at all and is marked held, so no unscreened coach text
 // exists past this file, in memory or in the persisted cache. A photo (US-209) is named, never
@@ -26,6 +26,7 @@ import { CAPTION_MOST, PhotoRefSchema } from '../photos/schemas';
 import { screenReply } from '../safety/screen';
 import { TITLE_MOST } from '../book/content';
 import { charactersOf, isShownLine } from '../lib/typed-names';
+import { RoomTitleSchema } from '../together/schemas';
 import { ChallengeKindSchema, CheckInTypeSchema, PlanPartSchema } from '../today/schemas';
 
 const ID_MOST = 200;
@@ -215,6 +216,13 @@ export const EventSchema = z.discriminatedUnion('type', [
   /** The group's goal named, and reached: its title, never an amount. */
   Event('goal_set', z.object({ title: SharedName })),
   Event('goal_reached', z.object({ title: SharedName })),
+  /** PRD-009: who finished a workout together, in that order, its title screened as a book line's is. */
+  Event(
+    'together',
+    z.object({ title: RoomTitleSchema, people: z.array(MemberRefSchema).min(2).max(PEOPLE_MOST) }),
+  ),
+  /** PRD-009: a member shared a week's dinners, named by its Monday. */
+  Event('dinners_shared', z.object({ member: MemberRefSchema, week: Day })),
   Event('league_crown', z.object({ week: Day, teams: z.array(SharedName).min(1).max(TEAMS_MOST) })),
 ]);
 export type ChatEvent = z.infer<typeof EventSchema>;

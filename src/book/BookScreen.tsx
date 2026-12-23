@@ -23,11 +23,11 @@ import {
   Card,
   ErrorState,
   Header,
-  ListRow,
   LoadingState,
   OutOfDateNote,
   Screen,
   Section,
+  SectionNote,
   Text,
 } from '../ui';
 import { CarryOnCard } from '../workouts/CarryOnCard';
@@ -36,6 +36,8 @@ import { CookEntry } from './CookEntry';
 import { itemPath } from './item-path';
 import { BookLibrarySection } from './library/BookLibrarySection';
 import { useBookLibrary } from './library/use-book-library';
+import { PictureRow } from './pictures/PictureRow';
+import { itemStand, listNote } from './pictures/stand';
 import type { BookItem } from './schemas';
 import { BOOK_COPY } from './strings';
 import { useBook } from './use-book';
@@ -54,19 +56,35 @@ function itemSummary(item: BookItem): string {
   return length;
 }
 
-function Rows({ items }: { readonly items: readonly BookItem[] }) {
+function Rows({
+  kind,
+  items,
+}: {
+  readonly kind: ContentKind;
+  readonly items: readonly BookItem[];
+}) {
   const router = useRouter();
+  const { spacing } = useTokens();
+  const rows = items.map((item) => ({ item, stand: itemStand(item) }));
+  const note = listNote(
+    kind,
+    rows.map((row) => row.stand),
+  );
   return (
-    <Card padding="space2">
-      {items.map((item) => (
-        <ListRow
-          key={item.id}
-          title={item.content.title}
-          summary={itemSummary(item)}
-          onPress={() => router.push(itemPath(item.id))}
-        />
-      ))}
-    </Card>
+    <View style={{ gap: spacing.space2 }}>
+      <Card padding="space2">
+        {rows.map(({ item, stand }) => (
+          <PictureRow
+            key={item.id}
+            title={item.content.title}
+            summary={itemSummary(item)}
+            stand={stand}
+            onPress={() => router.push(itemPath(item.id))}
+          />
+        ))}
+      </Card>
+      {note === null ? null : <SectionNote>{note}</SectionNote>}
+    </View>
   );
 }
 
@@ -92,11 +110,19 @@ function Lists({ kind }: { readonly kind: ContentKind }) {
   return (
     <>
       <Section title={BOOK_COPY.yours}>
-        {mine.length === 0 ? <Empty words={BOOK_COPY.noneYours(kind)} /> : <Rows items={mine} />}
+        {mine.length === 0 ? (
+          <Empty words={BOOK_COPY.noneYours(kind)} />
+        ) : (
+          <Rows kind={kind} items={mine} />
+        )}
       </Section>
       {inGroup ? (
         <Section title={BOOK_COPY.groupBook}>
-          {group.length === 0 ? <Empty words={BOOK_COPY.noneGroup} /> : <Rows items={group} />}
+          {group.length === 0 ? (
+            <Empty words={BOOK_COPY.noneGroup} />
+          ) : (
+            <Rows kind={kind} items={group} />
+          )}
         </Section>
       ) : null}
     </>

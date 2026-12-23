@@ -64,7 +64,7 @@ type Limits = ReturnType<typeof limitsOf>;
 function chainOf(deps: AppDeps, limits: Limits, route: V1Route): RequestHandler[] {
   return [
     signedIn(deps),
-    limits.person,
+    route.ownLimit ?? limits.person,
     eraseGuard(deps, { whileErasing: route.whileErasing === true }),
     ...(route.gated ? [consentGate(deps)] : []),
     ...(route.takesCode === true ? [limits.wrongCodes] : []),

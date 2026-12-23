@@ -14,11 +14,12 @@ import { ACTIVITY_CONSENT_VERSION, CURRENT_CONSENT_VERSION } from '../consent/st
 import { dinnersFor, PROGRAMME } from '../drafts/__tests__/support/ahead.js';
 import { clerkHashOf, ERASED_KEPT_MS } from '../people/erased.js';
 import { bearer, errorOf, harness, type Harness } from './support/harness.js';
-import { block, deleteAll, memberIdOf, postMessage, putSharing, putToken, report, timeline, tokenFor } from './support/actions.js';
+import { block, deleteAll, groupOf, memberIdOf, postMessage, putSharing, putToken, report, timeline, tokenFor } from './support/actions.js';
 import { countIn, leagueMade } from './support/leagues.js';
 import { agreedToMore, type Someone } from './support/people.js';
 import { testDb, type TestDb } from './support/pglite-db.js';
 import { answerDry, checkIn, joinsNow, seasonGroup, setClock, setTargets } from './support/season.js';
+import { dinnersWritten, roomLineWritten, roomWritten } from './support/shared.js';
 import { postPhotoLine, uploaded } from '../photos/__tests__/support/photo-calls.js';
 
 let db: TestDb;
@@ -52,6 +53,8 @@ const KNOWN_TABLES = [
   'erased_accounts',
   'goal_shares',
   'group_bans',
+  'group_dinner_items',
+  'group_dinners',
   'group_goals',
   'group_rooms',
   'groups',
@@ -85,6 +88,8 @@ const KNOWN_TABLES = [
   'rooms_owed',
   'round_up_asks',
   'seasons',
+  'together_people',
+  'together_rooms',
   'training_now',
   'turn_leases',
   'usage_marks',
@@ -121,7 +126,8 @@ type World = Readonly<{ sam: Someone; bob: Someone; ana: Someone; anaMember: str
  * message, a photo line and an unused photo, a coach thread, a workout drafted, kept and shared
  * (Sam saves a copy), cheers both ways, a plan, blocks both ways, a report made and two about her
  * (one of her photo, which keeps its picture), pushes, a round-up and a shared crown; then her week
- * planned (a day of it later than tomorrow, so it waits) and a big night told to the group. */
+ * planned (a day of it later than tomorrow, so it waits) and a big night told to the group; then a room
+ * she opened, and the week's dinners she shared. */
 async function aWeekOfAna(h: Harness): Promise<World> {
   setClock(h, '2027-01-04T06:00:00Z');
   const { sam } = await seasonGroup(h);
@@ -165,6 +171,7 @@ async function aWeekOfAna(h: Harness): Promise<World> {
   setClock(h, '2027-01-11T12:00:00Z');
   await h.roundUps();
   await theWeekAheadOfAna(h, ana);
+  await sharedOfAna(h, sam, anaMember);
   await h.idle();
   return { sam, bob, ana, anaMember };
 }
@@ -184,6 +191,17 @@ async function theWeekAheadOfAna(h: Harness, ana: Someone): Promise<void> {
   const week = { week: '2027-01-11', days: [{ date: '2027-01-15', part: 'evening', type: 'run' }] };
   expect((await h.request({ method: 'PUT', url: '/v1/week-plan', headers: ana.headers, payload: week })).statusCode).toBe(200);
   expect((await h.request({ method: 'PUT', url: '/v1/big-nights/2027-01-16', headers: ana.headers, payload: { kind: 'wedding' } })).statusCode).toBe(204);
+}
+
+/** A room Ana opened and its line, a week of dinners she shared with a thing she added and ticked, and
+ * the same on Sam's list for the week after. Written straight in SQL until the routes are built (PRD-009). */
+async function sharedOfAna(h: Harness, sam: Someone, anaMember: string): Promise<void> {
+  const [groupId, samMember] = [(await groupOf(h, sam)).id, await memberIdOf(h, sam)];
+  await roomWritten(db, groupId, anaMember, [anaMember, samMember]);
+  await roomLineWritten(db, groupId, [anaMember, samMember]);
+  const hers = { item: 'MARK-ANA-ITEM', addedBy: anaMember, tickedBy: anaMember };
+  await dinnersWritten(db, groupId, anaMember, '2027-01-11', [hers]);
+  await dinnersWritten(db, groupId, samMember, '2027-01-18', [{ item: 'eggs', tickedBy: anaMember }, hers]);
 }
 
 /** The group's league, in which Ana counts, and its goal, to which she adds (PRD-004). */

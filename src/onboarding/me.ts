@@ -59,6 +59,11 @@ export const MeSchema = z.object({
      * from a server before it, which has none of what it names.
      */
     more: z.boolean().optional().catch(undefined),
+    /**
+     * Agreed to the wording that names training together and a group's dinners ("2027-06", PRD-009
+     * section 9); undefined from a server before it, which has neither.
+     */
+    shared: z.boolean().optional().catch(undefined),
   }),
   group: z.object({ id: z.string().min(1), name: z.string().min(1), role: RoleSchema }).nullable(),
   /**

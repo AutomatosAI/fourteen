@@ -25,6 +25,9 @@
 //   (training/store.ts), a goal and its figures 30 days after the season or their last change
 //   (goals/store.ts), the weekly marks when the week is counted and the totals after two years
 //   (usage/); which facts Auto is given are chat/ahead-facts.ts and leagues/words.ts;
+// - what people do together (PRD-009): a room and everyone's progress in it a day after it ends
+//   (ROOM_KEPT_MS, together/schemas.ts), a group's dinners and their list 14 days after their week
+//   (GROUP_DINNERS_KEPT_DAYS, dinners/shared-schemas.ts); no coach is given either (chat/audience.ts);
 // - the alcohol line and the group rules are the app's, word for word (src/welcome/strings.ts).
 
 export interface LegalSection {
@@ -78,6 +81,8 @@ export const PRIVACY: LegalPage = {
         "The workouts and recipes in your book, the ones you share with a group, the dinners Chef plans for your week and the programmes Trainer writes, if you keep them, the days you say you plan to train, and your cheers.",
         'A big night ahead, only if you choose to tell a group about it: its date and what kind of night it is.',
         'That you started a workout, if you switch on telling a group: for two hours.',
+        'If you train together with a group: the workout, that you joined, the move you’re on and when you finish.',
+        'If you share your dinners with a group, or use the list of someone who did: the dinners, the list, what you ticked and what you added.',
         'Whether you count for your group’s team in a league, if you say “Count me in”.',
         'If you add the money you kept to a group’s goal: that one figure, only while you add it. Never how many drinks you did not have or what one costs.',
         'Each week, yes or no to four things: whether you opened Fourteen, checked in by hand, answered the dry question and talked to a coach. Once the week is counted we keep only totals, with no names and no groups in them. Settings has the switch that stops it.',
@@ -103,7 +108,7 @@ export const PRIVACY: LegalPage = {
         'Your steps, the distance of a session, your hours asleep and your resting heart rate, if you choose to see them. Fourteen asks for each one on its own, reads it on your phone and shows it only to you. None of it is sent to us unless you let the coaches see your week, which only an iPhone offers, and then only as averages, or you share your steps or your distance with a group, and then only that week’s total. Your hours asleep and your resting heart rate are never shared with a group.',
         'The kilos you lifted, how far you have stepped up a programme, the drinks you did not have and what one costs. The money you kept too, unless you add it to a group’s goal, and then only that one figure is sent.',
         'A big night you keep to yourself. If you ask for a plan of a week with one in it, your phone sends its date and nothing else, so the plan can leave the next morning free, and we do not keep it.',
-        'What you tick on a shopping list, and the reminders of the days you plan to train.',
+        'What you tick on your own shopping list, and the reminders of the days you plan to train.',
         'Your workouts as Apple Health or Health Connect holds them. Fourteen reads the kind, the length and the time to make a check-in, and sends only that.',
         'What a home-screen widget shows, if you add one: your group, its week and your sessions, as the app last read them. Anyone who can see your home screen can see it.',
         "What your phone's app store says about your age, where it can say. Fourteen reads it once before you sign up, goes no further if it says you are under 18, and never sends it to us.",
@@ -117,6 +122,8 @@ export const PRIVACY: LegalPage = {
         "If you share your weight as a percent, the group's board shows the change since the season began, at most 1% a week of it.",
         "If you share your steps or your distance, the group's Steps or Distance board shows your week's total. It never counts towards the score or the crown, and the coaches never get it.",
         'The days you plan to train, while you share your check-ins, so your group can see who is in together. A big night you tell it about. That you are training now, if you switched that on.',
+        'If you train together: that you joined, the move you’re on and when you finish.',
+        'If you share your dinners: the dinners, the shopping list, what you ticked and what you added.',
         'If you add the money you kept to your group’s goal: the total, and how many add to it. If only you add to it, the total is your figure.',
         'If your group is in a league, the other groups see your group’s name, its team score each week and its crowns. They never see your name or your figures. Your score counts in the team’s average only if you say “Count me in”.',
         'If you step back from a group, you are off its boards and still in its chat, and the app tells nobody.',
@@ -147,6 +154,7 @@ export const PRIVACY: LegalPage = {
         'Your account, your targets, your dry days, your check-ins and your scores: until you delete your data.',
         'Your workouts and recipes: until you delete them or your data. The days you plan to train: about a week after the day.',
         'A big night you told a group about: two days after it. The week’s dinners: two weeks after their week. A programme: until you delete it or your data.',
+        'A room you trained in: a day. A group’s dinners: two weeks after their week.',
         'The figure you add to a goal: until you stop adding it, leave the group or delete your data, and at most until 30 days after the season ends, or after the goal last changed if that is later.',
         '“Count me in” a league: until you turn it off, your group leaves the league, or you leave the group or delete your data.',
         'What we count of your week: about eight days. The totals with no names in them: two years.',

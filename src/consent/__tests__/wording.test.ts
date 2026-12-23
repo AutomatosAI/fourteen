@@ -24,6 +24,8 @@ import {
   NOTHING_ADDED,
   PHOTO_LINES,
   PHOTOS_VERSION,
+  SHARED_LINES,
+  SHARED_VERSION,
   WEEK_AVERAGES_LINE,
 } from '../strings';
 import {
@@ -54,6 +56,7 @@ import {
  * switch) and nothing else.
  * '2027-05' added the week ahead (PRD-004 section 9): the plan, big nights, dinners, programmes, leagues,
  * the goal's figure, "training now", the weekly marks, and three lines on what stays on the phone.
+ * '2027-06' added what people do together (PRD-009 section 9): a room trained in, and a group's dinners.
  */
 const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
   '2027-01': 'f8cada4015b55a19af7e2231cf670954a310d2485dceb635a7dc519b35771839',
@@ -61,6 +64,7 @@ const WORDING_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
   '2027-03': '25720f6060fc1c7e36b734454220a2ffdde777a31184d2e67bcfaabe6dcc49e3',
   '2027-04': 'd8e0a8ec2099ea8b5dc1438b7a4a2c83055f70343e881f8a154cf18ca31813cf',
   '2027-05': '8e916e655ef4d8923754a8e54cd93b4488ccbf1bbc46b17fbf9a19ebb48e629d',
+  '2027-06': 'b05cfc90811571caf4029006673dee46e6be23269d6dda6395a98fd0af5f1af3',
 });
 
 /**
@@ -75,6 +79,7 @@ const ANDROID_DIGESTS: Readonly<Record<string, string>> = Object.freeze({
   '2027-03': '821c66bdce6185b2beae914fbc0777e335abfaa8e229fcc16b641992fd3f93a0',
   '2027-04': '8abd9b6189aebc4b41400ee5477ac67d51581afe0edc6af64a1cd1b7cab3c024',
   '2027-05': 'b72f093ea0d52898fa1db09aebb0a1356dbfb5fe64f8bf6bcb1ee6a5defdfbd6',
+  '2027-06': '3c0515a088f6cb31786952ea3753f85869845f55f4dcc653f4750b4dd1263b55',
 });
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -86,6 +91,7 @@ describe('the wording and its version', () => {
     expect(BEFORE_PHOTOS_VERSION).toBe('2027-01');
     expect(ACTIVITY_VERSION).toBe('2027-04');
     expect(MORE_VERSION).toBe('2027-05');
+    expect(SHARED_VERSION).toBe('2027-06');
   });
 
   it('keeps every older version word for word: each is 2027-01 plus the lines it added', () => {
@@ -158,6 +164,27 @@ describe('the wording and its version', () => {
       ...(MORE_LINES.stays ?? []),
     ]);
     expect(addedSections(addedSince(MORE_VERSION, MORE_VERSION))).toEqual([]);
+  });
+
+  it('2027-06 only adds what people do together to 2027-05: no coach is told, and a list kept to oneself still is', () => {
+    const sections = addedSections(addedSince(MORE_VERSION, SHARED_VERSION));
+    expect(sections.map((section) => section.heading)).toEqual([
+      'Your group sees',
+      'Our servers keep',
+    ]);
+    expect(sections.flatMap((section) => section.lines)).toEqual([
+      ...SHARED_LINES.groupSees,
+      ...SHARED_LINES.serversKeep,
+    ]);
+    const text = sections.flatMap((section) => section.lines).join('\n');
+    expect(text).toContain('that you joined, the move you’re on and when you finish');
+    expect(text).toContain('what you ticked and what you added');
+    expect(text).toContain('for a day');
+    expect(text).toContain('two weeks after their week');
+    const whole = consentSections([], addedFor(SHARED_VERSION) ?? undefined);
+    expect(whole.at(-1)?.lines).toContain('Your shopping list’s ticks');
+    expect(text).toContain('a list you keep to yourself stay on this phone');
+    expect(addedSections(addedSince(SHARED_VERSION, SHARED_VERSION))).toEqual([]);
   });
 
   it('one who agreed before photos is asked for the photo lines and the health lines', () => {
@@ -252,7 +279,7 @@ describe('the wording on Android', () => {
   });
 
   it('differs from the iPhone’s in one line, and offers no week', () => {
-    for (const version of [CONSENT_VERSION, ACTIVITY_VERSION, MORE_VERSION]) {
+    for (const version of [CONSENT_VERSION, ACTIVITY_VERSION, MORE_VERSION, SHARED_VERSION]) {
       const iphone = wordingText(AI_COMPANIES, addedFor(version) ?? undefined);
       const text = wordingText(AI_COMPANIES, android(version));
       expect(iphone.replace(WEEK_AVERAGES_LINE, HEALTH_CONNECT_LINE)).toBe(text);

@@ -11,6 +11,7 @@ import { createInviteStore } from '../../invites/store.js';
 import { createLogger } from '../../logger.js';
 import { createLater } from '../../later.js';
 import { createMoveStore } from '../../moves/store.js';
+import { NO_RECIPE_PICTURES } from '../../book/pictures.js';
 import { createFoodStore } from '../../catalogue/store.js';
 import { createLibraryStore } from '../../library/store.js';
 import { createEraseStore } from '../../people/erase-store.js';
@@ -65,6 +66,7 @@ export function bareDeps(db: TestDb): AppDeps {
     training: createTrainingStore(db),
     usage: { marks: createMarksStore(db), totals: createTotalsStore(db) },
     moves: { list: [], store: createMoveStore(db), wger: { exercise: () => Promise.reject(new Error('not in this test')) } },
+    recipePictures: NO_RECIPE_PICTURES,
     catalogue: { store: createFoodStore(db), client: null },
     library: { store: createLibraryStore(db), copy: null },
     leagues: createLeagueStore(db, createDayStore(db)),

@@ -21,7 +21,8 @@
 // is sent (chat/round-up.ts). A check_in's `typed` is the type of the typed one it took the place of,
 // which a coach is given. Neither is in what an app reads (chat/items.ts).
 //
-//   PRD-004's lines (the week, big nights, leagues, the goal) are in ahead-data.ts.
+//   PRD-004's lines (the week, big nights, leagues, the goal) are in ahead-data.ts, and PRD-009's (a room
+//   trained in together, a group's dinners) in shared-data.ts.
 
 import { z } from 'zod';
 
@@ -29,6 +30,7 @@ import { CHALLENGE_KINDS } from '../challenges/kinds.js';
 import { CHECK_IN_SOURCES, CHECK_IN_TYPES } from '../scoring/index.js';
 import type { WeekTable } from '../scoring/week-table.js';
 import { AHEAD_SCHEMAS, AHEAD_TYPES, HEALTH_CONNECT, type AheadData } from './ahead-data.js';
+import { SHARED_SCHEMAS, SHARED_TYPES, type SharedData } from './shared-data.js';
 
 export const EVENT_TYPES = [
   'check_in',
@@ -44,6 +46,7 @@ export const EVENT_TYPES = [
   'season',
   'photo',
   ...AHEAD_TYPES,
+  ...SHARED_TYPES,
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
@@ -136,7 +139,8 @@ export type EventData =
   | Readonly<{ type: 'challenge_done'; data: ChallengeDoneData }>
   | Readonly<{ type: 'season'; data: SeasonData }>
   | Readonly<{ type: 'photo'; data: PhotoData }>
-  | AheadData;
+  | AheadData
+  | SharedData;
 
 /** PRD-002's line types (the book, plans, the week's challenge). */
 export const EVERY_DAY_TYPES = ['book', 'plan', 'challenge_set', 'challenge_done'] as const;
@@ -161,6 +165,7 @@ const SCHEMAS: Readonly<Record<EventType, z.ZodType>> = {
   season: SeasonData,
   photo: PhotoData,
   ...AHEAD_SCHEMAS,
+  ...SHARED_SCHEMAS,
 };
 
 const isEventType = (type: string): type is EventType => (EVENT_TYPES as readonly string[]).includes(type);

@@ -8,7 +8,7 @@ import { focusManager, QueryObserver, type QueryClient } from '@tanstack/react-q
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../errors';
-import { createQueryClient, LIMIT_UNKNOWN_WAIT_MS, limitHolds } from '../query-client';
+import { createQueryClient, LIMIT_UNKNOWN_WAIT_MS, limitHolds, limitLeftMs } from '../query-client';
 import { queryKeys } from '../query-keys';
 import { flush } from './fake-transport';
 
@@ -127,5 +127,15 @@ describe('limitHolds', () => {
     );
     expect(limitHolds(state(new ApiError('network')), START)).toBe(false);
     expect(limitHolds(state(new ApiError('limit'), 'success'), START)).toBe(false);
+  });
+
+  it('is so for as long as limitLeftMs says', () => {
+    const state = (error: unknown) => ({
+      state: { status: 'error', error, errorUpdatedAt: START } as never,
+    });
+    const named = state(new ApiError('limit', { retryAt: START + 10 }));
+    expect([limitLeftMs(named, START), limitLeftMs(named, START + 11)]).toEqual([10, 0]);
+    expect(limitLeftMs(state(new ApiError('limit')), START)).toBe(LIMIT_UNKNOWN_WAIT_MS);
+    expect(limitLeftMs(state(new ApiError('network')), START)).toBe(0);
   });
 });

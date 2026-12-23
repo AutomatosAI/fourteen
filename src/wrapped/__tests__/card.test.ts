@@ -170,9 +170,9 @@ describe('nothing to show, and boards that are not this week’s', () => {
       outOf: 6,
       sessions: { done: 1, target: 1, met: true },
       days: [
-        { date: '2027-01-01', dry: 'dry', session: false },
-        { date: '2027-01-02', dry: 'dry', session: true },
-        { date: '2027-01-03', dry: 'dry', session: false },
+        { date: '2027-01-01', dry: 'dry', session: false, source: null },
+        { date: '2027-01-02', dry: 'dry', session: true, source: 'manual' },
+        { date: '2027-01-03', dry: 'dry', session: false, source: null },
       ],
     };
     const { sessions } = card({ week, boards: undefined });

@@ -49,9 +49,9 @@ function tell() {
   listeners.forEach((listener) => listener());
 }
 
-/** Starts a workout, putting away any other under way. */
-export function startWorkout(input: Omit<StartInput, 'now'>): void {
-  writePlayer(appStorage(), startPlayer({ ...input, now: Date.now() }));
+/** Starts a workout, putting away any other under way; `now` is when it began. */
+export function startWorkout(input: Omit<StartInput, 'now'>, now: number = Date.now()): void {
+  writePlayer(appStorage(), startPlayer({ ...input, now }));
   if (input.programme !== undefined) noteStarted(input.programme.id);
   tell();
 }

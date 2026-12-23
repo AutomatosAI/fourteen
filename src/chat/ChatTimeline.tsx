@@ -5,7 +5,7 @@
 // hands its actions up (actions.ts). A line about a friend takes a cheer (src/cheers). Last, while
 // a coach writes in the group, "Chef is answering…" (AnsweringLine.tsx, US-307).
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { useCheers } from '../cheers/use-cheers';
@@ -47,6 +47,8 @@ function PageState({ chat, empty }: { readonly chat: Chat; readonly empty: boole
 export type GroupRead = Readonly<{ isRefetchError: boolean }>;
 
 export type ChatTimelineProps = Readonly<{
+  /** Drawn first in what scrolls, or null. */
+  head: ReactNode;
   chat: Chat;
   /** The group's own read: its failed refresh draws the out-of-date line too. */
   groupRead: GroupRead;
@@ -56,7 +58,8 @@ export type ChatTimelineProps = Readonly<{
   onActions: (sheet: ActionSheet) => void;
 }>;
 
-export function ChatTimeline({ chat, groupRead, focus, onFocused, onActions }: ChatTimelineProps) {
+export function ChatTimeline(props: ChatTimelineProps) {
+  const { head, chat, groupRead, focus, onFocused, onActions } = props;
   const { spacing } = useTokens();
   const scroll = useRef<ScrollView>(null);
   const offsets = useRef<ReadonlyMap<string, number>>(new Map());
@@ -101,6 +104,7 @@ export function ChatTimeline({ chat, groupRead, focus, onFocused, onActions }: C
       }}
       keyboardShouldPersistTaps="handled"
     >
+      {head}
       {chat.older.more ? (
         <Button
           label={CHAT_COPY.older}

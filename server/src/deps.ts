@@ -7,6 +7,7 @@ import type { Catalogue } from './catalogue/client.js';
 import type { FoodStore } from './catalogue/store.js';
 import type { LibraryCopy } from './library/client.js';
 import type { LibraryStore } from './library/store.js';
+import type { RecipePictures } from './book/pictures.js';
 import type { ChatStores } from './chat/stores.js';
 import type { Clerk } from './clerk/index.js';
 import type { ConsentStore } from './consent/store.js';
@@ -68,6 +69,8 @@ export type AppDeps = Readonly<{
   usage: Readonly<{ marks: MarksStore; totals: TotalsStore }>;
   /** Pictures of the moves: the list read by eye, the copy kept, and wger, where they come from (moves/). */
   moves: Readonly<{ list: readonly ListedMove[]; store: MoveStore; wger: Wger }>;
+  /** The library's recipe pictures, read from the image once at the start (book/pictures.ts). */
+  recipePictures: RecipePictures;
   /** The food catalogue (PRD-005 US-506): the foods' values kept, and the copy they are read from,
    * null while CATALOGUE_URL is not set (catalogue/). */
   catalogue: Readonly<{ store: FoodStore; client: Catalogue | null }>;
@@ -82,8 +85,8 @@ export type AppDeps = Readonly<{
   erasing: EraseStore;
   /** Work started after a route has answered. */
   later: Later;
-  /** The live chat: this process's streams and the coaches' answering notice (src/live/). Left out,
-   * GET /v1/groups/current/chat/live answers 503 not_ready and nothing is told. */
+  /** The live chat: this process's streams and the coaches' answering notice, and the streams of the rooms
+   * people train in (src/live/). Left out, both `/live` routes answer 503 not_ready and nothing is told. */
   live?: Live;
   /** The https address invite links start with (INVITE_LINK_BASE_URL), no trailing slash. */
   inviteLinkBase: string;

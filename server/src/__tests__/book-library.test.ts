@@ -123,10 +123,10 @@ describe('GET /v1/book/library', () => {
     const { recipes, workouts } = await list(h, ana);
     expect([recipes.length, workouts.length]).toEqual([46, 28]);
     expect(recipes.find((row) => row.id === CHEFS)).toEqual({
-      id: CHEFS, title: 'Red lentil and carrot soup', by: 'chef', minutes: 30, serves: 4, course: 'lunch', figure: null,
+      id: CHEFS, title: 'Red lentil and carrot soup', by: 'chef', minutes: 30, serves: 4, course: 'lunch', figure: null, picture: null,
     });
     expect(workouts.find((row) => row.id === TRAINERS)).toEqual({
-      id: TRAINERS, title: 'Fifteen-minute easy mobility', by: 'trainer', minutes: 15, kit: 'none', focus: 'mobility', checkIn: 'yoga',
+      id: TRAINERS, title: 'Fifteen-minute easy mobility', by: 'trainer', minutes: 15, kit: 'none', focus: 'mobility', checkIn: 'yoga', picture: null,
     });
     expect([...recipes, ...workouts].map((row) => row.id).sort()).toEqual(items.map((item) => item.id).sort());
   });
@@ -156,8 +156,8 @@ describe('GET /v1/book/library/{id}', () => {
   it('is one item whole: who wrote it, its content, and a workout’s kind of check-in', async () => {
     const { h, ana, items } = await world();
     const contentOf = (id: string) => items.find((item) => item.id === id)?.content;
-    expect(await open(h, ana, CHEFS)).toEqual({ id: CHEFS, by: 'chef', content: contentOf(CHEFS), checkIn: null });
-    expect(await open(h, ana, APPS)).toEqual({ id: APPS, by: 'app', content: contentOf(APPS), checkIn: 'strength' });
+    expect(await open(h, ana, CHEFS)).toEqual({ id: CHEFS, by: 'chef', content: contentOf(CHEFS), checkIn: null, picture: null });
+    expect(await open(h, ana, APPS)).toEqual({ id: APPS, by: 'app', content: contentOf(APPS), checkIn: 'strength', picture: null });
   });
 
   it('answers 404 item_not_found for any other id, whatever it holds', async () => {
