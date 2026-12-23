@@ -290,6 +290,9 @@ colour literals; copy in one `strings.ts` per feature.
 - **The EAS link.** `app.json` names `@gerard161/fourteen` (owner, `extra.eas.projectId`,
   `updates.url`) and `eas.json` the App Store Connect app (`ascAppId`), both pinned by
   `src/release/__tests__/settings/identity.ts`.
+- **Reading the cache alone.** To draw what another query holds, use `useCached` (`src/api/use-cached.ts`), never
+  `useQuery` with `skipToken`: that takes the place of the query's own function, and from then on refreshing
+  it asks the server nothing (`src/api/__tests__/cached.test.ts`).
 - **expo-doctor and `@clerk/expo`.** Never add `expo-modules-core` as a direct dependency.
 - **Storage names.** The keychain and store keys keep the template's `automatos.*` names
   (`src/storage/secure-registry.ts`): they never leave the phone, and renaming them is a migration.
