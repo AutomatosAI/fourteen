@@ -11,15 +11,21 @@ final class WorkoutBeatTests: XCTestCase {
 
   @MainActor
   private final class Wearer {
-    let clock = MadeUpClock(at: MadeUp.now)
+    let clock = MadeUpClock(at: MadeUp.now, in: MadeUp.lisbon)
     private(set) var felt: [String] = []
     private(set) var beat: WorkoutBeat!
+    private(set) var reads: [Moment] = []
     var underway: Underway?
 
     init(following underway: Underway? = nil) {
       self.underway = underway
       beat = WorkoutBeat(clock: clock) { [weak self] in self?.feel($0) }
-      beat.onStepOver = { [weak self] in self?.act(.tick) }
+      beat.onStepOver = { [weak self] in self?.readTheClock() }
+    }
+
+    private func readTheClock() {
+      reads.append(clock.now())
+      act(.tick)
     }
 
     private func feel(_ haptic: WristHaptic) {
@@ -99,5 +105,27 @@ final class WorkoutBeatTests: XCTestCase {
     wearer.beat.follow(wearer.underway)
     await wearer.at(second: 27)
     XCTAssertEqual(wearer.felt, ["0 start", "0 directionDown", "27 click"])
+  }
+
+  func testOneThatWaitsIsLookedAtOnceMoreWhenItWasLeftTooLong() async {
+    let wearer = Wearer()
+    wearer.begin()
+    await wearer.at(second: 4 * 60 * 60)
+    XCTAssertEqual(wearer.reads, [start + 3 * MadeUp.hour + 1], "three hours after the last touch, once")
+    let paused = Wearer()
+    paused.begin()
+    paused.act(.pause)
+    await paused.at(second: 24 * 60 * 60)
+    XCTAssertEqual(paused.reads.map { LocalDay.text(of: $0, in: MadeUp.lisbon) }, ["2027-02-02"])
+    let before = paused.reads.first.map { LocalDay.text(of: $0 - 1, in: MadeUp.lisbon) }
+    XCTAssertEqual(before, MadeUp.today, "at midnight, and not before")
+  }
+
+  func testTheWorkoutPutAwayInTheNightIsNotFelt() async {
+    let wearer = Wearer()
+    wearer.begin()
+    await wearer.at(second: 3 * 60 * 60 + 1)
+    wearer.beat.follow(nil)
+    XCTAssertEqual(wearer.felt, ["0 start"])
   }
 }

@@ -75,10 +75,14 @@
       let wake: CheckedContinuation<Void, any Error>
     }
 
+    let zone: TimeZone
     private var time: Moment
     private var waits: [Wait] = []
 
-    init(at start: Moment) { time = start }
+    init(at start: Moment, in zone: TimeZone = .current) {
+      time = start
+      self.zone = zone
+    }
 
     func now() -> Moment { time }
 

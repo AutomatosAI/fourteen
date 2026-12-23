@@ -77,6 +77,8 @@ protocol HealthDoor: AnyObject {
 @MainActor
 protocol WatchClock: AnyObject {
   func now() -> Moment
+  /** Where the watch is: a workout paused on a day that is over is put away. */
+  var zone: TimeZone { get }
   /** Comes back once `now()` has reached the moment; throws when the wait was called off. */
   func wait(until moment: Moment) async throws
 }

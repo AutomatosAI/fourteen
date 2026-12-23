@@ -220,7 +220,7 @@ With it, a device that only follows a workout says "Written by AI" as the other 
 | Of two runs, one of them finished        | The one still going, whichever began later: a workout that is over never ends one that is not                         |
 | Of two runs, both going or both finished | The one with the later `startedAt`: each was started while the devices were apart. (The greater `run` for one moment) |
 
-- **An owner that is sent one that stands over its own gives way:** it takes the other's state whole, stops being the owner, takes its own `state` out of its context, and says so on its screen. Nothing merges, so what was tapped on it since they parted is gone.
+- **An owner that is sent one that stands over its own gives way:** it takes the other's state whole, stops being the owner, takes its own `state` out of its context, and, when the other is another workout, says so on its screen. Of the same workout, carried on on the other device, there is nothing to say. Nothing merges, so what was tapped on it since they parted is gone.
 - **An owner that is sent one that does not stand** sends its own back, once for each it is sent.
 - **Two of one device's own have not met.** While a device shows the other's workout and is sent another of the other's, the later `startedAt` is the one to show, going or finished: it was begun there in place of the first.
 - **A finish the watch has not told yet**, because Apple Health is still saving it, is told as `saved: false` when another workout takes its place, so it is never lost. Its fact has the `run` for an `id`. Where Apple Health has the workout after all, the iPhone uses that one.

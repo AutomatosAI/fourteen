@@ -99,7 +99,7 @@ final class UnderwayTests: XCTestCase {
       let ours = try XCTUnwrap(theirs.carriedOn(at: now + 3_000))
       let over = ours.after(.resume, at: now + 4_000).after(.finish, at: now + 5_000)
       XCTAssertNotNil(over.player.finishedAt)
-      let said = [start, paused, theirs, ours, over, over.told()].map(\.state.writer)
+      let said = [start, paused, theirs, ours, over, over.told(saved: true)].map(\.state.writer)
       XCTAssertEqual(said, Array(repeating: writer, count: 6))
     }
   }
@@ -197,9 +197,13 @@ final class UnderwayTests: XCTestCase {
 
   func testTheWatchGivesWayAndSaysSo() throws {
     let training = try MadeUp.training()
+    let later = MadeUp.state(MadeUp.player(at: now + 1), run: MadeUp.otherRun)
+    let other = training.hearing(try MadeUp.text(later), at: now + 1, in: zone)
+    XCTAssertEqual(other.tasks, [.endWorkout, .sayItGaveWay, .renewContext])
+    XCTAssertEqual(other.wrist.underway?.isMine, false)
     let theirs = MadeUp.state(MadeUp.player(), turn: 2)
     let heard = training.hearing(try MadeUp.text(theirs), at: now, in: zone)
-    XCTAssertEqual(heard.tasks, [.sayItGaveWay, .renewContext])
+    XCTAssertEqual(heard.tasks, [.renewContext], "the same workout, carried on there: no other's place")
     XCTAssertEqual(heard.wrist.underway?.isMine, false)
     XCTAssertEqual(
       heard.wrist.context(at: now, in: zone),
@@ -272,7 +276,49 @@ final class UnderwayTests: XCTestCase {
     XCTAssertNil(short.wrist.tellingFinish(saved: false, id: id, at: end, in: zone), "thrown away")
     let theirs = MadeUp.state(MadeUp.player().after(.finish, at: end), rev: 1)
     let following = try MadeUp.following().hearing(try MadeUp.text(theirs), at: end, in: zone).wrist
-    XCTAssertNil(following.tellingFinish(saved: true, id: id, at: end, in: zone), "the iPhone's own")
+    let known = try XCTUnwrap(following.tellingFinish(saved: true, id: id, at: end, in: zone))
+    XCTAssertEqual(known.tasks, [], "the iPhone's own is not this watch's to tell")
+    XCTAssertEqual(known.wrist.facts, [])
+    XCTAssertEqual(known.wrist.underway?.isSaved, true)
+    XCTAssertNil(known.wrist.tellingFinish(saved: false, id: id, at: end, in: zone), "once")
+  }
+
+  func testWhatAppleHealthMadeOfItIsKept() throws {
+    let end = now + 25 * MadeUp.minute
+    let finished = try XCTUnwrap(try MadeUp.training().tapped(.finish, at: end, in: zone).heard).wrist
+    XCTAssertNil(finished.underway?.isSaved)
+    for saved in [true, false] {
+      let told = try XCTUnwrap(
+        finished.tellingFinish(saved: saved, id: "fact-of-tom-00000001", at: end, in: zone)).wrist
+      XCTAssertEqual(Wrist.read(try told.text()).underway?.isSaved, saved)
+    }
+    // one kept before this was: it is read, and says nothing of it
+    let before = try finished.text()
+    XCTAssertFalse(before.contains("isSaved"))
+    XCTAssertEqual(Wrist.read(before).underway, finished.underway)
+  }
+
+  // The app was asleep with the wrist down and no session when a last plank ran out, and the first thing
+  // it hears is that another workout has begun on the iPhone.
+  func testALastStepThatRanOutAsleepIsStillTold() throws {
+    let plank = Move(name: "Plank", reps: nil, seconds: 120, rest: 0, note: nil)
+    let made = WorkoutBody(
+      itemId: nil, type: .other, writer: nil, programme: nil,
+      workout: Workout(
+        kind: .workout, title: "One hold", minutes: 5, kit: [],
+        parts: [WorkoutPart(part: .main, rounds: 1, moves: [plank])]))
+    var asleep = try MadeUp.wrist()
+    asleep.underway = .starting(made, run: MadeUp.run, at: now)
+    let later = now + 10 * MadeUp.minute
+    let theirs = MadeUp.state(MadeUp.player(at: later), run: MadeUp.otherRun)
+    let heard = asleep.hearing(try MadeUp.text(theirs, at: later), at: later, in: zone)
+    XCTAssertEqual(heard.wrist.underway?.run, MadeUp.otherRun)
+    XCTAssertFalse(heard.tasks.contains(.sayItGaveWay), "it was over")
+    XCTAssertEqual(heard.wrist.facts.map(\.id), [MadeUp.run])
+    guard case .finished(let body) = heard.wrist.facts.first?.body else { return XCTFail("no fact") }
+    XCTAssertEqual(body.player.finishedAt, now + 120_000, "when the clock ran out, not when it was heard")
+    let begun = try XCTUnwrap(asleep.starting(MadeUp.legs, run: MadeUp.otherRun, at: later, in: zone))
+    XCTAssertEqual(begun.wrist.facts.map(\.id), [MadeUp.run], "and when the other began here")
   }
 
   func testAFinishedStateStaysInTheContextForItsDay() throws {

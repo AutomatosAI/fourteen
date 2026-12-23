@@ -83,6 +83,13 @@ extension Player {
     if let pausedAt { return LocalDay.number(of: pausedAt, in: zone) != today }
     return now - max(touchedAt, clock ?? 0) > Player.awayMostMs
   }
+
+  /** When it will have been left too long, if nobody touches it before; nil once it is over. */
+  func leftTooLong(in zone: TimeZone) -> Moment? {
+    if finishedAt != nil { return nil }
+    if let pausedAt { return LocalDay.next(after: pausedAt, in: zone) }
+    return max(touchedAt, clock ?? 0) + Player.awayMostMs + 1
+  }
 }
 
 extension Player {

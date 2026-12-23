@@ -50,6 +50,8 @@ extension WristHaptic {
 
 @MainActor
 private final class RealClock: WatchClock {
+  var zone: TimeZone { .autoupdatingCurrent }
+
   func now() -> Moment { Moment(date: Date()) }
 
   func wait(until moment: Moment) async throws {

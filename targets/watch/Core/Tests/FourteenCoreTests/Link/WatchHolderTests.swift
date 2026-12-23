@@ -9,7 +9,7 @@ import XCTest
 
 @MainActor
 private final class Watch {
-  let clock = MadeUpClock(at: MadeUp.now)
+  let clock = MadeUpClock(at: MadeUp.now, in: MadeUp.lisbon)
   let wire = FakeWire()
   let store = MemoryShelf()
   let face = MemoryShelf()
@@ -234,8 +234,37 @@ final class WatchHolderTests: XCTestCase {
     _ = await watch.holder.press(.finish)
     XCTAssertEqual(watch.holder.finishing(at: watch.holder.now)?.end, .counts(minutes: 25))
     await watch.settled()
-    XCTAssertEqual(watch.holder.session.isSaved(run), true)
-    XCTAssertNil(watch.holder.session.isSaved(MadeUp.otherRun))
+    XCTAssertEqual(watch.holder.isSaved(run), true)
+    XCTAssertNil(watch.holder.isSaved(MadeUp.otherRun))
+    let again = try Watch(kept: Wrist.read(watch.store.text))
+    await again.clock.move(to: watch.holder.now + MadeUp.minute)
+    _ = await again.opened()
+    XCTAssertNotNil(again.holder.finishing(at: again.holder.now), "it is still news")
+    XCTAssertEqual(again.holder.isSaved(run), true, "and still saved, in an app started again")
+  }
+
+  func testAFinishOfTheIPhonesIsStillSavedInAnAppStartedAgain() async throws {
+    let watch = try await Watch(kept: MadeUp.wrist()).opened()
+    try await watch.hears(MadeUp.state(MadeUp.player()))
+    await watch.at(second: 25 * 60)
+    let over = MadeUp.player().after(.finish, at: watch.clock.now())
+    try await watch.hears(MadeUp.state(over, rev: 1))
+    XCTAssertEqual(watch.holder.isSaved(MadeUp.run), true)
+    let again = try Watch(kept: Wrist.read(watch.store.text))
+    await again.clock.move(to: watch.holder.now + MadeUp.minute)
+    _ = await again.opened()
+    XCTAssertEqual(again.holder.isSaved(MadeUp.run), true)
+    XCTAssertEqual(again.finishes, [], "the iPhone's own to tell")
+  }
+
+  func testAWorkoutLeftAloneEndsItsSessionWithNobodyLooking() async throws {
+    let watch = try await Watch(kept: MadeUp.wrist()).opened()
+    XCTAssertTrue(watch.holder.start(MadeUp.legs))
+    await watch.at(second: 3 * 60 * 60 + 1)
+    XCTAssertNil(watch.underway)
+    XCTAssertEqual(watch.calls, [open, .record(from: MadeUp.now), .drop])
+    XCTAssertEqual(watch.felt.all, [.start])
+    XCTAssertEqual(watch.finishes, [])
   }
 
   func testStartAsksForAppleHealthOnce() async throws {

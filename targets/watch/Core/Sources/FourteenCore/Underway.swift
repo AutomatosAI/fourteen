@@ -15,6 +15,9 @@ struct Underway: Codable, Equatable {
   let at: Moment
   /** Its end is among the facts for the iPhone, so it is never put there twice. */
   let isTold: Bool
+  /** Whether Apple Health took the finished workout; nil until that is known. Kept with it, so that an app
+      started again says the same. */
+  var isSaved: Bool?
 
   var player: Player { state.player }
   var run: String { state.run }
@@ -63,12 +66,16 @@ struct Underway: Codable, Equatable {
     return .finished(FinishedBody(run: run, turn: state.turn, saved: saved, player: player))
   }
 
-  func told() -> Underway { Underway(state: state, isMine: isMine, at: at, isTold: true) }
+  /** Over, with what Apple Health made of it. Only a workout of this watch's own is told to the iPhone. */
+  func told(saved: Bool) -> Underway {
+    Underway(state: state, isMine: isMine, at: at, isTold: isMine, isSaved: saved)
+  }
 }
 
 /** What comes of a state from the other device. */
 enum Meeting: Equatable {
-  /** It stands: this watch shows it. `gaveWay` when this watch had one going until now. */
+  /** It stands: this watch shows it. `gaveWay` when it took the place of another workout, which this watch had
+      going until now. The same workout carried on on the iPhone took no other's. */
   case taken(Underway, gaveWay: Bool)
   /** This watch has the one that stands: it is sent back, once for each that came. */
   case sendBack
@@ -80,7 +87,7 @@ enum Meeting: Equatable {
     switch which(held.state.claim, got.claim) {
     case .got:
       let isGoing = held.isMine && held.player.finishedAt == nil
-      return .taken(.following(got, at: at), gaveWay: isGoing)
+      return .taken(.following(got, at: at), gaveWay: isGoing && held.run != got.run)
     case .held: return held.isMine ? .sendBack : .nothing
     case .same: return .nothing
     }

@@ -41,6 +41,7 @@ final class SessionKeeper {
   @ObservationIgnored private var isAwake = false
   @ObservationIgnored private var work: Task<Void, Never>?
   @ObservationIgnored private var waiting: Task<Void, Never>?
+  @ObservationIgnored private var fading: Task<Void, Never>?
   /** Why the session that is open was lost, when it was. */
   @ObservationIgnored private var loss: SessionLoss?
 
@@ -217,12 +218,26 @@ extension SessionKeeper {
   private func hear(_ event: HealthEvent) {
     guard let open = state.open else { return }
     switch event {
-    case .heart(let read): reading = open.isLive && open.recording == .on ? read : nil
+    case .heart(let read):
+      reading = open.isLive && open.recording == .on ? read : nil
+      fade()
     case .lost(let why):
       reading = nil
       state.open?.isLive = false
       loss = why
       if let run = open.run { note(why, of: run) }
+    }
+  }
+
+  /** Too old to be true, the last one goes, and with that the screen is drawn again: when the watch is off
+      the wrist no other comes to do it. */
+  private func fade() {
+    fading?.cancel()
+    guard let last = reading else { return }
+    fading = Task {
+      let end = last.at + HeartReading.freshMs
+      guard (try? await self.clock.wait(until: end)) != nil, !Task.isCancelled else { return }
+      self.reading = nil
     }
   }
 

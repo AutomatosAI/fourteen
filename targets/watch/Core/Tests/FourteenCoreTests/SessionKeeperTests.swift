@@ -163,6 +163,19 @@ final class SessionKeeperTests: XCTestCase {
     XCTAssertNil(rig.keeper.heart(at: start), "one that comes late is dropped")
   }
 
+  func testAnOldHeartRateGoesByItselfAndANewOneStays() async {
+    let rig = await Rig().woken()
+    await rig.follow(going())
+    rig.health.heard?(.heart(HeartReading(beats: 132, at: start)))
+    await rig.clock.move(to: start + 20_000)
+    rig.health.heard?(.heart(HeartReading(beats: 140, at: start + 20_000)))
+    await rig.clock.move(to: start + 49_999)
+    // asked for the moment it was read: what is there at all, however old
+    XCTAssertEqual(rig.keeper.heart(at: start + 20_000), 140)
+    await rig.clock.move(to: start + 50_000)
+    XCTAssertNil(rig.keeper.heart(at: start + 20_000), "nothing else would draw the screen again")
+  }
+
   func testAClearTakesTheHeartRateAndTheWorkoutWithIt() async {
     let rig = await Rig().woken()
     await rig.follow(going())

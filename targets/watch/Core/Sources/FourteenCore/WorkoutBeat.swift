@@ -1,7 +1,8 @@
 // What the wrist feels in a workout, and the one timer it needs (PRD-009 US-908; watch standard W5.1,
 // W5.3, W9.6). Told of each change of the workout under way, it plays that change once, and waits for
 // the next moment something happens by itself: one of the three light taps, or a step's end, when it has
-// the clock read again. With the wrist down this goes on while the workout session is open.
+// the clock read again. A workout that waits for the person has one moment too: when it has been left too
+// long, and its session has to end with it. With the wrist down this goes on while the session is open.
 
 import Foundation
 
@@ -9,7 +10,8 @@ import Foundation
 final class WorkoutBeat {
   private let clock: WatchClock
   private let play: @MainActor (WristHaptic) -> Void
-  /** A step's clock has run out: Wrist.ticked, and what comes of it back through `follow`. */
+  /** The clock has to be read again, for a step that ran out or a workout left too long: Wrist.ticked, and
+      what comes of it back through `follow`. */
   var onStepOver: (@MainActor () -> Void)?
   private var felt: Underway?
   private var timer: Task<Void, Never>?
@@ -26,7 +28,9 @@ final class WorkoutBeat {
   }
 
   func follow(_ underway: Underway?) {
-    let change = WristHaptic.change(from: felt, to: underway)
+    // one left too long goes without a word: it may be the middle of the night
+    let isLeft = underway == nil && felt?.player.isStale(at: clock.now(), in: clock.zone) == true
+    let change = isLeft ? nil : WristHaptic.change(from: felt, to: underway)
     felt = underway
     if let change { play(change) }
     wait(for: underway)
@@ -39,7 +43,7 @@ final class WorkoutBeat {
     timer = Task { [weak self] in await self?.count(player) }
   }
 
-  /** The light taps, and then the end of the step. */
+  /** The light taps, and then the end of the step; for one that waits for the person, the end of that. */
   private func count(_ player: Player) async {
     var last = clock.now()
     while let next = player.nextMoment(after: last) {
@@ -53,5 +57,9 @@ final class WorkoutBeat {
       last = max(clock.now(), next)
       play(.click)
     }
+    guard let left = player.leftTooLong(in: clock.zone), left > clock.now(),
+      (try? await clock.wait(until: left)) != nil, !Task.isCancelled
+    else { return }
+    onStepOver?()
   }
 }

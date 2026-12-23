@@ -1,7 +1,7 @@
 // The workout on this watch, put together (PRD-009 US-908): the session kept as the player has the
 // workout, what the wrist feels, and the one timer. Whoever holds the Wrist wakes it once at the start
-// of the app, tells it of the workout under way after every change, and gets two things back: a step's
-// clock has run out, and a finished workout is in Apple Health or is not. It decides nothing of the
+// of the app, tells it of the workout under way after every change, and gets two things back: the clock
+// has to be read again, and a finished workout is in Apple Health or is not. It decides nothing of the
 // workout itself.
 
 import Foundation

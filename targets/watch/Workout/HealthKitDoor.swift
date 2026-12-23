@@ -54,7 +54,8 @@ final class HealthKitDoor: NSObject, HealthDoor {
     made.startActivity(with: Date())
     await turn { made.state == .running || made.state == .ended }
     guard session === made, made.state == .running else {
-      if session === made { forget() }
+      // one that is slow to start must not run on with nobody holding it
+      if session === made { drop() }
       return false
     }
     return true

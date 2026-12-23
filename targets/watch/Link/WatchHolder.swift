@@ -93,6 +93,13 @@ extension WatchHolder {
   /** The workout that has just ended, until it is no news. */
   func finishing(at now: Moment) -> Finishing? { link.state?.finishing(at: now, in: link.zone) }
 
+  /** Whether Apple Health has the workout that ended: as it was kept, which an app started again still has,
+      or as the session finds. nil while it is not known. */
+  func isSaved(_ run: String) -> Bool? {
+    if let over = underway, over.run == run, let saved = over.isSaved { return saved }
+    return session.isSaved(run)
+  }
+
   /** What may come up by itself. */
   func toSay(at now: Moment) -> ToSay {
     let going = link.state?.going(at: now, in: link.zone)

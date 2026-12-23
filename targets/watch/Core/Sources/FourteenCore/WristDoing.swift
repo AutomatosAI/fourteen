@@ -54,13 +54,23 @@ extension Wrist {
     return keeping(.dry(DryBody(day: day, answer: answer)), id: id, at: now, in: zone)
   }
 
-  /** The workout this watch had is over, and Apple Health has it or would not (`saved`): the iPhone is
-      told, once. nil when it is not this watch's to tell, or was thrown away. */
+  /** The workout is over, and Apple Health has it or would not (`saved`). That is kept with it, and the
+      iPhone is told, once, of one this watch had. nil when there is nothing to say of it: it is not over,
+      it was thrown away, or this was said before. */
   func tellingFinish(saved: Bool, id: String, at now: Moment, in zone: TimeZone) -> Heard? {
-    guard let mine = underway, let body = mine.finish(saved: saved) else { return nil }
-    var told = self
-    told.underway = mine.told()
-    return told.keeping(body, id: id, at: now, in: zone)
+    guard let over = underway, over.player.end?.isKept == true, over.isSaved == nil else { return nil }
+    var next = self
+    next.underway = over.told(saved: saved)
+    guard let body = over.finish(saved: saved) else { return Heard(wrist: next) }
+    return next.keeping(body, id: id, at: now, in: zone)
+  }
+
+  /** The same with the workout's clock read: a step that ran out before now is left. */
+  func withClockRead(at now: Moment, in zone: TimeZone) -> Wrist {
+    guard let live = kept(at: now, in: zone) else { return self }
+    var read = self
+    read.underway = live.after(.tick, at: now)
+    return read
   }
 
   /** With this workout in place of what was under way. One that had ended here and whose finish was not
@@ -93,7 +103,7 @@ extension Wrist {
 
   /** The same, by what a person did here: the iPhone is told of it. */
   private func having(_ next: Underway, at now: Moment, in zone: TimeZone) -> Heard {
-    let had = with(next, at: now)
+    let had = withClockRead(at: now, in: zone).with(next, at: now)
     return Heard(wrist: had.wrist, tasks: had.wrist.news(since: self) + had.tasks)
       .settled(from: self, at: now, in: zone)
   }

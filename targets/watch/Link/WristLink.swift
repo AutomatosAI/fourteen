@@ -94,7 +94,7 @@ extension LinkDesk where State == Wrist {
     return change { wrist, now, zone in wrist.answeringDry(answer, id: id, at: now, in: zone)?.link }
   }
 
-  /** False when it is not this watch's to tell, or was told before. */
+  /** False when there is nothing to say of it, or it was said before. */
   func tellFinish(saved: Bool) -> Bool {
     let id = newId()
     return change { wrist, now, zone in
