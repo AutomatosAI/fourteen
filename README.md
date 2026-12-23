@@ -3,7 +3,7 @@
 Fourteen is a phone app for getting fit with your mates: a small group trains, keeps dry days and
 cheers each other on through a season. Powered by Automatos AI.
 
-It is a native Expo app for iPhone and Android, built from the Automatos Go template
+It is a native Expo app for iPhone, iPad and Android, built from the Automatos Go template
 (https://github.com/AutomatosAI/automatos-go); `TEMPLATE.md` says what was kept, removed and
 changed. The app talks only to Fourteen's own server, in `server/`.
 
@@ -23,7 +23,7 @@ the drinks not had and money kept, worked out on the phone; photos for the group
 The full app (PRD-003): up to five groups for one person; Step back (off the boards, still in the
 chat); a weight percent shared with a group, if the person chooses, never the kilos; two more
 coaches, Physio and Sleep; the week's averages sent to a coach with a private message, if the person
-chooses (iPhone only); a card that offers a kind way out; the group chat live; home-screen widgets; and the
+chooses (iPhone and iPad only); a card that offers a kind way out; the group chat live; home-screen widgets; and the
 store's age signal, read on the phone.
 The week ahead (PRD-004): a suggested week to keep or change, and the group's week with "Me too"; big
 nights marked ahead; a week of dinners from Chef with one shopping list; programmes from Trainer that
@@ -33,8 +33,19 @@ libraries (PRD-005 to PRD-007): every move in Fourteen's own copy of wger, with 
 recipes and workouts Chef and Trainer wrote once for everyone, to scroll without asking a coach, each
 recipe with its calories and protein a portion. Together (PRD-009, its first release): train together,
 one workout started at the same moment with each person's place in it on every phone; a week of dinners
-shared with a group, with one shopping list everyone ticks; and pictures on recipes and workouts. Real
-trainers are a later phase.
+shared with a group, with one shopping list everyone ticks; and pictures: move pictures beside a
+workout's moves, and a place for one on each recipe, which shows a drawn plate until the pictures are
+made.
+
+PRD-009's second release is built in part, and needs a new native build: none has been made, and none
+of it has been tried on a device. Built: a voice in the workout player that says each move and counts
+down, off until turned on; the iPad, with the places at the side and two columns where there is room;
+and, for the Apple Watch, the workout logic in Swift, the link with the iPhone and the workout session
+that saves to Apple Health. Not built: the watch's own screens (it shows one plain line) and its face
+(it shows the app's name), which wait for their design. What only a device can show is in
+`docs/release/DEVICE-CHECKS-PRD-009.md`.
+
+Real trainers are a later phase.
 
 ## Where things are
 
@@ -47,8 +58,9 @@ trainers are a later phase.
 - `docs/prd/PRD-005-THE-CATALOGUE.md`, `docs/prd/PRD-006-THE-MOVES-LIBRARY.md` and
   `docs/prd/PRD-007-THE-RECIPES-AND-WORKOUTS-LIBRARY.md`: the foods and moves of wger, and the two libraries.
 - `docs/prd/PRD-008-DEPTH.md`: how the app is drawn: keys, wells and lamps.
-- `docs/prd/PRD-009-ON-YOUR-WRIST-AND-TOGETHER.md`: pictures, train together and a group's dinners, built; a
-  voice in the player, iPad and Apple Watch, written and not built.
+- `docs/prd/PRD-009-ON-YOUR-WRIST-AND-TOGETHER.md`: pictures, train together, a group's dinners, a voice in the
+  player, the iPad and the Apple Watch, with what of them is built.
+- `docs/watch-link.md`: what crosses between the iPhone and the watch, and nothing else does.
 - `docs/design/`: the design's tokens and vectors, and how its step names map onto the app's.
 - `docs/persona/`: the personas of the five agents (Auto, Trainer, Chef, Physio, Sleep), as they are
   given to Automatos.
@@ -88,5 +100,6 @@ npm run check:bundle:android
 npx expo-doctor
 ```
 
-CI runs them on every pull request (`.github/workflows/ci.yml`). How the app is built and released:
+CI runs them on every pull request (`.github/workflows/ci.yml`). The watch's Swift is tested by
+`.github/workflows/watch.yml`. How the app is built and released:
 `CLAUDE.md`, `docs/native-modules.md` and `docs/release/README.md`.
