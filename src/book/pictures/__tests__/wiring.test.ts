@@ -54,6 +54,12 @@ describe('every picture', () => {
     expect(lazy).toContain('collapsable={false}');
   });
 
+  it('looks for its place only while its screen is the one on view', () => {
+    const lazy = source('moves/LazyPicture.tsx');
+    expect(lazy).toMatch(/useFocusEffect\(\s*useCallback\(/);
+    expect(lazy).not.toContain('useEffect(');
+  });
+
   it('is never put in the query cache or the store', () => {
     const files = [...FILES.map((file) => `book/pictures/${file}`), 'moves/LazyPicture.tsx'];
     for (const file of files) {

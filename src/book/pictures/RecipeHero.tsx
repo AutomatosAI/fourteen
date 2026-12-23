@@ -9,6 +9,7 @@ import { useTokens } from '../../styles/theme';
 import { Text } from '../../ui';
 import type { RecipePicture } from '../picture';
 import { BOOK_COPY } from '../strings';
+import { PictureFrame } from './PictureFrame';
 import { RecipePlate } from './RecipePlate';
 import { recipePictures } from './source';
 
@@ -16,9 +17,8 @@ import { recipePictures } from './source';
 export const PLATE_SHAPE = 1200 / 675;
 
 function Room({ shape, uri, alt }: Readonly<{ shape: number; uri: string | null; alt: string }>) {
-  const { radii } = useTokens();
   return (
-    <View style={[styles.room, { aspectRatio: shape, borderRadius: radii.card }]}>
+    <PictureFrame shape={shape}>
       {uri === null ? (
         <RecipePlate />
       ) : (
@@ -31,7 +31,7 @@ function Room({ shape, uri, alt }: Readonly<{ shape: number; uri: string | null;
           accessibilityLabel={alt}
         />
       )}
-    </View>
+    </PictureFrame>
   );
 }
 
@@ -59,7 +59,6 @@ export function RecipeHero({ picture }: Readonly<{ picture: RecipePicture | null
 }
 
 const styles = StyleSheet.create({
-  room: { width: '100%', overflow: 'hidden' },
   fill: { width: '100%', height: '100%' },
   unseen: { opacity: 0 },
 });

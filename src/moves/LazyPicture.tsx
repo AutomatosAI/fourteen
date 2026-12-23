@@ -1,8 +1,10 @@
 // A picture that is asked for only once it is near the screen (near.ts), and at once when it is held
-// already. It keeps no room of its own: what it draws does, the same size with the picture and
-// without, so nothing jumps when it arrives or when it can't be read.
+// already. It looks only while its screen is the one on view: a tab left open behind another asks for
+// nothing and measures nothing. It keeps no room of its own: what it draws does, the same size with
+// the picture and without, so nothing jumps when it arrives or when it can't be read.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
 import { createNearWatch, isNear } from './near';
@@ -23,14 +25,16 @@ export function LazyPicture({ source, id, children }: Props) {
   const view = useRef<View>(null);
   const screen = useWindowDimensions().height;
   const [near, setNear] = useState(() => source.cache.held(id) !== undefined);
-  useEffect(() => {
-    if (near) return undefined;
-    return watch.wait(() => {
-      view.current?.measureInWindow((_x, y, width, height) => {
-        if (isNear({ y, width, height }, screen)) setNear(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (near) return undefined;
+      return watch.wait(() => {
+        view.current?.measureInWindow((_x, y, width, height) => {
+          if (isNear({ y, width, height }, screen)) setNear(true);
+        });
       });
-    });
-  }, [near, screen]);
+    }, [near, screen]),
+  );
   return (
     <View ref={view} collapsable={false}>
       {near ? (
