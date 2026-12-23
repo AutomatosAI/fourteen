@@ -214,7 +214,8 @@ fitness,friends,group,dry,sober,workout,training,challenge,streak,leaderboard,co
   declarations and approvals of its own (App Store Connect, "Pricing and Availability"; check the
   name on screen). Google Play's are the same (above).
 - **iPad and Apple Watch:** the app runs on both since PRD-009, so App Store Connect asks for iPad and
-  Apple Watch screenshots too (below). Owed: they are taken once those screens are built.
+  Apple Watch screenshots too (below). The iPad’s screens are built; its screenshots are owed, taken
+  from an iPad with the version that goes to the store.
 
 ### Screenshots (App Store)
 
