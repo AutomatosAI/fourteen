@@ -125,7 +125,7 @@ export function useWorkoutSync(fresh: Today | undefined, freshAt: number) {
         client: latest.current.client,
         nowMs: Date.now(),
         checkInDays: today.checkInDays,
-        daysWithSession: daysWithSessionOf(today.week?.days ?? []),
+        daysWithSession: daysWithSessionOf(today.week?.days ?? [], healthPort.source),
         live,
       }),
     );
