@@ -97,10 +97,7 @@ describe('a session that ended by itself', () => {
         .keys()
         .filter((key) => key !== LINK_STORAGE_KEY)
         .map((key) => kit.store.getItem(key)),
-    ).toEqual([
-      '{"rows":[],"last":null}',
-      '{"now":null,"past":[],"waiting":[],"shown":null,"draftAt":null}',
-    ]);
+    ).toEqual(['{"rows":[],"last":null}', '{"now":null,"past":[],"waiting":[],"shown":null}']);
   });
 
   it('keeps a print that names nobody', () => {
@@ -164,7 +161,7 @@ describe('nothing of a person crosses once they are going', () => {
     const contexts = kit.watch.contexts.length;
     advanceGeneration();
     kit.link.note(noteInput({ week: null }));
-    kit.link.shelve({ next: null, book: [thing('Legs')], sources: {} });
+    kit.link.shelve({ next: null, book: [thing('Legs')], mine: undefined });
     writePlayer(kit.store, started(EVENING));
     kit.playerNow();
     kit.link.room({ live: true, people: [] });
@@ -176,7 +173,7 @@ describe('nothing of a person crosses once they are going', () => {
 
   it('not a workout still to be handed over when they go', async () => {
     const book = [thing('One'), thing('Two'), thing('Three')];
-    kit.link.shelve({ next: null, book, sources: {} });
+    kit.link.shelve({ next: null, book, mine: undefined });
     const send = kit.watch.wire.sendFile;
     vi.spyOn(kit.watch.files, 'push').mockImplementationOnce((uri: string) => {
       leave('left');
@@ -216,7 +213,7 @@ describe('nothing of a person crosses once they are going', () => {
 
   it('somebody else is known for that though no leave was seen, and nothing of the last goes to them', async () => {
     const mark = kit.mark();
-    kit.link.shelve({ next: null, book: [thing('Legs')], sources: {} });
+    kit.link.shelve({ next: null, book: [thing('Legs')], mine: undefined });
     await kit.watch.settle();
     const contexts = kit.watch.contexts.length;
     await kit.link.person(BOB);

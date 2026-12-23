@@ -169,7 +169,7 @@ describe('an action from the watch on the iPhone’s workout', () => {
 describe('an action from the iPhone on the watch’s workout', () => {
   const RUN = 'run-on-the-watch-01';
   const watchs = (rev: number, player = started(EVENING)) =>
-    kit.text('state', { run: RUN, turn: 1, rev, player });
+    kit.text('state', { run: RUN, turn: 1, rev, writer: null, player });
   beforeEach(() => {
     kit.watch.says.message(kit.asMessage(watchs(0)), false);
   });

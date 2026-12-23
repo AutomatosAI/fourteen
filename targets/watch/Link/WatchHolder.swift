@@ -53,10 +53,10 @@ final class WatchHolder {
   private func wake() {
     guard !isWaking, link.state != nil else { return }
     isWaking = true
-    Task {
-      self.isAwake = true
-      await self.workout.wake(
-        with: self.underway, onStepOver: { [weak self] in self?.stepOver() },
+    Task { [self] in
+      isAwake = true
+      await workout.wake(
+        with: underway, onStepOver: { [weak self] in self?.stepOver() },
         onClosed: { [weak self] in self?.closed($0, saved: $1) })
     }
   }

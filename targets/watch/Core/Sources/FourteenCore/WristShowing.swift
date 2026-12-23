@@ -62,6 +62,8 @@ struct WorkoutScreen: Equatable {
   let canCarryOn: Bool
 
   var player: Player { underway.player }
+  /** Whose words it is, whichever device has it: a coach's are drawn with "Written by AI". */
+  var writer: WorkoutWriter? { underway.state.writer }
 }
 
 /** What the watch app leaves for the face, and all a face may ever know (US-910): the week. */

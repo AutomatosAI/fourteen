@@ -1,9 +1,10 @@
 // The workout under way, between the two devices (docs/watch-link.md, Either way): which has it, and
-// which of two states of it stands. `run`, `turn` and `rev` are kept here, beside the player and never
-// in it, so the iPhone's player (src/workouts) is the one it always was. A change on the iPhone is told
-// from a clock that ran out by the player's own `touchedAt`, which only the person moves: a clock is
-// worked out on both devices from the same moments and is never sent. Pure: each step answers a new
-// value, and every moment and id is handed in.
+// which of two states of it stands. `run`, `turn`, `rev` and `writer` are kept here, beside the player
+// and never in it, so the iPhone's player (src/workouts) is the one it always was. The writer is said by
+// the device the workout began on and stays; only one that could not be told is put right later. A change
+// on the iPhone is told from a clock that ran out by the player's own `touchedAt`, which only the person
+// moves: a clock is worked out on both devices from the same moments and is never sent. Pure: each step
+// answers a new value, and every moment and id is handed in.
 
 import { localDateOf } from '../lib/local-day';
 import { isStale, type Player } from '../workouts/player';
@@ -13,6 +14,7 @@ import { StateSchema } from './messages-bodies';
 import { claimOf, FACTS_MOST, newestOf, standing } from './messages-rules';
 
 type State = Body<'state'>;
+type By = State['writer'];
 type Now = NonNullable<Runs['now']>;
 
 /** What a change means for the watch: a state to send, a context without one, or nothing. */
@@ -38,11 +40,18 @@ export function withPast(runs: Runs, run: string, turn: number, taken = false): 
 }
 
 /** The state as it crosses; null for a player this version of the link cannot carry. */
-function stateOf(claim: Readonly<{ run: string; turn: number; rev: number }>, player: Player) {
-  const { run, turn, rev } = claim;
-  const read = StateSchema.safeParse({ run, turn, rev, player });
+function stateOf(beside: Omit<State, 'player'>, player: Player) {
+  const { run, turn, rev, writer } = beside;
+  const read = StateSchema.safeParse({ run, turn, rev, writer, player });
   return read.success ? read.data : null;
 }
+
+/** The state with one change more, and a name for its words when it had none. */
+const again = (state: State, by: By): State => ({
+  ...state,
+  rev: state.rev + 1,
+  writer: state.writer ?? by,
+});
 
 function owned(runs: Runs, state: State | null): Step {
   if (state === null) return { runs: { ...runs, now: null }, say: 'context' };
@@ -63,9 +72,10 @@ const changed = (was: State['player'], player: Player): boolean =>
 /**
  * The iPhone's own player as it is now: a workout begun, one changed by the person or ended, or one put
  * away. A finish stays to be sent until another begins or its day is over (`stateToSend`), and one the
- * watch had, shown here for its check-in, is not the iPhone's to send.
+ * watch had, shown here for its check-in, is not the iPhone's to send. `by` is whose words it is, as far
+ * as the iPhone can tell now.
  */
-export function withPlayer(runs: Runs, player: Player | null, uuid: () => string): Step {
+export function withPlayer(runs: Runs, player: Player | null, by: By, uuid: () => string): Step {
   const { now } = runs;
   if (player === null) {
     const ends = now?.owner === 'phone' && now.state.player.finishedAt === null;
@@ -73,13 +83,26 @@ export function withPlayer(runs: Runs, player: Player | null, uuid: () => string
   }
   if (runs.shown?.startedAt === player.startedAt) return same(runs);
   if (isOf(now, player)) {
-    const { run, turn, rev, player: was } = now.state;
-    if (!changed(was, player)) return same(runs);
-    return owned(runs, stateOf({ run, turn, rev: rev + 1 }, player));
+    if (!changed(now.state.player, player)) return same(runs);
+    return owned(runs, stateOf(again(now.state, by), player));
   }
   // one that had ended before this began is not a workout starting
   if (player.finishedAt !== null) return same(runs);
-  return owned(runs, stateOf({ run: uuid(), turn: 1, rev: 0 }, player));
+  return owned(runs, stateOf({ run: uuid(), turn: 1, rev: 0, writer: by }, player));
+}
+
+/** The iPhone's own workout going, while nobody can yet be named for its words. */
+export function unnamed({ now }: Runs): Player | null {
+  const isUnnamed =
+    now?.owner === 'phone' && now.state.writer === null && now.state.player.finishedAt === null;
+  return isUnnamed ? now.state.player : null;
+}
+
+/** Whose words it is, learned after it began (its room or the book read late): the state goes again. */
+export function withWriter(runs: Runs, by: By): Step {
+  const { now } = runs;
+  if (now === null || by === null || unnamed(runs) === null) return same(runs);
+  return owned(runs, again(now.state, by));
 }
 
 /** A workout begun here a moment ago: carrying the watch's on, or anything done in one, is not. */
@@ -88,12 +111,9 @@ export function begun({ now }: Runs): Player | null {
   return isFirst ? now.state.player : null;
 }
 
-/**
- * Whether the workout just begun is a draft of Trainer's, never saved: it has no id in a book and is not
- * a room's. Noted as it begins, because the room may be left before the workout ends.
- */
-export function withDraft(runs: Runs, player: Player, isRooms: boolean): Runs {
-  return { ...runs, draftAt: player.itemId === null && !isRooms ? player.startedAt : null };
+/** The iPhone took this one over from the watch: it did not begin here. */
+export function isCarriedOn({ now }: Runs, player: Player): boolean {
+  return now !== null && now.state.turn > 1 && now.state.player.startedAt === player.startedAt;
 }
 
 /** What a state from the watch comes to. */

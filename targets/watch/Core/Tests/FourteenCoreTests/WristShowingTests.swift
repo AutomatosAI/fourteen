@@ -93,6 +93,22 @@ final class WristShowingTests: XCTestCase {
     XCTAssertNotNil(finished.showing(at: now, in: zone, isInReach: true).pages)
   }
 
+  // "Written by AI" is drawn from this, on the device that has the workout and on the one that follows.
+  func testAWorkoutGoingSaysWhoseWordsItIs() throws {
+    let own = try MadeUp.training().showing(at: now, in: zone, isInReach: true)
+    XCTAssertEqual(try XCTUnwrap(own.screen).writer, MadeUp.made.writer)
+    let writers: [WorkoutWriter?] = [.chef, .app, nil]
+    for writer in writers {
+      let theirs = MadeUp.state(MadeUp.player(), writer: writer)
+      let following = try MadeUp.wrist().hearing(try MadeUp.text(theirs), at: now, in: zone).wrist
+      let kept = Wrist.read(try following.text())
+      for wrist in [following, kept] {
+        let shown = wrist.showing(at: now, in: zone, isInReach: false)
+        XCTAssertEqual(try XCTUnwrap(shown.screen).writer, writer)
+      }
+    }
+  }
+
   func testTheOthersGoGreyOutOfReach() throws {
     let anna = RoomBody.Person(initial: "A", state: .going, step: 1, steps: 3)
     let room = LinkBody.room(RoomBody(run: MadeUp.run, live: true, people: [anna]))

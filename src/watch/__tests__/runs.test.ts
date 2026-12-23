@@ -28,7 +28,7 @@ const fromWatch = async (
   player: Player,
   more: Partial<{ run: string; turn: number; rev: number }> = {},
 ) => {
-  const text = kit.text('state', { run: RUN, turn: 1, rev: 0, player, ...more });
+  const text = kit.text('state', { run: RUN, turn: 1, rev: 0, writer: null, player, ...more });
   kit.watch.says.message(kit.asMessage(text), false);
   await kit.watch.settle();
   return text;
@@ -116,7 +116,13 @@ describe('the watch has it', () => {
   });
 
   it('is read from the context that waited while the app was closed', async () => {
-    const text = kit.text('state', { run: RUN, turn: 1, rev: 0, player: started(EVENING) });
+    const text = kit.text('state', {
+      run: RUN,
+      turn: 1,
+      rev: 0,
+      writer: null,
+      player: started(EVENING),
+    });
     const again = watchKit({ store: kit.store });
     again.watch.state.contextOnWatch = { fourteen: [kit.text('held', { workouts: [] }), text] };
     again.link.start();
@@ -127,7 +133,7 @@ describe('the watch has it', () => {
   it('for somebody else, is nothing here', async () => {
     const text = kit.text(
       'state',
-      { run: RUN, turn: 1, rev: 0, player: started(EVENING) },
+      { run: RUN, turn: 1, rev: 0, writer: null, player: started(EVENING) },
       { mark: 'somebody-else-s-mark' },
     );
     kit.watch.says.message(kit.asMessage(text), false);
@@ -150,7 +156,13 @@ describe('both have one', () => {
     start();
     await kit.watch.settle();
     const run = kit.watch.context().flatMap((each) => (each.kind === 'state' ? [each.body] : []));
-    const taken = { run: run[0]?.run ?? '', turn: 2, rev: 0, player: started(EVENING) };
+    const taken = {
+      run: run[0]?.run ?? '',
+      turn: 2,
+      rev: 0,
+      writer: null,
+      player: started(EVENING),
+    };
     kit.watch.says.message(kit.asMessage(kit.text('state', taken)), false);
     await kit.watch.settle();
     expect(mine()).toBeNull();

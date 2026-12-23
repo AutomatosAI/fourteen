@@ -2,16 +2,19 @@
 // the last workout done, and up to ten from the person's own book. This is where it is decided which
 // workouts cross: the person's own and never one another member shared, each through the safety gate
 // (contentPasses, the one the app shows them through), and none whose writer is not known, because the
-// watch has to say "Written by AI" where the iPhone does. A workout is told from another by what it
+// watch has to say "Written by AI" where the iPhone does: whose words one is, is writer.ts's to tell
+// (src/workouts/voice), as for the workout under way. A workout is told from another by what it
 // holds: the same one keeps its id wherever it stands, and a changed one is a new one. Pure.
 
 import type { Workout } from '../book/content';
 import { checkInTypeOf } from '../book/item';
 import type { BookLibrary } from '../book/library/schemas';
-import type { Book, By } from '../book/schemas';
+import { isLibraryId } from '../book/library/id';
+import type { Book } from '../book/schemas';
 import { contentPasses } from '../book/screen-content';
 import { startInputOf, type NextSession } from '../programmes/next-session';
 import type { Player } from '../workouts/player';
+import { writerOf } from '../workouts/voice/writer';
 import type { Row, ShelfEntry } from './kept';
 import { makeMessage, writeMessage, type Body } from './messages';
 import { WORKOUTS_MOST, WorkoutThingSchema } from './messages-bodies';
@@ -52,27 +55,25 @@ export function bookThings(book: Book | undefined, library: BookLibrary | undefi
   });
 }
 
-/** The books the phone has read, to tell whose words a workout was. */
-export type Sources = Readonly<{ book?: Book; library?: BookLibrary }>;
+/** What says a workout is the person's own to do again: the book as the phone last read it, and `draft`,
+ * when it has no id in one because it is a draft of Trainer's that was never saved. */
+type DoneSources = Readonly<{ book?: Book; draft: boolean }>;
 
-/** `isDraft`: when it has no id in a book, that is because it is a draft of Trainer's, never saved. */
-type DoneSources = Sources & Readonly<{ isDraft: boolean }>;
-
-/** Whose words a workout done here was: undefined when the phone cannot tell. */
-function writerOf(player: Player, { book, library, isDraft }: DoneSources): By | undefined {
-  // every programme is Trainer's
-  if (player.programme !== null) return 'trainer';
-  // one with no id may be a room's too, and that is anybody's
-  if (player.itemId === null) return isDraft ? 'trainer' : undefined;
-  const mine = book?.mine.find((item) => item.id === player.itemId);
-  if (mine !== undefined) return mine.by;
-  return library?.workouts.find((row) => row.id === player.itemId)?.by;
+/** One of the app's library, one in their own book, or a session or a draft Trainer wrote for them. One
+ * with no id may be a room's too, and that is anybody's. */
+function isTheirs({ programme, itemId }: Player, { book, draft }: DoneSources): boolean {
+  if (programme !== null) return true;
+  if (itemId === null) return draft;
+  return isLibraryId(itemId) || book?.mine.some((item) => item.id === itemId) === true;
 }
 
 /** A workout done here, to offer again; null when it may not cross. */
 export function doneThing(player: Player, sources: DoneSources): Thing | null {
-  const writer = writerOf(player, sources);
-  if (writer === undefined) return null;
+  if (!isTheirs(player, sources)) return null;
+  const { book, draft } = sources;
+  const bookBy = (id: string) => book?.mine.find((item) => item.id === id)?.by ?? null;
+  // theirs whether or not it was done in a room, so the room is not asked
+  const writer = writerOf(player, { room: undefined, draft, bookBy });
   const { itemId, type, workout } = player;
   // done again it is that workout and no longer the programme's session: that one has been counted
   return { itemId, type, writer, programme: null, workout };

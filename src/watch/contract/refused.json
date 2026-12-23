@@ -1037,6 +1037,147 @@
       "kind": "workout"
     },
     {
+      "name": "a workout under way that does not say whose words it is",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "state",
+        "id": "5b0f2c1e-0000-4000-8000-000000000201",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "rev": 0,
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519500000,
+            "touchedAt": 1801519500000,
+            "index": 1,
+            "clock": 1801519500000,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": null,
+            "skipped": [],
+            "programme": null
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "state"
+    },
+    {
+      "name": "a workout under way by a writer nobody knows",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "state",
+        "id": "5b0f2c1e-0000-4000-8000-000000000201",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "rev": 0,
+          "writer": "sleep",
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519500000,
+            "touchedAt": 1801519500000,
+            "index": 1,
+            "clock": 1801519500000,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": null,
+            "skipped": [],
+            "programme": null
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "state"
+    },
+    {
+      "name": "a writer in the player, where the player keeps none",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "state",
+        "id": "5b0f2c1e-0000-4000-8000-000000000201",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "rev": 0,
+          "writer": "trainer",
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519500000,
+            "touchedAt": 1801519500000,
+            "index": 1,
+            "clock": 1801519500000,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": null,
+            "skipped": [],
+            "programme": null,
+            "writer": "trainer"
+          }
+        }
+      },
+      "why": "shape",
+      "kind": "state"
+    },
+    {
       "name": "a turn below one",
       "from": "phone",
       "message": {
@@ -1049,6 +1190,7 @@
           "run": "5b0f2c1e-0000-4000-8000-000000000900",
           "turn": 0,
           "rev": 0,
+          "writer": "trainer",
           "player": {
             "itemId": "trainer-full-body-twenty",
             "type": "strength",
@@ -1095,6 +1237,7 @@
           "run": "5b0f2c1e-0000-4000-8000-000000000900",
           "turn": 1,
           "rev": 0,
+          "writer": "trainer",
           "player": {
             "itemId": "trainer-full-body-twenty",
             "type": "strength",

@@ -65,7 +65,7 @@ const MAY_CROSS: Readonly<Record<string, readonly string[]>> = {
   ],
   clear: [],
   workout: ['itemId', 'type', 'writer', ...PROGRAMME, ...WORKOUT],
-  state: ['run', 'turn', 'rev', ...PLAYER],
+  state: ['run', 'turn', 'rev', 'writer', ...PLAYER],
   room: ['run', 'live', ...OF_OTHERS.room],
   held: ['workouts[]'],
   act: ['run', 'action', 'step'],
