@@ -81,10 +81,9 @@ describe('the words', () => {
       /<SignOutButton \/>\s*<WatchClearedLine \/>/,
     );
     expect(src('erase/DeleteAllScreen.tsx')).toContain('<WatchClearedLine />');
-    // leaving one group of several clears nothing
-    expect(src('leaving/LeaveSheet.tsx')).toContain(
-      "leaveCase(props.asker) === 'last' ? <WatchClearedLine /> : null",
-    );
+    // leaving one group of several clears nothing, whoever else is in it
+    expect(src('leaving/LeaveSheet.tsx')).toContain('{props.only ? <WatchClearedLine /> : null}');
+    expect(src('group/settings/ForYouCard.tsx')).toContain('only={!several}');
     expect(
       src('watch/WatchWords.tsx').match(/if \(!useWatch\(\)\.ready\) return null;/g),
     ).toHaveLength(2);

@@ -61,6 +61,7 @@ function LeaveRow({ group }: { readonly group: Group }) {
         visible={open}
         groupName={group.name}
         asker={leaveAskerOf(group)}
+        only={!several}
         onConfirm={() =>
           leave.mutate(undefined, {
             // one of several: the next group is on screen, its chat opens

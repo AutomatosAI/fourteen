@@ -216,9 +216,9 @@ fitness,friends,group,dry,sober,workout,training,challenge,streak,leaderboard,co
   declarations and approvals of its own (App Store Connect, "Pricing and Availability"; check the
   name on screen). Google Play's are the same (above).
 - **iPad and Apple Watch:** since PRD-009 the app runs on an iPad and carries an Apple Watch app, so App
-  Store Connect asks for iPad and Apple Watch screenshots too (below). Both are
-  built and both sets are owed, taken with the version that goes to the store, as is a line about the
-  watch in the description.
+  Store Connect asks for iPad and Apple Watch screenshots too (below). The iPad’s screens are built; its
+  screenshots are owed, taken from an iPad with the version that goes to the store. The watch’s are built
+  too: its screenshots, and a line about it in the description, are owed with the same version.
 
 ### Screenshots (App Store)
 
