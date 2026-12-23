@@ -11,8 +11,19 @@ import { parse } from 'yaml';
 
 import { PROJECT_ROOT } from './app-json';
 
-type Step = { uses?: string; run?: string; with?: Record<string, unknown> };
-type Job = { if?: string; 'runs-on': string; 'timeout-minutes'?: number; steps: Step[] };
+type Step = {
+  uses?: string;
+  run?: string;
+  'timeout-minutes'?: number;
+  with?: Record<string, unknown>;
+};
+type Job = {
+  if?: string;
+  'runs-on': string;
+  'timeout-minutes'?: number;
+  strategy?: unknown;
+  steps: Step[];
+};
 type Workflow = { on: unknown; permissions: unknown; jobs: Record<string, Job> };
 
 const read = (file: string) => readFileSync(path.join(PROJECT_ROOT, file), 'utf8');
@@ -28,7 +39,6 @@ describe('Watch pictures', () => {
       "github.event_name == 'workflow_dispatch' || (github.event.label.name == 'watch-pictures' && github.event.pull_request.head.repo.full_name == github.repository)",
     );
     expect(workflow.permissions).toEqual({ contents: 'read' });
-    expect(job?.['timeout-minutes']).toBeGreaterThan(0);
   });
 
   it('holds no secret and signs nothing', () => {
@@ -42,7 +52,7 @@ describe('Watch pictures', () => {
     const kept = (job?.steps ?? []).filter((step) => step.uses?.includes('upload-artifact'));
     expect(kept.map((step) => step.with)).toEqual([
       {
-        name: 'watch-pictures',
+        name: 'watch-pictures-${{ matrix.size }}',
         path: '${{ runner.temp }}/watch-pictures',
         'if-no-files-found': 'error',
         'retention-days': 7,
@@ -62,7 +72,14 @@ describe('Watch pictures', () => {
     expect(text).toContain('SWIFT_ACTIVE_COMPILATION_CONDITIONS="PICTURES FACES"');
   });
 
-  it('takes the smallest watch and the largest', () => {
+  it('keeps what it has when a screen never finishes: the pictures stop before the job does', () => {
+    const taking = job?.steps.find((step) => step.run?.includes('watch-pictures.sh'));
+    expect(taking?.['timeout-minutes']).toBeGreaterThan(0);
+    expect(taking?.['timeout-minutes']).toBeLessThan(job?.['timeout-minutes'] ?? 0);
+  });
+
+  it('takes the smallest watch and the largest, each on its own', () => {
+    expect(job?.strategy).toEqual({ 'fail-fast': false, matrix: { size: ['40mm', '49mm'] } });
     const script = read('scripts/watch-pictures.sh');
     expect(script).toContain('Apple Watch SE 3 (40mm)');
     expect(script).toContain('Apple Watch Ultra 3 (49mm)');

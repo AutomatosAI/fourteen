@@ -27,19 +27,23 @@ struct WorkoutPages: View {
   }
 }
 
-/** The step now. It is drawn once a second while its clock runs, on the clock's own seconds. */
+/** The step now. It is drawn once a second while its clock runs, on the clock's own seconds. One that waits
+    for the person is drawn when something changes and at no other time: on a timeline of its own, inside
+    the app's, the app stopped answering for minutes. */
 struct StepPage: View {
   let screen: WorkoutScreen
   @Environment(WatchHolder.self) private var watch
 
   var body: some View {
-    let player = screen.player
-    TimelineView(
-      .periodic(from: (player.clock ?? player.startedAt).date, by: screen.isCounting ? 1 : 60)
-    ) { time in
-      let now = watch.moment(of: time.date)
-      StepScreen(screen: live(at: now), now: now)
+    if screen.isCounting, let clock = screen.player.clock {
+      TimelineView(.periodic(from: clock.date, by: 1)) { step(at: watch.moment(of: $0.date)) }
+    } else {
+      step(at: watch.now)
     }
+  }
+
+  private func step(at now: Moment) -> StepScreen {
+    StepScreen(screen: live(at: now), now: now)
   }
 
   /** A clock that has run out has moved the workout on, a moment before anything else says so. */

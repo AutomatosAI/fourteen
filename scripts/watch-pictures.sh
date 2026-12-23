@@ -3,14 +3,19 @@
 # made-up workout, and keeps a picture of it. On a GitHub Mac only (.github/workflows/watch-pictures.yml),
 # never here. The app has to be compiled with PICTURES and FACES (targets/watch/Screens/Pictures.swift).
 #
-#   bash scripts/watch-pictures.sh <FourteenWatch.app> <folder for the pictures>
+#   bash scripts/watch-pictures.sh <FourteenWatch.app> <folder for the pictures> <40mm or 49mm>
 set -euo pipefail
 
 app="${1:?the built watch app}"
 out="${2:?the folder for the pictures}"
 bundle_id='com.automatos.fourteen.watchkitapp'
 # The smallest and the largest an app for watchOS 10 meets (watch standard W2.6), as simctl names them.
-sizes=('40mm|Apple Watch SE 3 (40mm)' '49mm|Apple Watch Ultra 3 (49mm)')
+name="${3:?the size of the watch}"
+case "$name" in
+  40mm) model='Apple Watch SE 3 (40mm)' ;;
+  49mm) model='Apple Watch Ultra 3 (49mm)' ;;
+  *) echo "No watch of that size: $name" >&2; exit 2 ;;
+esac
 # Each is a Picture of Pictures.swift, then how it is looked at: DOWN is with the wrist down, LARGE is
 # with the words at the largest, LOOK=<name> is in another look.
 pictures=(
@@ -34,7 +39,7 @@ says=''
 # Waits for that. Where the simulator lets no app write here, a wait has to do for every one of them.
 drawn() {
   local left=15
-  [ -z "$says" ] || left=45
+  [ -z "$says" ] || left=30
   until [ -e "$ready" ]; do
     left=$((left - 1))
     [ "$left" -gt 0 ] || { [ -z "$says" ]; return; }
@@ -43,40 +48,50 @@ drawn() {
   says=1
 }
 
-# One screen opened, given the time to draw, and its picture kept.
+# For the log: what a screen that never said so is busy with. An app in a simulator is a program of the Mac's.
+busy() {
+  local pid="$1" found="$ready.txt"
+  echo "Not drawn. The app is at:" &&
+    ps -o pid=,%cpu=,etime= -p "$pid" &&
+    sudo sample "$pid" 2 -mayDie -file "$found" > /dev/null &&
+    sed -n '/^Call graph/,/^Total number/p' "$found" | head -n 90
+}
+
+# One screen opened, given the time to draw, and its picture kept, of one that did not say it was drawn too.
 take() {
-  local device="$1" screen="$2" how="$3" file="$4"
+  local device="$1" screen="$2" how="$3" file="$4" said is=0
   rm -f "$ready"
-  env "SIMCTL_CHILD_PICTURE=$screen" "SIMCTL_CHILD_READY=$ready" ${how:+"SIMCTL_CHILD_$how"} \
-    xcrun simctl launch --terminate-running-process "$device" "$bundle_id" &&
-    drawn &&
-    xcrun simctl io "$device" screenshot "$file"
+  said="$(env "SIMCTL_CHILD_PICTURE=$screen" "SIMCTL_CHILD_READY=$ready" ${how:+"SIMCTL_CHILD_$how"} \
+    xcrun simctl launch --terminate-running-process "$device" "$bundle_id")" || return 1
+  drawn || {
+    is=1
+    busy "${said##*: }" || echo 'It is gone.'
+  }
+  xcrun simctl io "$device" screenshot "$file" && return "$is"
 }
 
 mkdir -p "$out"
 missing=''
-for size in "${sizes[@]}"; do
-  name="${size%%|*}"
-  device="$(xcrun simctl create "pictures-$name" "${size#*|}")"
-  xcrun simctl boot "$device"
-  xcrun simctl bootstatus "$device" -b
-  xcrun simctl install "$device" "$app"
-  xcrun simctl launch "$device" "$bundle_id"
-  sleep "$first_seconds"
-  for picture in "${pictures[@]}"; do
-    read -r screen how <<< "$picture"
-    shown="$screen${how:+-${how//=/-}}-$name"
-    # A busy simulator refuses one now and then: once more, and then on with the rest.
-    take "$device" "$screen" "$how" "$out/$shown.png" || {
-      sleep "$first_seconds"
-      take "$device" "$screen" "$how" "$out/$shown.png" || missing="$missing $shown"
-    }
-  done
-  xcrun simctl shutdown "$device"
-  xcrun simctl delete "$device"
+device="$(xcrun simctl create "pictures-$name" "$model")"
+xcrun simctl boot "$device"
+xcrun simctl bootstatus "$device" -b
+xcrun simctl install "$device" "$app"
+xcrun simctl launch "$device" "$bundle_id"
+sleep "$first_seconds"
+for picture in "${pictures[@]}"; do
+  read -r screen how <<< "$picture"
+  shown="$screen${how:+-${how//=/-}}-$name"
+  echo "$shown"
+  # A busy simulator refuses one now and then: once more, and then on with the rest.
+  take "$device" "$screen" "$how" "$out/$shown.png" || {
+    sleep "$first_seconds"
+    take "$device" "$screen" "$how" "$out/$shown.png" || missing="$missing $shown"
+  }
 done
+xcrun simctl shutdown "$device"
+xcrun simctl delete "$device"
 
 if [ -n "$missing" ]; then
-  echo "Never opened, twice each:$missing" >&2
+  echo "Never drawn, asked twice each:$missing" >&2
   exit 1
 fi
