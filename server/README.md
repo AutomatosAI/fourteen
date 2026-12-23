@@ -596,8 +596,10 @@ cookie, sends nothing a visitor types, and keeps one thing in the browser: the l
 
 - `index.html` holds the words. `__ORIGIN__` becomes `INVITE_LINK_BASE_URL`, and `__JOIN__` becomes
   `JOIN_URL` in `src/routes/site.ts`: the contact page until there is a public test link.
-- `css/base.css` holds the app's four looks, each by night and by day; the colours are the app's
-  tokens (`src/styles/tokens/look-*.ts`). `js/` has one module for each part of the page.
+- `css/base.css` holds the app's four looks, each by night and by day, and `css/depth.css` their
+  raised keys, wells and lit lamps. The values are the app's own (`src/styles/tokens`), held to it
+  by `scripts/__tests__/site-look.test.ts` at the repository's root. `js/` has one module for each
+  part of the page.
 - `img/app/` holds what the two phones show: the app's own Today and Group screens, drawn in a browser
   from `src/today` and `src/chat` with a made-up group, 402 by 874 points at twice the size, one for
   each look by night and by day. A change to either screen's design leaves them behind: draw them

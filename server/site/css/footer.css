@@ -2,12 +2,12 @@
    of links, the copyright line and socials, and the family row last, as every family site has them. */
 .foot{padding:56px max(5vw,18px) 40px;border-top:1px solid var(--line);font-size:15px}
 .health{display:grid;gap:10px 48px;padding-bottom:40px;margin-bottom:44px;border-bottom:1px solid var(--line);font-size:16px}
-.footgrid{display:grid;gap:36px;grid-template-columns:1fr 1fr}
+.footgrid{display:grid;gap:36px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .brand{grid-column:1/-1;display:grid;gap:14px;justify-items:start;align-content:start}
 .tag{font:800 24px/1.1 var(--head);letter-spacing:-.03em}
-.pill{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);color:var(--quiet);text-decoration:none}.pill b{color:var(--ink)}
+.pill{display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);color:var(--quiet);text-decoration:none}.pill b{color:var(--ink)}
 .footgrid h2{font:600 15px/1.5 var(--body);letter-spacing:0;margin-bottom:6px}
-.foot li a{display:inline-flex;align-items:center;min-height:44px;color:var(--quiet);text-decoration:none}
+.foot li a{display:inline-flex;align-items:center;max-width:100%;min-height:44px;overflow-wrap:anywhere;color:var(--quiet);text-decoration:none}
 .foot a:hover{color:var(--ink)}
 .ext::after{content:'↗';margin-left:5px;font-size:13px}
 .footline{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 24px;margin-top:36px;padding-top:16px;border-top:1px solid var(--line);color:var(--quiet)}

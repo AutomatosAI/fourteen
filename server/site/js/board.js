@@ -1,5 +1,8 @@
 // The stadium board: a canvas of dots that light, glow, answer a finger and go dark. It draws only
-// while something is changing, and holds still for a person who asked for less motion.
+// while something is changing, and holds still for a person who asked for less motion. Its dots are
+// the app's lamps and holes (lamps.js), in the look the page wears.
+
+import { glowOf, holeOf, lampOf } from './lamps.js';
 
 const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 /** Read it where it is used: it follows the person's setting while the page is open. */
@@ -9,6 +12,8 @@ lessMotion.addEventListener('change', ({ matches }) => {
 });
 
 const COLOURS = ['dry', 'ses', 'crown', 'ink', 'unlit'];
+/** The colours the app lights, each from a top colour to a low one. */
+const LIT = ['dry', 'ses', 'crown'];
 const LIT_RADIUS = 0.4;
 const UNLIT_RADIUS = 0.3;
 const FIELD_RADIUS = 0.085;
@@ -20,30 +25,20 @@ const EASE = 0.2;
 const STILL = 0.004;
 const GLOW = 0.26;
 
-function readColours() {
-  const style = getComputedStyle(document.documentElement);
-  return Object.fromEntries(COLOURS.map((name) => [name, style.getPropertyValue(`--${name}`).trim()]));
-}
-
 const isNight = () => document.documentElement.dataset.light === 'night';
 
-/** One soft disc of light a colour, drawn once and stamped under each lit dot. */
-function glowOf(colour) {
-  const size = 64;
-  const stamp = document.createElement('canvas');
-  stamp.width = size;
-  stamp.height = size;
-  const ctx = stamp.getContext('2d');
-  const fade = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  fade.addColorStop(0, '#000f');
-  fade.addColorStop(1, '#0000');
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, size, size);
-  // The fade is a mask over the flat colour, so the light thins out without going grey.
-  ctx.globalCompositeOperation = 'source-in';
-  ctx.fillStyle = colour;
-  ctx.fillRect(0, 0, size, size);
-  return stamp;
+/** The page's colours as they are now, and the stamps every dot is drawn from. */
+function paints() {
+  const style = getComputedStyle(document.documentElement);
+  const read = (name) => style.getPropertyValue(`--${name}`).trim();
+  const colours = Object.fromEntries(COLOURS.map((name) => [name, read(name)]));
+  const pairOf = (name) => (LIT.includes(name) ? { top: read(`${name}-top`), low: read(`${name}-low`) } : { top: colours[name], low: colours[name] });
+  return {
+    colours,
+    glows: Object.fromEntries(COLOURS.map((name) => [name, glowOf(colours[name])])),
+    lamps: Object.fromEntries(COLOURS.map((name) => [name, lampOf(pairOf(name))])),
+    hole: holeOf({ top: read('hole-top'), well: read('well'), edge: read('edge') }, isNight()),
+  };
 }
 
 function cellsOf({ cols, rows, isBoard }) {
@@ -72,7 +67,7 @@ function eased({ level, target }) {
 class Board {
   constructor(canvas, { layout, paint }) {
     Object.assign(this, { canvas, layout, paint, ctx: canvas.getContext('2d') });
-    Object.assign(this, { grid: null, cells: [], colours: {}, glows: {}, rings: [], pointer: null, frame: 0 });
+    Object.assign(this, { grid: null, cells: [], colours: {}, glows: {}, lamps: {}, hole: null, rings: [], pointer: null, frame: 0 });
   }
 
   wake() {
@@ -100,12 +95,18 @@ class Board {
     this.ctx.globalAlpha = 1;
   }
 
+  stamped(stamp, cx, cy, radius) {
+    this.ctx.drawImage(stamp, cx - radius, cy - radius, radius * 2, radius * 2);
+  }
+
+  /** A board's place is a hole, the field round it a faint dot; a lit one is a lamp over either. */
   dot(cell, heat) {
     const { pitch, cx, cy } = this.centre(cell);
-    this.disc(cx, cy, pitch * (cell.board ? UNLIT_RADIUS + heat * 0.08 : FIELD_RADIUS + heat * 0.2), 'unlit');
+    if (cell.board) this.stamped(this.hole, cx, cy, pitch * (UNLIT_RADIUS + heat * 0.08));
+    else this.disc(cx, cy, pitch * (FIELD_RADIUS + heat * 0.2), 'unlit');
     if (cell.level <= STILL) return;
     this.ctx.globalAlpha = cell.level;
-    this.disc(cx, cy, pitch * (LIT_RADIUS * (0.7 + 0.3 * cell.level) + heat * 0.06), cell.colour);
+    this.stamped(this.lamps[cell.colour], cx, cy, pitch * (LIT_RADIUS * (0.7 + 0.3 * cell.level) + heat * 0.06));
     this.ctx.globalAlpha = 1;
   }
 
@@ -135,8 +136,7 @@ class Board {
   }
 
   recolour() {
-    this.colours = readColours();
-    this.glows = Object.fromEntries(COLOURS.map((name) => [name, glowOf(this.colours[name])]));
+    Object.assign(this, paints());
     this.wake();
   }
 
