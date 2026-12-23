@@ -1,9 +1,10 @@
-// One night of the group's dinners: the recipe laid out as any recipe is (the allergy line, what it
+// One night of the group's dinners: the drawn plate of a recipe with no picture, the recipe laid out as any recipe is (the allergy line, what it
 // needs, the method), saved to the person's own book as any is, and reported with the week's.
 
 import { View } from 'react-native';
 
 import { ContentView } from '../book/ContentView';
+import { RecipeHero } from '../book/pictures/RecipeHero';
 import { BOOK_COPY } from '../book/strings';
 import { COACH_NAME } from '../coaches/strings';
 import { SaveToBook } from '../dinners/DinnerScreen';
@@ -37,6 +38,7 @@ function Recipe({ dinners, night }: Readonly<{ dinners: Shared; night: Night }>)
   const { recipe, leftoversFrom } = dinner;
   return (
     <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
+      <RecipeHero picture={null} />
       <View style={{ gap: spacing.space1 }}>
         <Text variant="eyebrow" tone="muted">
           {nightName(dinners.week, night)}

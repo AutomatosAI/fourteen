@@ -1,6 +1,6 @@
 // One night's dinner (PRD-004 US-404; /coaches/dinners/{day}?week={Monday}), on Coaches's stack: the
 // night, the recipe laid out as any recipe is (src/book/ContentView.tsx: the allergy line, what it
-// needs, the method) and whose leftovers it uses. From the dinners kept it saves to the person's
+// needs, the method), under the drawn plate of a recipe with no picture, and whose leftovers it uses. From the dinners kept it saves to the person's
 // book, and its page there shares it with a group: nothing else of the dinners ever leaves the
 // person. A recipe already in the book opens it. From the draft it is only to read. Saved with no
 // author named: Chef's receipt is for the dinners, not for one recipe of them (docs/api.md).
@@ -11,6 +11,7 @@ import { View } from 'react-native';
 import type { Recipe } from '../book/content';
 import { ContentView } from '../book/ContentView';
 import { itemPath } from '../book/item-path';
+import { RecipeHero } from '../book/pictures/RecipeHero';
 import { bookRefusalWords } from '../book/refusals';
 import { ASK_COPY, BOOK_COPY } from '../book/strings';
 import { useBook, useKeep } from '../book/use-book';
@@ -88,6 +89,7 @@ function Body({ week, dinner, draft }: Readonly<{ week: string; dinner: Dinner; 
   const { recipe, leftoversFrom } = dinner;
   return (
     <View style={{ gap: spacing.space4, padding: spacing.space4 }}>
+      <RecipeHero picture={null} />
       <View style={{ gap: spacing.space1 }}>
         <Text variant="eyebrow" tone="muted">
           {nightName(week, dinner.day)}

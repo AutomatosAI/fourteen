@@ -92,6 +92,14 @@ describe('where they are', () => {
     expect(screen.indexOf('<RecipeHero')).toBeLessThan(screen.indexOf('{content.title}'));
   });
 
+  it('across a night’s dinner, the person’s and the group’s, the plate any recipe has', () => {
+    for (const file of ['dinners/DinnerScreen.tsx', 'group-dinners/GroupNight.tsx']) {
+      const screen = source(file);
+      expect(screen, file).toContain('<RecipeHero picture={null} />');
+      expect(screen.indexOf('<RecipeHero'), file).toBeLessThan(screen.indexOf('{recipe.title}'));
+    }
+  });
+
   it('on every list’s rows, with the line under each list', () => {
     for (const file of ['book/BookScreen.tsx', 'book/library/BookLibrarySection.tsx']) {
       const code = source(file);
