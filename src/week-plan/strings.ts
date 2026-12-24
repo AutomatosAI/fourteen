@@ -3,6 +3,7 @@
 // carries the AI caption. Changing your mind says nothing to anyone. Nothing praises or scolds.
 
 import type { AddedLinesCopy } from '../consent/strings';
+import { deviceWord } from '../layout/device';
 
 export const WEEK_PLAN_COPY = Object.freeze({
   title: 'Your week ahead',
@@ -17,7 +18,7 @@ export const WEEK_PLAN_COPY = Object.freeze({
   open: 'See my week',
   /** The screen. */
   loading: 'Loading your week…',
-  outOfDate: 'Showing what this phone holds. It updates when you’re back online.',
+  outOfDate: `Showing what this ${deviceWord()} holds. It updates when you’re back online.`,
   strip: 'Your week by day',
   suggesting: 'Setting out your week…',
   suggested: 'Suggested from your target and the days you usually train.',

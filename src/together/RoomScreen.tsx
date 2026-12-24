@@ -28,13 +28,13 @@ import {
   Text,
   useAnnounce,
 } from '../ui';
+import { useOnWatch, useShownPlayer } from '../watch/shown-player';
 import { CountFace } from '../workouts/Dial';
 import { FINISH_FACE } from '../workouts/dial-model';
-import { usePlayer } from '../workouts/use-player';
 import { onPhoneClock, secondsToStart } from './clock';
 import { newLink } from './link';
 import { People } from './People';
-import { progressOf } from './progress';
+import { progressOf, roomsPlayer } from './progress';
 import { RoomFinish } from './RoomFinish';
 import { LeaveRoom, RoomFoot } from './RoomFoot';
 import { adopts, canLeave, keysOf, marksOf, newerOf, phaseOf, type Phase } from './room-view';
@@ -42,7 +42,7 @@ import { statusWords, writerWords } from './room-words';
 import type { Room } from './schemas';
 import { JOIN_LINE, ROOM_COPY } from './strings';
 import { useBegin } from './use-begin';
-import { readLink, writeLink } from './use-link';
+import { readLink, useRoomLink, writeLink } from './use-link';
 import { useOnView, useWhileOnTop } from './use-on-view';
 import { useRoom } from './use-room';
 import { useRoomProgress } from './use-room-progress';
@@ -125,7 +125,7 @@ function TheWorkout({ room }: Readonly<{ room: Room }>) {
 
 /** Who is in, the person's own mark from their player while this room's is under way. */
 function useMarks(room: Room, running: boolean, stale: boolean) {
-  const player = usePlayer();
+  const player = roomsPlayer(useRoomLink(), useShownPlayer(), useOnWatch());
   const own = running && player !== null ? progressOf(player) : null;
   const marks = marksOf(room, own, stale);
   useAnnounce(ROOM_COPY.cameIn(listInWords(marks.map((mark) => mark.name))), true, {

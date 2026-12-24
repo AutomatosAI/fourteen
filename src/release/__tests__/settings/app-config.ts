@@ -9,17 +9,18 @@
 // usage keys' maps each key to the modules that reference it. Fourteen asks to read Apple Health
 // (workouts, and weight when it is on: US-105, US-109; steps, distance, sleep and resting heart
 // rate, each on its own: US-210) and uses the camera when the person chooses to take a photo
-// (US-209, expo-image-picker); every other key it carries is a notice, writing to Apple Health
-// among them (the HealthKit library references it; the app never asks), the photo library (a
+// (US-209, expo-image-picker). Its Apple Watch app saves the workouts done with it to Apple Health
+// (PRD-009), so writing is used, no longer a notice; the phone itself still asks only to read. Every
+// other key it carries is a notice: the photo library (a
 // photo is chosen in the system picker, which needs no library access), saving to it (the
 // picker's write-only requester, never called) and the microphone (the picker's capture class
 // serves sound too; nothing records any, and Android's RECORD_AUDIO is blocked).
 export const USED_KEYS: readonly string[] = Object.freeze([
   'NSHealthShareUsageDescription',
+  'NSHealthUpdateUsageDescription',
   'NSCameraUsageDescription',
 ]);
 export const REFERENCED_ONLY_KEYS: readonly string[] = Object.freeze([
-  'NSHealthUpdateUsageDescription',
   'NSPhotoLibraryUsageDescription',
   'NSPhotoLibraryAddUsageDescription',
   'NSMicrophoneUsageDescription',

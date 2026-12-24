@@ -46,6 +46,9 @@ function filesUnder(dir: string): readonly string[] {
   });
 }
 
+/** The whole tree is read: more than the usual five seconds on a busy machine. */
+const WHOLE_TREE_MS = 30_000;
+
 const importsOf = (file: string): readonly string[] =>
   [...readFileSync(file, 'utf8').matchAll(/from '([^']+)'/g)].map((match) => match[1] ?? '');
 
@@ -71,15 +74,19 @@ describe('the age signal reaches no request and no log (US-309)', () => {
     }
   });
 
-  it('only the screens and the layout that act on it import it', () => {
-    const product = [...filesUnder(path.join(ROOT, 'app')), ...filesUnder(SRC)];
-    const importers = product
-      .filter((file) => !file.startsWith(AGE_DIR))
-      .filter((file) => importsOf(file).some((from) => /(^|\/)age\//.test(from)))
-      .map((file) => path.relative(ROOT, file))
-      .sort();
-    expect(importers).toEqual(IMPORTERS);
-  });
+  it(
+    'only the screens and the layout that act on it import it',
+    () => {
+      const product = [...filesUnder(path.join(ROOT, 'app')), ...filesUnder(SRC)];
+      const importers = product
+        .filter((file) => !file.startsWith(AGE_DIR))
+        .filter((file) => importsOf(file).some((from) => /(^|\/)age\//.test(from)))
+        .map((file) => path.relative(ROOT, file))
+        .sort();
+      expect(importers).toEqual(IMPORTERS);
+    },
+    WHOLE_TREE_MS,
+  );
 
   it('sign-up, right after the signal is read, sends Clerk the address, the flag and the code only', async () => {
     const ports = fakePorts();

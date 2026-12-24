@@ -118,7 +118,9 @@ describe('.eas/workflows', () => {
     // repository for secret keys; native-compile.yml compiles the app unsigned and keeps nothing
     // (native-compile.test.ts); catalogue.yml builds the catalogue's image (catalogue/) and pushes
     // nothing; store-scan.yml reads the app against the stores' rules and keeps nothing
-    // (store-scan.test.ts)
+    // (store-scan.test.ts); watch-pictures.yml keeps simulator pictures of the watch app and ships
+    // nothing (watch-pictures.test.ts); watch.yml tests the watch's logic, checks its types and ships
+    // nothing (src/watch/__tests__/watch-workflow.test.ts)
     const dir = path.join(PROJECT_ROOT, '.github/workflows');
     expect(readdirSync(dir).sort()).toEqual([
       'catalogue.yml',
@@ -128,6 +130,8 @@ describe('.eas/workflows', () => {
       'native-compile.yml',
       'server.yml',
       'store-scan.yml',
+      'watch-pictures.yml',
+      'watch.yml',
     ]);
     // no GitHub workflow builds, updates or submits: no eas-cli, no Expo action
     const delivery = /expo\/expo-github-action|eas-cli|\beas\s+(build|update|submit|workflow)/i;

@@ -55,6 +55,7 @@ function Body({ kept, onClose }: BodyProps) {
         keyboardType="number-pad"
         helper={DRINKS_COPY.perWeekHelper}
         error={tried && count === null ? DRINKS_COPY.perWeekProblem : undefined}
+        onSubmitEditing={save}
       />
       <Text variant="eyebrow">{DRINKS_COPY.currency}</Text>
       <View style={[styles.row, { gap: spacing.space2 }]}>

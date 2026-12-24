@@ -1,6 +1,7 @@
 // The workout's finish (PRD-002 US-204): how long it really took, then the check-in when it can
 // count (finish.ts): the type, picked from Today's types, and one button. Under 20 minutes it says
-// so and offers only Close. The offer is read from the finished workout alone, so it does not
+// so and offers only Close, and so does one the person's watch saved to Apple Health, which checks
+// itself in (src/watch). The offer is read from the finished workout alone, so it does not
 // change while it is sent or after; the server decides the day and says when it takes none. A
 // refusal says why (src/today/refusals.ts) and keeps the finish to try again. A check-in kept is
 // told and puts the workout away (sendFinish) even when this screen has gone; the screen then
@@ -20,6 +21,8 @@ import { CHECK_IN_TYPES, type CheckInType } from '../today/schemas';
 import { CHECK_IN_COPY } from '../today/strings';
 import { useCheckIn } from '../today/use-today';
 import { Button, Card, Pill, Text, useAnnounce, useToast } from '../ui';
+import { WATCH_COPY } from '../watch/strings';
+import { useSavedByWatch } from '../watch/use-watch-link';
 import { CountFace } from './Dial';
 import { FINISH_FACE } from './dial-model';
 import { BIG_BUTTON } from './layout';
@@ -187,7 +190,8 @@ export function FinishView({
   readonly room?: PlayerRoom | null;
 }) {
   const offer: FinishOffer = finishOffer(player);
-  if (offer.kind === 'offer') {
+  const isSaved = useSavedByWatch(player);
+  if (offer.kind === 'offer' && !isSaved) {
     return <CheckInOffer offer={offer} player={player} onDone={onDone} room={room} />;
   }
   return (
@@ -197,7 +201,7 @@ export function FinishView({
       minutes={offer.minutes}
       foot={<Button label={PLAYER_COPY.close} onPress={onDone} fullWidth minHeight={BIG_BUTTON} />}
     >
-      <Text level={1}>{FINISH_COPY.short}</Text>
+      <Text level={1}>{offer.kind === 'offer' ? WATCH_COPY.savedByWatch : FINISH_COPY.short}</Text>
     </Finished>
   );
 }

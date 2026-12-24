@@ -10,7 +10,9 @@ Connect already has" below, then `first-release.mjs`.
 
 Before the first submit of every native build, download its IPA and run
 `node scripts/release/scan-ipa.mjs <ipa>`: it must say PASS (ITMS-90683; the symbols it looks for are
-`scripts/release/usage-symbols.json`, the keys `docs/native-modules.md`, "Symbols and usage keys").
+`scripts/release/usage-symbols.json`, the keys `docs/native-modules.md`, "Symbols and usage keys"). It
+reads the iPhone app only, so run it once more on the watch app inside: unzip the IPA, then
+`node scripts/release/scan-ipa.mjs <folder>/Payload/Fourteen.app/Watch/FourteenWatch.app`.
 
 Android has its own runbook, [android.md](android.md): Firebase, Play Console, the keys, the four
 hand-started workflows and the device checks. Before the first upload of every native Android
@@ -18,6 +20,9 @@ build, run `node scripts/release/scan-apk.mjs <app.apk|app.aab>`: it must say PA
 
 Every pull request is read against both stores' written rules before any of this:
 [store-scan.md](store-scan.md).
+
+What only a real iPhone, iPad and Apple Watch can show for PRD-009, in the order to try it, is
+[DEVICE-CHECKS-PRD-009.md](DEVICE-CHECKS-PRD-009.md).
 
 ## Store record
 
@@ -171,6 +176,38 @@ EXPO_NO_CAPABILITY_SYNC=1 npx eas-cli build -p ios --profile testflight
   offers that button once the file is on `main`). It compiles both phones unsigned and scans the
   APK, so a signing failure is then the only kind left. `@bacons/apple-targets` warns that `ios.appleTeamId` is not set; EAS
   sets the team when it signs, so the warning is expected.
+
+- **PRD-009's identifiers, for the Apple Watch** (made 22 December 2026: the watch's App Group, its two
+  App IDs, and a store profile for each of the four targets). No build has used them yet, so none of
+  them is proved; a build without them stops at signing. The steps, to check them or make them again:
+  steps 1 to 3 are by hand, by the Account Holder or an Admin, on
+  [developer.apple.com/account](https://developer.apple.com/account), Certificates, Identifiers &
+  Profiles, Identifiers. The two App IDs of the iPhone app and its widget are not touched, so their
+  profiles stay valid, and the iPad needs nothing. The names are the ones Apple's help pages give
+  (22 December 2026); if one reads differently, stop and look. In this order, because an App ID can only
+  be given a group that exists:
+  1. **The watch's App Group.** The add button (+) at the top left, App Groups, Continue. Description
+     `Fourteen Watch`, identifier `group.com.automatos.fourteen.watch`. Continue, Register.
+  2. **The watch app's App ID.** The add button, App IDs, Continue, App, Continue. Description
+     `Fourteen Watch app`. Bundle ID: Explicit, `com.automatos.fourteen.watchkitapp`. Under Capabilities
+     tick **App Groups** and **HealthKit**, and nothing else (leave HealthKit's own extras off).
+     Continue, Register. Then open it in the list, press Configure beside App Groups, tick
+     `group.com.automatos.fourteen.watch` only, Continue, Assign, Done.
+  3. **The watch face's App ID.** The same, with description `Fourteen Watch face`, Bundle ID
+     `com.automatos.fourteen.watchkitapp.widgets`, and **App Groups** only. Register, open it, and give it
+     the same group.
+  4. **The profiles**, in a terminal, from a clean checkout of the branch the build is made from, after
+     `npm ci --ignore-scripts`: `credentials:configure-build` as in the block above, with
+     `EXPO_NO_CAPABILITY_SYNC=1`. It signs in with a team App Store Connect API key, named by the three
+     `EXPO_ASC_*` variables; this command does not use a key stored on EAS. `EXPO_APPLE_TEAM_ID` and
+     `EXPO_APPLE_TEAM_TYPE` (`COMPANY_OR_ORGANIZATION`) answer its two questions about the team. It then
+     goes through the four targets. For each of the two new ones, `FourteenWatch` and
+     `FourteenWatchWidgets`, it asks "Reuse this distribution certificate?" and "Generate a new Apple
+     Provisioning Profile?": yes to both. "Do you want to log in to your Apple account?" means the key was
+     not found: answer no, stop it, and set the variables.
+
+  Before paying for the build, `native-compile.yml` must have passed on the same commit. A build that
+  then stops at signing names the identifier and what it lacks: fix that one above and run step 4 again.
 
 - **The push key is attached on expo.dev.** In eas-cli 27.10.0, `eas credentials`, Push
   Notifications, "Set up" and "Use an existing push key" both answer "Only user authentication is

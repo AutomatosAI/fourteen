@@ -2,12 +2,14 @@
 // or, when this week has none, next week's; it opens the group's week, where either can be picked.
 // One row, over the chat; at a large text size the chat draws it at the top of what scrolls instead
 // (`inChat`), so it never takes the messages' room. Its count is the list's, with the ticks that wait
-// on this phone. Nothing with neither.
+// on this phone. Nothing with neither, and nothing on a wide window, where the week itself stands
+// beside the chat (src/chat/GroupAside.tsx).
 
 import { useFocusEffect, useRouter } from 'expo-router';
 import CookingPot from 'lucide-react-native/icons/cooking-pot';
 import { useCallback } from 'react';
 
+import { useWidthClass } from '../layout/use-layout';
 import { useTokens } from '../styles/theme';
 import { Card, ListRow } from '../ui';
 import { useGroupClient } from '../group/use-on-screen';
@@ -64,5 +66,6 @@ export type PlaceCardProps = Readonly<{
 }>;
 
 export function PlaceCard({ inChat = false }: PlaceCardProps) {
-  return useGroupDinnersOffered() ? <Row inChat={inChat} /> : null;
+  const beside = useWidthClass() === 'wide';
+  return useGroupDinnersOffered() && !beside ? <Row inChat={inChat} /> : null;
 }

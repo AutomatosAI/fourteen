@@ -10,8 +10,9 @@ import type { CheckInType } from '../today/schemas';
 export type HealthSource = 'apple' | 'health-connect';
 
 /**
- * Whether the store can be read on this phone: available; Health Connect not installed, or in need
- * of an update; or no store at all (an iPad, an Android phone too old for Health Connect).
+ * Whether the store can be read on this device: available; Health Connect not installed, or in need
+ * of an update; or no store at all (an Android phone too old for Health Connect). An iPad has Apple
+ * Health from iPadOS 17, Fourteen's lowest, and is asked as an iPhone is.
  */
 export type HealthAvailability = 'available' | 'not-installed' | 'needs-update' | 'unsupported';
 
@@ -22,6 +23,11 @@ export type Workout = Readonly<{
   startedAt: Date;
   endedAt: Date;
   type: CheckInType;
+  /**
+   * The whole minutes it took with its pauses left out, for one done with Fourteen on an Apple Watch,
+   * which says so in what it saves. Any other is counted from its start to its end (qualify.ts).
+   */
+  minutes?: number;
 }>;
 
 /** One weight reading, in kilograms. */

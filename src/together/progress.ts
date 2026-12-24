@@ -40,6 +40,20 @@ export function sameProgress(a: Progress | null, b: Progress | null): boolean {
 }
 
 /**
+ * The room's workout, on whichever device it is: the one on this phone, or the one the person's watch
+ * has (src/watch). Another than the room's, or null, when neither has it.
+ */
+export function roomsPlayer(
+  link: RoomLink | null,
+  own: Player | null,
+  onWatch: Player | null,
+): Player | null {
+  const itIs = (player: Player | null) =>
+    player !== null && link !== null && player.startedAt === link.startedAt;
+  return !itIs(own) && itIs(onWatch) ? onWatch : own;
+}
+
+/**
  * What to tell the room now; null for nothing. With the room's own player under way, how far it is;
  * with that player gone (checked in, put away, or another started), the end it reached, else
  * stopped where it was.

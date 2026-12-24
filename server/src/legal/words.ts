@@ -28,6 +28,9 @@
 // - what people do together (PRD-009): a room and everyone's progress in it a day after it ends
 //   (ROOM_KEPT_MS, together/schemas.ts), a group's dinners and their list 14 days after their week
 //   (GROUP_DINNERS_KEPT_DAYS, dinners/shared-schemas.ts); no coach is given either (chat/audience.ts);
+// - a workout with the watch (PRD-009): the watch saves it to Apple Health and shows its heart rate,
+//   which is in nothing that crosses to the iPhone (docs/watch-link.md, "What may never cross");
+// - an iPad is said once, at the top, and not at every "phone" (US-906);
 // - the alcohol line and the group rules are the app's, word for word (src/welcome/strings.ts).
 
 export interface LegalSection {
@@ -56,7 +59,7 @@ export interface LegalPage {
 /** Where the server serves each page (app.ts). */
 export const LEGAL_PATHS = Object.freeze({ privacy: '/privacy', terms: '/terms', deleteAccount: '/delete-account' });
 
-export const UPDATED = 'Last updated: 22 December 2026';
+export const UPDATED = 'Last updated: 23 December 2026';
 
 export const PRIVACY: LegalPage = {
   title: 'Fourteen: privacy policy',
@@ -67,6 +70,7 @@ export const PRIVACY: LegalPage = {
       heading: 'Who runs Fourteen',
       lines: [
         'Fourteen is made and run by Automatos AI. It is for adults, 18 and over, in private groups that people join by invite.',
+        'Fourteen runs on an iPad too. Where this page says your phone, or an iPhone, the same is true of an iPad, and what stays on your phone stays on that iPad.',
       ],
     },
     {
@@ -110,6 +114,9 @@ export const PRIVACY: LegalPage = {
         'A big night you keep to yourself. If you ask for a plan of a week with one in it, your phone sends its date and nothing else, so the plan can leave the next morning free, and we do not keep it.',
         'What you tick on your own shopping list, and the reminders of the days you plan to train.',
         'Your workouts as Apple Health or Health Connect holds them. Fourteen reads the kind, the length and the time to make a check-in, and sends only that.',
+        'Your heart rate in a workout: it is shown on your watch and kept in Apple Health. We never receive it.',
+        'A workout done with your watch is saved to Apple Health. We receive what a check-in is now: when, how long and what kind.',
+        'What Fourteen puts on your Apple Watch, if you use it there: your week, your group’s name and its table by initial and score, workouts to start, and how far the others are when you train together. Your iPhone hands it to your watch and we have no part in it. Signing out, leaving your last group or deleting your data clears it.',
         'What a home-screen widget shows, if you add one: your group, its week and your sessions, as the app last read them. Anyone who can see your home screen can see it.',
         "What your phone's app store says about your age, where it can say. Fourteen reads it once before you sign up, goes no further if it says you are under 18, and never sends it to us.",
       ],

@@ -6,6 +6,7 @@ import { View } from 'react-native';
 
 import { useTokens } from '../styles/theme';
 import { Button, Sheet, Text, useAnnounce } from '../ui';
+import { WatchClearedLine } from '../watch/WatchWords';
 import { LEAVING_COPY } from './strings';
 import { leaveWords, leavingRefusal, type LeaveAsker } from './words';
 
@@ -13,6 +14,8 @@ export type LeaveSheetProps = Readonly<{
   visible: boolean;
   groupName: string;
   asker: LeaveAsker;
+  /** The person is in no other group, so with this one the watch is cleared. */
+  only: boolean;
   onConfirm: () => void;
   onClose: () => void;
   busy: boolean;
@@ -31,6 +34,7 @@ export function LeaveSheet(props: LeaveSheetProps) {
           {LEAVING_COPY.leaveTitle(props.groupName)}
         </Text>
         <Text level={4}>{leaveWords(props.asker)}</Text>
+        {props.only ? <WatchClearedLine /> : null}
         {problem === null ? null : (
           <Text level={4} tone="danger" accessibilityLiveRegion="polite">
             {problem}

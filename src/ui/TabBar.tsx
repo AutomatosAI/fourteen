@@ -14,6 +14,9 @@
 // router's own tab-press event, so pressing the selected one takes its stack back to its root. A
 // listed tab the router has no route for is handed to the log as an error, and thrown in a
 // development build. The logic is in tab-bar.ts and tab-pill.ts (pure, tested).
+//
+// From medium up the same places stand at the leading edge instead (the iPad standard, T3:
+// src/layout/TabRail.tsx): one component, two shapes, one list and one press.
 
 import type { Tabs } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
@@ -29,6 +32,9 @@ import {
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TabRail } from '../layout/TabRail';
+import { POINTER } from '../layout/pointer';
+import { useWidthClass } from '../layout/use-layout';
 import { logger } from '../lib/logger';
 import { useReduceMotion } from '../styles/provider/reduce-motion';
 import { useStyle } from '../styles/theme';
@@ -133,6 +139,7 @@ function TabPill({ item, chrome, fit }: PillProps) {
 
 function TabButton(props: TabButtonProps) {
   const { item, chrome, fit, still, onPlace, onPress, onLongPress } = props;
+  const borderRadius = useStyle().tokens.radii.full;
   return (
     <Animated.View
       layout={still ? undefined : PILL_MOTION}
@@ -145,7 +152,8 @@ function TabButton(props: TabButtonProps) {
         accessibilityRole="tab"
         accessibilityLabel={item.label}
         accessibilityState={{ selected: item.selected }}
-        style={[styles.press, { minHeight: tabMinHeight(chrome.minHeight) }]}
+        // the pointer's shape takes the corners of the view it is on
+        style={[styles.press, { minHeight: tabMinHeight(chrome.minHeight), borderRadius }]}
       >
         <TabPill item={item} chrome={chrome} fit={fit} />
       </Pressable>
@@ -205,6 +213,7 @@ type GroundProps = {
 
 export function TabBar({ tabs, chrome = TAB_BAR_CHROME, state, navigation }: TabBarProps) {
   const keyboard = useKeyboardHeight();
+  const railed = useWidthClass() !== 'compact';
   const still = useReduceMotion();
   const fit = useBarFit(chrome, tabs.length);
   const room = useFootRoom(chrome);
@@ -214,7 +223,8 @@ export function TabBar({ tabs, chrome = TAB_BAR_CHROME, state, navigation }: Tab
   const open = items.find((item) => item.selected);
   const shelf = useHasShelf(open?.route ?? '');
   refuseMissingTabs(missingTabs(tabs, state), FAULTS);
-  if (tabBarHidden(keyboard)) return null;
+  // the rail stays while the keyboard is up: it takes none of the field's height
+  if (!railed && tabBarHidden(keyboard)) return null;
 
   const press = (item: TabItem<LucideIcon>) => {
     const sent = tabPress(item, state.key);
@@ -226,6 +236,9 @@ export function TabBar({ tabs, chrome = TAB_BAR_CHROME, state, navigation }: Tab
     });
     if (sent.jump !== null && !event.defaultPrevented) navigation.dispatch(sent.jump);
   };
+  const hold = (item: TabItem<LucideIcon>) =>
+    navigation.emit({ type: 'tabLongPress', target: item.key });
+  if (railed) return <TabRail items={items} chrome={chrome} onPress={press} onLongPress={hold} />;
   return (
     <Ground shelf={shelf} room={room}>
       <View
@@ -250,7 +263,7 @@ export function TabBar({ tabs, chrome = TAB_BAR_CHROME, state, navigation }: Tab
             still={still}
             onPlace={place(item.key)}
             onPress={() => press(item)}
-            onLongPress={() => navigation.emit({ type: 'tabLongPress', target: item.key })}
+            onLongPress={() => hold(item)}
           />
         ))}
       </View>
@@ -266,7 +279,7 @@ const styles = StyleSheet.create({
   // height, never a flex share. In a column with no set height `flex: 1` measures from 0, so the bar
   // kept room only for the home indicator and drew its tabs below the screen's edge, over the swipe
   // home (18 Dec 2026). It still fills the tab's width: a column stretches its children across.
-  press: { alignItems: 'center', justifyContent: 'center' },
+  press: { alignItems: 'center', justifyContent: 'center', ...POINTER },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

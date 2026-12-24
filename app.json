@@ -10,7 +10,7 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": false,
+      "supportsTablet": true,
       "bundleIdentifier": "com.automatos.fourteen",
       "icon": {
         "light": "./assets/brand/icon.png",
@@ -25,9 +25,9 @@
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSHealthShareUsageDescription": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show you on this phone. Your weight in kilos never leaves this phone. Your week's averages go to the coaches you message only if you switch that on.",
+        "NSHealthShareUsageDescription": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show you on this device. Your weight in kilos never leaves this device. Your week's averages go to the coaches you message only if you switch that on.",
         "NSCameraUsageDescription": "Fourteen uses the camera when you choose to take a photo for your group or for Chef.",
-        "NSHealthUpdateUsageDescription": "Fourteen does not write to Apple Health; a bundled library references it, so Apple requires this notice; the app never asks for access.",
+        "NSHealthUpdateUsageDescription": "Fourteen saves the workouts you do with your Apple Watch.",
         "NSMicrophoneUsageDescription": "Fourteen does not use the microphone; a bundled library references it, so Apple requires this notice; the app never asks for access.",
         "NSPhotoLibraryAddUsageDescription": "Fourteen does not save to your photo library; a bundled library references it, so Apple requires this notice; the app never asks for access.",
         "NSPhotoLibraryUsageDescription": "Fourteen does not read your photo library; a bundled library references it, so Apple requires this notice; the app never asks for access.",
@@ -280,7 +280,13 @@
           "microphonePermission": "Fourteen does not use the microphone; a bundled library references it, so Apple requires this notice; the app never asks for access."
         }
       ],
-      "@bacons/apple-targets",
+      "./plugins/with-watch-app",
+      [
+        "@bacons/apple-targets",
+        {
+          "match": "{widget,watch-widgets,watch}"
+        }
+      ],
       [
         "react-native-android-widget",
         {

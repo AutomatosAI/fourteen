@@ -238,11 +238,13 @@ describe('a block', () => {
     expect(book?.mine).toEqual(BOOK.mine);
     expect(book?.group.map((item) => item.id)).toEqual(['b-3']);
     const today = queryClient.getQueryData<typeof TODAY>(queryKeys.today());
-    expect(today?.plans.today).toEqual([]);
     expect(today?.plans.tomorrow.map((plan) => plan.member.memberId)).toEqual(['m-ana']);
-    expect(today?.trainingNow).toEqual([ANA]);
-    expect(today?.together).toBeNull();
-    expect(today?.dinnerTonight).toBeNull();
+    expect(today).toMatchObject({
+      plans: { today: [] },
+      trainingNow: [ANA],
+      together: null,
+      dinnerTonight: null,
+    });
   });
 
   it('takes the member’s cheers off the chat’s lines', async () => {

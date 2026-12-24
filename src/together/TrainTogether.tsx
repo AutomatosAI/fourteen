@@ -15,8 +15,8 @@ import type { MyGroup } from '../group/on-screen';
 import { useMe } from '../onboarding/use-me';
 import { useTokens } from '../styles/theme';
 import { Button, ListRow, Text } from '../ui';
+import { useShownPlayer } from '../watch/shown-player';
 import { startAsk } from '../workouts/player';
-import { usePlayer } from '../workouts/use-player';
 import { AskSheet } from './AskSheet';
 import { nameFits } from './offer';
 import type { WorkoutSource } from './schemas';
@@ -106,7 +106,7 @@ function Offer({ source, input, line }: OfferProps) {
   const { spacing } = useTokens();
   const { groups, group, several, pick } = useChosenGroup();
   const [asking, setAsking] = useState<'groups' | 'replace' | null>(null);
-  const player = usePlayer();
+  const player = useShownPlayer();
   const more = useMoreFirst(SHARED_WORDING);
   const { run, busy } = useOpenRoom(group?.id ?? null, input, more.ask);
   if (group === null) return null;

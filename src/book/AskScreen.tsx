@@ -160,20 +160,23 @@ export function AskScreen({ kind }: { readonly kind: ContentKind }) {
     kind === 'workout'
       ? { kind: 'workout', choices: workout }
       : { kind: 'recipe', choices: recipe };
+  const send = () => {
+    if (state.kind !== 'asking') draft.ask(wanted);
+  };
   const footer =
     state.kind === 'shown' ? null : (
       <Button
         label={ASK_COPY.send(coach)}
-        onPress={() => draft.ask(wanted)}
+        onPress={send}
         busy={state.kind === 'asking'}
         fullWidth
       />
     );
   const form =
     kind === 'workout' ? (
-      <WorkoutForm choices={workout} onChange={setWorkout} />
+      <WorkoutForm choices={workout} onChange={setWorkout} onSubmit={send} />
     ) : (
-      <RecipeForm choices={recipe} onChange={setRecipe} />
+      <RecipeForm choices={recipe} onChange={setRecipe} onSubmit={send} />
     );
   return (
     <FlowScreen title={frame.title} lead={frame.lead} backFallback={frame.back} footer={footer}>

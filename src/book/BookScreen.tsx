@@ -6,14 +6,17 @@
 // person's own, the group's book (while they are in a group) and the library, the ones there for
 // everyone (PRD-007, library/BookLibrarySection.tsx), each opening its page. The book and the library
 // are the server's, read apart: while one loads or fails the other still shows, and after a failed
-// refresh the lists stay under one out-of-date line.
+// refresh the lists stay under one out-of-date line. It is drawn as the list of its place
+// (BookPlace.tsx): beside the item's page on a wide window.
 
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { COACH_NAME } from '../coaches/strings';
 import { DinnersEntry } from '../dinners/DinnersEntry';
 import { routes } from '../navigation/routes';
+import { useListRouter } from '../layout/list-router';
 import { LIBRARY_COPY } from '../library/strings';
 import { useMe } from '../onboarding/use-me';
 import { ProgrammesSection } from '../programmes/ProgrammesSection';
@@ -25,7 +28,6 @@ import {
   Header,
   LoadingState,
   OutOfDateNote,
-  Screen,
   Section,
   SectionNote,
   Text,
@@ -37,6 +39,7 @@ import { itemPath } from './item-path';
 import { BookLibrarySection } from './library/BookLibrarySection';
 import { useBookLibrary } from './library/use-book-library';
 import { PictureRow } from './pictures/PictureRow';
+import { firstItemId } from './place';
 import { itemStand, listNote } from './pictures/stand';
 import type { BookItem } from './schemas';
 import { BOOK_COPY } from './strings';
@@ -63,7 +66,7 @@ function Rows({
   readonly kind: ContentKind;
   readonly items: readonly BookItem[];
 }) {
-  const router = useRouter();
+  const router = useListRouter();
   const { spacing } = useTokens();
   const rows = items.map((item) => ({ item, stand: itemStand(item) }));
   const note = listNote(
@@ -80,6 +83,7 @@ function Rows({
             summary={itemSummary(item)}
             stand={stand}
             onPress={() => router.push(itemPath(item.id))}
+            current={router.marks(itemPath(item.id))}
           />
         ))}
       </Card>
@@ -137,12 +141,24 @@ function OutOfDate() {
   return <OutOfDateNote words={BOOK_COPY.outOfDate} />;
 }
 
-export function BookScreen({ kind }: { readonly kind: ContentKind }) {
+/** Says which item stands first, to stand beside the list before one is picked. */
+function useFirstItem(kind: ContentKind, onFirst: (id: string | null) => void): void {
+  const first = firstItemId(kind, useBook().data, useBookLibrary().data);
+  useEffect(() => onFirst(first), [first, onFirst]);
+}
+
+export type BookListProps = Readonly<{
+  kind: ContentKind;
+  onFirst: (id: string | null) => void;
+}>;
+
+export function BookList({ kind, onFirst }: BookListProps) {
+  useFirstItem(kind, onFirst);
   const router = useRouter();
   const { spacing } = useTokens();
   const title = kind === 'workout' ? BOOK_COPY.workouts : BOOK_COPY.recipes;
   return (
-    <Screen scroll>
+    <>
       <Header title={title} backFallback={routes.coaches} />
       <View style={[styles.body, { gap: spacing.space5, padding: spacing.space4 }]}>
         <Text level={4} tone="muted">
@@ -170,7 +186,7 @@ export function BookScreen({ kind }: { readonly kind: ContentKind }) {
         <Lists kind={kind} />
         <BookLibrarySection kind={kind} />
       </View>
-    </Screen>
+    </>
   );
 }
 

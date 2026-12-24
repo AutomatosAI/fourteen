@@ -6,6 +6,8 @@
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useRoomWidth } from '../../layout/pane-width';
+import { POINTER } from '../../layout/pointer';
 import { useTokens } from '../../styles/theme';
 import { ListRow, Text } from '../../ui';
 import { ICON_STROKE, joinLabel, MIN_TOUCH } from '../../ui/paint';
@@ -21,23 +23,33 @@ export type PictureRowProps = Readonly<{
   summary: string;
   stand: Stand | null | undefined;
   onPress: () => void;
+  /** Its page is the one beside the list. */
+  current?: boolean;
 }>;
 
-export function PictureRow({ title, summary, stand, onPress }: PictureRowProps) {
+export function PictureRow({ title, summary, stand, onPress, current }: PictureRowProps) {
   const { colours, radii, spacing } = useTokens();
-  const { width, fontScale } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
+  // the column's own width where it stands beside another
+  const width = useRoomWidth();
   const stacked = rowStacks(width, fontScale);
-  if (stand == null) return <ListRow title={title} summary={summary} onPress={onPress} />;
+  if (stand == null) {
+    return <ListRow title={title} summary={summary} onPress={onPress} current={current} />;
+  }
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={joinLabel(title, summary)}
+      accessibilityState={current === true ? { selected: true } : undefined}
       style={({ pressed }) => [
+        POINTER,
         styles.row,
         stacked ? styles.above : styles.beside,
         { gap: spacing.space3, paddingVertical: spacing.space3, borderRadius: radii.control },
-        pressed ? { backgroundColor: cardPaint(colours, true).backgroundColor } : null,
+        pressed || current === true
+          ? { backgroundColor: cardPaint(colours, true).backgroundColor }
+          : null,
       ]}
     >
       <RowPicture stand={stand} />

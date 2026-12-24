@@ -9,6 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { Reading } from '../layout/Reading';
 import { useWhoSees } from '../sharing/use-who-sees';
 import { useRoles, useTokens } from '../styles/theme';
 import { WhoSees } from '../today/WhoSees';
@@ -43,34 +44,36 @@ export function PintBar() {
   useHoldShelf(PLACE);
   return (
     <Foot style={{ paddingBottom: spacing.space2 }}>
-      <KeyPress
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={PINT_COPY.button}
-        face={(pressed) => {
-          const { color: _ink, ...tone } = buttonPaint(tokens, 'outline', { pressed });
-          return [
-            styles.key,
-            {
-              gap: spacing.space3,
-              paddingHorizontal: spacing.space5,
-              paddingVertical: spacing.space2,
-              borderRadius: radii.full,
-            },
-            tone,
-          ];
-        }}
-      >
-        {() => (
-          <>
-            <Beer size={ICON} color={dry} strokeWidth={2} />
-            <Text level={1} weight={600} style={styles.grow}>
-              {PINT_COPY.button}
-            </Text>
-            <WhoSees seen={seen('today.pint')} />
-          </>
-        )}
-      </KeyPress>
+      <Reading width="form">
+        <KeyPress
+          onPress={() => setOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={PINT_COPY.button}
+          face={(pressed) => {
+            const { color: _ink, ...tone } = buttonPaint(tokens, 'outline', { pressed });
+            return [
+              styles.key,
+              {
+                gap: spacing.space3,
+                paddingHorizontal: spacing.space5,
+                paddingVertical: spacing.space2,
+                borderRadius: radii.full,
+              },
+              tone,
+            ];
+          }}
+        >
+          {() => (
+            <>
+              <Beer size={ICON} color={dry} strokeWidth={2} />
+              <Text level={1} weight={600} style={styles.grow}>
+                {PINT_COPY.button}
+              </Text>
+              <WhoSees seen={seen('today.pint')} />
+            </>
+          )}
+        </KeyPress>
+      </Reading>
       <PintSheet visible={open} onClose={() => setOpen(false)} />
     </Foot>
   );

@@ -1,0 +1,972 @@
+{
+  "about": "One of every message between the iPhone and the watch, and the forms it takes (docs/watch-link.md). Read by the app's tests and by the watch's. Every id, name and figure here is made up.",
+  "examples": [
+    {
+      "name": "a note, on an ordinary evening",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000001",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "night-match",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "voice": true,
+          "table": [
+            { "place": 1, "initial": "T", "score": 12, "you": false, "crown": true },
+            { "place": 2, "initial": "G", "score": 10, "you": true, "crown": false },
+            { "place": 2, "initial": "É", "score": 10, "you": false, "crown": false },
+            { "place": 4, "initial": "B", "score": 7, "you": false, "crown": false }
+          ],
+          "workouts": [
+            { "id": "5b0f2c1e-0000-4000-8000-000000000101", "as": "next" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000102", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000103", "as": "book" }
+          ],
+          "handled": [
+            "5b0f2c1e-0000-4000-8000-000000000301",
+            "5b0f2c1e-0000-4000-8000-000000000302"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a note before the season: no week, nothing to ask, nobody on the board",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000002",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "classic",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": null,
+          "sessions": null,
+          "trainedToday": 0,
+          "askDry": null,
+          "voice": false,
+          "table": [],
+          "workouts": [],
+          "handled": []
+        }
+      }
+    },
+    {
+      "name": "a note with a look the watch does not know yet",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "note",
+        "id": "5b0f2c1e-0000-4000-8000-000000000003",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "day": "2027-02-01",
+          "look": "floodlit",
+          "group": { "id": "5b0f2c1e-0000-4000-8000-000000000700", "name": "The lads" },
+          "week": { "score": 10, "outOf": 14 },
+          "sessions": { "done": 3, "target": 4 },
+          "trainedToday": 3,
+          "askDry": "2027-02-01",
+          "voice": false,
+          "table": [
+            { "place": 1, "initial": "T", "score": 12, "you": false, "crown": true },
+            { "place": 2, "initial": "G", "score": 10, "you": true, "crown": false },
+            { "place": 2, "initial": "É", "score": 10, "you": false, "crown": false },
+            { "place": 4, "initial": "B", "score": 7, "you": false, "crown": false }
+          ],
+          "workouts": [
+            { "id": "5b0f2c1e-0000-4000-8000-000000000101", "as": "next" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000102", "as": "book" },
+            { "id": "5b0f2c1e-0000-4000-8000-000000000103", "as": "book" }
+          ],
+          "handled": [
+            "5b0f2c1e-0000-4000-8000-000000000301",
+            "5b0f2c1e-0000-4000-8000-000000000302"
+          ]
+        }
+      }
+    },
+    {
+      "name": "clear everything: signed out, left the last group, or deleted",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "clear",
+        "id": "5b0f2c1e-0000-4000-8000-000000000004",
+        "mark": null,
+        "at": 1801519500000,
+        "body": {}
+      }
+    },
+    {
+      "name": "clear the figures: the session ended by itself",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "clear",
+        "id": "5b0f2c1e-0000-4000-8000-000000000005",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {}
+      }
+    },
+    {
+      "name": "a workout of the library",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000101",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "trainer-full-body-twenty",
+          "type": "strength",
+          "writer": "trainer",
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": ["Dumbbell"],
+            "parts": [
+              {
+                "part": "warm_up",
+                "rounds": 1,
+                "moves": [
+                  {
+                    "name": "March on the spot",
+                    "reps": null,
+                    "seconds": 60,
+                    "rest": 0,
+                    "note": null
+                  }
+                ]
+              },
+              {
+                "part": "main",
+                "rounds": 2,
+                "moves": [
+                  {
+                    "name": "Squats",
+                    "reps": 12,
+                    "seconds": null,
+                    "rest": 30,
+                    "note": "Sit back, chest up."
+                  },
+                  { "name": "Press-ups", "reps": 10, "seconds": null, "rest": 30, "note": null }
+                ]
+              },
+              {
+                "part": "cool_down",
+                "rounds": 1,
+                "moves": [
+                  { "name": "Élan stretch", "reps": null, "seconds": 40, "rest": 0, "note": null }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a session of a programme",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000102",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": null,
+          "type": "strength",
+          "writer": "trainer",
+          "programme": { "id": "b-1", "session": 3, "weeks": 6 },
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": ["Dumbbell"],
+            "parts": [
+              {
+                "part": "warm_up",
+                "rounds": 1,
+                "moves": [
+                  {
+                    "name": "March on the spot",
+                    "reps": null,
+                    "seconds": 60,
+                    "rest": 0,
+                    "note": null
+                  }
+                ]
+              },
+              {
+                "part": "main",
+                "rounds": 2,
+                "moves": [
+                  {
+                    "name": "Squats",
+                    "reps": 12,
+                    "seconds": null,
+                    "rest": 30,
+                    "note": "Sit back, chest up."
+                  },
+                  { "name": "Press-ups", "reps": 10, "seconds": null, "rest": 30, "note": null }
+                ]
+              },
+              {
+                "part": "cool_down",
+                "rounds": 1,
+                "moves": [
+                  { "name": "Élan stretch", "reps": null, "seconds": 40, "rest": 0, "note": null }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a person's own workout",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "workout",
+        "id": "5b0f2c1e-0000-4000-8000-000000000103",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "itemId": "5b0f2c1e-0000-4000-8000-000000000800",
+          "type": "other",
+          "writer": null,
+          "programme": null,
+          "workout": {
+            "kind": "workout",
+            "title": "Full body 20",
+            "minutes": 20,
+            "kit": ["Dumbbell"],
+            "parts": [
+              {
+                "part": "warm_up",
+                "rounds": 1,
+                "moves": [
+                  {
+                    "name": "March on the spot",
+                    "reps": null,
+                    "seconds": 60,
+                    "rest": 0,
+                    "note": null
+                  }
+                ]
+              },
+              {
+                "part": "main",
+                "rounds": 2,
+                "moves": [
+                  {
+                    "name": "Squats",
+                    "reps": 12,
+                    "seconds": null,
+                    "rest": 30,
+                    "note": "Sit back, chest up."
+                  },
+                  { "name": "Press-ups", "reps": 10, "seconds": null, "rest": 30, "note": null }
+                ]
+              },
+              {
+                "part": "cool_down",
+                "rounds": 1,
+                "moves": [
+                  { "name": "Élan stretch", "reps": null, "seconds": 40, "rest": 0, "note": null }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a workout just started on the iPhone",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "state",
+        "id": "5b0f2c1e-0000-4000-8000-000000000201",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "rev": 0,
+          "writer": "trainer",
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": ["Dumbbell"],
+              "parts": [
+                {
+                  "part": "warm_up",
+                  "rounds": 1,
+                  "moves": [
+                    {
+                      "name": "March on the spot",
+                      "reps": null,
+                      "seconds": 60,
+                      "rest": 0,
+                      "note": null
+                    }
+                  ]
+                },
+                {
+                  "part": "main",
+                  "rounds": 2,
+                  "moves": [
+                    {
+                      "name": "Squats",
+                      "reps": 12,
+                      "seconds": null,
+                      "rest": 30,
+                      "note": "Sit back, chest up."
+                    },
+                    { "name": "Press-ups", "reps": 10, "seconds": null, "rest": 30, "note": null }
+                  ]
+                },
+                {
+                  "part": "cool_down",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Élan stretch", "reps": null, "seconds": 40, "rest": 0, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519500000,
+            "touchedAt": 1801519500000,
+            "index": 0,
+            "clock": 1801519500000,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": null,
+            "skipped": [],
+            "programme": null
+          }
+        }
+      }
+    },
+    {
+      "name": "a workout the watch carries on, paused in a rest",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "state",
+        "id": "5b0f2c1e-0000-4000-8000-000000000202",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 2,
+          "rev": 5,
+          "writer": "trainer",
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": ["Dumbbell"],
+              "parts": [
+                {
+                  "part": "warm_up",
+                  "rounds": 1,
+                  "moves": [
+                    {
+                      "name": "March on the spot",
+                      "reps": null,
+                      "seconds": 60,
+                      "rest": 0,
+                      "note": null
+                    }
+                  ]
+                },
+                {
+                  "part": "main",
+                  "rounds": 2,
+                  "moves": [
+                    {
+                      "name": "Squats",
+                      "reps": 12,
+                      "seconds": null,
+                      "rest": 30,
+                      "note": "Sit back, chest up."
+                    },
+                    { "name": "Press-ups", "reps": 10, "seconds": null, "rest": 30, "note": null }
+                  ]
+                },
+                {
+                  "part": "cool_down",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Élan stretch", "reps": null, "seconds": 40, "rest": 0, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519200000,
+            "touchedAt": 1801519480000,
+            "index": 2,
+            "clock": 1801519491000,
+            "pausedAt": 1801519499000,
+            "pausedMs": 45000,
+            "finishedAt": null,
+            "skipped": [],
+            "programme": null
+          }
+        }
+      }
+    },
+    {
+      "name": "a workout whose writer the iPhone has not read yet",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "state",
+        "id": "5b0f2c1e-0000-4000-8000-000000000204",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000901",
+          "turn": 1,
+          "rev": 0,
+          "writer": null,
+          "player": {
+            "itemId": null,
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Squats",
+              "minutes": 20,
+              "kit": [],
+              "parts": [
+                {
+                  "part": "main",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Squats", "reps": 12, "seconds": null, "rest": 30, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519500000,
+            "touchedAt": 1801519500000,
+            "index": 0,
+            "clock": 1801519500000,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": null,
+            "skipped": [],
+            "programme": null
+          }
+        }
+      }
+    },
+    {
+      "name": "a workout that has finished",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "state",
+        "id": "5b0f2c1e-0000-4000-8000-000000000203",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "rev": 12,
+          "writer": "trainer",
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": ["Dumbbell"],
+              "parts": [
+                {
+                  "part": "warm_up",
+                  "rounds": 1,
+                  "moves": [
+                    {
+                      "name": "March on the spot",
+                      "reps": null,
+                      "seconds": 60,
+                      "rest": 0,
+                      "note": null
+                    }
+                  ]
+                },
+                {
+                  "part": "main",
+                  "rounds": 2,
+                  "moves": [
+                    {
+                      "name": "Squats",
+                      "reps": 12,
+                      "seconds": null,
+                      "rest": 30,
+                      "note": "Sit back, chest up."
+                    },
+                    { "name": "Press-ups", "reps": 10, "seconds": null, "rest": 30, "note": null }
+                  ]
+                },
+                {
+                  "part": "cool_down",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Élan stretch", "reps": null, "seconds": 40, "rest": 0, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519200000,
+            "touchedAt": 1801519500000,
+            "index": 11,
+            "clock": null,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": 1801519500000,
+            "skipped": [3],
+            "programme": { "id": "b-1", "session": 3, "weeks": 6 }
+          }
+        }
+      }
+    },
+    {
+      "name": "how the others in the room are doing",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "room",
+        "id": "5b0f2c1e-0000-4000-8000-000000000211",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "live": true,
+          "people": [
+            { "initial": "T", "state": "going", "step": 4, "steps": 6 },
+            { "initial": "A", "state": "paused", "step": 2, "steps": 6 },
+            { "initial": "B", "state": "done", "step": 6, "steps": 6 },
+            { "initial": "S", "state": "in", "step": 0, "steps": 6 },
+            { "initial": "J", "state": "stopped", "step": 3, "steps": 6 }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a room with nobody else in it, and no signal",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "room",
+        "id": "5b0f2c1e-0000-4000-8000-000000000212",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "run": "5b0f2c1e-0000-4000-8000-000000000900", "live": false, "people": [] }
+      }
+    },
+    {
+      "name": "the workouts the watch holds",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "held",
+        "id": "5b0f2c1e-0000-4000-8000-000000000221",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "workouts": [
+            "5b0f2c1e-0000-4000-8000-000000000101",
+            "5b0f2c1e-0000-4000-8000-000000000103"
+          ]
+        }
+      }
+    },
+    {
+      "name": "the watch holds none",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "held",
+        "id": "5b0f2c1e-0000-4000-8000-000000000222",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "workouts": [] }
+      }
+    },
+    {
+      "name": "Done",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "act",
+        "id": "5b0f2c1e-0000-4000-8000-000000000231",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "run": "5b0f2c1e-0000-4000-8000-000000000900", "action": "done", "step": 1 }
+      }
+    },
+    {
+      "name": "Skip",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "act",
+        "id": "5b0f2c1e-0000-4000-8000-000000000232",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "run": "5b0f2c1e-0000-4000-8000-000000000900", "action": "skip", "step": 2 }
+      }
+    },
+    {
+      "name": "Pause",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "act",
+        "id": "5b0f2c1e-0000-4000-8000-000000000233",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "run": "5b0f2c1e-0000-4000-8000-000000000900", "action": "pause", "step": null }
+      }
+    },
+    {
+      "name": "Resume",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "act",
+        "id": "5b0f2c1e-0000-4000-8000-000000000234",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "run": "5b0f2c1e-0000-4000-8000-000000000900", "action": "resume", "step": null }
+      }
+    },
+    {
+      "name": "Finish",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "act",
+        "id": "5b0f2c1e-0000-4000-8000-000000000235",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "run": "5b0f2c1e-0000-4000-8000-000000000900", "action": "finish", "step": null }
+      }
+    },
+    {
+      "name": "Done on the iPhone, for a workout the watch has",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "act",
+        "id": "5b0f2c1e-0000-4000-8000-000000000236",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "run": "5b0f2c1e-0000-4000-8000-000000000900", "action": "done", "step": 0 }
+      }
+    },
+    {
+      "name": "the pint button",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "pint",
+        "id": "5b0f2c1e-0000-4000-8000-000000000241",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "group": "5b0f2c1e-0000-4000-8000-000000000700" }
+      }
+    },
+    {
+      "name": "dry today",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "dry",
+        "id": "5b0f2c1e-0000-4000-8000-000000000301",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "day": "2027-02-01", "answer": "dry" }
+      }
+    },
+    {
+      "name": "not dry today",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "dry",
+        "id": "5b0f2c1e-0000-4000-8000-000000000302",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "day": "2027-02-01", "answer": "drink" }
+      }
+    },
+    {
+      "name": "a finished workout, saved to Apple Health",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "finished",
+        "id": "5b0f2c1e-0000-4000-8000-000000000311",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 1,
+          "saved": true,
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": ["Dumbbell"],
+              "parts": [
+                {
+                  "part": "warm_up",
+                  "rounds": 1,
+                  "moves": [
+                    {
+                      "name": "March on the spot",
+                      "reps": null,
+                      "seconds": 60,
+                      "rest": 0,
+                      "note": null
+                    }
+                  ]
+                },
+                {
+                  "part": "main",
+                  "rounds": 2,
+                  "moves": [
+                    {
+                      "name": "Squats",
+                      "reps": 12,
+                      "seconds": null,
+                      "rest": 30,
+                      "note": "Sit back, chest up."
+                    },
+                    { "name": "Press-ups", "reps": 10, "seconds": null, "rest": 30, "note": null }
+                  ]
+                },
+                {
+                  "part": "cool_down",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Élan stretch", "reps": null, "seconds": 40, "rest": 0, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519200000,
+            "touchedAt": 1801519500000,
+            "index": 11,
+            "clock": null,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": 1801519500000,
+            "skipped": [3],
+            "programme": null
+          }
+        }
+      }
+    },
+    {
+      "name": "a finished workout Apple Health was not allowed to keep",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "finished",
+        "id": "5b0f2c1e-0000-4000-8000-000000000312",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": {
+          "run": "5b0f2c1e-0000-4000-8000-000000000900",
+          "turn": 2,
+          "saved": false,
+          "player": {
+            "itemId": "trainer-full-body-twenty",
+            "type": "strength",
+            "workout": {
+              "kind": "workout",
+              "title": "Full body 20",
+              "minutes": 20,
+              "kit": ["Dumbbell"],
+              "parts": [
+                {
+                  "part": "warm_up",
+                  "rounds": 1,
+                  "moves": [
+                    {
+                      "name": "March on the spot",
+                      "reps": null,
+                      "seconds": 60,
+                      "rest": 0,
+                      "note": null
+                    }
+                  ]
+                },
+                {
+                  "part": "main",
+                  "rounds": 2,
+                  "moves": [
+                    {
+                      "name": "Squats",
+                      "reps": 12,
+                      "seconds": null,
+                      "rest": 30,
+                      "note": "Sit back, chest up."
+                    },
+                    { "name": "Press-ups", "reps": 10, "seconds": null, "rest": 30, "note": null }
+                  ]
+                },
+                {
+                  "part": "cool_down",
+                  "rounds": 1,
+                  "moves": [
+                    { "name": "Élan stretch", "reps": null, "seconds": 40, "rest": 0, "note": null }
+                  ]
+                }
+              ]
+            },
+            "startedAt": 1801519200000,
+            "touchedAt": 1801519500000,
+            "index": 11,
+            "clock": null,
+            "pausedAt": null,
+            "pausedMs": 0,
+            "finishedAt": 1801519500000,
+            "skipped": [3],
+            "programme": null
+          }
+        }
+      }
+    },
+    {
+      "name": "an answer: done",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "answer",
+        "id": "5b0f2c1e-0000-4000-8000-000000000401",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "result": "done" }
+      }
+    },
+    {
+      "name": "an answer: late",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "answer",
+        "id": "5b0f2c1e-0000-4000-8000-000000000402",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "result": "late" }
+      }
+    },
+    {
+      "name": "an answer: not_here",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "answer",
+        "id": "5b0f2c1e-0000-4000-8000-000000000403",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "result": "not_here" }
+      }
+    },
+    {
+      "name": "an answer: signed_out",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "answer",
+        "id": "5b0f2c1e-0000-4000-8000-000000000404",
+        "mark": null,
+        "at": 1801519500000,
+        "body": { "result": "signed_out" }
+      }
+    },
+    {
+      "name": "an answer: no_signal",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "answer",
+        "id": "5b0f2c1e-0000-4000-8000-000000000405",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "result": "no_signal" }
+      }
+    },
+    {
+      "name": "an answer: busy",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "answer",
+        "id": "5b0f2c1e-0000-4000-8000-000000000406",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "result": "busy" }
+      }
+    },
+    {
+      "name": "an answer: refused",
+      "from": "phone",
+      "message": {
+        "v": 1,
+        "kind": "answer",
+        "id": "5b0f2c1e-0000-4000-8000-000000000407",
+        "mark": "3f0c7a52-0000-4000-8000-00000000000a",
+        "at": 1801519500000,
+        "body": { "result": "refused" }
+      }
+    },
+    {
+      "name": "an answer: unread",
+      "from": "watch",
+      "message": {
+        "v": 1,
+        "kind": "answer",
+        "id": "5b0f2c1e-0000-4000-8000-000000000408",
+        "mark": null,
+        "at": 1801519500000,
+        "body": { "result": "unread" }
+      }
+    }
+  ]
+}

@@ -1,16 +1,17 @@
 // The room told how far the person is (progress.ts, sender.ts), from the player and the link. One
 // sender for a room, kept for the launch, so a send still waiting goes even when the screen that
-// asked has gone. Mounted where the player can change or be put away: the player, Today's card and
-// the room.
+// asked has gone. Mounted where the player can change or be put away: the player, Today's card,
+// the room, and beside the link to the person's watch, which may have the workout (src/watch).
 
 import { useEffect } from 'react';
 
 import type { ApiClient } from '../api/client';
 import { useApiClient } from '../app-state/session';
 import { liveNow } from '../session/generation';
+import { useOnWatch } from '../watch/shown-player';
 import { usePlayer } from '../workouts/use-player';
 import { sendProgress } from './api';
-import { isEnd, toTell } from './progress';
+import { isEnd, roomsPlayer, toTell } from './progress';
 import { createProgressSender, type ProgressSender } from './sender';
 import { changeLink, readLink, useRoomLink } from './use-link';
 
@@ -44,7 +45,7 @@ function senderFor(roomId: string, joinedAt: number, client: ApiClient): Progres
 export function useRoomProgress(): void {
   const client = useApiClient();
   const link = useRoomLink();
-  const player = usePlayer();
+  const player = roomsPlayer(link, usePlayer(), useOnWatch());
   const progress = toTell(link, player);
   const roomId = link?.roomId ?? null;
   const joinedAt = link?.joinedAt ?? 0;

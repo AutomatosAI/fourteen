@@ -12,7 +12,8 @@
 // photo's preview, its words and Remove above the box (use-photo-box.ts). With two or more groups
 // (PRD-003 US-301) the bar says "Group" and the switcher under it names the group on screen
 // (src/group/GroupSwitcher.tsx); the chat is drawn afresh for each group, and while it is on
-// screen its mark is the last one this phone saw (no dot).
+// screen its mark is the last one this phone saw (no dot). On a wide window (the iPad standard, T4)
+// the group's week and dinners stand beside the chat (GroupAside.tsx).
 
 import { useRouter } from 'expo-router';
 import Settings from 'lucide-react-native/icons/settings';
@@ -38,12 +39,15 @@ import { TAB_SCREEN_EDGES } from '../shell/tabs';
 import { useTokens } from '../styles/theme';
 import { showChat } from '../push/on-screen';
 import { useMuted } from '../push/use-notifications';
+import { TwoColumns } from '../layout/TwoColumns';
+import { useWidthClass } from '../layout/use-layout';
 import { Chip, Header, Text, useAnnounce } from '../ui';
 import { isLargeText } from '../ui/large-text';
 import { NO_SHEET, type ActionSheet } from './actions';
 import { ChatAsk } from './ChatAsk';
 import { ChatTimeline, type GroupRead } from './ChatTimeline';
 import { draftKey } from './drafts';
+import { GroupAside, useGroupAsideOffered } from './GroupAside';
 import { MentionList } from './MentionList';
 import { MessageActions } from './MessageActions';
 import {
@@ -214,20 +218,28 @@ function GroupChat({ group, groupRead, tap }: GroupChatProps) {
   );
 }
 
+/** With several groups the bar says "Group" and the switcher names the one on screen. */
+function titleOf(group: Group | undefined, several: boolean): string {
+  return several || group === undefined ? PLACE_COPY.group.label : group.name;
+}
+
 export function ChatScreen({ tap = null }: { readonly tap?: ChatTap | null }) {
   const router = useRouter();
   const query = useGroup();
   const group = query.data;
   const { several } = useMyGroups();
+  const wide = useWidthClass() === 'wide';
+  const offered = useGroupAsideOffered();
+  const aside = offered && group !== undefined ? <GroupAside key={group.id} /> : null;
   const settings = {
     icon: Settings,
     accessibilityLabel: CHAT_COPY.settings,
     onPress: () => router.push(routes.groupSettings),
   };
-  return (
-    <ChatFrame edges={TAB_SCREEN_EDGES}>
+  const chat = (
+    <>
       <Header
-        title={several ? PLACE_COPY.group.label : (group?.name ?? PLACE_COPY.group.label)}
+        title={titleOf(group, several)}
         root
         actions={group === undefined ? [] : [settings]}
       />
@@ -237,6 +249,11 @@ export function ChatScreen({ tap = null }: { readonly tap?: ChatTap | null }) {
       ) : (
         <GroupChat key={group.id} group={group} groupRead={query} tap={tap} />
       )}
+    </>
+  );
+  return (
+    <ChatFrame edges={TAB_SCREEN_EDGES} width={wide && aside !== null ? 'full' : 'reading'}>
+      <TwoColumns narrow="first" first={chat} second={aside} />
     </ChatFrame>
   );
 }

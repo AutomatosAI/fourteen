@@ -25,7 +25,19 @@ export function PhotoViewer({ visible, onClose, id, label, alt, size }: PhotoVie
   const { colours, spacing } = useTokens();
   const window = useWindowDimensions();
   return (
-    <Modal visible={visible} onRequestClose={onClose} animationType="fade" transparent={false}>
+    <Modal
+      visible={visible}
+      onRequestClose={onClose}
+      animationType="fade"
+      transparent={false}
+      // a Modal is portrait only unless told: an iPad may lie on its side
+      supportedOrientations={[
+        'portrait',
+        'portrait-upside-down',
+        'landscape-left',
+        'landscape-right',
+      ]}
+    >
       <SafeAreaView style={[styles.grow, { backgroundColor: colours.background }]}>
         <View style={[styles.bar, { padding: spacing.space2 }]}>
           <IconButton icon={X} accessibilityLabel={PHOTO_COPY.close} onPress={onClose} />

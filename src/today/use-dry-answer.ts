@@ -13,6 +13,7 @@ import { useOneAtATime } from '../lib/one-at-a-time';
 import { liveNow } from '../session/generation';
 import { appStorage } from '../storage/mmkv';
 import { useToast } from '../ui';
+import { appWatchLink } from '../watch/app-link';
 import { answerDry } from './api';
 import type { Waiting } from './dry-card';
 import { answerNow, createOutboxSender, readWaiting } from './outbox';
@@ -54,6 +55,8 @@ export function useDryAnswer(fresh: Today | undefined, freshAt: number): DryAnsw
   latest.current = { fresh, client, refresh, toast };
   useEffect(() => {
     const now = latest.current;
+    // one given on the watch since is waiting here too (src/watch)
+    setWaiting(readWaiting(appStorage()));
     if (now.fresh === undefined || readWaiting(appStorage()).length === 0) return;
     const send = (entry: Waiting) => answerDry(now.client, entry.date, entry.answer);
     const live = liveNow();
@@ -78,6 +81,8 @@ export function useDryAnswer(fresh: Today | undefined, freshAt: number): DryAnsw
               return toast.show(dryRefusalWords(answered.error, longDate(date)));
             }
             setWaiting(answered.waiting);
+            // the watch stops asking for that day, though the server may not have it yet
+            appWatchLink().refresh();
             return answered.result === 'sent' ? refresh() : undefined;
           })
           .finally(() => {

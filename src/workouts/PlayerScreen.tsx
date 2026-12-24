@@ -6,7 +6,8 @@
 // from kept times, so a locked phone or a closed app loses nothing. The screen stays awake while a
 // workout runs (expo-keep-awake, linked through the `expo` package). Each new step is told to
 // VoiceOver once. Once it ends, the finish (FinishView.tsx). A workout done in a room has one line
-// more, how far each person is (src/together); the player itself knows nothing of rooms.
+// more, how far each person is (src/together); the player itself knows nothing of rooms. One the
+// person's watch has is shown and acted on the same way, by asking the watch (src/watch).
 
 import { useKeepAwake } from 'expo-keep-awake';
 import Pause from 'lucide-react-native/icons/pause';
@@ -21,6 +22,13 @@ import { useGoBack } from '../navigation/use-go-back';
 import { RoomLine } from '../together/RoomLine';
 import { usePlayerRoom, type PlayerRoom } from '../together/use-player-room';
 import { useTokens } from '../styles/theme';
+import { OnWatchLine } from '../watch/OnWatchLine';
+import {
+  actOnShown as actOnWorkout,
+  useNoPlayerWords,
+  useOnWatch,
+  useShownPlayer,
+} from '../watch/shown-player';
 import {
   Button,
   EmptyState,
@@ -39,7 +47,9 @@ import { PlayerFoot } from './PlayerFoot';
 import { PlayerStep } from './PlayerStep';
 import { moveCount, nextMove, stepsOf, type Step } from './steps';
 import { PLAYER_COPY } from './strings';
-import { actOnWorkout, putAwayWorkout, useClock, usePlayer } from './use-player';
+import { useWorkoutVoice } from './voice/use-workout-voice';
+import { VoiceButton } from './voice/VoiceButton';
+import { putAwayWorkout, useClock } from './use-player';
 import { ITEM_COPY } from '../book/strings';
 
 const STOP_ICON = 18;
@@ -140,6 +150,7 @@ function Live({ player, step, room }: LiveProps) {
         <Text variant="eyebrow" tone="muted" style={styles.grow}>
           {paused ? PLAYER_COPY.paused : where(player, step)}
         </Text>
+        <VoiceButton />
         <IconButton
           icon={paused ? Play : Pause}
           accessibilityLabel={paused ? PLAYER_COPY.resume : PLAYER_COPY.pause}
@@ -154,6 +165,7 @@ function Live({ player, step, room }: LiveProps) {
           onPress={() => setAsking(true)}
         />
       </View>
+      <OnWatchLine />
       {room === null ? null : (
         <RoomLine marks={room.marks} stale={room.stale} groupId={room.groupId} />
       )}
@@ -200,9 +212,13 @@ function Live({ player, step, room }: LiveProps) {
 }
 
 export function PlayerScreen() {
-  const player = usePlayer();
+  const player = useShownPlayer();
+  const onWatch = useOnWatch();
+  const noneWords = useNoPlayerWords();
   const goBack = useGoBack(routes.workouts);
   const room = usePlayerRoom(player);
+  // the watch says when its workout is over, and there is none to show from then on
+  useWorkoutVoice(player ?? onWatch, room);
   const done = () => {
     putAwayWorkout();
     goBack();
@@ -211,7 +227,7 @@ export function PlayerScreen() {
     return (
       <Screen padding="space4">
         <EmptyState
-          title={PLAYER_COPY.none}
+          title={noneWords}
           action={{ label: PLAYER_COPY.backToWorkouts, onPress: goBack }}
         />
       </Screen>
@@ -226,7 +242,7 @@ export function PlayerScreen() {
     );
   }
   return (
-    <Screen edges={ABOVE_THE_FOOT}>
+    <Screen edges={ABOVE_THE_FOOT} width="full">
       <Live player={player} step={step} room={room} />
     </Screen>
   );

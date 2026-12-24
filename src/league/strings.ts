@@ -3,6 +3,7 @@
 // name are people's own words, so a sentence never leans on how one begins ("the league Office Cup").
 
 import { APP_NAME } from '../brand/strings';
+import { deviceWord } from '../layout/device';
 
 const count = (value: number, one: string, other: string) =>
   `${value} ${value === 1 ? one : other}`;
@@ -13,7 +14,7 @@ export const LEAGUE_COPY = Object.freeze({
   group: 'Your group',
   league: 'League',
   loading: 'Reading the league…',
-  outOfDate: 'The league as this phone last had it. It updates when you’re back online.',
+  outOfDate: `The league as this ${deviceWord()} last had it. It updates when you’re back online.`,
 
   noneTitle: 'No league yet',
   noneOwner:

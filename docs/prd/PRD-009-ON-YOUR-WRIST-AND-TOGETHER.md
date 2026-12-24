@@ -1,23 +1,41 @@
 # PRD-009: On your wrist, and together
 
-| Field     | Value                                                                                                                                                                                                                                                         |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status    | Written on the owner's pick of all five parts, with iPad added (22 Dec 2026). Release 1 is built, the recipes' pictures with it; Release 2 is not. Section 13 has the choices the pick leaves open; the recommendation stands unless the owner says otherwise |
-| Extends   | PRD-001 to PRD-008. Their decisions and rules stand. Where this page changes one, section 11 says so                                                                                                                                                          |
-| Standards | The app standard, and two pages added to it with this one: the watch standard and the iPad standard (Automatos Go, `docs/watch-standard.md` and `docs/ipad-standard.md`)                                                                                      |
-| Delivery  | Two releases. **Release 1**, over the air: pictures, train together, a group's dinners. **Release 2**, one native build: the voice, iPad and Apple Watch. Section 12 says why                                                                                 |
+| Field     | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status    | Written on the owner's pick of all five parts, with iPad added (22 Dec 2026). Release 1 is built, the recipes' pictures with it. Release 2 is built: the voice, the iPad, and the watch's logic, link, workout session, screens and face, each with its tests. No build has any of Release 2 and nobody has tried it on a device (23 Dec 2026). Section 13 has the choices the pick leaves open; the recommendation stands unless the owner says otherwise |
+| Extends   | PRD-001 to PRD-008. Their decisions and rules stand. Where this page changes one, section 11 says so                                                                                                                                                                                                                                                                                                                                                       |
+| Standards | The app standard, and two pages added to it with this one: the watch standard and the iPad standard (Automatos Go, `docs/watch-standard.md` and `docs/ipad-standard.md`)                                                                                                                                                                                                                                                                                   |
+| Delivery  | Two releases. **Release 1**, over the air: pictures, train together, a group's dinners. **Release 2**, one native build: the voice, iPad and Apple Watch. Section 12 says why                                                                                                                                                                                                                                                                              |
 
 ## 1. What this adds
 
-| #   | Part                                           | Stories          | Release |
-| --- | ---------------------------------------------- | ---------------- | ------- |
-| A   | Pictures on recipes and workouts               | US-901, US-902   | 1       |
-| B   | Train together                                 | US-903           | 1       |
-| C   | A group's dinners and one shared shopping list | US-904           | 1       |
-| D   | A voice in the workout player                  | US-905           | 2       |
-| E   | iPad                                           | US-906           | 2       |
-| F   | Apple Watch                                    | US-907 to US-910 | 2       |
-| G   | The website shows the app as it is now         | US-911           | After 1 |
+| #   | Part                                           | Stories          | Release | Built, 23 December 2026                                                                                                  |
+| --- | ---------------------------------------------- | ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| A   | Pictures on recipes and workouts               | US-901, US-902   | 1       | Yes, and each of the 46 recipes has its picture                                                                          |
+| B   | Train together                                 | US-903           | 1       | Yes                                                                                                                      |
+| C   | A group's dinners and one shared shopping list | US-904           | 1       | Yes                                                                                                                      |
+| D   | A voice in the workout player                  | US-905           | 2       | Yes, in the app                                                                                                          |
+| E   | iPad                                           | US-906           | 2       | Yes, the screens; the store's iPad screenshots are owed                                                                  |
+| F   | Apple Watch                                    | US-907 to US-910 | 2       | Yes: the logic, the link, the workout session, the screens and the face                                                  |
+| G   | The website shows the app as it is now         | US-911           | After 1 | On a branch of its own, not merged                                                                                       |
+
+Nothing of D, E or F is in a build, and none has been tried on a device. Where what is built differs from
+the pages below:
+
+- **US-905.** On Android the music is not made quieter: the speech module asks the system for no audio
+  focus.
+- **US-906.** Return does a form's main button, and makes a new line in a message box, as the iPad
+  standard says. Command-Return is not built (React Native 0.81 gives JavaScript no modifier keys), and
+  whether Escape closes a sheet on an iPad is not known.
+- **US-907.** "Dry today?" and "Thinking about a drink?" are two keys, one turn of the Crown below the
+  week's figures; tapping the figures opens the first while it is unanswered. A Yes lights its lamp at once,
+  before the iPhone has it.
+- **US-908.** The watch does not speak. An app is not told that another app has a workout running, so the
+  watch cannot wait for a yes to end it: it says "Apple Watch runs one workout at a time" where it asks
+  about Apple Health, and says so after it has happened. Asked while the iPhone has the workout and is
+  away, any key carries it on here first. Finish is asked once more.
+- **With the wrist down** the group's name, the dry question and the pint button's page are not shown: the
+  week is, or the move and its count.
 
 ## 2. Rules that hold for all of it
 
@@ -228,15 +246,16 @@ Three pages, turned with the Crown, and nothing deeper than one tap below them.
 
 ### US-909: The link between them
 
-| Way             | What                                                                                       | Carried by                                | If the other is away          |
-| --------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------- | ----------------------------- |
-| iPhone to watch | The note: day, look, group, score, lamps, sessions, whether to ask "Dry today?", the table | Application context (the latest replaces) | Waits, latest only            |
-| iPhone to watch | Up to eleven workouts, whole                                                               | A file for each                           | Waits                         |
-| Either way      | The workout under way                                                                      | A message, and the context as a net       | Shown as out of reach         |
-| Watch to iPhone | Done, Skip, Pause, Resume, Finish                                                          | A message                                 | Refused, and it says so       |
-| Watch to iPhone | A dry answer, a finished workout                                                           | User info (queued, in order)              | Waits                         |
-| Watch to iPhone | The pint button                                                                            | A message with an answer                  | Refused, and it says so       |
-| iPhone to watch | Clear everything                                                                           | Application context                       | Done before anything is shown |
+| Way             | What                                                                                                                                             | Carried by                                | If the other is away          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | ----------------------------- |
+| iPhone to watch | The note: day, look, group, score, lamps, sessions, how many have trained today, whether to ask "Dry today?", the table, whether the voice is on | Application context (the latest replaces) | Waits, latest only            |
+| iPhone to watch | Up to eleven workouts, whole                                                                                                                     | A file for each                           | Waits                         |
+| Either way      | The workout under way                                                                                                                            | A message, and the context as a net       | Shown as out of reach         |
+| Watch to iPhone | Done, Skip, Pause, Resume, Finish                                                                                                                | A message                                 | Refused, and it says so       |
+| Watch to iPhone | A dry answer, a finished workout                                                                                                                 | User info (queued, in order)              | Waits                         |
+| Watch to iPhone | The pint button                                                                                                                                  | A message with an answer                  | Refused, and it says so       |
+| Watch to iPhone | Which workouts it holds                                                                                                                          | Application context                       | Waits, latest only            |
+| iPhone to watch | Clear everything                                                                                                                                 | Application context                       | Done before anything is shown |
 
 - Every message is one typed shape with a version, checked on both sides. One that does not fit is dropped and logged by its kind.
 - **A test lists every field that may cross**, and fails on a new one, as the widgets' note has. Never: kilos, drinks, money, messages, memories, sleep, a dry answer already given on another day, another member's anything beyond the table and, in a room, what the room shows: initial, state, step and how many steps.
@@ -264,7 +283,7 @@ Three pages, turned with the Crown, and nothing deeper than one tap below them.
 
 **On the devices**
 
-- `NSHealthUpdateUsageDescription` says today that the app does not write to Apple Health. It becomes true words: "Fourteen saves the workouts you do with your Apple Watch." The watch has its own copy of both Health sentences.
+- `NSHealthUpdateUsageDescription` says "Fourteen saves the workouts you do with your Apple Watch." (until this release it said the app does not write to Apple Health). The watch has its own copy of both Health sentences.
 - The app asks in its own words before the system does (rule 7.3): saving workouts and reading heart rate, at the first workout on the watch, never before. Refused, the workout still runs, with no heart rate, and is not saved; the iPhone offers the check-in by hand.
 - `docs/native-modules.md`, `docs/release/` (store facts, both privacy forms, usage keys, listing, iPad and watch screenshots) and the privacy manifest change in the same pull request as the code they describe. The manifest's waiting entries for PRD-004 (branch `chore/next-native-privacy-manifest`) go in with this build: it is the next native one.
 
@@ -276,13 +295,15 @@ Three pages, turned with the Crown, and nothing deeper than one tap below them.
 
 Then profiles for the new targets, with `EXPO_NO_CAPABILITY_SYNC=1` as before. No Apple ID is typed into any tool.
 
+Done on 22 December 2026, with a store profile for each of the four targets. No build has proved them yet.
+
 ## 10. How it is tested with no phone here
 
 - **Pure first.** The cues, the room, the link's messages, who owns a workout and every layout are pure functions with tests that run in Node.
 - **The watch's own logic** is a Swift package with nothing of Apple's screens in it, so `swift test` runs it in CI against the shared cases.
 - **It compiles before it is paid for:** `native-compile.yml` gains the watch and its widgets.
 - **Pictures of it.** A workflow, started by hand, opens each watch screen in a simulator on GitHub's machine at the smallest and largest sizes and keeps the pictures. The iPad's are made the way the website's phone screens were.
-- **Only a real watch shows:** the taps, heart rate, the battery, the wrist-down screen and how the two behave apart. A page for the owner lists those, in the order to try them.
+- **Only a real watch shows:** the taps, heart rate, the battery, the wrist-down screen and how the two behave apart. [A page for the owner](../release/DEVICE-CHECKS-PRD-009.md) lists those, in the order to try them.
 
 ## 11. What this changes in the pages before it
 
@@ -326,6 +347,19 @@ Four can start now: C1, P1's samples, N0 and W0. The longest line is N0, W1, W3,
 
 **N0 answers these before anything is built on it:** does the watch target of `@bacons/apple-targets` 4.0.7 compile and sign beside the widget on SDK 54; do the watch's version and build numbers match the app's (the plugin writes `1.0` for the watch, and the app is `1.0.0`); does the link's library receive with the app closed; how large a note and a file may be. A "no" comes back here as a change to this page, never as a workaround.
 
+**N0's answers** (22 December 2026; [native-modules.md](../native-modules.md), "Apple Watch"):
+
+1. **Compile: yes. Sign: not proven.** The watch target compiles beside the widget, with our own
+   `plugins/with-watch-app.js`: unsigned, on GitHub's Mac, with empty screens. The whole native compile has
+   not been run since the watch's link and workout session went in. No build has signed anything.
+2. **Version and build numbers: they match only because every key is in each `targets/*/Info.plist`**, and
+   the same plugin stops Xcode generating a plist that would win with build number 1.
+3. **With the app closed** (read in the library's code and Apple's pages, not seen on a device): a word from
+   the watch wakes the iPhone app; one from the iPhone does not wake the watch app. Up to 1,000 events wait
+   in memory only, so what must not be lost carries an id and is sent again.
+4. **Sizes: Apple gives none.** Developers have measured 65,536 bytes for a message and 262,144 for the
+   context. There is no figure for a file.
+
 ## 13. Owner decisions
 
 My recommendation is first and stands unless the owner says otherwise.
@@ -354,6 +388,6 @@ My recommendation is first and stands unless the owner says otherwise.
 ## 15. Not checked
 
 - Nothing here has run on a watch or an iPad. The facts about both are from Apple's pages, read 22 Dec 2026.
-- Whether the build service's machine for SDK 54 has what a watch target needs. N0 finds out with the first compile.
+- Whether the build service's machine for SDK 54 has what a watch target needs. It compiles on GitHub's Mac, once a watch simulator is fetched for the icon; the build service's is not known.
 - Whether the speech keeps talking when the phone's silent switch is on. A device check in V1.
 - How the image tool does with 40 dishes in one style. The four samples answer that.

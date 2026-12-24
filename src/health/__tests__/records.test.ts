@@ -8,10 +8,12 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { CheckInType } from '../../today/schemas';
+import { CHECK_IN_TYPES, type CheckInType } from '../../today/schemas';
 import {
   androidTypeOf,
+  APPLE_ACTIVITY,
   appleTypeOf,
+  WATCH_MARKS,
   weightFromAndroid,
   weightFromApple,
   workoutFromAndroid,
@@ -105,6 +107,16 @@ describe('workout types', () => {
   });
 });
 
+describe('what Apple Health is told a workout is', () => {
+  it('reads back as the same type; a sport is known by the watch’s own mark', () => {
+    for (const type of CHECK_IN_TYPES) {
+      const back = appleTypeOf(APPLE_ACTIVITY[type]);
+      expect(back, type).toBe(type === 'sport' ? 'other' : type);
+      expect(Object.values(WorkoutActivityType), type).toContain(APPLE_ACTIVITY[type]);
+    }
+  });
+});
+
 describe('workouts', () => {
   it('reads an Apple Health workout', () => {
     const raw = { uuid: 'hk-1', startDate: START, endDate: END, workoutActivityType: 50 };
@@ -113,6 +125,38 @@ describe('workouts', () => {
       startedAt: START,
       endedAt: END,
       type: 'strength',
+    });
+  });
+
+  describe('one the watch saved (PRD-009 US-908)', () => {
+    const raw = { uuid: 'hk-1', startDate: START, endDate: END, workoutActivityType: 50 };
+    const marked = (minutes: unknown, type: unknown = 'sport', more: object = {}) =>
+      workoutFromApple({
+        ...raw,
+        metadata: { [WATCH_MARKS.minutes]: minutes, [WATCH_MARKS.type]: type, ...more },
+      });
+
+    it('says the minutes it took and its type', () => {
+      const own = { minutes: 44, type: 'sport' };
+      expect(marked(44)).toMatchObject(own);
+      // what Apple writes beside them changes nothing
+      expect(marked(44, 'sport', { HKTimeZone: 'Europe/Lisbon' })).toMatchObject(own);
+      expect(marked(52)).toMatchObject({ minutes: 52 });
+    });
+
+    it('marks that cannot be so are left out: it is read as any other', () => {
+      const plain = { id: 'hk-1', startedAt: START, endedAt: END, type: 'strength' };
+      const wrong = [
+        marked(53), // longer than it lasted
+        marked(0),
+        marked(12.5),
+        marked('44'),
+        marked(44, 'chess'),
+        workoutFromApple({ ...raw, metadata: { [WATCH_MARKS.minutes]: 44 } }),
+        workoutFromApple({ ...raw, metadata: {} }),
+        workoutFromApple({ ...raw, metadata: null }),
+      ];
+      for (const read of wrong) expect(read).toEqual(plain);
     });
   });
 

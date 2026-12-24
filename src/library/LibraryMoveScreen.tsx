@@ -2,16 +2,18 @@
 // it works and its kit, then its picture and its steps with the credit of each, as a workout's move
 // shows them (src/moves/MoveHelpView.tsx). A move with no steps still credits its words under its
 // name. While it loads the screen says so; a move the library no longer has says that; any other
-// failure has Try again.
+// failure has Try again. It is drawn as the page of its place (LibraryRoutes.tsx), beside the list
+// on a wide window, where it needs no header.
 
 import { View } from 'react-native';
 
 import { ApiError } from '../api/errors';
 import { MoveCredit } from '../moves/MoveCredit';
 import { MoveHelpView } from '../moves/MoveHelpView';
+import { usePaneHeader } from '../layout/pane';
 import { routes } from '../navigation/routes';
 import { useTokens } from '../styles/theme';
-import { EmptyState, ErrorState, Header, LoadingState, Screen, Text } from '../ui';
+import { EmptyState, ErrorState, Header, LoadingState, Text } from '../ui';
 import type { LibraryMove } from './schemas';
 import { LIBRARY_COPY } from './strings';
 import { useLibraryMove } from './use-library';
@@ -74,11 +76,12 @@ function Found({ id }: { readonly id: number }) {
   return <LoadingState label={LIBRARY_COPY.moveLoading} inline />;
 }
 
-export function LibraryMoveScreen({ id }: { readonly id: number | null }) {
+export function MovePane({ id }: { readonly id: number | null }) {
+  const header = usePaneHeader(routes.moves);
   return (
-    <Screen scroll>
-      <Header title={LIBRARY_COPY.title} backFallback={routes.moves} />
+    <>
+      {header === null ? null : <Header title={LIBRARY_COPY.title} {...header} />}
       {id === null ? <Gone /> : <Found id={id} />}
-    </Screen>
+    </>
   );
 }

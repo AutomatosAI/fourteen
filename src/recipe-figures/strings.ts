@@ -1,6 +1,8 @@
 // User-facing copy for a recipe's figure (PRD-005 US-507) and its switch in Settings. The figure is
 // the dish's, a portion: it never speaks of the person, what they ate, a target or their body.
 
+import { deviceWord } from '../layout/device';
+
 const CREDIT = 'Food data: wger, Open Food Facts (ODbL)';
 
 export const FIGURES_COPY = Object.freeze({
@@ -16,6 +18,5 @@ export const FIGURES_COPY = Object.freeze({
   /** Settings: the section and its switch, on until the person turns it off. */
   section: 'Recipes',
   switchTitle: 'Show calories on recipes',
-  switchDetail:
-    'Shows a dish’s calories and protein a portion, worked out from open food data. Kept on this phone only.',
+  switchDetail: `Shows a dish’s calories and protein a portion, worked out from open food data. Kept on this ${deviceWord()} only.`,
 });

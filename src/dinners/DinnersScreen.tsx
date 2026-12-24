@@ -41,7 +41,14 @@ function Form({ plan, weeks, left }: Readonly<{ plan: Week; weeks: Weeks; left: 
           {PLAN_COPY.replaces}
         </Text>
       )}
-      <PlanForm choices={plan.choices} onChange={plan.setChoices} left={left} />
+      <PlanForm
+        choices={plan.choices}
+        onChange={plan.setChoices}
+        left={left}
+        onSubmit={() => {
+          if (plan.elsewhere === null) void plan.send();
+        }}
+      />
       {plan.elsewhere === null ? null : <Writing week={weekWords(weeks, plan.elsewhere)} />}
       <OutcomeNote outcome={plan.outcome} onAgain={plan.send} />
       <View style={{ gap: spacing.space2 }}>
@@ -157,7 +164,7 @@ export function DinnersScreen({ week }: { readonly week: string | null }) {
   const { offered } = useDinnersOffer();
   if (!offered) return <Redirect href={routes.recipes} />;
   return (
-    <FlowScreen title={DINNERS_COPY.title} backFallback={routes.recipes}>
+    <FlowScreen title={DINNERS_COPY.title} backFallback={routes.recipes} width="reading">
       <PickWeek named={week} />
     </FlowScreen>
   );

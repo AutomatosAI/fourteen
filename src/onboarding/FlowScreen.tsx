@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import type { ContentWidth } from '../layout/measures';
 import { useTokens } from '../styles/theme';
 import { Header, KeyboardLift, Screen, Text } from '../ui';
 
@@ -27,6 +28,8 @@ export type FlowScreenProps = {
   readonly children?: ReactNode;
   /** The main action and anything under it, at the foot. */
   readonly footer?: ReactNode;
+  /** How wide the step gets from medium up: a form's, unless it is mostly words or lists. */
+  readonly width?: ContentWidth;
 };
 
 export function FlowScreen({
@@ -38,10 +41,11 @@ export function FlowScreen({
   onBack,
   children,
   footer,
+  width = 'form',
 }: FlowScreenProps) {
   const { spacing } = useTokens();
   return (
-    <Screen>
+    <Screen width={width}>
       {back ? (
         <Header
           title={title}

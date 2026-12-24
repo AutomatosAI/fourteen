@@ -43,6 +43,7 @@ import { THEME_CHOICE_STORAGE_KEY } from '../styles/theme-choice';
 import { logger } from '../lib/logger';
 import { takeInvite } from '../navigation/pending-invite';
 import { forgetDrafts } from '../chat/drafts';
+import { leaveWatch } from '../watch/on-leave';
 import { advanceGeneration } from './generation';
 
 /**
@@ -135,7 +136,7 @@ async function shredUnlessEmptied(
 }
 
 /** The person's store entries and keychain items; a store left readable rejects at the end. */
-async function clearPersonData(deps: ClearUserDataDeps): Promise<void> {
+async function clearPersonData(deps: ClearUserDataDeps, how: 'left' | 'ended'): Promise<void> {
   advanceGeneration(); // work started before this point writes, sends and schedules nothing more
   takeInvite(); // an invite kept from a link is offered to the person who opened it, no one else
   deps.deleteFiles?.();
@@ -143,6 +144,7 @@ async function clearPersonData(deps: ClearUserDataDeps): Promise<void> {
   forgetDrafts(); // words typed and not sent are the person's: the next person never sees them
   await cancelScheduled(deps);
   const storeLeft = await shredUnlessEmptied(deps, clearStore(deps.storage));
+  leaveWatch(how); // the Apple Watch shows nothing of them either (src/watch/on-leave.ts)
   await clearUserKeys(deps.keys);
   if (storeLeft) throw storeLeft;
 }
@@ -185,7 +187,7 @@ export async function clearUserData(deps: ClearUserDataDeps): Promise<void> {
     deps.pushStays?.();
     throw error;
   }
-  await clearPersonData(deps);
+  await clearPersonData(deps, 'left');
 }
 
 /**
@@ -203,7 +205,7 @@ export async function endUserSession(deps: ClearUserDataDeps): Promise<void> {
       classOf(error),
     );
   }
-  await clearPersonData(deps);
+  await clearPersonData(deps, 'ended');
 }
 
 /** A call that, while a run of it is going, hands that run to every caller. */

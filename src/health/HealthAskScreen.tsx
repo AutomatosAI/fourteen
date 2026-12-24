@@ -1,5 +1,5 @@
 // Let workouts check in by themselves (C-06; US-105, US-106; app standard 7.3): the app's own words
-// before the system's prompt, saying what is read and why, what is never done, and that the
+// before the system's prompt, saying what is read and why, what is written, and that the
 // check-in by hand is there instead. "Continue" shows the system's prompt (workouts, and weight when
 // the person switched it on); "Not now" is remembered as the ask policy says. A phone whose store
 // cannot be read is told so and offered the check-in by hand. Either way the person goes on to
@@ -83,6 +83,7 @@ export function HealthAskScreen() {
   const toast = useToast();
   const port = useHealthPort();
   const store = STORE_NAME[port.source];
+  const writes = HEALTH_ASK_COPY.write[port.source];
   const found = useHealthAvailability();
   const leave = useGoBack(routes.home);
   const [busy, setBusy] = useState(false);
@@ -119,7 +120,7 @@ export function HealthAskScreen() {
         <View style={{ gap: spacing.space3 }}>
           <Point title={HEALTH_ASK_COPY.readTitle} body={HEALTH_ASK_COPY.readBody} />
           <Point title={HEALTH_ASK_COPY.weightTitle} body={HEALTH_ASK_COPY.weightBody} />
-          <Point title={HEALTH_ASK_COPY.writeTitle} body={HEALTH_ASK_COPY.writeBody(store)} />
+          <Point title={writes.title} body={writes.body} />
         </View>
       ) : null}
     </FlowScreen>

@@ -82,9 +82,15 @@ function Drawn({ race, mode, initials }: DrawnProps) {
   );
 }
 
-export function RaceCard({ boards }: { readonly boards: Boards }) {
+type RaceCardProps = Readonly<{
+  boards: Boards;
+  /** By week score, or by the season's total: the screen's to hold. */
+  mode: RaceMode;
+  onMode: (mode: RaceMode) => void;
+}>;
+
+export function RaceCard({ boards, mode, onMode }: RaceCardProps) {
   const { spacing } = useTokens();
-  const [mode, setMode] = useState<RaceMode>('week');
   const race = raceOf(boards, mode);
   return (
     <Card>
@@ -101,7 +107,7 @@ export function RaceCard({ boards }: { readonly boards: Boards }) {
             <SegmentedControl
               options={MODES}
               value={mode}
-              onChange={setMode}
+              onChange={onMode}
               accessibilityLabel={CHART_WORDS.raceMode}
             />
             <Drawn race={race} mode={mode} initials={initialsOf(boards)} />

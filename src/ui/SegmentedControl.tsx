@@ -8,6 +8,7 @@
 
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { POINTER } from '../layout/pointer';
 import { useDress } from '../styles/dress/use-dress';
 import { useStyle } from '../styles/theme';
 import { Text } from './Text';
@@ -76,6 +77,7 @@ export function SegmentedControl<T extends string>({
             accessibilityLabel={option.label}
             accessibilityState={{ selected, disabled }}
             style={({ pressed }) => [
+              POINTER,
               styles.segment,
               {
                 // held down, a part not chosen shows the outline of the key it would be

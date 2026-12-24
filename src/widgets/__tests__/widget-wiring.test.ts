@@ -89,9 +89,9 @@ describe('what may import what', () => {
   it('src/widgets makes no call and logs no note: no client, no fetch, the class only (the cache read by its keys)', () => {
     for (const file of sources('src/widgets')) {
       const text = read(file);
-      // the query keys only, to read the cache; never the client or a request
+      // the query keys and what reads the cache by them; never the client or a request
       expect(text, file).not.toMatch(
-        /useApiClient|from '\.\.\/api\/(?!query-keys')|fetch\(|console\./,
+        /useApiClient|from '\.\.\/api\/(?!(?:query-keys|use-cached)')|fetch\(|console\./,
       );
       for (const call of text.match(/logger\.\w+\([^;]*\)/g) ?? []) {
         expect(call, file).toMatch(/classOf\(error\)\)$/);

@@ -4,6 +4,7 @@
 
 import type { AddedLinesCopy } from '../consent/strings';
 import type { BigNightKind } from './kinds';
+import { deviceWord } from '../layout/device';
 
 /** The kinds as they are picked. */
 export const KIND_WORDS: Readonly<Record<BigNightKind, string>> = Object.freeze({
@@ -33,9 +34,9 @@ export const BIG_NIGHT_COPY = Object.freeze({
   title: 'Big nights',
   lead: 'A night that will be hard? Mark it, and your week keeps the morning after clear.',
   mark: 'Mark a big night',
-  onlyYou: 'Only you. It stays on this phone.',
+  onlyYou: `Only you. It stays on this ${deviceWord()}.`,
   /** Until the server has said which nights were told: it may have been, on another phone. */
-  onThisPhone: 'Marked on this phone.',
+  onThisPhone: `Marked on this ${deviceWord()}.`,
   toldNamed: (group: string) => `You told ${group}.`,
   toldGroup: 'You told your group.',
   remove: 'Take it back',
@@ -49,7 +50,7 @@ export const BIG_NIGHT_COPY = Object.freeze({
   tomorrow: 'Tomorrow',
   who: 'Who do you want to tell?',
   justMe: 'Just me',
-  justMeNote: 'It stays on this phone. Nothing is sent.',
+  justMeNote: `It stays on this ${deviceWord()}. Nothing is sent.`,
   tellGroup: 'Tell the group',
   tellNamed: (group: string) => `Tell ${group}`,
   tellsWhich: (group: string) => `“Tell” goes to ${group}`,

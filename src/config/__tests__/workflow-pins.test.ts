@@ -66,6 +66,8 @@ describe('the workflows run their actions at a commit, never at a tag (rule 14.1
       'native-compile.yml',
       'server.yml',
       'store-scan.yml',
+      'watch-pictures.yml',
+      'watch.yml',
     ]);
   });
 

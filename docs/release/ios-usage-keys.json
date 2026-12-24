@@ -1,11 +1,11 @@
 {
-  "about": "Every NS…UsageDescription key in the evaluated Info.plist of Fourteen (npx expo config --type introspect), as data. kind 'used' is a permission the app asks for, with what it is for; kind 'notice' is a key Apple requires because a bundled library references the framework (ITMS-90683), although the app never asks. needs lists the framework classes that require the key, as docs/native-modules.md 'Symbols and usage keys' maps them (Framework: class). proposed is the privacy policy's string for the key (null: the policy proposes none), and differences lists each key whose shipped string and proposal differ. A change is an app.json edit, which moves the fingerprint and costs a native build. src/release/__tests__/permissions.test.ts holds the evaluated Info.plist to keys and strings here.",
-  "reviewed": "2026-12-15",
+  "about": "Every NS…UsageDescription key in the evaluated Info.plist of Fourteen (npx expo config --type introspect), as data. kind 'used' is a permission the app asks for, with what it is for; kind 'notice' is a key Apple requires because a bundled library references the framework (ITMS-90683), although the app never asks. needs lists the framework classes that require the key, as docs/native-modules.md 'Symbols and usage keys' maps them (Framework: class). proposed is the privacy policy's string for the key (null: the policy proposes none), and differences lists each key whose shipped string and proposal differ. A change is an app.json edit, which moves the fingerprint and costs a native build. The watch app is a bundle of its own: its two Health sentences are in targets/watch/Info.plist and not in this list. src/release/__tests__/permissions.test.ts holds the evaluated Info.plist to keys and strings here.",
+  "reviewed": "2026-12-22",
   "keys": [
     {
       "key": "NSHealthShareUsageDescription",
       "kind": "used",
-      "string": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show you on this phone. Your weight in kilos never leaves this phone. Your week's averages go to the coaches you message only if you switch that on.",
+      "string": "Fourteen reads your workouts from Apple Health (the type, how long and when) to check you in, and your weight only if you switch weight on. If you allow them, one at a time, it also reads your steps, how far a session went, your sleep and your resting heart rate, to show you on this device. Your weight in kilos never leaves this device. Your week's averages go to the coaches you message only if you switch that on.",
       "needs": ["HealthKit: HKHealthStore"],
       "proposed": null
     },
@@ -18,8 +18,8 @@
     },
     {
       "key": "NSHealthUpdateUsageDescription",
-      "kind": "notice",
-      "string": "Fourteen does not write to Apple Health; a bundled library references it, so Apple requires this notice; the app never asks for access.",
+      "kind": "used",
+      "string": "Fourteen saves the workouts you do with your Apple Watch.",
       "needs": ["HealthKit: HKHealthStore"],
       "proposed": null
     },

@@ -2,6 +2,9 @@
 // worked out from a usual week. The usual week is never sent, and the words say so; the money kept goes
 // only when the person adds it to the group's goal (src/goal).
 
+import { deviceWord } from '../layout/device';
+import { onlyOnAPad } from '../layout/here';
+
 export const DRINKS_COPY = Object.freeze({
   row: 'Drinks not had',
   rowOff: 'Off. Say what a usual week was to see it on Me.',
@@ -10,9 +13,9 @@ export const DRINKS_COPY = Object.freeze({
   change: 'Change',
   clear: 'Clear it',
   cleared: 'Cleared.',
-  saved: 'Saved on this phone.',
+  saved: `Saved on this ${deviceWord()}${onlyOnAPad()}.`,
   title: 'A usual week',
-  lead: 'What did a usual week look like before? Me then shows what your dry days kept. Kept on this phone only, never sent.',
+  lead: `What did a usual week look like before? Me then shows what your dry days kept. Kept on this ${deviceWord()} only, never sent.`,
   perWeek: 'Drinks a week',
   perWeekHelper: 'A whole number from 1 to 100.',
   perWeekProblem: 'Type a whole number from 1 to 100.',

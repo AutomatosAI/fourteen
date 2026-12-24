@@ -17,3 +17,9 @@ export function libraryMoveParam(params: Readonly<Record<string, string | string
   const number = Number(id);
   return number <= MOVE_ID_MOST ? number : null;
 }
+
+/** The move a path names (libraryMovePath's inverse), or null for any other path. */
+export function libraryMoveOf(path: string): number | null {
+  if (!path.startsWith(`${routes.moves}/`)) return null;
+  return libraryMoveParam({ id: path.slice(routes.moves.length + 1) });
+}

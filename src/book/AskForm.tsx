@@ -54,9 +54,11 @@ type ChoiceProps<T> = Readonly<{
 export type WorkoutFormProps = Readonly<{
   choices: WorkoutChoices;
   onChange: (choices: WorkoutChoices) => void;
+  /** Return on the line does what the screen's main key does. */
+  onSubmit: () => void;
 }>;
 
-export function WorkoutForm({ choices, onChange }: WorkoutFormProps) {
+export function WorkoutForm({ choices, onChange, onSubmit }: WorkoutFormProps) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space5 }}>
@@ -86,6 +88,7 @@ export function WorkoutForm({ choices, onChange }: WorkoutFormProps) {
         value={choices.note}
         onChangeText={(note) => onChange({ ...choices, note })}
         helper={ASK_COPY.noteHelper}
+        onSubmitEditing={onSubmit}
       />
     </View>
   );
@@ -128,9 +131,10 @@ export function Serves({
 export type RecipeFormProps = Readonly<{
   choices: RecipeChoices;
   onChange: (choices: RecipeChoices) => void;
+  onSubmit: () => void;
 }>;
 
-export function RecipeForm({ choices, onChange }: RecipeFormProps) {
+export function RecipeForm({ choices, onChange, onSubmit }: RecipeFormProps) {
   const { spacing } = useTokens();
   return (
     <View style={{ gap: spacing.space5 }}>
@@ -147,12 +151,14 @@ export function RecipeForm({ choices, onChange }: RecipeFormProps) {
         value={choices.have}
         onChangeText={(have) => onChange({ ...choices, have })}
         helper={ASK_COPY.haveHelper}
+        onSubmitEditing={onSubmit}
       />
       <TextField
         label={ASK_COPY.avoid}
         value={choices.avoid}
         onChangeText={(avoid) => onChange({ ...choices, avoid })}
         helper={ASK_COPY.avoidHelper}
+        onSubmitEditing={onSubmit}
       />
     </View>
   );

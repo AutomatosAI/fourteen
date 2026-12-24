@@ -3,9 +3,14 @@
 // workout's type is mapped to the nine check-in types (docs/api.md CHECK_IN_TYPES); anything not
 // named is "other". Activity numbers are the stores' own: HealthKit's HKWorkoutActivityType and
 // Health Connect's ExerciseSessionRecord exercise types, as the two libraries define them. A record
-// that cannot be read (no date, a weight that is not a number) is left out, never guessed.
+// that cannot be read (no date, a weight that is not a number) is left out, never guessed. A workout
+// done with Fourteen on an Apple Watch carries two marks of its own: the minutes it took, pauses left
+// out, and its type (targets/watch/Core/Sources/FourteenCore/SessionPlan.swift writes them).
 
-import type { CheckInType } from '../today/schemas';
+import { z } from 'zod';
+
+import { MINUTES_MOST } from '../today/check-in';
+import { CheckInTypeSchema, type CheckInType } from '../today/schemas';
 import type { WeightReading, Workout } from './types';
 
 /** HKWorkoutActivityType (@kingstinct/react-native-healthkit's generated enum). */
@@ -36,6 +41,23 @@ const APPLE_TYPES: Readonly<Record<number, CheckInType>> = Object.freeze({
   43: 'sport', // squash
   48: 'sport', // tennis
   65: 'sport', // kickboxing
+});
+
+/**
+ * What Apple Health is told a workout of each type is, when the watch is started for it (watch-start.ts)
+ * and when the watch saves it. Read back it is the same type; "sport" names no one sport, so it is
+ * Apple's "other" and the watch's own mark says which.
+ */
+export const APPLE_ACTIVITY: Readonly<Record<CheckInType, number>> = Object.freeze({
+  strength: 50,
+  run: 37,
+  walk: 52,
+  cycle: 13,
+  swim: 46,
+  hiit: 63,
+  yoga: 57,
+  sport: 3000,
+  other: 3000,
 });
 
 /** Health Connect's ExerciseType (react-native-health-connect's constants). */
@@ -81,13 +103,40 @@ export type AppleWorkout = Readonly<{
   startDate: Date;
   endDate: Date;
   workoutActivityType: number;
+  metadata?: unknown;
 }>;
+
+/** What Fourteen's watch app writes beside a workout it saves. */
+export const WATCH_MARKS = Object.freeze({
+  minutes: 'com.automatos.fourteen.minutes',
+  type: 'com.automatos.fourteen.type',
+});
+
+const WatchMarksSchema = z.object({
+  [WATCH_MARKS.minutes]: z.number().int().min(1).max(MINUTES_MOST),
+  [WATCH_MARKS.type]: CheckInTypeSchema,
+});
+
+const MS_PER_MINUTE = 60_000;
+/** A moment may lose a part of a millisecond on its way through the store. */
+const CLOCK_SLACK_MS = 1_000;
+
+/** The marks of a workout the watch saved; null for any other, or when they claim more than it lasted. */
+function watchMarks(raw: AppleWorkout, lastedMs: number) {
+  const read = WatchMarksSchema.safeParse(raw.metadata);
+  if (!read.success) return null;
+  const minutes = read.data[WATCH_MARKS.minutes];
+  if (minutes === undefined || minutes * MS_PER_MINUTE > lastedMs + CLOCK_SLACK_MS) return null;
+  return { minutes, type: read.data[WATCH_MARKS.type] };
+}
 
 export function workoutFromApple(raw: AppleWorkout): Workout | null {
   const startedAt = new Date(raw.startDate);
   const endedAt = new Date(raw.endDate);
   if (!isDate(startedAt) || !isDate(endedAt) || raw.uuid === '') return null;
-  return { id: raw.uuid, startedAt, endedAt, type: appleTypeOf(raw.workoutActivityType) };
+  const plain = { id: raw.uuid, startedAt, endedAt, type: appleTypeOf(raw.workoutActivityType) };
+  const marks = watchMarks(raw, endedAt.getTime() - startedAt.getTime());
+  return marks === null ? plain : { ...plain, ...marks };
 }
 
 /** The fields of a Health Connect exercise session the app reads. */

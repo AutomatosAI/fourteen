@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 
+import { POINTER } from '../layout/pointer';
 import { useTokens } from '../styles/theme';
 import { Text } from './Text';
 import { ICON_STROKE, MIN_TOUCH, joinLabel } from './paint';
@@ -32,7 +33,15 @@ export type ListRowProps = {
   readonly disabled?: boolean;
   /** A choice row: whether it is the chosen one (VoiceOver hears 'selected'). */
   readonly selected?: boolean;
+  /** Its page stands beside the list (the iPad standard, T4): the row stays lit. */
+  readonly current?: boolean;
 };
+
+/** A choice row says whether it is chosen; a row whose page is beside the list says it is. */
+function stateOf(disabled: boolean, selected: boolean | undefined, current: boolean) {
+  if (current) return { disabled, selected: true };
+  return selected === undefined ? { disabled } : { disabled, selected };
+}
 
 export function ListRow({
   title,
@@ -44,6 +53,7 @@ export function ListRow({
   accessibilityHint,
   disabled = false,
   selected,
+  current = false,
 }: ListRowProps) {
   const { colours, radii, spacing } = useTokens();
   const body = (
@@ -84,11 +94,14 @@ export function ListRow({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? joinLabel(title, summary)}
       accessibilityHint={accessibilityHint}
-      accessibilityState={selected === undefined ? { disabled } : { disabled, selected }}
+      accessibilityState={stateOf(disabled, selected, current)}
       style={({ pressed }) => [
+        POINTER,
         frame,
         { borderRadius: radii.control },
-        pressed ? { backgroundColor: cardPaint(colours, true).backgroundColor } : null,
+        pressed || current ? { backgroundColor: cardPaint(colours, true).backgroundColor } : null,
+        // the light reaches a little past the words, which stay in line with the other rows'
+        current ? { marginHorizontal: -spacing.space1, paddingHorizontal: spacing.space1 } : null,
       ]}
     >
       {body}
