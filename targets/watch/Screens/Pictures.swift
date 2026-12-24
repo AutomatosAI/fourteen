@@ -11,6 +11,7 @@
   enum MadeUpWrist {
     static let isDown = ProcessInfo.processInfo.environment["DOWN"] != nil
     static let isLarge = ProcessInfo.processInfo.environment["LARGE"] != nil
+    static let isAtFoot = ["keys", "healthkey"].contains(ProcessInfo.processInfo.environment["PICTURE"])
   }
 
   struct PictureScreen: View {
@@ -33,7 +34,6 @@
         .environment(watch)
         .environment(\.isLuminanceReduced, MadeUpWrist.isDown)
         .dynamicTypeSize(MadeUpWrist.isLarge ? .accessibility3 : .large)
-        .defaultScrollAnchor(picture.isAtFoot ? .bottom : nil)
         .task(id: phase) { if phase == .active { await say(told["READY"]) } }
     }
 
@@ -70,9 +70,6 @@
     case over, health, healthkey, reps, hundred, timed, halfhour, rest, restlong, next, last, long
     case longtimed, worst, controls, paused, finish, others, awayreps, awaytimed, ended, notsaved, short
     case thrown, faces
-
-    /** What is under the first screen of it, scrolled to. */
-    var isAtFoot: Bool { self == .keys || self == .healthkey }
 
     @MainActor var front: Front {
       let front = Front()

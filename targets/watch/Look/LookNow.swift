@@ -113,6 +113,16 @@ extension View {
   /** A view placed by the middle of it. */
   func placed(_ x: Double, _ y: Double) -> some View { position(x: x, y: y) }
 
+  /** For the pictures alone: what is under a screen's first sight of it (Screens/Pictures.swift). */
+  @ViewBuilder
+  func atFootInPictures() -> some View {
+    #if PICTURES
+      defaultScrollAnchor(MadeUpWrist.isAtFoot ? .bottom : nil)
+    #else
+      self
+    #endif
+  }
+
   /** Double Tap does this, on a watch that has it (watch standard W4.3). */
   @ViewBuilder
   func handsFree() -> some View {

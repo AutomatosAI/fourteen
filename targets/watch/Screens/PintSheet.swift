@@ -14,7 +14,7 @@ struct PintSheet: View {
 
   var body: some View {
     if look.isDown {
-      WholeScreen { if let figures { TodayFigures(figures: figures) } }
+      WholeScreen { if let figures { TodayFigures(figures: figures, isUnderKey: true) } }
     } else if let said {
       FactScreen(said: said)
     } else if isAsking {

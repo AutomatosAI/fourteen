@@ -24,6 +24,7 @@ struct TodayPage: View {
         }
         .contentMargins(.all, 0, for: .scrollContent)
         .ignoresSafeArea()
+        .atFootInPictures()
         TitleBar(title: Words.today, height: TitleBar.height(on: look.size))
       }
     } else {
@@ -51,6 +52,8 @@ struct TodayPage: View {
 /** The score, the lamps and who has trained, as they stand on the first screen of Today. */
 struct TodayFigures: View {
   let figures: WristPages.Figures
+  /** In a sheet with the wrist down, where the key that closes it stands over them. */
+  var isUnderKey = false
   @Look private var look
 
   var body: some View {
@@ -108,7 +111,9 @@ struct TodayFigures: View {
   // Larger words take their room from the dots, which stay by far the largest thing there is.
   private var pitch: Double { look.size.between(look.size.at(7.6, 8.8), look.size.at(6.4, 7.4)) }
   private var apart: Double { look.size.at(19.4, 22.1) }
-  private var dotsTop: Double { look.size.at(34, 46) }
+  private var dotsTop: Double {
+    look.size.at(34, 46) + (isUnderKey ? look.size.at(9, 11) : 0)
+  }
   private var lampsTop: Double {
     dotsTop + pitch * Double(DotGlyph.rows) + look.size.at(12.4, 16.6)
   }

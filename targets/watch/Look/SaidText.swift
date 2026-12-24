@@ -34,17 +34,23 @@ struct PageTitle: View {
       .foregroundStyle(isLoud ? look.full : look.quiet)
       .lineLimit(1)
       .frame(width: PageTitle.room(on: look.size), alignment: .leading)
-      .offset(x: look.size.margin, y: look.size.at(6, 11))
+      .offset(x: look.size.margin, y: PageTitle.top(on: look.size))
       .accessibilityAddTraits(.isHeader)
   }
 
   /** As far as the clock. */
   static func room(on size: WristSize) -> Double { size.at(86, 103) }
-  static func end(on size: WristSize) -> Double { size.at(6, 11) + size.words(18, 20) }
+  /** Its middle is the clock's, which larger words leave where it is. */
+  static func top(on size: WristSize) -> Double {
+    size.at(6, 14.7) - (size.words(18, 20) - size.at(18, 20)) / 2
+  }
+  static func end(on size: WristSize) -> Double { top(on: size) + size.words(18, 20) }
 }
 
 /** The key the system puts at the top left of a sheet, to close it. */
 enum CloseKey {
   /** Its foot. Words that may reach the left side begin under it. */
   static func end(on size: WristSize) -> Double { size.at(40, 54) }
+  /** Where what scrolls begins: the system fades whatever is nearer to the key than this. */
+  static func clear(on size: WristSize) -> Double { end(on: size) + size.at(10, 12) }
 }

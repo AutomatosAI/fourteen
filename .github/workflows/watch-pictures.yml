@@ -1,8 +1,8 @@
 name: Watch pictures
 
-# Opens each of the Apple Watch app's screens in a simulator at the smallest and the largest size and
-# keeps a picture of it, so they are looked at before a build is paid for (docs/native-modules.md, Apple
-# Watch). It builds the watch app and its face only: no pods, no iPhone app. What is on the screens is
+# Opens each of the Apple Watch app's screens in a simulator at the smallest and the largest size, and some
+# of them at the sizes between, and keeps a picture of it, so they are looked at before a build is paid for
+# (docs/native-modules.md, Apple Watch). It builds the watch app and its face only: no pods, no iPhone app. What is on the screens is
 # made up (targets/watch/Screens/Pictures.swift), and only this build has it. It signs nothing, holds no
 # secret and ships nothing. The pictures stay on the run's page for a week.
 #
@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        size: [40mm, 49mm]
+        size: [40mm, 49mm, 42mm 44mm 46mm]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 

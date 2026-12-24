@@ -19,7 +19,7 @@ struct DrySheet: View {
   var body: some View {
     Group {
       if look.isDown {
-        WholeScreen { if let figures { TodayFigures(figures: figures) } }
+        WholeScreen { if let figures { TodayFigures(figures: figures, isUnderKey: true) } }
       } else {
         switch answer {
         case nil:

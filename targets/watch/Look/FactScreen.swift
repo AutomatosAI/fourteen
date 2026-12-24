@@ -13,7 +13,7 @@ struct FactScreen: View {
         words(22, 26)
         words(19, 23)
         words(16, 19)
-        ScrollView { words(16, 19).padding(.vertical, look.size.at(8, 12)) }
+        ScrollView { words(16, 19).padding(.vertical, look.size.at(10, 12)) }
       }
       .frame(width: room, height: height, alignment: .leading)
       .offset(x: left, y: top)

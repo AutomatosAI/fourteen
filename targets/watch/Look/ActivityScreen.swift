@@ -181,7 +181,7 @@ private struct Head {
       ) { Measured.width($0, points, .bold) }.lines
   }
 
-  private var top: Double { size.at(7, 12) }
+  private var top: Double { PageTitle.top(on: size) + 1 }
   private var line: Double { size.words(18, 21) }
   private var labelLine: Double { size.words(14, 16) }
   private var noteLine: Double { size.words(15, 17) }

@@ -22,13 +22,14 @@ struct ListScreen<Rows: View>: View {
       }
       .contentMargins(.all, 0, for: .scrollContent)
       .ignoresSafeArea()
+      .atFootInPictures()
       TitleBar(title: title, height: top)
     }
   }
 
   private var side: Double { margin ?? look.size.at(8, 10.5) }
   private var top: Double {
-    title.isEmpty ? CloseKey.end(on: look.size) : TitleBar.height(on: look.size)
+    title.isEmpty ? CloseKey.clear(on: look.size) : TitleBar.height(on: look.size)
   }
 }
 
@@ -39,14 +40,16 @@ struct TitleBar: View {
   @Look private var look
 
   static func height(on size: WristSize) -> Double {
-    max(size.at(30, 42), PageTitle.end(on: size) + 4)
+    max(size.at(30, 42), PageTitle.end(on: size) + 6)
   }
+  /** Nothing shows through the title itself. */
+  private var solid: Double { min(max(PageTitle.end(on: look.size) / height, 0.75), 1) }
 
   var body: some View {
     ZStack(alignment: .topLeading) {
       LinearGradient(
         stops: [
-          .init(color: Ink.ground, location: 0), .init(color: Ink.ground, location: 0.75),
+          .init(color: Ink.ground, location: 0), .init(color: Ink.ground, location: solid),
           .init(color: Ink.ground.opacity(0), location: 1),
         ], startPoint: .top, endPoint: .bottom
       )

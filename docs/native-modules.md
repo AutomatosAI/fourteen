@@ -287,7 +287,8 @@ Two targets beside the iPhone's widget extension, linked by `@bacons/apple-targe
   `./plugins/with-watch-app` names the watch's own there. `scan-ipa.mjs` reads one app at a time, so it is
   run on the watch app too ([release/README.md](release/README.md)).
 - **Pictures.** `.github/workflows/watch-pictures.yml` opens every screen of the watch app in a simulator at
-  40 mm and 49 mm, with the wrist down and with the largest words too, and keeps the pictures for a week.
+  40 mm and 49 mm, with the wrist down and with the largest words too, and a few at the sizes between, and
+  keeps the pictures for a week.
   What they show is made up, in `targets/watch/Screens/Pictures.swift`, which only that build is compiled
   with. By hand only: Run workflow, or the label `watch-pictures`.
 

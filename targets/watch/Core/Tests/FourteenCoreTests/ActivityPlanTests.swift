@@ -67,8 +67,8 @@ final class ActivityPlanTests: XCTestCase {
   private func wordsEnd(
     _ kind: ActivityPlan.Kind, _ foot: ActivityPlan.Foot, on size: WristSize
   ) -> Double {
-    if kind == .rest { return foot == .button ? size.at(40, 50) : size.at(25, 32) }
-    return kind == .timed && foot == .button ? size.at(54, 66) : size.at(75, 90)
+    if kind == .rest { return foot == .button ? size.at(40, 54) : size.at(25, 36) }
+    return kind == .timed && foot == .button ? size.at(54, 70) : size.at(75, 95)
   }
 
   /** Every kind, each with the count that is hardest on it, and room for the heart rate. */

@@ -31,6 +31,11 @@ const text = read('.github/workflows/watch-pictures.yml');
 const workflow = parse(text) as Workflow;
 const job = workflow.jobs.pictures;
 
+const swift = read('targets/watch/Screens/Pictures.swift');
+const made = /enum Picture: String \{([\s\S]*?)@MainActor/.exec(swift)?.[1] ?? '';
+/** Every screen the made-up watch can show. */
+const names = [...made.matchAll(/case ([^\n]+)/g)].flatMap((row) => (row[1] ?? '').split(', '));
+
 describe('Watch pictures', () => {
   it('starts only by hand (the button, or its label), never from a fork, and reads only', () => {
     expect(workflow.on).toEqual({ workflow_dispatch: null, pull_request: { types: ['labeled'] } });
@@ -61,9 +66,6 @@ describe('Watch pictures', () => {
   });
 
   it('takes one of every screen the made-up watch can show', () => {
-    const swift = read('targets/watch/Screens/Pictures.swift');
-    const made = /enum Picture: String \{([\s\S]*?)@MainActor/.exec(swift)?.[1] ?? '';
-    const names = [...made.matchAll(/case ([^\n]+)/g)].flatMap((row) => (row[1] ?? '').split(', '));
     const list = /pictures=\(([\s\S]*?)\n\)/.exec(read('scripts/watch-pictures.sh'))?.[1] ?? '';
     const taken = [...list.matchAll(/'([^']+)'|([\w-]+)/g)].map((one) => one[1] ?? one[2] ?? '');
     expect(names.length).toBeGreaterThan(30);
@@ -78,10 +80,16 @@ describe('Watch pictures', () => {
     expect(taking?.['timeout-minutes']).toBeLessThan(job?.['timeout-minutes'] ?? 0);
   });
 
-  it('takes the smallest watch and the largest, each on its own', () => {
-    expect(job?.strategy).toEqual({ 'fail-fast': false, matrix: { size: ['40mm', '49mm'] } });
+  it('takes the smallest watch and the largest, each on its own, and a few of those between', () => {
+    expect(job?.strategy).toEqual({
+      'fail-fast': false,
+      matrix: { size: ['40mm', '49mm', '42mm 44mm 46mm'] },
+    });
     const script = read('scripts/watch-pictures.sh');
     expect(script).toContain('Apple Watch SE 3 (40mm)');
     expect(script).toContain('Apple Watch Ultra 3 (49mm)');
+    const between = /between=\(([^)]*)\)/.exec(script)?.[1]?.split(' ') ?? [];
+    expect(between.length).toBeGreaterThan(5);
+    expect(between.filter((one) => !names.includes(one))).toEqual([]);
   });
 });
